@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Alert, AppState, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Alert, AppState, Platform, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import type { ExamReview, FinalizationReason } from "../../api/exams.ts";
 import { ApiExamUploadsService, type ExamUploadsService } from "../../api/examUploads.ts";
 import type { WorkService } from "../../api/work.ts";
 import type { AccountScope } from "../../core/scope.ts";
 import { Button, LoadingState, Text } from "../../design/index.ts";
-import { useServices } from "../../services.tsx";
+import { useHour12, useServices } from "../../services.tsx";
 import { Prompt } from "../work/QuestionImage.tsx";
-import { availability, dateLabel } from "../work/work.ts";
+import { availability, dateLabel, type WorkOrigin } from "../work/work.ts";
 import { ExamQuestions } from "./ExamQuestions.tsx";
-import type { ExamFlow, FlowDeps } from "./flow.ts";
-import { examPolicy, formatRemaining, moment, overviewView, reviewLock, reviewUnavailable, scoreView, startWindow } from "./overview.ts";
+import { entryAction, reviewEntry, type ExamFlow, type FlowDeps } from "./flow.ts";
+import { entrySchedule, examClosed, formatRemaining, moment, overviewView, receiptView, reviewLock, scoreView } from "./overview.ts";
 import { AwaitingResult, BackHeader, ExamHero, FactRow, Footer, FooterButton, ResultRing, ReviewButton } from "./ExamSummary.tsx";
 import type { ExamSession } from "./session.ts";
 import { fileReadiness } from "./submission.ts";
@@ -30,13 +30,12 @@ type Props = {
   };
   target: { academyId: string; examId: string };
   name: string;
-  /** Where Back returns to; the exam opens from Work. */
-  origin?: string;
+  origin: WorkOrigin;
   close: () => void;
   back: { current: () => void };
 };
 type ExamBinding = { flow: ExamFlow; uploads: ExamUploads | null };
-type Page = Pick<Props, "back" | "close" | "name"> & ExamBinding & { warnings: boolean; origin: string };
+type Page = Pick<Props, "back" | "close" | "name" | "origin"> & ExamBinding & { warnings: boolean };
 type Released = Extract<ExamReview, { status: "available" }>;
 const reasons: Record<FinalizationReason, string> = {
   timer: "Time expired",
@@ -46,7 +45,7 @@ const reasons: Record<FinalizationReason, string> = {
   submitted: "Submitted",
 };
 
-export function ExamScreen({ scope, service, target: { academyId, examId }, origin = "Work", ...page }: Props) {
+export function ExamScreen({ scope, service, target: { academyId, examId }, ...page }: Props) {
   const { exams, api, configuration } = useServices();
   const preview = service.previewExams;
   const uploader = useMemo(() => {
@@ -91,19 +90,27 @@ export function ExamScreen({ scope, service, target: { academyId, examId }, orig
       <LoadingState />
     ) : (
       <View style={styles.body}>
-        <Button label="Close" variant="ghost" onPress={page.close} />
+        <BackHeader label={page.origin} onPress={page.close} />
         <Text>Exam unavailable</Text>
       </View>
     );
-  return <ExamPage {...page} {...binding} origin={origin} warnings={!!preview?.simulateDeparture(examId)} />;
+  return <ExamPage {...page} {...binding} warnings={!!preview?.simulateDeparture(examId)} />;
 }
 
 function ExamPage(page: Page) {
   const { flow, name, close, back, origin } = page;
-  const { stage, overview, session, receipt, failure, review: gate } = useSyncExternalStore(flow.subscribe, flow.getSnapshot);
-  const [review, setReview] = useState<Released | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [locked, setLocked] = useState("");
+  const hour12 = useHour12();
+  const state = useSyncExternalStore(flow.subscribe, flow.getSnapshot);
+  const { stage, overview, refreshing, session, receipt, failure } = state;
+  const review = reviewEntry(state);
+  const visibleReview = review.status === "open" ? review.review : null;
+  const received = stage === "failed" ? null : receiptView(overview, receipt, hour12);
+  const now = received?.now ?? overview?.serverNow;
+  const transition = received ? (received.closure === "Closed" ? null : overview?.actualClosesAt)
+    : overview?.action === "start" ? overview.closesAt
+    : overview?.action === "not_yet_open" ? overview.opensAt
+    : overview?.action === "resume" ? overview.attempt?.cutoffAt
+    : null;
   const [unconfirmed, setUnconfirmed] = useState<number[]>([]);
   // Whether this attempt had Written Work, captured while its session was live; held only for this screen.
   const [written, setWritten] = useState(false);
@@ -111,93 +118,58 @@ function ExamPage(page: Page) {
   useEffect(() => {
     if (stage === "finished" || (stage === "failed" && session)) page.uploads?.dispose();
   }, [stage, session, page.uploads]);
-  const request = useRef(0);
+  useEffect(() => {
+    if (!now || (stage !== "overview" && stage !== "finished")) return;
+    const delay = transition ? Date.parse(transition) - Date.parse(now) : 0;
+    const timer = delay > 0 && delay < 2147483000 ? setTimeout(() => void flow.load(), delay + 250) : undefined;
+    return () => clearTimeout(timer);
+  }, [stage, flow, overview, now, transition]);
   useEffect(() => {
     if (stage !== "overview" && stage !== "finished") return;
-    const transition =
-      overview?.action === "start"
-        ? overview.closesAt
-        : overview?.action === "not_yet_open"
-          ? overview.opensAt
-          : overview?.action === "resume"
-            ? overview.attempt?.cutoffAt
-            : overview?.actualClosesAt;
-    const delay = overview && transition ? Date.parse(transition) - Date.parse(overview.serverNow) : 0;
-    const timer = delay > 0 && delay < 2147483000 ? setTimeout(() => void flow.load(), delay + 250) : undefined;
     const listener = AppState.addEventListener("change", (state) => {
-      if (state !== "active") {
-        request.current++;
-        setReview(null);
-        setChecking(false);
-      } else void flow.load();
+      if (state === "active") void flow.load();
+      else {
+        const gate = flow.getSnapshot().review;
+        if (gate.status === "loading" || (gate.status === "loaded" && gate.review.status === "available")) flow.clearReview();
+      }
     });
-    return () => {
-      clearTimeout(timer);
-      listener.remove();
-      request.current++;
-    };
-  }, [stage, flow, overview]);
-  useEffect(() => {
-    if (!review && stage !== "answering") back.current = close;
-  }, [stage, review, close]);
-  async function checkReview() {
-    const ticket = ++request.current;
-    setChecking(true);
-    setLocked("");
-    try {
-      const result = await flow.review();
-      if (ticket !== request.current) return;
-      if (result.status === "loaded" && result.review.status === "available") setReview(result.review);
-      else if (result.status === "failed") setLocked(result.failure.message);
-      else setLocked(result.status === "loaded" && result.review.status === "unavailable" ? reviewUnavailable[result.review.reason] : "Answer review isn’t available");
-    } catch {
-      if (ticket === request.current) setLocked("Couldn’t load answer review. Try again.");
-    } finally {
-      if (ticket === request.current) setChecking(false);
-    }
-  }
+    return () => listener.remove();
+  }, [stage, flow]);
+  useLayoutEffect(() => {
+    if (!visibleReview && stage !== "answering") back.current = close;
+  }, [stage, visibleReview, back, close]);
   if (stage === "answering" && session) return <Attempt {...page} session={session} onExpired={setUnconfirmed} onWritten={markWritten} />;
+  if (visibleReview) return <Review flow={flow} review={visibleReview} back={back} done={flow.clearReview} />;
   const summary = overview && overviewView(overview);
-  const submission = stage === "failed" ? null : (overview?.submission ?? receipt?.submission);
-  const result = submission && overview?.result;
-  const eligible = !!result && summary?.reviewMayBeAvailable && (overview?.phase === "closed" || overview?.phase === "archived");
-  if (review && eligible && gate.status === "loaded" && gate.review === review)
-    return <Review flow={flow} review={review} back={back} done={() => setReview(null)} />;
-  const now = overview?.serverNow ?? new Date().toISOString();
+  const submission = received?.submission;
+  const result = received && overview?.result;
   const pending =
     submission?.source === "physical"
       ? "Paper answers pending review"
       : written || session?.getSnapshot().parts.some((part) => part.kind === "written_work")
         ? "Written answers pending review"
         : "Result not yet published";
-  const closure =
-    overview && (overview.phase === "closed" || overview.phase === "archived")
-      ? "Closed"
-      : overview?.actualClosesAt
-        ? `Closes at ${moment(overview.actualClosesAt, now)}`
-        : null;
-  const lock = overview && reviewLock(overview);
+  const closed = overview && examClosed(overview);
+  const lock = overview && reviewLock({ ...overview, serverNow: received?.now ?? overview.serverNow, phase: received?.closure === "Closed" ? "closed" : overview.phase }, hour12);
   const score = result && scoreView(result);
-  const opening = overview && startWindow(overview);
+  const schedule = overview && entrySchedule(overview, hour12);
+  const primary = entryAction(state);
   const settled = stage !== "busy" && stage !== "loading" && stage !== "entering";
-  const recheck = () => {
-    setLocked("");
-    void flow.load();
-  };
+  const recheck = () => void flow.load();
   return (
     <View style={styles.page}>
       <BackHeader label={origin} onPress={close} />
       <ScrollView
         style={styles.grow}
         contentContainerStyle={styles.scroll}
-        refreshControl={settled ? <RefreshControl refreshing={false} onRefresh={recheck} /> : undefined}
+        refreshControl={settled ? <RefreshControl refreshing={refreshing} onRefresh={recheck} /> : undefined}
       >
         {overview && (
           <ExamHero
             academy={name}
             title={overview.title}
-            status={submission ? "Submitted" : availability[overview.action]}
-            live={!!submission || overview.action === "start" || overview.action === "resume"}
+            status={submission ? "Submitted" : closed && overview.action === "no_new_starts" ? "Closed" : availability[overview.action]}
+            live={!!submission || !!summary?.primary}
           />
         )}
         {!!failure && (
@@ -211,16 +183,16 @@ function ExamPage(page: Page) {
           <Text variant="section" style={styles.notice}>
             Exam open elsewhere
           </Text>
-        ) : submission ? (
+        ) : received ? (
           <>
-            {score ? (
+            {score && result ? (
               <ResultRing
                 {...score}
-                corrected={result.corrected ? `Corrected${result.correctedAt ? ` ${moment(result.correctedAt, now)}` : ""}` : undefined}
+                corrected={result.corrected ? `Corrected${result.correctedAt ? ` ${moment(result.correctedAt, received.now, hour12)}` : ""}` : undefined}
                 onRefresh={recheck}
               />
             ) : (
-              <AwaitingResult title={failure ? "Result unavailable" : "Awaiting result"} detail={pending} onRefresh={recheck} />
+              <AwaitingResult title="Awaiting result" detail={pending} onRefresh={recheck} />
             )}
             {!!unconfirmed.length && (
               <Text accessibilityRole="alert" style={styles.notice}>
@@ -229,18 +201,18 @@ function ExamPage(page: Page) {
             )}
             <FactRow
               icon="checkmark-circle-02"
-              label={submission.reason === "submitted" ? "Submitted by you" : reasons[submission.reason]}
-              value={moment(submission.submittedAt, now)}
+              label={received.submission.reason === "submitted" ? "Submitted by you" : reasons[received.submission.reason]}
+              value={moment(received.submission.submittedAt, received.now, hour12)}
             />
-            {closure && <FactRow top icon="calendar-clock" label="Exam" value={closure} />}
-            {eligible ? (
-              <ReviewButton loading={checking} onPress={() => void checkReview()} />
+            {received.closure && <FactRow top icon="calendar-clock" label="Exam" value={received.closure} />}
+            {review.status !== "locked" ? (
+              <ReviewButton loading={review.status === "checking"} onPress={() => void flow.review()} />
             ) : (
-              <FactRow top icon="square-lock-01" label="Exam review locked" detail={lock ?? undefined} />
+              <FactRow top icon="square-lock-01" label="Exam review locked" detail={review.detail ?? lock ?? undefined} />
             )}
-            {!!locked && (
+            {review.status === "ready" && !!review.warning && (
               <Text accessibilityRole="alert" style={styles.notice}>
-                {locked}
+                {review.warning}
               </Text>
             )}
           </>
@@ -248,18 +220,16 @@ function ExamPage(page: Page) {
           <Text accessibilityRole="alert" style={styles.notice}>
             Submission unconfirmed
           </Text>
-        ) : overview && summary && stage === "overview" ? (
+        ) : overview && summary && schedule && stage === "overview" ? (
           <>
             {overview.timeLimitMinutes != null && (
               <FactRow icon="timer-02" label="Time limit" value={`${overview.timeLimitMinutes} ${overview.timeLimitMinutes === 1 ? "minute" : "minutes"}`} />
             )}
-            {overview.attempt ? (
-              <FactRow top={overview.timeLimitMinutes != null} icon="calendar-clock" label="Ends" value={moment(overview.attempt.cutoffAt, now)} />
-            ) : (
-              opening && <FactRow top={overview.timeLimitMinutes != null} icon="calendar-clock" label={opening.label} value={opening.value} />
+            {schedule.timing && (
+              <FactRow top={overview.timeLimitMinutes != null} icon="calendar-clock" label={schedule.timing.label} value={schedule.timing.value} />
             )}
-            <FactRow top icon="file-edit" label="Attempts" value="1" />
-            {!!overview.attempt?.departureCount && (
+            <FactRow top={overview.timeLimitMinutes != null || !!schedule.timing} icon="file-edit" label="Attempts" value="1" />
+            {!!summary.cutoffAt && !!overview.attempt?.departureCount && (
               <FactRow
                 top
                 icon="alert-circle"
@@ -268,32 +238,33 @@ function ExamPage(page: Page) {
                 detail={overview.attempt.departureCount === 2 ? "Leaving again ends your exam" : undefined}
               />
             )}
-            <View style={styles.copy}>
-              <Text variant="section" style={styles.copyHeading}>
-                Instructions
-              </Text>
-              {!!overview.instructions && <Text style={styles.paragraph}>{overview.instructions}</Text>}
-              {examPolicy(overview).map((line) => (
-                <Text key={line} style={styles.paragraph}>
-                  {line}
+            {(!!overview.instructions || !!schedule.policy.length) && (
+              <View style={styles.copy}>
+                <Text variant="section" style={styles.copyHeading}>
+                  Instructions
                 </Text>
-              ))}
-            </View>
+                {!!overview.instructions && <Text style={styles.paragraph}>{overview.instructions}</Text>}
+                {schedule.policy.map((line) => (
+                  <Text key={line} style={styles.paragraph}>{line}</Text>
+                ))}
+              </View>
+            )}
           </>
         ) : null}
       </ScrollView>
       {settled && (
         <Footer>
-          {stage === "overview" && summary?.primary && !failure ? (
+          {primary ? (
             <FooterButton
-              label={summary.primary === "start" ? "Start exam" : "Resume exam"}
+              label={failure?.outcomeUnknown ? "Retry exam entry" : primary === "start" ? "Start exam" : "Resume exam"}
               trailingIcon="chevron-right"
+              disabled={refreshing}
               onPress={() => void flow.start()}
             />
-          ) : submission && !failure ? (
+          ) : received ? (
             <FooterButton label={`Back to ${origin}`} onPress={close} />
           ) : (
-            <FooterButton label="Check status" variant="outline" disabled={checking} onPress={recheck} />
+            <FooterButton label="Check status" variant="outline" disabled={refreshing} onPress={recheck} />
           )}
         </Footer>
       )}
@@ -313,10 +284,7 @@ function Review({ flow, review, back, done }: Pick<Page, "flow" | "back"> & { re
     () => ({
       loadImage: async (id: string) => {
         const result = await flow.reviewImages([id]);
-        if (result?.kind !== "urls") {
-          if (result) done();
-          throw Error("Review unavailable");
-        }
+        if (result?.kind !== "urls") throw Error("Review unavailable");
         return result;
       },
     }),
@@ -342,7 +310,12 @@ function Review({ flow, review, back, done }: Pick<Page, "flow" | "back"> & { re
       }}
       header={
         <View style={styles.header}>
-          <Button label="Back to result" variant="ghost" onPress={done} />
+          <Button
+            label="Back to result"
+            variant="ghost"
+            leadingIcon={Platform.OS === "android" ? "arrow-left-02" : "chevron-left"}
+            onPress={done}
+          />
         </View>
       }
       notes={!!review.notes && <Prompt text={review.notes} draft={images} />}
@@ -373,6 +346,7 @@ function Attempt({
   onWritten,
   uploads,
 }: Page & { session: ExamSession; onExpired: (numbers: number[]) => void; onWritten: () => void }) {
+  const hour12 = useHour12();
   const state = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const { phase, departure, currentId, drafts } = state;
   const credential = session.credential();
@@ -570,7 +544,7 @@ function Attempt({
           {state.network === "offline" && (
             <>
               <Text accessibilityRole="alert">Connection lost · {session.pendingCount()} changes pending</Text>
-              {!!state.attempt && <Text>Ends {dateLabel(state.attempt.cutoffAt)}</Text>}
+              {!!state.attempt && <Text>Ends {dateLabel(state.attempt.cutoffAt, hour12)}</Text>}
               <Button label="Reconnect" variant="outline" onPress={() => void session.resync()} />
             </>
           )}

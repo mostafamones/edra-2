@@ -97,9 +97,11 @@ test("text-mode written parts step per answerable question and skip excluded que
   assert.equal(tally(editor([blankTyped])).total, 0);
 });
 
-test("submitted exams show no start window", () => {
+test("only exams with a new start window show start dates", () => {
   const at = "2026-12-20T10:00:00.000Z";
-  assert.equal(examDate({ action: "submitted", opensAt: at, closesAt: at }).date, null);
+  for (const action of ["submitted", "resume", "no_new_starts", "ineligible", "unavailable"] as const) {
+    assert.equal(examDate({ action, opensAt: at, closesAt: at }).date, null);
+  }
   assert.match(examDate({ action: "start", opensAt: null, closesAt: at }).label, /^Last start /);
   assert.match(examDate({ action: "not_yet_open", opensAt: at, closesAt: at }).label, /^Opens /);
   const [row] = workRows(

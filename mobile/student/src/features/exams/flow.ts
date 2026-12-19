@@ -2,9 +2,10 @@ import {
   EXAM_MESSAGES, examFailure, type ExamCall, type ExamClaimOutcome, type ExamEditor, type ExamFailure, type ExamOverview, type ExamReview,
   type ExamReviewImagesOutcome, type ExamsService, type ExamTerminal,
 } from "../../api/exams.ts";
-import type { AccountScope } from "../../core/scope.ts";
+import { LatestRequest, type AccountScope } from "../../core/scope.ts";
 import { AbsenceClassifier, NO_EVIDENCE, readHints, type AbsenceHints, type AppLifecycleState, type PresentationKind, type PresentationSource } from "./departures.ts";
 import type { EditorTokenStore, JournalStore } from "./journal.ts";
+import { overviewView, reviewEligible, reviewUnavailable } from "./overview.ts";
 import { ExamSession, type ExamAttachmentsPort } from "./session.ts";
 
 /**
@@ -21,12 +22,14 @@ export type FlowStage = "loading" | "overview" | "entering" | "busy" | "answerin
 
 export type ReviewState =
   | Readonly<{ status: "idle" | "loading" }>
+  | Readonly<{ status: "locked" }>
   | Readonly<{ status: "loaded"; review: ExamReview }>
   | Readonly<{ status: "failed"; failure: ExamFailure }>;
 
 export type FlowSnapshot = Readonly<{
   stage: FlowStage;
   overview: ExamOverview | null;
+  refreshing: boolean;
   /** Stage `failed`, or a non-blocking problem shown beside the overview (a refused start, a failed refresh). */
   failure: ExamFailure | null;
   /** Seconds before the busy claim may be free (stage `busy`). */
@@ -36,6 +39,27 @@ export type FlowSnapshot = Readonly<{
   receipt: ExamTerminal | null;
   review: ReviewState;
 }>;
+
+function isTransientExamFailure(failure: ExamFailure): boolean {
+  return failure.code === "unavailable" || failure.code === "throttled";
+}
+
+export function entryAction({ stage, overview, failure }: FlowSnapshot) {
+  if (stage !== "overview" || !overview || (failure && !isTransientExamFailure(failure))) return null;
+  return overviewView(overview).primary;
+}
+
+export function reviewEntry({ overview, review }: FlowSnapshot) {
+  if (review.status === "locked") return { status: "locked", detail: "Answer review isn’t available" } as const;
+  if (review.status === "failed" && !isTransientExamFailure(review.failure)) return { status: "locked", detail: review.failure.message } as const;
+  if (review.status === "loaded" && review.review.status === "unavailable") {
+    return { status: "locked", detail: reviewUnavailable[review.review.reason] } as const;
+  }
+  if (!reviewEligible(overview)) return { status: "locked", detail: null } as const;
+  if (review.status === "loaded" && review.review.status === "available") return { status: "open", review: review.review } as const;
+  if (review.status === "loading") return { status: "checking" } as const;
+  return { status: "ready", warning: review.status === "failed" ? review.failure.message : null } as const;
+}
 
 /** Lifecycle transitions (React Native `AppState`). */
 export type LifecycleSource = Readonly<{ subscribe(listener: (state: AppLifecycleState) => void): () => void }>;
@@ -76,7 +100,9 @@ export class ExamFlow {
   private readonly now: () => number;
   private readonly call: ExamCall;
   private readonly classifier: AbsenceClassifier;
-  private state: FlowSnapshot = { stage: "loading", overview: null, failure: null, busyRetryAfter: null, session: null, receipt: null, review: { status: "idle" } };
+  private state: FlowSnapshot = { stage: "loading", overview: null, refreshing: false, failure: null, busyRetryAfter: null, session: null, receipt: null, review: { status: "idle" } };
+  private readonly overviewRequest = new LatestRequest();
+  private readonly reviewRequest = new LatestRequest();
   private listeners = new Set<() => void>();
   private stopLifecycle: (() => void) | null = null;
   private stopSession: (() => void) | null = null;
@@ -126,22 +152,40 @@ export class ExamFlow {
   // Overview.
 
   /** Reads the overview. Never starts an attempt or moves a deadline. */
-  async load(): Promise<void> {
-    if (!this.live) return;
-    if (!this.state.overview) this.set({ stage: "loading", failure: null });
+  load(): Promise<void> {
+    return this.readOverview();
+  }
+
+  private async readOverview(refusal: ExamFailure | null = null): Promise<void> {
+    const { stage, failure: previousFailure } = this.state;
+    if (!this.live || stage === "entering" || stage === "answering" || stage === "busy") return;
+    const request = this.overviewRequest.begin();
+    this.set({ refreshing: stage !== "loading" });
     try {
-      const overview = await this.deps.service.overview(this.call);
-      if (!this.live) return;
+      const overview = await this.deps.service.overview({ ...this.call, signal: request.signal });
+      if (!this.live || !request.isCurrent()) return;
       const server = Date.parse(overview.serverNow);
       if (Number.isFinite(server)) this.overviewClock = { server, mono: this.now() };
-      const stage = this.state.stage === "answering" || this.state.stage === "finished" || this.state.stage === "busy" ? this.state.stage : "overview";
-      this.set({ overview, stage, failure: null });
+      const review = this.state.review;
+      const resetReview = !reviewEligible(overview) || review.status === "locked" || review.status === "failed" ||
+        (review.status === "loaded" && review.review.status === "unavailable");
+      if (resetReview) this.reviewRequest.cancel();
+      this.set({
+        overview, stage: stage === "finished" ? stage : "overview", refreshing: false,
+        failure: overview.submission ? null : refusal, review: resetReview ? { status: "idle" } : review,
+      });
     } catch (error) {
+      if (!this.live || !request.isCurrent()) return;
       const failure = examFailure(error);
-      if (failure.code === "cancelled" || !this.live) return;
-      // Keep a loaded overview on a transient refresh failure; no false empty state.
-      if (this.state.overview && (failure.code === "unavailable" || failure.code === "throttled")) this.set({ failure });
-      else this.set({ stage: "failed", failure, overview: failure.code === "unavailable" || failure.code === "throttled" ? this.state.overview : null });
+      if (failure.code === "cancelled") this.set({ refreshing: false });
+      else if (isTransientExamFailure(failure) && (this.state.overview || stage === "finished")) {
+        const keepEntryFailure = stage === "overview" && previousFailure &&
+          (previousFailure.outcomeUnknown || !isTransientExamFailure(previousFailure));
+        this.set({ refreshing: false, failure: keepEntryFailure ? previousFailure : failure });
+      } else {
+        this.reviewRequest.cancel();
+        this.set({ stage: "failed", refreshing: false, failure, overview: null, receipt: null, review: { status: "idle" } });
+      }
     }
   }
 
@@ -150,12 +194,12 @@ export class ExamFlow {
 
   /** The explicit Start or Resume. Same attempt and original deadline on every repeat; no takeover. */
   async start(): Promise<void> {
-    const overview = this.state.overview;
-    if (!this.live || this.entering || this.state.session || !overview || (overview.action !== "start" && overview.action !== "resume" && this.state.stage !== "busy")) return;
+    if (!this.live || this.entering || this.state.refreshing || this.state.session || !entryAction(this.state)) return;
     this.entering = true;
     this.set({ stage: "entering", failure: null });
     try {
       const recovery = await this.storedToken();
+      if (!this.live) return;
       let entry;
       try {
         entry = await this.deps.service.command(this.call, { operation: "enter", token: recovery });
@@ -174,7 +218,8 @@ export class ExamFlow {
       }
       // Finalized or no longer active: the overview shows the receipt.
       await this.clearToken();
-      this.set({ stage: "overview" });
+      if (!this.live) return;
+      this.set({ stage: "finished" });
       await this.load();
     } finally {
       this.entering = false;
@@ -188,11 +233,13 @@ export class ExamFlow {
     try {
       let outcome: ExamClaimOutcome;
       try {
-        outcome = await this.deps.service.command(this.call, { operation: "claim", token: await this.storedToken() });
+        const token = await this.storedToken();
+        if (!this.live) return;
+        outcome = await this.deps.service.command(this.call, { operation: "claim", token });
       } catch (error) {
         const failure = examFailure(error);
         if (failure.code === "cancelled" || !this.live) return;
-        if (failure.code === "unavailable" || failure.code === "throttled") { this.set({ failure }); return; }
+        if (isTransientExamFailure(failure)) { this.set({ failure }); return; }
         await this.refused(failure);
         return;
       }
@@ -201,7 +248,9 @@ export class ExamFlow {
       else if (outcome.kind === "busy") this.set({ busyRetryAfter: outcome.retryAfter, failure: null });
       else {
         await this.clearToken();
-        this.set({ stage: "overview", busyRetryAfter: null });
+        if (!this.live) return;
+        const receipt = outcome.state.accountId === this.accountId ? outcome.state : null;
+        this.set({ stage: "finished", receipt, busyRetryAfter: null, failure: null });
         await this.load();
       }
     } finally {
@@ -210,11 +259,12 @@ export class ExamFlow {
   }
 
   private async refused(failure: ExamFailure) {
-    if (failure.code === "cancelled" || !this.live) return;
+    if (!this.live) return;
+    if (failure.code === "cancelled") { this.set({ stage: "overview" }); return; }
     if (failure.code === "forbidden") { this.set({ stage: "failed", failure, overview: null }); return; }
     this.set({ stage: "overview", failure });
     // The refusal may reflect a changed state (closed for new starts, already received): show it.
-    if (failure.code !== "unavailable" && failure.code !== "throttled") await this.load().then(() => this.set({ failure }));
+    if (!isTransientExamFailure(failure)) await this.readOverview(failure);
   }
 
   private open(editor: ExamEditor) {
@@ -242,7 +292,7 @@ export class ExamFlow {
 
   private observe(session: ExamSession) {
     const snapshot = session.getSnapshot();
-    if (snapshot.phase === "finished" && this.state.stage !== "finished") {
+    if (snapshot.phase === "finished" && this.state.stage === "answering") {
       this.endAnswering();
       void this.clearToken();
       this.set({ stage: "finished", receipt: snapshot.terminal });
@@ -319,29 +369,40 @@ export class ExamFlow {
   /** The gated review: the server decides (qualifying submission, closure, release, published result, authority). */
   async review(): Promise<ReviewState> {
     if (!this.live) return this.state.review;
+    const request = this.reviewRequest.begin();
     this.set({ review: { status: "loading" } });
     try {
-      const review = await this.deps.service.review(this.call);
-      if (!this.live) return this.state.review;
+      const review = await this.deps.service.review({ ...this.call, signal: request.signal });
+      if (!this.live || !request.isCurrent()) return this.state.review;
       if (review.accountId !== this.accountId) throw new TypeError("account mismatch");
       this.set({ review: { status: "loaded", review } });
     } catch (error) {
       const failure = examFailure(error);
-      if (failure.code === "cancelled" || !this.live) return this.state.review;
-      // Revoked or relocked: drop whatever was shown.
-      this.set({ review: { status: "failed", failure } });
+      if (!this.live || !request.isCurrent()) return this.state.review;
+      this.set({ review: failure.code === "cancelled" ? { status: "idle" } : { status: "failed", failure } });
     }
     return this.state.review;
   }
 
-  /** Images in an available review. `unavailable` means review relocked: reload it. */
+  clearReview = () => {
+    this.reviewRequest.cancel();
+    if (this.state.review.status !== "idle") this.set({ review: { status: "idle" } });
+  };
+
+  /** Images in an available review. A denial drops the review immediately, without reopening it. */
   async reviewImages(imageIds: readonly string[]): Promise<ExamReviewImagesOutcome | null> {
-    if (!this.live || this.state.review.status !== "loaded" || imageIds.length === 0) return null;
+    const review = this.state.review;
+    if (!this.live || review.status !== "loaded" || review.review.status !== "available" || imageIds.length === 0) return null;
     try {
       const outcome = await this.deps.service.reviewImages(this.call, imageIds.slice(0, 20));
-      if (outcome.kind === "unavailable") void this.review();
-      return this.live ? outcome : null;
-    } catch {
+      if (!this.live || this.state.review !== review) return null;
+      if (outcome.kind === "unavailable") this.set({ review: { status: "locked" } });
+      return outcome;
+    } catch (error) {
+      const failure = examFailure(error);
+      if (this.live && this.state.review === review && failure.code !== "cancelled" && !isTransientExamFailure(failure)) {
+        this.set({ review: { status: "failed", failure } });
+      }
       return null;
     }
   }
@@ -376,13 +437,15 @@ export class ExamFlow {
     this.endAnswering();
     this.stopSession?.();
     this.stopSession = null;
-    this.set({ stage: "failed", failure: { code: "forbidden", message: EXAM_MESSAGES.forbidden, retryAfter: null, outcomeUnknown: false }, overview: null, session: null, receipt: null, review: { status: "idle" } });
+    this.set({ stage: "failed", refreshing: false, failure: { code: "forbidden", message: EXAM_MESSAGES.forbidden, retryAfter: null, outcomeUnknown: false }, overview: null, session: null, receipt: null, review: { status: "idle" } });
     this.dispose();
   }
 
   /** The screen closed: release the editor (best effort) so another device can claim at once. Keeps the journal. */
   dispose() {
     if (this.disposed) return;
+    this.overviewRequest.cancel();
+    this.reviewRequest.cancel();
     const session = this.state.session;
     if (session && this.call.scope.isActive) void session.leave();
     session?.dispose();

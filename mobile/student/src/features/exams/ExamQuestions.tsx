@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Keyboard, Pressable, ScrollView, StyleSheet, TextInput, View, type ScrollViewInstance } from "react-native";
-import { Button, Icon, Text, useTheme } from "../../design/index.ts";
+import { Button, Hairline, Icon, Text, useTheme } from "../../design/index.ts";
 import type { ExamPartKind } from "../../api/exams.ts";
 import { Prompt, type ImageSource } from "../work/QuestionImage.tsx";
 import { useAndroidKeyboard } from "../work/Questions.tsx";
@@ -366,13 +366,16 @@ export function ExamQuestions(props: Props) {
         )}
       </ScrollView>
       {!showList && (
-        <View style={[styles.row, styles.footer]}>
-          <Button variant="ghost" label="Previous" disabled={!index} onPress={() => show(questions[index - 1]!.id)} />
-          <Button
-            label={questions[index + 1] ? "Next" : props.solution ? "Done" : "Review"}
-            onPress={() => (questions[index + 1] ? show(questions[index + 1]!.id) : props.solution ? props.done() : setScreen("review"))}
-          />
-        </View>
+        <>
+          <Hairline />
+          <View style={[styles.row, styles.footer]}>
+            <Button variant="ghost" label="Previous" disabled={!index} onPress={() => show(questions[index - 1]!.id)} />
+            <Button
+              label={questions[index + 1] ? "Next" : props.solution ? "Done" : "Review"}
+              onPress={() => (questions[index + 1] ? show(questions[index + 1]!.id) : props.solution ? props.done() : setScreen("review"))}
+            />
+          </View>
+        </>
       )}
     </>
   );

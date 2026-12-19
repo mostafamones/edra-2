@@ -73,23 +73,23 @@ export class FakeExams implements ExamsService {
   overviews = 0;
   reviews = 0;
   handle: Handler = () => { throw offline(); };
-  overviewValue: ExamOverview | (() => ExamOverview) = overview();
-  reviewValue: ExamReview | Error = { status: "unavailable", accountId: ACCOUNT, serverNow: NOW, reason: "awaiting_result" };
+  overviewValue: ExamOverview | ((call: ExamCall) => ExamOverview | Promise<ExamOverview>) = overview();
+  reviewValue: ExamReview | Error | (() => Promise<ExamReview>) = { status: "unavailable", accountId: ACCOUNT, serverNow: NOW, reason: "awaiting_result" };
   private ids = 900;
 
   newId() {
     return uuid(this.ids++);
   }
 
-  async overview(_call: ExamCall) {
+  async overview(call: ExamCall) {
     this.overviews += 1;
-    return typeof this.overviewValue === "function" ? this.overviewValue() : this.overviewValue;
+    return typeof this.overviewValue === "function" ? this.overviewValue(call) : this.overviewValue;
   }
 
   async review(_call: ExamCall) {
     this.reviews += 1;
     if (this.reviewValue instanceof Error) throw this.reviewValue;
-    return this.reviewValue;
+    return typeof this.reviewValue === "function" ? this.reviewValue() : this.reviewValue;
   }
 
   async command<Cmd extends ExamCommand>(_call: ExamCall, command: Cmd): Promise<CommandReply<Cmd>> {

@@ -75,7 +75,7 @@ const scenarios = [
   ["b6", "Waves · open elsewhere"],
   ["b3", "Reading exam"],
   ["b7", "Optics · awaiting result"],
-  ["b8", "Light · review locked"],
+  ["b8", "Light exam"],
   ["b9", "Motion · corrected result"],
 ] as const;
 type State = {

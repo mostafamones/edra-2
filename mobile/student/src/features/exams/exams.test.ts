@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 
-import type { ExamCommand } from "../../api/exams.ts";
+import type { ExamCommand, ExamEntry, ExamOverview, ExamReview } from "../../api/exams.ts";
 import { AccountScope } from "../../core/scope.ts";
 import { AbsenceClassifier, NO_EVIDENCE, PRESENTATION_GRACE_MS, readHints } from "./departures.ts";
 import { acknowledge, createDrafts, current, edit, isAnswered, nextCommand, reconcile, resolve } from "./drafts.ts";
-import { ExamFlow, PROBE_TIMEOUT_MS, type AbsenceProbe } from "./flow.ts";
+import { entryAction, ExamFlow, PROBE_TIMEOUT_MS, reviewEntry, type AbsenceProbe } from "./flow.ts";
 import { journalKey, JOURNAL_SCHEMA, memoryJournal, memoryTokens, readJournal } from "./journal.ts";
-import { examPolicy, formatRemaining, moment, overviewView, points, reviewLock, scoreView, startWindow, timeRange } from "./overview.ts";
+import { entrySchedule, examPolicy, formatRemaining, moment, overviewView, points, receiptView, reviewLock, scoreView, startWindow, timeRange } from "./overview.ts";
 import { ExamSession } from "./session.ts";
 import {
   ACADEMY, ACCOUNT, answering, attempt, ATTEMPT, brief, C, EXAM, FakeClock, FakeExams, NOW, offline, overview, Q, refused, settle,
@@ -472,6 +472,79 @@ test("opening the overview has no side effect; Start is explicit and busy offers
   assert.equal(f.getSnapshot().session?.getSnapshot().phase, "ready");
 });
 
+test("an interrupted start can be retried explicitly without overlapping or taking over an editor", async (t) => {
+  const service = new FakeExams();
+  const { f } = flow(t, service);
+  await f.load();
+  const sent = Promise.withResolvers<ExamEntry>();
+  service.handle = () => sent.promise;
+  const starting = f.start();
+  await f.start();
+  await f.load();
+  assert.equal(f.getSnapshot().stage, "entering");
+  assert.deepEqual(service.ops(), ["enter"]);
+  assert.equal(service.overviews, 1);
+  sent.reject(offline());
+  await starting;
+  assert.equal(f.getSnapshot().failure?.outcomeUnknown, true);
+  assert.equal(entryAction(f.getSnapshot()), "start");
+
+  service.overviewValue = () => { throw offline(false); };
+  await f.load();
+  assert.equal(f.getSnapshot().failure?.outcomeUnknown, true, "a failed refresh cannot resolve interrupted entry");
+
+  service.handle = () => ({ attempt: attempt(), active: true, editor: { status: "busy", retryAfter: 30 } });
+  await f.start();
+  assert.equal(f.getSnapshot().stage, "busy", "the server may still hold the lease from the first enter");
+  await f.start();
+  assert.deepEqual(service.commands, [{ operation: "enter", token: null }, { operation: "enter", token: null }]);
+});
+
+test("resume retry uses the same stored token and clears the transient entry failure", async (t) => {
+  const service = new FakeExams();
+  const backend = server(service);
+  service.overviewValue = overview({ action: "resume", attempt: attempt() });
+  const { f, tokens } = flow(t, service);
+  await tokens.set(ACCOUNT, EXAM, TOKEN);
+  await f.load();
+  service.handle = () => { throw offline(false); };
+  await f.start();
+  assert.equal(entryAction(f.getSnapshot()), "resume");
+  service.handle = (command) => command.operation === "enter"
+    ? { attempt: attempt(), active: true, editor: { status: "claimed", token: TOKEN, generation: 1, expiresAt: NOW, heartbeatSeconds: 20, leaseSeconds: 60 } }
+    : backend.handled(command);
+  await f.start();
+  await settle();
+  assert.deepEqual(service.commands.slice(0, 2), [{ operation: "enter", token: TOKEN }, { operation: "enter", token: TOKEN }]);
+  assert.equal(f.getSnapshot().stage, "answering");
+  assert.equal(f.getSnapshot().failure, null);
+});
+
+test("only the latest refresh can change the overview, errors or refresh indicator", async (t) => {
+  const service = new FakeExams();
+  const { f } = flow(t, service);
+  await f.load();
+  const older = Promise.withResolvers<ExamOverview>();
+  const latest = Promise.withResolvers<ExamOverview>();
+  let olderSignal: AbortSignal | undefined;
+  service.overviewValue = ({ signal }) => { olderSignal = signal; return older.promise; };
+  const staleLoad = f.load();
+  assert.equal(f.getSnapshot().refreshing, true);
+  service.overviewValue = () => latest.promise;
+  const latestLoad = f.load();
+  assert.equal(olderSignal?.aborted, true);
+  older.reject(refused("not_eligible"));
+  await staleLoad;
+  assert.equal(f.getSnapshot().refreshing, true);
+  assert.equal(f.getSnapshot().failure, null);
+  const closed = overview({ action: "no_new_starts", phase: "closed" });
+  latest.resolve(closed);
+  await latestLoad;
+  assert.equal(f.getSnapshot().refreshing, false);
+  assert.equal(f.getSnapshot().overview, closed);
+  assert.equal(entryAction(f.getSnapshot()), null);
+});
+
 test("resume presents the stored claim token, and a background absence records one departure", async (t) => {
   const service = new FakeExams();
   service.overviewValue = overview({ action: "resume", attempt: attempt() });
@@ -532,6 +605,32 @@ test("finishing clears the stored token and reloads the overview for the receipt
   assert.equal(overviewView(f.getSnapshot().overview!).primary, null);
 });
 
+test("an automatic closure keeps its confirmed receipt when the post-finish refresh fails", async (t) => {
+  const service = new FakeExams();
+  const backend = server(service);
+  const endedAt = "2026-12-17T00:00:00Z";
+  const ended = { ...terminal({}, "window_closed"), serverNow: endedAt };
+  service.handle = (command) => {
+    if (command.operation === "enter") return { attempt: attempt(), active: true, editor: { status: "claimed", token: TOKEN, generation: 1, expiresAt: NOW, heartbeatSeconds: 20, leaseSeconds: 60 } };
+    if (command.operation === "submit") return { kind: "finalized", replayed: false, state: ended };
+    return backend.handled(command);
+  };
+  const { f } = flow(t, service);
+  await f.load();
+  await f.start();
+  await settle();
+  service.overviewValue = () => { throw offline(false); };
+  f.getSnapshot().session!.confirmSubmit();
+  await settle();
+  const state = f.getSnapshot();
+  assert.equal(state.stage, "finished");
+  assert.equal(state.failure?.code, "unavailable");
+  assert.equal(state.refreshing, false);
+  assert.deepEqual(receiptView(state.overview, state.receipt), { submission: ended.submission, now: endedAt, closure: "Closed" });
+  assert.equal(entryAction(state), null);
+  assert.equal(moment(ended.submission!.submittedAt, endedAt), "16 Dec, 12:10 PM");
+});
+
 test("the account scope ending revokes the flow and its material at once", async (t) => {
   const service = new FakeExams();
   const backend = server(service);
@@ -554,9 +653,75 @@ test("the account scope ending revokes the flow and its material at once", async
 test("the review gate is the server's: unavailable reasons and failures replace what was shown", async (t) => {
   const service = new FakeExams();
   const { f } = flow(t, service);
+  service.overviewValue = publishedOverview();
+  await f.load();
   assert.deepEqual(await f.review(), { status: "loaded", review: { status: "unavailable", accountId: ACCOUNT, serverNow: NOW, reason: "awaiting_result" } });
+  assert.deepEqual(reviewEntry(f.getSnapshot()), { status: "locked", detail: "Waiting for your full result" });
+  await f.load();
+  assert.deepEqual(reviewEntry(f.getSnapshot()), { status: "ready", warning: null });
+
   service.reviewValue = refused("not_eligible");
   assert.equal((await f.review()).status, "failed");
+  assert.deepEqual(reviewEntry(f.getSnapshot()), { status: "locked", detail: "Refused" });
+  await f.load();
+  assert.deepEqual(reviewEntry(f.getSnapshot()), { status: "ready", warning: null });
+
+  service.reviewValue = offline(false);
+  await f.review();
+  assert.equal(reviewEntry(f.getSnapshot()).status, "ready", "a transport failure can be retried");
+  await f.load();
+  assert.deepEqual(reviewEntry(f.getSnapshot()), { status: "ready", warning: null });
+});
+
+const availableReview: ExamReview = { status: "available", accountId: ACCOUNT, serverNow: NOW, source: "online", notes: "", parts: [] };
+function publishedOverview() {
+  return overview({
+    phase: "closed", action: "submitted",
+    submission: { source: "online", reason: "submitted", submittedAt: NOW, processedAt: NOW },
+    result: { total: "8", maxScore: "10", publishedAt: NOW, corrected: false, correctedAt: null },
+  });
+}
+
+test("eligibility loss cancels in-flight review and drops any open answer material", async (t) => {
+  const service = new FakeExams();
+  const { f } = flow(t, service);
+  service.overviewValue = publishedOverview();
+  await f.load();
+  service.reviewValue = availableReview;
+  await f.review();
+  assert.equal(reviewEntry(f.getSnapshot()).status, "open");
+
+  service.overviewValue = { ...publishedOverview(), result: null };
+  await f.load();
+  assert.equal(f.getSnapshot().review.status, "idle");
+  assert.equal(reviewEntry(f.getSnapshot()).status, "locked");
+
+  service.overviewValue = publishedOverview();
+  await f.load();
+  const late = Promise.withResolvers<ExamReview>();
+  service.reviewValue = () => late.promise;
+  const checking = f.review();
+  assert.equal(reviewEntry(f.getSnapshot()).status, "checking");
+  service.overviewValue = { ...publishedOverview(), result: null };
+  await f.load();
+  late.resolve(availableReview);
+  await checking;
+  service.overviewValue = publishedOverview();
+  await f.load();
+  assert.deepEqual(reviewEntry(f.getSnapshot()), { status: "ready", warning: null });
+});
+
+test("review image denial immediately relocks without another review request", async (t) => {
+  const service = new FakeExams();
+  const { f } = flow(t, service);
+  service.overviewValue = publishedOverview();
+  service.reviewValue = availableReview;
+  await f.load();
+  await f.review();
+  assert.equal(reviewEntry(f.getSnapshot()).status, "open");
+  assert.deepEqual(await f.reviewImages([Q[0]!]), { kind: "unavailable" });
+  assert.equal(service.reviews, 1);
+  assert.deepEqual(reviewEntry(f.getSnapshot()), { status: "locked", detail: "Answer review isn’t available" });
 });
 
 test("countdown text rounds up and never goes negative", () => {
@@ -634,6 +799,17 @@ test("instructions state the timer, actual closure and departure policy from rea
   assert.match(departures!, /third departure submits your saved answers/);
   assert.deepEqual(examPolicy({ timeLimitMinutes: null, actualClosesAt: "2026-12-14T20:02:00Z", serverNow: now })[0], "Your saved answers are submitted when the exam closes at 10:02 PM.");
   assert.equal(examPolicy({ timeLimitMinutes: null, actualClosesAt: null, serverNow: now }).length, 1);
+});
+
+test("closed and archived exams do not suggest a start window, live cutoff or departure policy", () => {
+  for (const phase of ["closed", "archived"] as const) {
+    const closed = overview({ phase, action: "no_new_starts" });
+    assert.deepEqual(entrySchedule(closed), { timing: null, policy: [] });
+    assert.deepEqual(entrySchedule({ ...closed, attempt: attempt() }), { timing: null, policy: [] });
+  }
+  const resume = overview({ phase: "headroom", action: "resume", attempt: attempt() });
+  assert.equal(entrySchedule(resume).timing?.label, "Ends");
+  assert.equal(entrySchedule(resume).policy.length, 2);
 });
 
 test("receipt shows the official total as a percentage and follows the review truth table", () => {

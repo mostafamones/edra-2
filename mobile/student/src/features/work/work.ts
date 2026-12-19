@@ -1,5 +1,6 @@
 import type { Call, Editor, Part, Question, WorkPage, WorkService } from "../../api/work.ts";
 export type WorkTarget = { academyId: string } & ({ assignmentId: string } | { examId: string });
+export type WorkOrigin = "Home" | "Lesson" | "Work" | "Results" | "Search";
 export const reasons: Record<string, string> = {
   submitted: "Submitted",
   result_announced: "Result published",
@@ -21,24 +22,33 @@ export const availability = {
 const zone = "Africa/Cairo";
 const calendarDay = new Intl.DateTimeFormat("sv-SE", { timeZone: zone });
 const weekday = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "short" });
-const clock = new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit", hour12: true });
-export function workStamp(date: string, now: number) {
+const clock12 = new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit", hour12: true });
+const clock24 = new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+export function workStamp(date: string, now: number, hour12 = true) {
   const instant = Date.parse(date);
   const local = calendarDay.format(instant);
   if (Math.abs(Date.parse(local) - Date.parse(calendarDay.format(now))) >= 7 * 86_400_000) {
     return `${local.slice(8, 10)}/${local.slice(5, 7)}`;
   }
-  return `${weekday.format(instant)} ${clock.format(instant).replace(/\s/g, "").toLowerCase()}`;
+  const time = hour12 ? clock12.format(instant).replace(/\s/g, "").toLowerCase() : clock24.format(instant);
+  return `${weekday.format(instant)} ${time}`;
 }
-export const dateLabel = (date: string) =>
-  new Date(date).toLocaleString("en-GB", { timeZone: zone, day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true });
+export const dateLabel = (date: string, hour12 = true) =>
+  new Date(date).toLocaleString("en-GB", {
+    timeZone: zone,
+    day: "numeric",
+    month: "short",
+    hour: hour12 ? "numeric" : "2-digit",
+    minute: "2-digit",
+    ...(hour12 ? { hour12: true } : { hourCycle: "h23" }),
+  });
 const day = (date: number) =>
   new Date(date).toLocaleDateString("en-GB", { timeZone: zone, weekday: "long", day: "numeric", month: "short", year: "numeric" });
-/** The one date shown for an exam. Submitted exams show no start window. */
-export function examDate(e: Pick<WorkPage["exams"][number], "action" | "opensAt" | "closesAt">) {
+/** Show a date only when there is a start window to act on. */
+export function examDate(e: Pick<WorkPage["exams"][number], "action" | "opensAt" | "closesAt">, hour12 = true) {
   const opening = e.action === "not_yet_open",
-    date = e.action === "submitted" ? null : opening ? e.opensAt : e.closesAt;
-  return { date, label: date ? `${opening ? "Opens" : "Last start"} ${dateLabel(date)}` : "" };
+    date = opening ? e.opensAt : e.action === "start" ? e.closesAt : null;
+  return { date, label: date ? `${opening ? "Opens" : "Last start"} ${dateLabel(date, hour12)}` : "" };
 }
 export async function allWork(service: WorkService, call: Call) {
   const assignments = new Map<string, WorkPage["assignments"][number]>(),
@@ -54,7 +64,7 @@ export async function allWork(service: WorkService, call: Call) {
   }
   throw Error("Incomplete Work list");
 }
-export function workRows(academy: { id: string; name: string }, page: Omit<WorkPage, "hasMore">, now: number) {
+export function workRows(academy: { id: string; name: string }, page: Omit<WorkPage, "hasMore">, now: number, hour12 = true) {
   const group = (date: string | null, overdue: boolean) =>
     !date ? "No date" : overdue ? "Overdue" : day(Date.parse(date)) === day(now) ? "Today" : day(Date.parse(date));
   return [
@@ -80,14 +90,14 @@ export function workRows(academy: { id: string; name: string }, page: Omit<WorkP
         submitted,
         date,
         group: group(date, late),
-        stamp: date ? workStamp(date, now) : status || "No deadline",
+        stamp: date ? workStamp(date, now, hour12) : status || "No deadline",
         academy: academy.name,
-        info: [status, date && `${submitted ? "" : "Due "}${dateLabel(date)}`].filter(Boolean).join(" · "),
+        info: [status, date && `${submitted ? "" : "Due "}${dateLabel(date, hour12)}`].filter(Boolean).join(" · "),
       };
     }),
     ...page.exams.map((e) => {
       const submitted = e.action === "submitted",
-        { date, label } = examDate(e);
+        { date, label } = examDate(e, hour12);
       return {
         target: { academyId: academy.id, examId: e.id },
         type: "Exam",
@@ -95,7 +105,7 @@ export function workRows(academy: { id: string; name: string }, page: Omit<WorkP
         submitted,
         date,
         group: group(date, false),
-        stamp: date ? workStamp(date, now) : availability[e.action],
+        stamp: date ? workStamp(date, now, hour12) : availability[e.action],
         academy: academy.name,
         info: [availability[e.action], label].filter(Boolean).join(" · "),
       };

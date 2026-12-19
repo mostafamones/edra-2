@@ -91,7 +91,7 @@ export function FactRow({ icon, label, value, detail, top }: { icon: IconName; l
     >
       <Icon name={icon} size={20} color={colors.mutedForeground} />
       <View style={styles.rowText}>
-        <Text variant="bodyMedium" style={styles.rowLabel}>
+        <Text variant="bodyMedium">
           {label}
         </Text>
         {!!detail && (
@@ -125,7 +125,7 @@ export function ReviewButton({ loading, onPress }: { loading: boolean; onPress: 
       ]}
     >
       <Icon name="book-open-01" size={20} color={colors.mutedForeground} />
-      <Text variant="bodyStrong" style={styles.rowLabel}>
+      <Text variant="bodyStrong" style={styles.reviewLabel}>
         Answers and solutions
       </Text>
       {loading ? <ActivityIndicator size="small" color={colors.mutedForeground} /> : <Icon name="chevron-right" size={17} color={colors.mutedForeground} />}
@@ -226,7 +226,7 @@ export function ResultRing({
   const { colors, fontsLoaded } = useTheme();
   const fit = useFit();
   const heading = fontsLoaded ? null : { fontFamily: undefined, fontWeight: "600" as const };
-  const summary = `${percent === null ? "" : `${percent} percent, `}${total} of ${max} points${corrected ? `, ${corrected}` : ""}`;
+  const summary = `${percent === null ? "" : `${percent} percent, `}${total} of ${max} points`;
   return (
     <View style={[styles.result, { borderBottomColor: colors.hairline }]}>
       <Text variant="cardTitle" style={styles.resultHeading}>
@@ -328,7 +328,7 @@ const styles = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3 },
   row: { flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 13, paddingHorizontal: INSET, minHeight: 50 },
   rowText: { flex: 1, gap: 1 },
-  rowLabel: { flex: 1 },
+  reviewLabel: { flex: 1 },
   rowValue: { textAlign: "right", flexShrink: 1, maxWidth: "55%" },
   pending: { alignItems: "center", paddingTop: 8, paddingBottom: 24, paddingHorizontal: INSET, borderBottomWidth: StyleSheet.hairlineWidth },
   papers: { width: 195, height: 156 },
