@@ -12,7 +12,7 @@ export function recordIconName(kind: RecordKind): string {
     case 'assignment':
       return 'hugeicons-file-edit'
     case 'exam':
-      return 'hugeicons-checkmark-badge-01'
+      return 'hugeicons-file-01'
     case 'student':
       return 'hugeicons-graduation-cap'
     case 'group':

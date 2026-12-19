@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { CenterState, Notice, SecondaryButton, Text } from '../../design/components.tsx'
+import { DIVIDER } from '../../design/divider.ts'
 import { useTheme } from '../../design/theme.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
@@ -131,7 +132,11 @@ export function RecordPicker<T extends NormalizedRecord = NormalizedRecord>({
             styles.listContent,
             { paddingBottom: Math.max(bottomInset, 16) + 16 },
           ]}
-          ItemSeparatorComponent={RowGap}
+          ItemSeparatorComponent={() => (
+            <View style={[styles.separatorWrap, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <View style={[DIVIDER, { backgroundColor: theme.border }]} />
+            </View>
+          )}
           ListHeaderComponent={
             controller.partialError || (controller.state === 'failed' && controller.error) ? (
               <View style={styles.noticeWrap}>
@@ -149,15 +154,29 @@ export function RecordPicker<T extends NormalizedRecord = NormalizedRecord>({
               </View>
             ) : undefined
           }
-          renderItem={({ item }) => (
-            <RecordCard
-              record={item}
-              platform={platform}
-              linked={linkedKeys.has(recordKey(item))}
-              selected={!omitSelected && selectedKeys.has(recordKey(item))}
-              onSelect={() => onSelect(item)}
-            />
-          )}
+          renderItem={({ item, index }) => {
+            const first = index === 0
+            const last = index === displayItems.length - 1
+            return (
+              <View
+                style={[
+                  styles.groupedItem,
+                  { backgroundColor: theme.card, borderColor: theme.border },
+                  first && styles.groupedFirst,
+                  last && styles.groupedLast,
+                ]}
+              >
+                <RecordCard
+                  record={item}
+                  platform={platform}
+                  surface="grouped"
+                  linked={linkedKeys.has(recordKey(item))}
+                  selected={!omitSelected && selectedKeys.has(recordKey(item))}
+                  onSelect={() => onSelect(item)}
+                />
+              </View>
+            )
+          }}
           ListFooterComponent={
             controller.loadMoreError ? (
               <View style={styles.footerWrap}>
@@ -182,9 +201,7 @@ export function RecordPicker<T extends NormalizedRecord = NormalizedRecord>({
   )
 }
 
-function RowGap() {
-  return <View style={styles.rowGap} />
-}
+const BORDER_W = StyleSheet.hairlineWidth * 2
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
@@ -202,7 +219,25 @@ const styles = StyleSheet.create({
   listContent: { paddingHorizontal: 16, paddingTop: 8 },
   noticeWrap: { paddingBottom: 10 },
   loadingInline: { paddingVertical: 8, alignItems: 'center' },
-  rowGap: { height: 8 },
+  groupedItem: {
+    borderLeftWidth: BORDER_W,
+    borderRightWidth: BORDER_W,
+    overflow: 'hidden',
+  },
+  groupedFirst: {
+    borderTopWidth: BORDER_W,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+  },
+  groupedLast: {
+    borderBottomWidth: BORDER_W,
+    borderBottomLeftRadius: 20,
+    borderBottomRightRadius: 20,
+  },
+  separatorWrap: {
+    borderLeftWidth: BORDER_W,
+    borderRightWidth: BORDER_W,
+  },
   footerWrap: { paddingTop: 14, gap: 8, alignItems: 'center' },
   footerError: { textAlign: 'center' },
 })
