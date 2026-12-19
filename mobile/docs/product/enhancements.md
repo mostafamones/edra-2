@@ -36,11 +36,12 @@ The companion will bring together lessons, sessions, assessments and student inf
 
 ### 2. Lessons and assessments
 
-- Preparing and editing lessons with explanation videos, assignments, exams and answer material.
+- Preparing and editing lessons with explanation videos, answer material and existing assignments and exams attached.
 - Releasing lessons to their intended students and archiving them.
-- Creating and managing assignments and exams, including standalone assignments.
-- Reviewing submitted work, marking assessments and announcing results.
-- Reviewing and correcting official results under the assessment rules.
+- Reviewing submitted work, marking assessments, entering physical work and announcing results.
+- Reviewing and correcting official results under the assessment rules, including managers' answer-key corrections and question exclusions.
+
+Assessment authoring is deferred from the companion (owner decision, 2026-12-19): creating and editing assignments and exams, their questions, schedules, availability and lifecycle stay on the web.
 
 ### 3. Student information and learning access
 
