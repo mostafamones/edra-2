@@ -144,12 +144,13 @@ select pg_temp.act('student1');
 set local role authenticated;
 select pg_temp.check(pg_temp.units() = array[pg_temp.id('unit-held')], 'only units holding My lessons, never root lessons or unheld units');
 select pg_temp.check(public.list_my_curriculum_units(pg_temp.id('academy'))->0->>'name' = 'Held unit', 'unit name');
-select pg_temp.expect_error($s$ select public.list_my_curriculum_units(pg_temp.id('other')) $s$, 'student_unavailable');
+select pg_temp.check(public.list_my_curriculum_units(pg_temp.id('other')) = '[]'::jsonb, 'other connected academy does not leak units');
 select pg_temp.expect_error($s$ select public.list_my_curriculum_units(null) $s$, 'validation');
 reset role;
 select pg_temp.act('student2');
 set local role authenticated;
 select pg_temp.check(pg_temp.units() = '{}', 'another student without access sees no units');
+select pg_temp.expect_error($s$ select public.list_my_curriculum_units(pg_temp.id('other')) $s$, 'student_unavailable');
 reset role;
 
 -- Suspension keeps the card and its code but closes the curriculum.
