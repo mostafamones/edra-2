@@ -1,4 +1,4 @@
-import type { PreviewAccessScenario, PreviewIdScenario, PreviewJoinScenario, PreviewLessonsScenario, PreviewPlayerScenario, PreviewSetupScenario } from "../dev/samples.ts";
+import type { PreviewAccessScenario, PreviewIdScenario, PreviewJoinScenario, PreviewLessonsScenario, PreviewNotificationsScenario, PreviewPlayerScenario, PreviewProfileScenario, PreviewSearchScenario, PreviewSetupScenario } from "../dev/samples.ts";
 import type { IntakeEvent } from "../links/intake.ts";
 
 /**
@@ -28,6 +28,11 @@ export type RootStackParamList = {
    * `null` (All academies) for the first available ID. An identifier only; the IDs are read on open.
    */
   StudentId: { academyId: string | null };
+  /**
+   * Focused Profile & Settings stack above Home (including empty Home), hiding the tab bar.
+   * No params: bound to the active `AccountScope` and re-reads account state on open.
+   */
+  Profile: undefined;
   /** Development-only routes; registered only when `__DEV__`. */
   DevHub: undefined;
   DevGallery: undefined;
@@ -55,6 +60,15 @@ export type RootStackParamList = {
   DevLessonAccessScenarios: undefined;
   /** A preview scenario id from `PREVIEW_ACCESS.scenarios`; no account data. */
   DevLessonAccess: { scenario: PreviewAccessScenario };
+  DevProfileScenarios: undefined;
+  /** A preview scenario id from `PREVIEW_PROFILE.scenarios`; no account data. */
+  DevProfile: { scenario: PreviewProfileScenario };
+  DevNotificationsScenarios: undefined;
+  /** A preview scenario id from `PREVIEW_NOTIFICATIONS.scenarios`; no account data. */
+  DevNotifications: { scenario: PreviewNotificationsScenario };
+  DevSearchScenarios: undefined;
+  /** A preview scenario id from `PREVIEW_SEARCH.scenarios`; no account data. */
+  DevSearch: { scenario: PreviewSearchScenario };
 };
 
 export type RouteName = keyof RootStackParamList;
@@ -63,8 +77,8 @@ export type NavigationTarget = { [K in RouteName]: undefined extends RootStackPa
   ? { name: K; params?: RootStackParamList[K] }
   : { name: K; params: RootStackParamList[K] } }[RouteName];
 
-export const PRODUCTION_ROUTES = ["Bootstrap", "CreateAccount", "RecoverPassword", "ScanInvitation", "StudentId"] as const satisfies readonly RouteName[];
-export const DEVELOPMENT_ROUTES = ["DevHub", "DevGallery", "DevRouteProbe", "DevInvitation", "DevSignIn", "DevCreateAccount", "DevRecoverPassword", "DevSetupScenarios", "DevSetup", "DevCamera", "DevJoinScenarios", "DevJoin", "DevStudentIdScenarios", "DevStudentId", "DevLessonsScenarios", "DevLessons", "DevPlayerScenarios", "DevPlayer", "DevLessonAccessScenarios", "DevLessonAccess"] as const satisfies readonly RouteName[];
+export const PRODUCTION_ROUTES = ["Bootstrap", "CreateAccount", "RecoverPassword", "ScanInvitation", "StudentId", "Profile"] as const satisfies readonly RouteName[];
+export const DEVELOPMENT_ROUTES = ["DevHub", "DevGallery", "DevRouteProbe", "DevInvitation", "DevSignIn", "DevCreateAccount", "DevRecoverPassword", "DevSetupScenarios", "DevSetup", "DevCamera", "DevJoinScenarios", "DevJoin", "DevStudentIdScenarios", "DevStudentId", "DevLessonsScenarios", "DevLessons", "DevPlayerScenarios", "DevPlayer", "DevLessonAccessScenarios", "DevLessonAccess", "DevProfileScenarios", "DevProfile", "DevNotificationsScenarios", "DevNotifications", "DevSearchScenarios", "DevSearch"] as const satisfies readonly RouteName[];
 
 /** Production always launches the root (bootstrap); development builds open the developer hub. */
 export function initialRoute(isDev: boolean): RouteName {
@@ -81,6 +95,7 @@ export function registeredRoutes(isDev: boolean): readonly RouteName[] {
  * never interrupted. Development builds open the invitation inspector for outcomes received on the hub.
  */
 export function routeForIntake(event: IntakeEvent, isDev: boolean, current?: RouteName): NavigationTarget | null {
+  if (event.type === "destination") return null;
   // In development, only links fed from the hub open the inspector; the production flow and scanner keep their place.
   if (!isDev || (current !== undefined && current !== "DevHub")) return null;
   return { name: "DevInvitation" };

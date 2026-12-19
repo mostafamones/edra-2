@@ -13,6 +13,7 @@ import { useTheme } from "../design/index.ts";
 import { ScanInvitationScreen } from "../features/joining/ScanInvitationScreen.tsx";
 import { CreateAccountHost, RecoveryHost } from "../features/registration/FlowHosts.tsx";
 import { StudentIdRoute } from "../features/id/StudentIdRoute.tsx";
+import { ProfileRoute } from "../features/account/ProfileRoute.tsx";
 import { ID_MESSAGES } from "../features/id/messages.ts";
 import { RootScreen } from "../screens/RootScreen.tsx";
 import { useModel, useServices } from "../services.tsx";
@@ -69,6 +70,7 @@ export function RootNavigator() {
               onOpenDeveloperHub={__DEV__ ? () => navigation.popTo("DevHub") : undefined}
               onScanInvitation={() => navigation.navigate("ScanInvitation")}
               onOpenStudentId={(academyId) => navigation.navigate("StudentId", { academyId })}
+              onOpenProfile={() => navigation.navigate("Profile")}
               flows={
                 registration
                   ? {
@@ -125,6 +127,14 @@ export function RootNavigator() {
         <Stack.Screen name="StudentId" options={{ title: ID_MESSAGES.title, headerBackButtonDisplayMode: "minimal" }}>
           {({ navigation, route }: RootScreenProps<"StudentId">) => (
             <StudentIdRoute academyId={route.params.academyId} onClose={() => navigation.goBack()} />
+          )}
+        </Stack.Screen>
+        <Stack.Screen name="Profile" options={{ headerShown: false }}>
+          {({ navigation }: RootScreenProps<"Profile">) => (
+            <ProfileRoute
+              onClose={() => navigation.goBack()}
+              onOpenStudentId={(academyId) => navigation.navigate("StudentId", { academyId })}
+            />
           )}
         </Stack.Screen>
         {development?.developmentScreens(Stack)}

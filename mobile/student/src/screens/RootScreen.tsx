@@ -36,6 +36,7 @@ export function RootScreen({
   flows,
   onScanInvitation,
   onOpenStudentId,
+  onOpenProfile,
 }: {
   onOpenDeveloperHub?: () => void;
   flows?: AccountFlowLinks;
@@ -43,8 +44,10 @@ export function RootScreen({
   onScanInvitation: () => void;
   /** Opens the student ID route: the selected academy, or `null` for the first available ID. */
   onOpenStudentId?: (academyId: string | null) => void;
+  /** Opens the focused Profile & Settings stack. */
+  onOpenProfile?: () => void;
 }) {
-  const { session, authHandoff, setup, links, invitations, academies, studentIds, lessons, work, home, lessonAccess, playback } = useServices();
+  const { session, authHandoff, setup, links, invitations, academies, studentIds, lessons, work, home, search, lessonAccess, playback, results, attendance, notifications, academicNotes, account } = useServices();
   const { state, signingIn, scope } = useModel(session);
   const { pending } = useModel(links);
   // Remounting setup re-reads the trusted status (joining asked for setup again).
@@ -98,7 +101,7 @@ export function RootScreen({
               openUrl={(url) => void Linking.openURL(url).catch(() => {})}
               onSignOut={signOut}
               onSetupRequired={() => setSetupGeneration((value) => value + 1)}
-              home={productionHomeSeams({ studentIds: studentIds && onOpenStudentId ? onOpenStudentId : null, lessons, work, home, lessonActions: { lessonAccess, playback } })}
+              home={productionHomeSeams({ studentIds: studentIds && onOpenStudentId ? onOpenStudentId : null, profile: account && onOpenProfile ? onOpenProfile : null, lessons, work, home, search, records: { results, attendance, notifications, academicNotes }, lessonActions: { lessonAccess, playback } })}
               footer={developerMenu}
             />
           )}

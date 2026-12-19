@@ -12,6 +12,7 @@ import {
   PREVIEW_ACCESS,
   PREVIEW_LESSONS,
   PREVIEW_PLAYER,
+  PREVIEW_PROFILE,
   PREVIEW_REGISTRATION,
   PREVIEW_SETUP,
   PREVIEW_SIGN_IN_PASSWORDS,
@@ -28,6 +29,7 @@ if (!dir) {
 // Strings that exist only in development modules (sample tokens and developer menu rows).
 const MARKERS = [
   "Motion workbook", "Simulated lost receipt", "upload.invalid/preview-only",
+  "Preview introductory mechanics", "Energy checkpoint", "Optics · awaiting result",
   SAMPLE_STUDENT_TOKEN,
   SAMPLE_BOOKING_TOKEN,
   ...Object.values(PREVIEW_SIGN_IN_PASSWORDS),
@@ -81,6 +83,12 @@ const MARKERS = [
   PREVIEW_ACCESS.couponType,
   PREVIEW_ACCESS.code,
   "Lesson access preview",
+  ...Object.values(PREVIEW_PROFILE.scenarios),
+  PREVIEW_PROFILE.fullName,
+  PREVIEW_PROFILE.loginPhone,
+  PREVIEW_PROFILE.parentPhone,
+  "Profile & Settings preview",
+  "PRV-1042",
 ];
 // Strings the production flow must ship (sign-in, account creation, recovery and setup), so the export is known
 // to include them.
@@ -153,6 +161,26 @@ const REQUIRED = [
   "Up next",
   "Nothing scheduled today",
   "Latest score",
+  // Focused student records and their production transports.
+  "api/v1/student/results",
+  "api/v1/student/attendance",
+  "Last 30 days",
+  "Academic year",
+  "Back to Attendance",
+  "Back to Results",
+  // Profile, account management and settings over the bearer account contract.
+  "api/v1/student/account",
+  "api/v1/student/account/preferences",
+  "api/v1/student/account/contacts",
+  "api/v1/student/account/password",
+  "api/v1/student/account/deletion",
+  "Phone numbers",
+  "Time format",
+  "Playback speed",
+  "Push notifications",
+  "Save recent searches",
+  "Clear search history",
+  "delete my account",
 ];
 
 function files(path) {
@@ -183,5 +211,5 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome, Home, student ID, Lessons library, unit page, lesson page, playback, lesson access and Work flows with their production transport`,
+  `✓ ${bundles.length} production bundles contain no development screens or sample links (${MARKERS.length} markers) and include the sign-in, account creation, recovery, student setup, joining, enrollment, welcome, Home, student ID, Lessons library, unit page, lesson page, playback, lesson access, Work and student records flows with their production transport`,
 );

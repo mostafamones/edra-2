@@ -3,6 +3,11 @@ import { randomUUID } from "expo-crypto";
 import { Linking } from "react-native";
 
 import { STUDENT_SCHEME } from "./appIdentity.ts";
+import { ApiAccountService, type AccountService } from "./api/account.ts";
+import { ApiAcademicNotesService, type AcademicNotesService } from "./api/academicNotes.ts";
+import { ApiAttendanceService, type AttendanceService } from "./api/attendance.ts";
+import { ApiNotificationsService, type NotificationsService } from "./api/notifications.ts";
+import { ApiResultsService, type ResultsService } from "./api/results.ts";
 import { ApiAcademiesService, type AcademiesService } from "./api/academies.ts";
 import { ApiLessonAccessService, type LessonAccessService } from "./api/lessonAccess.ts";
 import { ApiClient } from "./api/client.ts";
@@ -19,6 +24,7 @@ import { ApiStudentIdsService, type StudentIdsService } from "./api/studentIds.t
 import { ApiLessonsService, type StudentLessonsService } from "./api/studentLessons.ts";
 import { ApiPlaybackService, type PlaybackService } from "./api/studentPlayback.ts";
 import { ApiStudentHomeService, type StudentHomeService } from "./api/studentHome.ts";
+import { ApiStudentSearchService, type StudentSearchService } from "./api/studentSearch.ts";
 import { ProductionRegistrationService } from "./auth/productionRegistration.ts";
 import type { RegistrationService } from "./auth/registration.ts";
 import { SessionController } from "./auth/session.ts";
@@ -29,8 +35,16 @@ import type { EnvironmentResult } from "./environment.ts";
 import { trustedInvitationHosts, type InvitationLink } from "./links/deepLinks.ts";
 import { LinkIntake } from "./links/intake.ts";
 import { PendingInvitationStore } from "./links/pendingInvitation.ts";
-import type { Model } from "./core/model.ts";
+import { Model } from "./core/model.ts";
 import { AuthHandoff } from "./features/registration/handoff.ts";
+import {
+  PushDeviceManager,
+  PushListenerCoordinator,
+  nativeNotificationEventsAdapter,
+  nativePushTokenAdapter,
+} from "./features/notifications/push.ts";
+import { PreferencesStore } from "./features/settings/preferences.ts";
+import { SearchHistoryStore } from "./features/settings/searchHistory.ts";
 
 /**
  * Process-wide infrastructure. Created once: it owns the only auth authority. Unconfigured builds get no
@@ -98,6 +112,27 @@ export type AppServices = Readonly<{
    * preferred name and unread count, over the scoped bearer client. `null` until public configuration exists.
    */
   home: StudentHomeService | null;
+  /** Global student search across authorized units, sections, lessons, assignments and exams (excludes notes). */
+  search: StudentSearchService | null;
+  results: ResultsService | null;
+  attendance: AttendanceService | null;
+  /** Student notifications inbox, announcements, reactions, and push device lifecycle. */
+  notifications: NotificationsService | null;
+  /** Student shared academic notes list and detail (Profile -> Academic notes & Shared note). */
+  academicNotes: AcademicNotesService | null;
+  /** Manages native push token registration, rotation, and sign-out unregistration. */
+  pushDevices: PushDeviceManager;
+  /** Coordinates foreground presentation, cold-start, and live notification tap routing. */
+  pushRuntime: PushListenerCoordinator;
+  /** Global student account, names, avatar, verified phone/password changes and deletion. */
+  account: AccountService | null;
+  /** Account-isolated preferences (appearance, time format, playback, push, search history opt-in). */
+  preferences: PreferencesStore;
+  /** Account-isolated recent search and viewed items (integration point for upcoming Global Search). */
+  searchHistory: SearchHistoryStore;
+  /** Increments whenever the student's display name or avatar changes so Home and tabs refresh. */
+  accountEvents: Model;
+  notifyAccountChanged: () => void;
 }>;
 
 export type PlaybackServices = Readonly<{ service: PlaybackService; youtubeOrigin: string }>;
@@ -162,6 +197,43 @@ export function appServices(): AppServices {
     api && configuration.status === "configured" ? { service: new ApiPlaybackService(api), youtubeOrigin: configuration.configuration.apiOrigin } : null;
   const lessonAccess = api ? new ApiLessonAccessService(api) : null;
   const home = api ? new ApiStudentHomeService(api) : null;
+  const search = api ? new ApiStudentSearchService(api) : null;
+  const results = api ? new ApiResultsService(api) : null;
+  const attendance = api ? new ApiAttendanceService(api) : null;
+  const notifications = api ? new ApiNotificationsService(api) : null;
+  const academicNotes = api ? new ApiAcademicNotesService(api) : null;
+  const pushDevices = new PushDeviceManager({
+    service: notifications,
+    store: secureItems,
+    adapter: nativePushTokenAdapter(),
+    newId: randomUUID,
+  });
+  const account =
+    api && authority && configuration.status === "configured"
+      ? new ApiAccountService({
+          api,
+          origin: configuration.configuration.apiOrigin,
+          auth: authority,
+          fetch: nativeFetch,
+          onUnauthenticated: (scope) => void session.signOutFrom(scope),
+        })
+      : null;
+  const preferences = new PreferencesStore(secureItems);
+  const searchHistory = new SearchHistoryStore(secureItems);
+  class AccountEvents extends Model {
+    bump() {
+      this.changed();
+    }
+  }
+  const accountEvents = new AccountEvents();
+  const notifyAccountChanged = () => accountEvents.bump();
+  session.onBeforeSignOut((endedScope) => pushDevices.unregisterBeforeSignOut(endedScope));
+  session.onAccountEnd(() => {
+    preferences.reset();
+    searchHistory.reset();
+    pushDevices.reset();
+    links.clearPendingDestination();
+  });
   const setup = api && authority ? new ApiSetupService({ api, accessToken: () => authority.accessToken(false) }) : null;
   const invitations: InvitationServices | null =
     api && publicApi && configuration.status === "configured"
@@ -176,9 +248,15 @@ export function appServices(): AppServices {
     scheme: STUDENT_SCHEME,
     trustedHosts: configuration.status === "configured" ? trustedInvitationHosts(configuration.configuration.apiOrigin) : [],
   });
+  const pushRuntime = new PushListenerCoordinator({
+    events: nativeNotificationEventsAdapter(),
+    links,
+    onForegroundNotification: notifyAccountChanged,
+  });
   void session.restore();
   void links.start(Linking);
-  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, work, exams, lessons, lessonAccess, home, playback });
+  pushRuntime.start();
+  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, work, exams, lessons, lessonAccess, home, search, playback, results, attendance, notifications, academicNotes, pushDevices, pushRuntime, account, preferences, searchHistory, accountEvents, notifyAccountChanged });
   return shared;
 }
 
@@ -198,4 +276,9 @@ export function useServices(): AppServices {
 export function useModel<M extends Model>(model: M): M {
   useSyncExternalStore(model.subscribe, () => model.version);
   return model;
+}
+
+/** Whether the active account prefers 12-hour clock displays. */
+export function useHour12(): boolean {
+  return useModel(useServices().preferences).value.timeFormat === "12h";
 }

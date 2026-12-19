@@ -51,8 +51,11 @@ export function DevHub({ navigation }: RootScreenProps<"DevHub">) {
         <ListRow title="Joining preview" leadingIcon="qr-code" showChevron showDivider onPress={() => navigation.navigate("DevJoinScenarios")} />
         <ListRow title="Student ID preview" leadingIcon="qr-code" showChevron showDivider onPress={() => navigation.navigate("DevStudentIdScenarios")} />
         <ListRow title="Lessons preview" leadingIcon="book-open-01" showChevron showDivider onPress={() => navigation.navigate("DevLessonsScenarios")} />
-        <ListRow title="Player preview" leadingIcon="play" showChevron onPress={() => navigation.navigate("DevPlayerScenarios")} />
-        <ListRow title="Lesson access preview" leadingIcon="calendar-03" showChevron onPress={() => navigation.navigate("DevLessonAccessScenarios")} />
+        <ListRow title="Player preview" leadingIcon="play" showChevron showDivider onPress={() => navigation.navigate("DevPlayerScenarios")} />
+        <ListRow title="Lesson access preview" leadingIcon="calendar-03" showChevron showDivider onPress={() => navigation.navigate("DevLessonAccessScenarios")} />
+        <ListRow title="Profile & Settings preview" leadingIcon="user-circle" showChevron showDivider onPress={() => navigation.navigate("DevProfileScenarios")} />
+        <ListRow title="Notifications & Announcements preview" leadingIcon="notification-02" showChevron showDivider onPress={() => navigation.navigate("DevNotificationsScenarios")} />
+        <ListRow title="Global Search preview" leadingIcon="search-01" showChevron onPress={() => navigation.navigate("DevSearchScenarios")} />
       </Section>
 
       <Section title="Deep links">

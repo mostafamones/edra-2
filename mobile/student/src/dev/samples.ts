@@ -302,3 +302,53 @@ export const PREVIEW_HOME = {
   assignment: "Preview worksheet 5",
   result: "Preview unit 2 exam",
 } as const;
+
+export const PREVIEW_PROFILE = {
+  scenarios: {
+    profileConnected: "Connected (two academies, unread notes)",
+    profileNoAcademy: "No academy (empty state)",
+    profileSuspended: "Suspended academy + active academy",
+    profilePushDenied: "Push permission denied",
+    profileError: "Load failed (retryable)",
+  },
+  fullName: "Preview Maya Hassan",
+  levelLabel: "Second Secondary",
+  loginPhone: "+201000000111",
+  parentPhone: "+201000000222",
+  code: "123456",
+  academyOne: "Preview Newton Academy",
+  academyTwo: "Preview Atlas English",
+} as const;
+
+export type PreviewProfileScenario = keyof typeof PREVIEW_PROFILE.scenarios;
+
+/** Development-only Notifications, Announcements & Academic Notes previews (docs/notifications.md). Never in production bundles. */
+export const PREVIEW_NOTIFICATIONS = {
+  scenarios: {
+    inboxConnected: "Inbox (All / Unread / Notes, two academies)",
+    announcementSelected: "Shared note: announcement with selected reaction & class link",
+    announcementPicker: "Shared note: six curated reactions picker open",
+    announcementNoReactions: "Shared note: announcement with no reactions (+ React)",
+    announcementWithdrawn: "Shared note: withdrawn announcement deep link",
+    announcementReactionFails: "Shared note: reaction save fails once, then retries",
+    academicNoteLinked: "Shared note: academic note with updated state & links (no reactions)",
+    academicNoteRetracted: "Shared note: retracted academic note deep link",
+    inboxEmpty: "Empty inbox",
+    inboxError: "Initial load failed (retryable)",
+  },
+} as const;
+
+export type PreviewNotificationsScenario = keyof typeof PREVIEW_NOTIFICATIONS.scenarios;
+
+/** Development-only Global Search previews (docs/search.md). Never in production bundles. */
+export const PREVIEW_SEARCH = {
+  scenarios: {
+    searchResults: "Results: units, section, lessons, work and notes",
+    searchRecents: "Recents: removable queries, recent units and viewed",
+    searchEmpty: "Empty results (Clear / Broaden)",
+    searchRestricted: "Suspended academy + locked lesson",
+    searchOffline: "Search fails once, then retries",
+  },
+} as const;
+
+export type PreviewSearchScenario = keyof typeof PREVIEW_SEARCH.scenarios;

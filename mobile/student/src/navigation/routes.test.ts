@@ -12,7 +12,7 @@ import {
 
 test("production launches the bootstrap and registers only the account flows above it", () => {
   assert.equal(initialRoute(false), "Bootstrap");
-  assert.deepEqual(registeredRoutes(false), ["Bootstrap", "CreateAccount", "RecoverPassword", "ScanInvitation", "StudentId"]);
+  assert.deepEqual(registeredRoutes(false), ["Bootstrap", "CreateAccount", "RecoverPassword", "ScanInvitation", "StudentId", "Profile"]);
   for (const route of DEVELOPMENT_ROUTES) assert.ok(!registeredRoutes(false).includes(route));
 });
 

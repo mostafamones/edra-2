@@ -14,6 +14,9 @@ import { DevStudentId, DevStudentIdScenarios } from "./DevStudentId.tsx";
 import { DevLessons, DevLessonsScenarios } from "./DevLessons.tsx";
 import { DevPlayer, DevPlayerScenarios } from "./DevPlayer.tsx";
 import { DevLessonAccess, DevLessonAccessScenarios } from "./DevLessonAccess.tsx";
+import { DevProfile, DevProfileScenarios } from "./DevProfile.tsx";
+import { DevNotifications, DevNotificationsScenarios } from "./DevNotifications.tsx";
+import { DevSearch, DevSearchScenarios } from "./DevSearch.tsx";
 
 type RootStack = ReturnType<typeof createNativeStackNavigator<RootStackParamList>>;
 
@@ -52,6 +55,12 @@ export function developmentScreens(Stack: RootStack) {
       <Stack.Screen name="DevPlayer" component={DevPlayer} options={{ headerBackButtonDisplayMode: "minimal" }} />
       <Stack.Screen name="DevLessonAccessScenarios" component={DevLessonAccessScenarios} options={{ title: "Lesson access preview" }} />
       <Stack.Screen name="DevLessonAccess" component={DevLessonAccess} options={{ title: "Lesson", headerBackButtonDisplayMode: "minimal" }} />
+      <Stack.Screen name="DevProfileScenarios" component={DevProfileScenarios} options={{ title: "Profile preview" }} />
+      <Stack.Screen name="DevProfile" component={DevProfile} options={{ headerShown: false }} />
+      <Stack.Screen name="DevNotificationsScenarios" component={DevNotificationsScenarios} options={{ title: "Notifications preview" }} />
+      <Stack.Screen name="DevNotifications" component={DevNotifications} options={{ headerShown: false }} />
+      <Stack.Screen name="DevSearchScenarios" component={DevSearchScenarios} options={{ title: "Search preview" }} />
+      <Stack.Screen name="DevSearch" component={DevSearch} options={{ headerShown: false }} />
     </Stack.Group>
   );
 }
