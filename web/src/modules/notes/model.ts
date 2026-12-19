@@ -29,7 +29,7 @@ export const source = z.discriminatedUnion("kind", [
 export type NoteSource = z.infer<typeof source>;
 const note = z.object({ id: z.guid(), body: z.string(), author: z.string(), created: z.string() });
 export const staffNotes = z.array(note.extend({
-  subject: z.string(), student: z.boolean(), parent: z.boolean(), records: z.array(recordLinkSchema),
+  canDelete: z.boolean().optional(), subject: z.string(), student: z.boolean(), parent: z.boolean(), authorAvatarPath: z.string().nullable().optional(), records: z.array(recordLinkSchema),
 }));
 export const sharedNotes = z.array(note.extend({
   records: z.array(z.object({ kind: linkKind, label: z.string() })),

@@ -23,7 +23,7 @@ Staff enter text, optionally attach sessions, lessons, assignments or exams, and
 
 Student observations appear in the annual student history and on linked activities. Session history distinguishes whole-class observations from notes about individual students. Staff links respect the reader's access. Students see explicitly shared notes under Notifications and parents see theirs in the private report, including the staff preview. Both receive the attached title and type saved with the note. Sharing grants no access to the underlying record and changes no official mark, feedback, attendance or report metric.
 
-This delivery creates immutable notes. It sends no WhatsApp messages. Native staff clients use the [academic notes API](../../api/notes.openapi.yaml) for the same history, composer search and creation. The correction, withdrawal and messaging proposals below remain undecided.
+Staff can delete their own saved notes on the web. Deletion hides the note from all linked histories, the student portal and parent reports while retaining the original observation for history. It sends no WhatsApp messages. Native staff clients use the [academic notes API](../../api/notes.openapi.yaml) for the same history, composer search and creation. The correction, withdrawal and messaging proposals below remain undecided.
 
 ## Working draft
 

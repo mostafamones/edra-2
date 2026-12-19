@@ -184,6 +184,8 @@ components:
         id: { type: string, format: uuid }
         body: { type: string }
         author: { type: string, description: Author name captured when saved }
+        canDelete: { type: boolean, description: The caller authored this note }
+        authorAvatarPath: { type: [string, "null"], description: Private avatar storage path for the author }
         created: { type: string, format: date-time }
         subject: { type: string, description: The student's name, or "Whole class" for a session note }
         student: { type: boolean, description: Shared with the student }
