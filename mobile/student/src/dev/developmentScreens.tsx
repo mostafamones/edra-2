@@ -1,4 +1,5 @@
 import type { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { Platform } from "react-native";
 
 import type { RootScreenProps } from "../navigation/RootNavigator.tsx";
 import type { RootStackParamList } from "../navigation/routes.ts";
@@ -60,7 +61,15 @@ export function developmentScreens(Stack: RootStack) {
       <Stack.Screen name="DevNotificationsScenarios" component={DevNotificationsScenarios} options={{ title: "Notifications preview" }} />
       <Stack.Screen name="DevNotifications" component={DevNotifications} options={{ headerShown: false }} />
       <Stack.Screen name="DevSearchScenarios" component={DevSearchScenarios} options={{ title: "Search preview" }} />
-      <Stack.Screen name="DevSearch" component={DevSearch} options={{ headerShown: false }} />
+      <Stack.Screen
+        name="DevSearch"
+        component={DevSearch}
+        options={{
+          headerShown: Platform.OS === "ios",
+          title: "Search",
+          ...(Platform.OS === "ios" ? { headerLargeTitleEnabled: true, headerBackButtonDisplayMode: "minimal" } : undefined),
+        }}
+      />
     </Stack.Group>
   );
 }

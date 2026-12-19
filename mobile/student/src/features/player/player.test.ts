@@ -5,8 +5,47 @@ import type { Material, PlaybackRefusal, PlaybackResult } from "../../api/studen
 import { AccountScope } from "../../core/scope.ts";
 import { formatTime, refusalMessage, spokenTime } from "./messages.ts";
 import { autoAdvanceTarget, type PlayerNeighbor } from "./neighbors.ts";
+import {
+  CENTER_PLAY_BUTTON_SIZE,
+  CENTER_PLAY_GLYPH_OPTICAL_OFFSET_X,
+  CENTER_PLAY_OPTICAL_OFFSET_X,
+  CONTROLS_AUTO_HIDE_MS,
+  CONTROLS_BOTTOM_PADDING,
+  CONTROLS_OVERLAY_PADDING_TOP,
+  DEFAULT_VIDEO_ASPECT,
+  MIN_TAP_TARGET,
+  SEEK_BAR_HIT_HEIGHT,
+  SEEK_BAR_TOOLBAR_OFFSET,
+  SEEK_BAR_TRACK_CENTER_Y,
+  SKIP_CONTROL_GAP,
+  SKIP_CONTROL_OUTER_GAP,
+  SKIP_CONTROL_WIDTH,
+  TOOLBAR_CONTROL_GAP,
+  TOOLBAR_PLAY_GLYPH_OPTICAL_OFFSET_X,
+  centerPlayButtonFrame,
+  fitVideoStage,
+  isLowResRoundedHlsTrack,
+  isNear16x9,
+  isRounded16x9HlsTrack,
+  nextControlsVisibleOnVideoTap,
+  normalizeVideoSize,
+  opticalCenterPlayButtonStyle,
+  opticalCenterPlayGlyphStyle,
+  opticalToolbarPlayGlyphStyle,
+  pickVideoTrackSize,
+  posterResizeMode,
+  resolveControlsVisible,
+  resolveStageVideoSize,
+  resolveVideoSurfaceFrame,
+  shouldAutoHideControls,
+  shouldShowPoster,
+  skipControlHitSlop,
+  streamContentFit,
+  toolbarControlHitSlop,
+} from "./playerLayout.ts";
 import { CHECKPOINT_INTERVAL_MS, PlayerModel, RENEW_LEAD_MS, type PlayerProgress, type PlayerSource, type PlayerSurface } from "./playerModel.ts";
 import { PlaybackPreferences, playbackPreferencesFor, speedLabel } from "./preferences.ts";
+import { createStreamSurfaceController, type StreamPlayerLike } from "./streamControl.ts";
 import {
   ACADEMY,
   fail,
@@ -922,4 +961,614 @@ test("a YouTube player error mounts the embed again at the position", async () =
   assert.notEqual(model.source?.key, key);
   assert.equal(model.source?.startAt, 12);
   assert.equal(model.source?.autoplay, true);
+});
+
+test("fitVideoStage fills width at the video aspect ratio and clamps tall videos without overflow", () => {
+  const fallback = fitVideoStage(390, 844, null);
+  assert.equal(fallback.width, 390);
+  assert.equal(fallback.aspectRatio, DEFAULT_VIDEO_ASPECT);
+  assert.equal(fallback.height, Math.round(390 / (16 / 9)));
+  assert.equal(fallback.clamped, false);
+
+  const fourByThree = fitVideoStage(390, 844, { width: 1200, height: 900 });
+  assert.equal(fourByThree.width, 390);
+  assert.equal(fourByThree.height, 293);
+  assert.equal(fourByThree.clamped, false);
+
+  const portrait = fitVideoStage(390, 844, { width: 1080, height: 1920 });
+  assert.equal(portrait.width, 390);
+  assert.equal(portrait.clamped, true);
+  assert.ok(portrait.height <= Math.floor(844 * 0.55));
+
+  assert.equal(normalizeVideoSize({ width: 0, height: 100 }), null);
+  assert.equal(normalizeVideoSize({ width: 1920, height: Number.NaN }), null);
+  assert.deepEqual(normalizeVideoSize({ width: 1920, height: 1080 }), { width: 1920, height: 1080 });
+});
+
+test("pickVideoTrackSize prefers active track and highest-resolution fallback; posterResizeMode avoids sidebars on unclamped stages", () => {
+  assert.deepEqual(
+    pickVideoTrackSize(
+      { width: 1280, height: 720 },
+      [{ width: 320, height: 192 }, { width: 1920, height: 1080 }],
+    ),
+    { width: 1280, height: 720 },
+  );
+  assert.deepEqual(
+    pickVideoTrackSize(
+      null,
+      [{ width: 0, height: 0 }, { width: 320, height: 192 }, { width: 1920, height: 1080 }, { width: 640, height: 360 }],
+    ),
+    { width: 1920, height: 1080 },
+  );
+  assert.equal(pickVideoTrackSize(null, [{ width: 0, height: 0 }, null]), null);
+
+  const landscapeStage = fitVideoStage(390, 844, { width: 1920, height: 1080 });
+  const portraitStage = fitVideoStage(390, 844, { width: 1080, height: 1920 });
+  assert.equal(posterResizeMode(landscapeStage), "cover");
+  assert.equal(posterResizeMode(portraitStage), "contain");
+
+  assert.equal(streamContentFit(landscapeStage, false), "cover");
+  assert.equal(streamContentFit(fitVideoStage(390, 844, null), false), "cover");
+  assert.equal(streamContentFit(portraitStage, false), "contain");
+  assert.equal(streamContentFit(landscapeStage, true), "contain");
+  assert.equal(streamContentFit(portraitStage, true), "contain");
+});
+
+test("resolveVideoSurfaceFrame and centerPlayButtonFrame optically center with a subtle left offset accounting for insets", () => {
+  // Subtle consistent left offset from mathematical center (negative X, bounded to -5/-6pt).
+  assert.ok(CENTER_PLAY_OPTICAL_OFFSET_X <= -5 && CENTER_PLAY_OPTICAL_OFFSET_X >= -6);
+  assert.deepEqual(opticalCenterPlayButtonStyle(), { transform: [{ translateX: CENTER_PLAY_OPTICAL_OFFSET_X }] });
+  assert.deepEqual(opticalCenterPlayButtonStyle(-2), { transform: [{ translateX: -2 }] });
+  assert.equal(CENTER_PLAY_GLYPH_OPTICAL_OFFSET_X, 1);
+  assert.deepEqual(opticalCenterPlayGlyphStyle(), { transform: [{ translateX: CENTER_PLAY_GLYPH_OPTICAL_OFFSET_X }] });
+  assert.deepEqual(opticalCenterPlayGlyphStyle(0), { transform: [{ translateX: 0 }] });
+  assert.ok(TOOLBAR_PLAY_GLYPH_OPTICAL_OFFSET_X < 0 && TOOLBAR_PLAY_GLYPH_OPTICAL_OFFSET_X >= -1);
+  assert.deepEqual(opticalToolbarPlayGlyphStyle(), { transform: [{ translateX: TOOLBAR_PLAY_GLYPH_OPTICAL_OFFSET_X }] });
+  assert.deepEqual(opticalToolbarPlayGlyphStyle(0), { transform: [{ translateX: 0 }] });
+  const netGlyphOffsetX = CENTER_PLAY_OPTICAL_OFFSET_X + CENTER_PLAY_GLYPH_OPTICAL_OFFSET_X;
+  assert.ok(netGlyphOffsetX <= -5 && netGlyphOffsetX >= -6);
+
+  const landscapeStage = fitVideoStage(390, 844, { width: 1920, height: 1080 });
+  const landscapeFrame = resolveVideoSurfaceFrame(390, landscapeStage.height, landscapeStage);
+  assert.deepEqual(landscapeFrame, { x: 0, y: 0, width: 390, height: landscapeStage.height });
+
+  const landscapeButton = centerPlayButtonFrame(landscapeFrame);
+  assert.equal(landscapeButton.width, CENTER_PLAY_BUTTON_SIZE);
+  assert.equal(landscapeButton.height, CENTER_PLAY_BUTTON_SIZE);
+  assert.equal(landscapeButton.left + landscapeButton.width / 2, 195 + CENTER_PLAY_OPTICAL_OFFSET_X);
+  assert.equal(landscapeButton.top + landscapeButton.height / 2, landscapeStage.height / 2);
+
+  // Asymmetric stage/overlay insets shift the rendered video surface and optically centered play button accordingly.
+  const insetFrame = resolveVideoSurfaceFrame(390, 260, landscapeStage, { top: 20, bottom: 40, left: 10, right: 30 });
+  assert.deepEqual(insetFrame, { x: 10, y: 20, width: 350, height: 200 });
+  const insetButton = centerPlayButtonFrame(insetFrame);
+  assert.equal(insetButton.left + insetButton.width / 2, 10 + 350 / 2 + CENTER_PLAY_OPTICAL_OFFSET_X);
+  assert.equal(insetButton.top + insetButton.height / 2, 20 + 200 / 2);
+
+  // Clamped portrait video uses contain fit: pillarboxed horizontally inside the stage.
+  const portraitStage = fitVideoStage(390, 844, { width: 1080, height: 1920 });
+  const portraitFrame = resolveVideoSurfaceFrame(390, portraitStage.height, portraitStage);
+  assert.equal(portraitFrame.height, portraitStage.height);
+  assert.ok(portraitFrame.width < 390);
+  assert.ok(Math.abs(portraitFrame.x - (390 - portraitFrame.width) / 2) < 0.01);
+  const portraitButton = centerPlayButtonFrame(portraitFrame);
+  assert.ok(Math.abs(portraitButton.left + portraitButton.width / 2 - (195 + CENTER_PLAY_OPTICAL_OFFSET_X)) < 0.01);
+  assert.ok(Math.abs(portraitButton.top + portraitButton.height / 2 - portraitStage.height / 2) < 0.01);
+
+  // Falls back to stageLayout when surface measurements have not arrived yet.
+  const fallbackFrame = resolveVideoSurfaceFrame(0, 0, landscapeStage);
+  assert.deepEqual(fallbackFrame, { x: 0, y: 0, width: 390, height: landscapeStage.height });
+});
+
+test("overlaid controls spacing keeps the progress bar lower and tightened toward the toolbar without hit-box overlap", () => {
+  assert.ok(CONTROLS_OVERLAY_PADDING_TOP > 16);
+  assert.ok(CONTROLS_BOTTOM_PADDING >= 4 && CONTROLS_BOTTOM_PADDING < 8);
+  assert.ok(SEEK_BAR_HIT_HEIGHT >= 24 && SEEK_BAR_HIT_HEIGHT < 32);
+  // Zero negative margin ensures SeekBar and controlRow hit boxes do not overlap.
+  assert.equal(SEEK_BAR_TOOLBAR_OFFSET, 0);
+  // Track center sits below the hit-box midpoint to preserve the tightened 10pt center-to-toolbar spacing.
+  assert.ok(SEEK_BAR_TRACK_CENTER_Y > SEEK_BAR_HIT_HEIGHT / 2);
+  assert.equal(SEEK_BAR_HIT_HEIGHT - SEEK_BAR_TRACK_CENTER_Y, 10);
+  // Scrub-scaled thumb (14 * 1.25 = 17.5 -> radius 8.75) stays completely inside the hit box.
+  assert.ok(SEEK_BAR_TRACK_CENTER_Y - 8.75 >= 0);
+  assert.ok(SEEK_BAR_TRACK_CENTER_Y + 8.75 <= SEEK_BAR_HIT_HEIGHT);
+});
+
+test("shouldShowPoster keeps the poster visible at 0:00 until playback starts with a playable frame and hides on resume", () => {
+  const url = "https://stream.example/poster.jpg";
+  // Visible at 0:00 before playback starts, even if expo-video fires onFirstFrameRender immediately for a paused frame.
+  assert.equal(shouldShowPoster({ thumbnailUrl: url, position: 0, playing: false, playbackStarted: false, firstFrameRendered: false }), true);
+  assert.equal(shouldShowPoster({ thumbnailUrl: url, position: 0, playing: false, playbackStarted: false, firstFrameRendered: true }), true);
+  // Still visible at 0:00 if playback just started before a playable frame has rendered.
+  assert.equal(shouldShowPoster({ thumbnailUrl: url, position: 0, playing: true, playbackStarted: true, firstFrameRendered: false }), true);
+  // Hidden once playback starts and a playable frame is rendered, and stays hidden if paused/sought back to 0:00.
+  assert.equal(shouldShowPoster({ thumbnailUrl: url, position: 0, playing: true, playbackStarted: false, firstFrameRendered: true }), false);
+  assert.equal(shouldShowPoster({ thumbnailUrl: url, position: 0, playing: true, playbackStarted: true, firstFrameRendered: true }), false);
+  assert.equal(shouldShowPoster({ thumbnailUrl: url, position: 0, playing: false, playbackStarted: true, firstFrameRendered: true }), false);
+  // Hidden for resumed playback or once playback progresses past 0:00.
+  assert.equal(shouldShowPoster({ thumbnailUrl: url, position: 12.5, playing: false, playbackStarted: false, firstFrameRendered: false }), false);
+  assert.equal(shouldShowPoster({ thumbnailUrl: url, position: 12.5, playing: false, playbackStarted: false, firstFrameRendered: true }), false);
+  assert.equal(shouldShowPoster({ thumbnailUrl: url, position: 12.5, playing: true, playbackStarted: true, firstFrameRendered: false }), false);
+  // Hidden when no valid poster URL is present.
+  assert.equal(shouldShowPoster({ thumbnailUrl: "", position: 0, playing: false, playbackStarted: false, firstFrameRendered: false }), false);
+  assert.equal(shouldShowPoster({ thumbnailUrl: "   ", position: 0, playing: false, playbackStarted: false, firstFrameRendered: false }), false);
+  assert.equal(shouldShowPoster({ thumbnailUrl: null, position: 0, playing: false, playbackStarted: false, firstFrameRendered: false }), false);
+  assert.equal(shouldShowPoster({ thumbnailUrl: undefined, position: 0, playing: false, playbackStarted: false, firstFrameRendered: false }), false);
+});
+
+test("resolveStageVideoSize ignores portrait poster and low-res rounded HLS tracks until real stable track dimensions arrive", () => {
+  // iPhone viewport (402x874): before HLS track dimensions arrive, portrait poster must not jump stage from 226pt to 480pt.
+  const beforeTrack = resolveStageVideoSize({
+    trackSize: null,
+    posterSize: { width: 1080, height: 1920 },
+    hasStreamSource: true,
+  });
+  assert.equal(beforeTrack, null);
+  const initialStage = fitVideoStage(402, 874, beforeTrack);
+  assert.equal(initialStage.height, 226);
+  assert.equal(initialStage.clamped, false);
+
+  // Initial low-resolution macroblock-rounded HLS variants (320x184, 480x272) must not wobble the stage to 231pt or 228pt.
+  for (const rounded of [
+    { width: 320, height: 184 },
+    { width: 320, height: 192 },
+    { width: 480, height: 272 },
+    { width: 640, height: 368 },
+  ]) {
+    assert.equal(isLowResRoundedHlsTrack(rounded), true);
+    const duringLowRes = resolveStageVideoSize({
+      trackSize: rounded,
+      posterSize: { width: 1080, height: 1920 },
+      hasStreamSource: true,
+    });
+    assert.equal(duringLowRes, null);
+    assert.equal(fitVideoStage(402, 874, duringLowRes).height, 226);
+    assert.equal(pickVideoTrackSize(rounded, [rounded]), null);
+  }
+
+  // When availableVideoTracks already includes a stable high-res track, pickVideoTrackSize prefers it over 320x184 active track.
+  assert.deepEqual(
+    pickVideoTrackSize(
+      { width: 320, height: 184 },
+      [{ width: 320, height: 184 }, { width: 480, height: 272 }, { width: 1280, height: 720 }, { width: 1920, height: 1080 }],
+    ),
+    { width: 1920, height: 1080 },
+  );
+
+  // Once real stable track dimensions arrive, the stage sizes directly to them without wobble or portrait poster jump.
+  const afterStableTrack = resolveStageVideoSize({
+    trackSize: { width: 1280, height: 720 },
+    posterSize: { width: 1080, height: 1920 },
+    hasStreamSource: true,
+  });
+  assert.deepEqual(afterStableTrack, { width: 1280, height: 720 });
+  const settledStage = fitVideoStage(402, 874, afterStableTrack);
+  assert.equal(settledStage.height, 226);
+  assert.equal(settledStage.clamped, false);
+
+  // Genuine non-16:9 stream tracks (such as 4:3 or portrait) are not filtered out as rounded 16:9.
+  assert.equal(isLowResRoundedHlsTrack({ width: 1200, height: 900 }), false);
+  assert.equal(isLowResRoundedHlsTrack({ width: 1080, height: 1920 }), false);
+  assert.equal(isLowResRoundedHlsTrack({ width: 640, height: 480 }), false);
+  assert.deepEqual(
+    resolveStageVideoSize({
+      trackSize: { width: 1200, height: 900 },
+      posterSize: { width: 1080, height: 1920 },
+      hasStreamSource: true,
+    }),
+    { width: 1200, height: 900 },
+  );
+
+  // Non-stream sources may still use valid poster dimensions when no track size exists.
+  assert.deepEqual(
+    resolveStageVideoSize({
+      trackSize: null,
+      posterSize: { width: 1200, height: 900 },
+      hasStreamSource: false,
+    }),
+    { width: 1200, height: 900 },
+  );
+});
+
+test("848x480 and near-16:9 macroblock-rounded HLS variants stay at a stable 16:9 stage without 226pt/228pt wobble", () => {
+  // 848x480 exceeds the 640px low-res filter but is a macroblock-rounded 16:9 variant (~1.7667).
+  const variant848 = { width: 848, height: 480 };
+  assert.equal(isNear16x9(variant848), true);
+  assert.equal(isRounded16x9HlsTrack(variant848), true);
+  assert.equal(pickVideoTrackSize(variant848, [variant848]), null);
+  assert.deepEqual(
+    pickVideoTrackSize(variant848, [{ width: 320, height: 184 }, variant848, { width: 1280, height: 720 }, { width: 1920, height: 1080 }]),
+    { width: 1920, height: 1080 },
+  );
+  assert.equal(
+    resolveStageVideoSize({
+      trackSize: variant848,
+      posterSize: { width: 1080, height: 1920 },
+      hasStreamSource: true,
+    }),
+    null,
+  );
+
+  // Even if passed directly to fitVideoStage, 848x480 and other near-16:9 variants normalize to exact 16:9 (226pt at 402pt width, not 228pt).
+  for (const near16x9 of [
+    { width: 848, height: 480 },
+    { width: 852, height: 480 },
+    { width: 854, height: 480 },
+    { width: 960, height: 544 },
+    { width: 1920, height: 1088 },
+    { width: 480, height: 272 },
+    { width: 640, height: 368 },
+    { width: 320, height: 184 },
+  ]) {
+    assert.equal(isNear16x9(near16x9), true);
+    assert.equal(isRounded16x9HlsTrack(near16x9), true);
+    const stage = fitVideoStage(402, 874, near16x9);
+    assert.equal(stage.aspectRatio, DEFAULT_VIDEO_ASPECT);
+    assert.equal(stage.height, 226);
+    assert.equal(stage.clamped, false);
+    assert.equal(streamContentFit(stage, false), "cover");
+    assert.equal(streamContentFit(stage, true), "contain");
+  }
+
+  // Exact 16:9 tracks are recognized as near-16:9 but not flagged as rounded HLS variants.
+  for (const exact16x9 of [
+    { width: 640, height: 360 },
+    { width: 1280, height: 720 },
+    { width: 1920, height: 1080 },
+  ]) {
+    assert.equal(isNear16x9(exact16x9), true);
+    assert.equal(isRounded16x9HlsTrack(exact16x9), false);
+    const stage = fitVideoStage(402, 874, exact16x9);
+    assert.equal(stage.aspectRatio, DEFAULT_VIDEO_ASPECT);
+    assert.equal(stage.height, 226);
+  }
+
+  // Full ABR lifecycle across 320x184 -> 848x480 -> 1280x720 -> 848x480 -> 1920x1080 never wobbles off 226pt.
+  const abrSequence = [
+    null,
+    { width: 320, height: 184 },
+    { width: 480, height: 272 },
+    { width: 848, height: 480 },
+    { width: 1280, height: 720 },
+    { width: 848, height: 480 },
+    { width: 1920, height: 1080 },
+  ];
+  for (const track of abrSequence) {
+    const picked = pickVideoTrackSize(track, track ? [track] : []);
+    const stageVideoSize = resolveStageVideoSize({ trackSize: picked, hasStreamSource: true });
+    assert.equal(fitVideoStage(402, 874, stageVideoSize).height, 226);
+  }
+
+  // Deliberate non-16:9 formats are preserved without normalization.
+  for (const non16x9 of [
+    { width: 1080, height: 1920 }, // 9:16 portrait
+    { width: 360, height: 640 },   // low-res portrait
+    { width: 1200, height: 900 },  // 4:3
+    { width: 640, height: 480 },   // 4:3 SD
+    { width: 1920, height: 1200 }, // 16:10
+    { width: 1080, height: 1080 }, // 1:1 square
+    { width: 1998, height: 1080 }, // 1.85:1 cinema
+    { width: 2560, height: 1080 }, // 21:9 ultrawide
+  ]) {
+    assert.equal(isNear16x9(non16x9), false);
+    assert.equal(isRounded16x9HlsTrack(non16x9), false);
+    assert.deepEqual(pickVideoTrackSize(non16x9, [non16x9]), non16x9);
+    assert.deepEqual(
+      resolveStageVideoSize({ trackSize: non16x9, hasStreamSource: true }),
+      non16x9,
+    );
+    const stage = fitVideoStage(390, 844, non16x9);
+    assert.equal(stage.aspectRatio, non16x9.width / non16x9.height);
+  }
+});
+
+test("toolbarControlHitSlop keeps Speed and Full screen 44pt targets without overlapping SeekBar or each other", () => {
+  const speedSlop = toolbarControlHitSlop({
+    controlWidth: MIN_TAP_TARGET,
+    controlHeight: MIN_TAP_TARGET,
+    minTapTarget: MIN_TAP_TARGET,
+  });
+  const fullscreenSlop = toolbarControlHitSlop({
+    controlWidth: MIN_TAP_TARGET,
+    controlHeight: MIN_TAP_TARGET,
+    minTapTarget: MIN_TAP_TARGET,
+  });
+
+  // Zero vertical slop ensures SeekBar taps directly above the toolbar never trigger Speed or Full screen.
+  assert.equal(SEEK_BAR_TOOLBAR_OFFSET, 0);
+  assert.equal(speedSlop.top, 0);
+  assert.equal(speedSlop.bottom, 0);
+  assert.equal(fullscreenSlop.top, 0);
+  assert.equal(fullscreenSlop.bottom, 0);
+
+  // Zero horizontal overlap between adjacent Speed and Full screen buttons across the toolbar gap.
+  assert.ok(speedSlop.right + fullscreenSlop.left <= TOOLBAR_CONTROL_GAP);
+  assert.equal(speedSlop.right, 0);
+  assert.equal(fullscreenSlop.left, 0);
+
+  // Both controls maintain full 44x44pt accessible hit targets.
+  assert.ok(MIN_TAP_TARGET + speedSlop.left + speedSlop.right >= MIN_TAP_TARGET);
+  assert.ok(MIN_TAP_TARGET + speedSlop.top + speedSlop.bottom >= MIN_TAP_TARGET);
+  assert.ok(MIN_TAP_TARGET + fullscreenSlop.left + fullscreenSlop.right >= MIN_TAP_TARGET);
+  assert.ok(MIN_TAP_TARGET + fullscreenSlop.top + fullscreenSlop.bottom >= MIN_TAP_TARGET);
+});
+
+test("skipControlHitSlop removes inner overlap between -10 and +10 while preserving 44pt targets", () => {
+  const back = skipControlHitSlop("backward");
+  const forward = skipControlHitSlop("forward");
+
+  // No horizontal overlap across the inner gap between -10 and +10.
+  assert.ok(back.right + forward.left <= SKIP_CONTROL_GAP);
+  // No horizontal overlap with the adjacent play button across the outer gap.
+  assert.ok(back.left < SKIP_CONTROL_OUTER_GAP);
+  assert.ok(forward.right < SKIP_CONTROL_OUTER_GAP);
+  // No vertical hitSlop extending into SeekBar (button height is already MIN_TAP_TARGET).
+  assert.equal(back.top, 0);
+  assert.equal(back.bottom, 0);
+  assert.equal(forward.top, 0);
+  assert.equal(forward.bottom, 0);
+  // Both skip buttons reach the full 44pt horizontal target.
+  assert.equal(SKIP_CONTROL_WIDTH + back.left + back.right, MIN_TAP_TARGET);
+  assert.equal(SKIP_CONTROL_WIDTH + forward.left + forward.right, MIN_TAP_TARGET);
+
+  // Tighter outer gap clamps outward expansion to avoid overlapping adjacent controls.
+  const tightBack = skipControlHitSlop("backward", { outerGap: 4 });
+  const tightForward = skipControlHitSlop("forward", { outerGap: 4 });
+  assert.equal(tightBack.left, 3);
+  assert.equal(tightBack.right, 1);
+  assert.equal(tightForward.left, 1);
+  assert.equal(tightForward.right, 3);
+  assert.ok(tightBack.right + tightForward.left <= SKIP_CONTROL_GAP);
+});
+
+test("overlaid controls auto-hide while playing, reveal on tap, stay available while paused or with screen readers", () => {
+  assert.ok(CONTROLS_AUTO_HIDE_MS >= 2500 && CONTROLS_AUTO_HIDE_MS <= 5000);
+  assert.ok(SKIP_CONTROL_WIDTH <= 40);
+  assert.ok(SKIP_CONTROL_GAP <= 4);
+
+  // Not ready -> hidden, no timer.
+  assert.equal(resolveControlsVisible({ isStreamReady: false, playing: false, controlsVisible: true }), false);
+  assert.equal(shouldAutoHideControls({ isStreamReady: false, playing: true, controlsVisible: true }), false);
+
+  // Paused -> always visible, never auto-hides.
+  assert.equal(resolveControlsVisible({ isStreamReady: true, playing: false, controlsVisible: false }), true);
+  assert.equal(shouldAutoHideControls({ isStreamReady: true, playing: false, controlsVisible: true }), false);
+  assert.equal(nextControlsVisibleOnVideoTap(false, true), true);
+  assert.equal(nextControlsVisibleOnVideoTap(false, false), true);
+
+  // Playing -> follows visibility state, auto-hides when visible and idle, toggles on tap.
+  assert.equal(resolveControlsVisible({ isStreamReady: true, playing: true, controlsVisible: true }), true);
+  assert.equal(resolveControlsVisible({ isStreamReady: true, playing: true, controlsVisible: false }), false);
+  assert.equal(shouldAutoHideControls({ isStreamReady: true, playing: true, controlsVisible: true }), true);
+  assert.equal(shouldAutoHideControls({ isStreamReady: true, playing: true, controlsVisible: false }), false);
+  assert.equal(nextControlsVisibleOnVideoTap(true, false), true);
+  assert.equal(nextControlsVisibleOnVideoTap(true, true), false);
+
+  // Scrubbing pauses auto-hide; screen reader keeps controls always visible and disables auto-hide.
+  assert.equal(shouldAutoHideControls({ isStreamReady: true, playing: true, controlsVisible: true, scrubbing: true }), false);
+  assert.equal(resolveControlsVisible({ isStreamReady: true, playing: true, controlsVisible: false, screenReaderEnabled: true }), true);
+  assert.equal(shouldAutoHideControls({ isStreamReady: true, playing: true, controlsVisible: true, screenReaderEnabled: true }), false);
+});
+
+/**
+ * Simulates iOS `expo-video` / `AVPlayer`, where assigning a nonzero `playbackRate` immediately
+ * sets `AVPlayer.rate`, starts playback, and emits `playingChange(true)` even if `pause()` runs
+ * right afterward.
+ */
+class FakeIosStreamPlayer implements StreamPlayerLike {
+  playing = false;
+  currentTime = 0;
+  private rate = 1;
+  readonly events: string[] = [];
+  readonly playingChanges: boolean[] = [];
+  onPlayingChange?: (isPlaying: boolean) => void;
+
+  get playbackRate(): number {
+    return this.rate;
+  }
+
+  set playbackRate(value: number) {
+    this.events.push(`setRate:${value}`);
+    this.rate = value;
+    if (value > 0 && !this.playing) {
+      this.playing = true;
+      this.playingChanges.push(true);
+      this.onPlayingChange?.(true);
+    }
+  }
+
+  play(): void {
+    this.events.push("play");
+    if (!this.playing) {
+      this.playing = true;
+      this.playingChanges.push(true);
+      this.onPlayingChange?.(true);
+    }
+  }
+
+  pause(): void {
+    this.events.push("pause");
+    if (this.playing) {
+      this.playing = false;
+      this.playingChanges.push(false);
+      this.onPlayingChange?.(false);
+    }
+  }
+}
+
+test("stream surface paused setup at 0:00 never assigns playbackRate or starts iOS playback, keeping the poster visible until user play", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+  service.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  const clock = new ManualClock();
+  const scope = new AccountScope("student");
+  const preferences = new PlaybackPreferences();
+  const model = new PlayerModel({
+    service,
+    scope,
+    item: { academyId: ACADEMY, lessonId: LESSON, itemId: ITEM, title: "Centripetal acceleration" },
+    preferences,
+    clock,
+  });
+
+  const player = new FakeIosStreamPlayer();
+  const controller = createStreamSurfaceController(player, model);
+  let playbackStarted = false;
+  player.onPlayingChange = (isPlaying) => {
+    controller.handlePlayingChange(isPlaying);
+    if (model.playing) playbackStarted = true;
+  };
+
+  model.attach(controller.surface);
+  model.start();
+  await clock.advance(0);
+  const source = model.source!;
+  assert.equal(source.startAt, 0);
+  assert.equal(source.autoplay, false);
+
+  const applied = controller.applyPendingStart({ key: source.key, startAt: source.startAt, autoplay: source.autoplay }, source.key);
+  assert.equal(applied, true);
+
+  // Initial paused setup never touches playbackRate and never emits playingChange(true).
+  assert.deepEqual(player.playingChanges, []);
+  assert.equal(player.events.some((event) => event.startsWith("setRate:")), false);
+  assert.equal(model.playing, false);
+  assert.equal(playbackStarted, false);
+
+  // Even after iOS fires onFirstFrameRender immediately for the paused item, the poster stays visible at 0:00.
+  const posterUrl = "https://stream.example/poster.jpg";
+  assert.equal(
+    shouldShowPoster({
+      thumbnailUrl: posterUrl,
+      position: model.position,
+      playing: model.playing,
+      playbackStarted,
+      firstFrameRendered: true,
+    }),
+    true,
+  );
+
+  // Changing speed while paused at 0:00 also never starts playback or dismisses the poster.
+  model.cycleSpeed();
+  assert.equal(model.speed, 1.25);
+  assert.deepEqual(player.playingChanges, []);
+  assert.equal(player.events.some((event) => event.startsWith("setRate:")), false);
+  assert.equal(model.playing, false);
+  assert.equal(playbackStarted, false);
+  assert.equal(
+    shouldShowPoster({
+      thumbnailUrl: posterUrl,
+      position: model.position,
+      playing: model.playing,
+      playbackStarted,
+      firstFrameRendered: true,
+    }),
+    true,
+  );
+
+  // Explicit user Play starts playback, applies the deferred 1.25x speed, and hides the poster.
+  model.togglePlay();
+  assert.deepEqual(player.playingChanges, [true]);
+  assert.equal(model.playing, true);
+  assert.equal(playbackStarted, true);
+  assert.equal(player.playbackRate, 1.25);
+  assert.equal(
+    shouldShowPoster({
+      thumbnailUrl: posterUrl,
+      position: model.position,
+      playing: model.playing,
+      playbackStarted,
+      firstFrameRendered: true,
+    }),
+    false,
+  );
+
+  // Speed changes during active playback apply immediately without pausing.
+  model.cycleSpeed();
+  assert.equal(model.speed, 1.5);
+  assert.equal(player.playbackRate, 1.5);
+  assert.equal(model.playing, true);
+});
+
+test("stream surface preserves resumed position >0, autoplay with saved speed, and native fullscreen play rate sync", async () => {
+  // 1. Resumed playback (startAt > 0, autoplay: false): seeks without starting playback, poster stays hidden because position > 0.
+  {
+    const service = new ScriptedService();
+    service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+    service.sessions = [ok(trackedSession(SESSION, 120, 600))];
+    const clock = new ManualClock();
+    const scope = new AccountScope("student");
+    const preferences = new PlaybackPreferences();
+    preferences.cycleSpeed(); // 1.25x saved preference
+    const model = new PlayerModel({
+      service,
+      scope,
+      item: { academyId: ACADEMY, lessonId: LESSON, itemId: ITEM, title: "Centripetal acceleration" },
+      preferences,
+      clock,
+    });
+    const player = new FakeIosStreamPlayer();
+    const controller = createStreamSurfaceController(player, model);
+    player.onPlayingChange = (isPlaying) => controller.handlePlayingChange(isPlaying);
+
+    model.attach(controller.surface);
+    model.start();
+    await clock.advance(0);
+    const source = model.source!;
+    assert.equal(source.startAt, 120);
+    assert.equal(source.autoplay, false);
+
+    controller.applyPendingStart({ key: source.key, startAt: source.startAt, autoplay: source.autoplay }, source.key);
+    assert.equal(player.currentTime, 120);
+    assert.deepEqual(player.playingChanges, []);
+    assert.equal(model.playing, false);
+    assert.equal(
+      shouldShowPoster({
+        thumbnailUrl: "https://stream.example/poster.jpg",
+        position: model.position,
+        playing: model.playing,
+        playbackStarted: false,
+        firstFrameRendered: true,
+      }),
+      false,
+    );
+
+    // Native fullscreen play (bypassing surface.play) flushes the deferred 1.25x speed.
+    player.play();
+    assert.equal(model.playing, true);
+    assert.equal(player.playbackRate, 1.25);
+  }
+
+  // 2. Autoplay (autoplay: true): starts playback immediately and applies saved speed.
+  {
+    const service = new ScriptedService();
+    service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+    service.sessions = [ok(trackedSession(SESSION, 0, 600))];
+    const clock = new ManualClock();
+    const scope = new AccountScope("student");
+    const preferences = new PlaybackPreferences();
+    preferences.cycleSpeed(); // 1.25x
+    preferences.cycleSpeed(); // 1.5x
+    const model = new PlayerModel({
+      service,
+      scope,
+      item: { academyId: ACADEMY, lessonId: LESSON, itemId: ITEM, title: "Centripetal acceleration" },
+      preferences,
+      clock,
+    });
+    const player = new FakeIosStreamPlayer();
+    const controller = createStreamSurfaceController(player, model);
+    player.onPlayingChange = (isPlaying) => controller.handlePlayingChange(isPlaying);
+
+    model.attach(controller.surface);
+    model.start(true);
+    await clock.advance(0);
+    const source = model.source!;
+    assert.equal(source.autoplay, true);
+
+    controller.applyPendingStart({ key: source.key, startAt: source.startAt, autoplay: source.autoplay }, source.key);
+    assert.equal(model.playing, true);
+    assert.equal(player.playbackRate, 1.5);
+    assert.deepEqual(player.playingChanges, [true]);
+  }
 });

@@ -1,14 +1,16 @@
 import { useRef, useState } from "react";
 import { StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from "react-native";
 
-import { LAYOUT, useTheme } from "../../design/index.ts";
+import { useTheme } from "../../design/index.ts";
 import { PLAYER_MESSAGES, spokenTime } from "./messages.ts";
+import { SEEK_BAR_HIT_HEIGHT, SEEK_BAR_TRACK_CENTER_Y } from "./playerLayout.ts";
 
 type Props = {
   position: number;
   duration: number | null;
   disabled?: boolean;
   onSeek: (seconds: number) => void;
+  onScrubChange?: (scrubbing: boolean) => void;
 };
 
 const JUMP_SECONDS = 10;
@@ -17,7 +19,7 @@ const JUMP_SECONDS = 10;
  * Tap or drag to seek; the thumb follows the finger and the seek is sent on release. Screen readers get an
  * adjustable control that moves ten seconds per swipe and reads the position and duration.
  */
-export function SeekBar({ position, duration, disabled = false, onSeek }: Props) {
+export function SeekBar({ position, duration, disabled = false, onSeek, onScrubChange }: Props) {
   const { colors } = useTheme();
   const width = useRef(0);
   const [scrub, setScrub] = useState<number | null>(null);
@@ -50,14 +52,21 @@ export function SeekBar({ position, duration, disabled = false, onSeek }: Props)
       onStartShouldSetResponder={() => !disabled && known}
       onMoveShouldSetResponder={() => !disabled && known}
       onResponderTerminationRequest={() => false}
-      onResponderGrant={(event) => setScrub(at(event))}
+      onResponderGrant={(event) => {
+        onScrubChange?.(true);
+        setScrub(at(event));
+      }}
       onResponderMove={(event) => setScrub(at(event))}
       onResponderRelease={(event) => {
         const target = at(event);
         setScrub(null);
+        onScrubChange?.(false);
         onSeek(target);
       }}
-      onResponderTerminate={() => setScrub(null)}
+      onResponderTerminate={() => {
+        setScrub(null);
+        onScrubChange?.(false);
+      }}
     >
       <View style={[styles.track, { backgroundColor: "rgba(255,255,255,0.28)" }]}>
         <View style={[styles.fill, { width: `${fraction * 100}%`, backgroundColor: colors.primary }]} />
@@ -70,9 +79,11 @@ export function SeekBar({ position, duration, disabled = false, onSeek }: Props)
   );
 }
 
+const SEEK_BAR_TOP_INSET = Math.max(0, SEEK_BAR_TRACK_CENTER_Y * 2 - SEEK_BAR_HIT_HEIGHT);
+
 const styles = StyleSheet.create({
-  hit: { height: LAYOUT.minTapTarget - 12, justifyContent: "center" },
+  hit: { height: SEEK_BAR_HIT_HEIGHT, paddingTop: SEEK_BAR_TOP_INSET, justifyContent: "center" },
   track: { height: 4, borderRadius: 2, overflow: "hidden" },
   fill: { height: 4 },
-  thumb: { position: "absolute", width: 14, height: 14, borderRadius: 7, top: (LAYOUT.minTapTarget - 12) / 2 - 7 },
+  thumb: { position: "absolute", width: 14, height: 14, borderRadius: 7, top: SEEK_BAR_TRACK_CENTER_Y - 7 },
 });

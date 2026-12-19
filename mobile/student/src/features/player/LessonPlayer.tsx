@@ -1,5 +1,6 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, AppState, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, ActivityIndicator, Animated, AppState, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { PlaybackRefusal, PlaybackService, StreamMaterial, YouTubeMaterial } from "../../api/studentPlayback.ts";
@@ -8,6 +9,31 @@ import { Button, Hairline, Icon, LabeledSwitch, LAYOUT, SPACING, StatusBadge, Te
 import { useModel } from "../../services.tsx";
 import { formatTime, PLAYER_MESSAGES, refusalMessage } from "./messages.ts";
 import { AUTO_ADVANCE_SECONDS, autoAdvanceTarget, type NavigationReason, type PlayerNeighbor } from "./neighbors.ts";
+import {
+  CENTER_PLAY_BUTTON_SIZE,
+  CONTROLS_AUTO_HIDE_MS,
+  CONTROLS_BOTTOM_PADDING,
+  CONTROLS_OVERLAY_PADDING_TOP,
+  SEEK_BAR_TOOLBAR_OFFSET,
+  SKIP_CONTROL_GAP,
+  SKIP_CONTROL_WIDTH,
+  centerPlayButtonFrame,
+  fitVideoStage,
+  nextControlsVisibleOnVideoTap,
+  opticalCenterPlayButtonStyle,
+  opticalCenterPlayGlyphStyle,
+  opticalToolbarPlayGlyphStyle,
+  posterResizeMode,
+  resolveControlsVisible,
+  resolveStageVideoSize,
+  resolveVideoSurfaceFrame,
+  shouldAutoHideControls,
+  shouldShowPoster,
+  skipControlHitSlop,
+  toolbarControlHitSlop,
+  type HitSlopInsets,
+  type VideoDimensions,
+} from "./playerLayout.ts";
 import { PlayerModel, type PlayerItem, type PlayerProgress } from "./playerModel.ts";
 import { speedLabel, type PlaybackPreferences } from "./preferences.ts";
 import { SeekBar } from "./SeekBar.tsx";
@@ -61,7 +87,18 @@ export function LessonPlayer<T>(props: LessonPlayerProps<T>) {
 function PlayerBody<T>(props: LessonPlayerProps<T>) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
   const [resources, setResources] = useState(!!props.startInResources);
+  const [stageWidth, setStageWidth] = useState(window.width);
+  const [surfaceSize, setSurfaceSize] = useState<VideoDimensions | null>(null);
+  const [videoSize, setVideoSize] = useState<VideoDimensions | null>(null);
+  const [controlsVisible, setControlsVisible] = useState(true);
+  const [scrubbing, setScrubbing] = useState(false);
+  const [controlsTouchNonce, setControlsTouchNonce] = useState(0);
+  const [screenReaderEnabled, setScreenReaderEnabled] = useState(false);
+  const [firstFrameRendered, setFirstFrameRendered] = useState(false);
+  const [playbackStarted, setPlaybackStarted] = useState(false);
+  const controlsOpacity = useRef(new Animated.Value(1)).current;
   const latest = useRef(props);
   latest.current = props;
   const [model] = useState(
@@ -141,19 +178,310 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
 
   const source = model.source;
   const duration = model.duration;
+  const isStreamSource = source?.material.source === "stream";
+
+  useEffect(() => {
+    if (!isStreamSource) {
+      setFirstFrameRendered(false);
+      setPlaybackStarted(false);
+    }
+  }, [isStreamSource]);
+
+  useEffect(() => {
+    setVideoSize(null);
+    setPlaybackStarted(false);
+    setControlsVisible(true);
+    setScrubbing(false);
+  }, [source?.key]);
+
+  useEffect(() => {
+    if (model.playing) setPlaybackStarted(true);
+  }, [model.playing]);
+
+  useEffect(() => {
+    let active = true;
+    void AccessibilityInfo.isScreenReaderEnabled()
+      .then((enabled) => {
+        if (active) setScreenReaderEnabled(enabled);
+      })
+      .catch(() => undefined);
+    const sub = AccessibilityInfo.addEventListener("screenReaderChanged", (enabled) => {
+      setScreenReaderEnabled(enabled);
+    });
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, []);
+
+  const stageVideoSize = resolveStageVideoSize({
+    trackSize: videoSize,
+    hasStreamSource: isStreamSource,
+  });
+  const stageLayout = fitVideoStage(stageWidth > 0 ? stageWidth : window.width, window.height, stageVideoSize);
+  const isStreamReady = isStreamSource && phase.kind === "ready" && !upNext;
+  const showPoster =
+    isStreamSource &&
+    shouldShowPoster({
+      thumbnailUrl: source.material.thumbnailUrl,
+      position: model.position,
+      playing: model.playing,
+      playbackStarted,
+      firstFrameRendered,
+    });
+
+  useEffect(() => {
+    if (!model.playing) {
+      setControlsVisible(true);
+    }
+  }, [model.playing]);
+
+  const showControls = resolveControlsVisible({
+    isStreamReady,
+    playing: model.playing,
+    controlsVisible,
+    screenReaderEnabled,
+  });
+  const autoHideActive = shouldAutoHideControls({
+    isStreamReady,
+    playing: model.playing,
+    controlsVisible,
+    scrubbing,
+    screenReaderEnabled,
+  });
+
+  useEffect(() => {
+    if (!autoHideActive) return;
+    const timer = setTimeout(() => setControlsVisible(false), CONTROLS_AUTO_HIDE_MS);
+    return () => clearTimeout(timer);
+  }, [autoHideActive, controlsTouchNonce]);
+
+  useEffect(() => {
+    Animated.timing(controlsOpacity, {
+      toValue: showControls ? 1 : 0,
+      duration: showControls ? 160 : 240,
+      useNativeDriver: true,
+    }).start();
+  }, [controlsOpacity, showControls]);
+
+  const noteControlInteraction = () => {
+    setControlsVisible(true);
+    setControlsTouchNonce((n) => n + 1);
+  };
+
+  const handleVideoTap = () => {
+    const next = nextControlsVisibleOnVideoTap(model.playing, controlsVisible);
+    setControlsVisible(next);
+    if (next) setControlsTouchNonce((n) => n + 1);
+  };
+
+  const videoFrame = resolveVideoSurfaceFrame(
+    surfaceSize?.width ?? stageLayout.width,
+    surfaceSize?.height ?? stageLayout.height,
+    stageLayout,
+  );
+  const centerPlayRect =
+    videoFrame.width > 0 && videoFrame.height > 0
+      ? centerPlayButtonFrame(videoFrame, CENTER_PLAY_BUTTON_SIZE)
+      : null;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={styles.stage}>
-        <View style={styles.video}>
+      <View
+        style={styles.stage}
+        onLayout={(event) => {
+          const nextWidth = event.nativeEvent.layout.width;
+          if (nextWidth > 0 && nextWidth !== stageWidth) setStageWidth(nextWidth);
+        }}
+      >
+        <View
+          style={[styles.video, stageLayout.height > 0 ? { height: stageLayout.height } : styles.videoFallback]}
+          onLayout={(event) => {
+            const { width, height } = event.nativeEvent.layout;
+            if (width <= 0 || height <= 0) return;
+            setSurfaceSize((prev) =>
+              prev && prev.width === width && prev.height === height ? prev : { width, height },
+            );
+          }}
+        >
           {source?.material.source === "stream" ? (
             <>
-              <Poster uri={source.material.thumbnailUrl} hidden={model.position > 0 || model.playing} />
-              <StreamSurface model={model} source={source as typeof source & { material: StreamMaterial }} title={props.title} fullscreen={fullscreen} onEnded={() => void ended()} />
+              <StreamSurface
+                model={model}
+                source={source as typeof source & { material: StreamMaterial }}
+                title={props.title}
+                stageLayout={stageLayout}
+                fullscreen={fullscreen}
+                onVideoSize={(size) => setVideoSize(size)}
+                onFirstFrameRender={() => setFirstFrameRendered(true)}
+                onEnded={() => void ended()}
+              />
+              <Poster
+                uri={source.material.thumbnailUrl}
+                visible={showPoster}
+                resizeMode={posterResizeMode(stageLayout)}
+              />
             </>
           ) : null}
           {source?.material.source === "youtube" ? (
             <YouTubeSurface model={model} source={source as typeof source & { material: YouTubeMaterial }} origin={props.youtubeOrigin} onEnded={() => void ended()} />
+          ) : null}
+          {isStreamReady ? (
+            <Pressable
+              onPress={handleVideoTap}
+              accessible={false}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
+          {isStreamReady && !model.playing ? (
+            centerPlayRect ? (
+              <Pressable
+                onPress={() => {
+                  noteControlInteraction();
+                  model.togglePlay();
+                }}
+                accessible={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                style={({ pressed }) => [
+                  styles.centerPlayButton,
+                  styles.centerPlayPositioned,
+                  {
+                    left: centerPlayRect.left,
+                    top: centerPlayRect.top,
+                    width: centerPlayRect.width,
+                    height: centerPlayRect.height,
+                  },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Icon name="play" size={26} color="#000000" style={CENTER_PLAY_GLYPH_OPTICAL_STYLE} />
+              </Pressable>
+            ) : (
+              <View
+                style={styles.centerPlayWrap}
+                pointerEvents="box-none"
+                accessible={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <Pressable
+                  onPress={() => {
+                    noteControlInteraction();
+                    model.togglePlay();
+                  }}
+                  accessible={false}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={({ pressed }) => [styles.centerPlayButton, CENTER_PLAY_OPTICAL_STYLE, pressed && styles.pressed]}
+                >
+                  <Icon name="play" size={26} color="#000000" style={CENTER_PLAY_GLYPH_OPTICAL_STYLE} />
+                </Pressable>
+              </View>
+            )
+          ) : null}
+          {isStreamReady ? (
+            <Animated.View
+              pointerEvents={showControls ? "box-none" : "none"}
+              accessibilityElementsHidden={!showControls}
+              importantForAccessibility={showControls ? "auto" : "no-hide-descendants"}
+              style={[styles.controlsOverlay, { opacity: controlsOpacity }]}
+            >
+              <LinearGradient
+                pointerEvents="none"
+                accessible={false}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+                colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.48)", "rgba(0,0,0,0.8)"]}
+                locations={[0, 0.42, 1]}
+                style={StyleSheet.absoluteFill}
+              />
+              <View
+                style={[
+                  styles.controls,
+                  {
+                    paddingLeft: Math.max(LAYOUT.screenInset, insets.left),
+                    paddingRight: Math.max(LAYOUT.screenInset, insets.right),
+                  },
+                ]}
+              >
+                <SeekBar
+                  position={model.position}
+                  duration={duration}
+                  onScrubChange={(active) => {
+                    setScrubbing(active);
+                    if (!active) noteControlInteraction();
+                  }}
+                  onSeek={(seconds) => {
+                    noteControlInteraction();
+                    model.seekTo(seconds);
+                  }}
+                />
+                <View style={styles.controlRow}>
+                  <Pressable
+                    onPress={() => {
+                      noteControlInteraction();
+                      model.togglePlay();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={model.playing ? PLAYER_MESSAGES.pause : model.finished ? PLAYER_MESSAGES.replay : PLAYER_MESSAGES.play}
+                    style={({ pressed }) => [styles.playButton, pressed && styles.pressed]}
+                  >
+                    <Icon name={model.playing ? "pause" : "play"} size={22} color="#000000" style={model.playing ? undefined : TOOLBAR_PLAY_GLYPH_OPTICAL_STYLE} />
+                  </Pressable>
+                  <View style={styles.skipGroup}>
+                    <ControlButton
+                      icon="go-backward-10-sec"
+                      label={PLAYER_MESSAGES.back10}
+                      compact
+                      hitSlop={SKIP_BACKWARD_HIT_SLOP}
+                      onPress={() => {
+                        noteControlInteraction();
+                        model.skip(-10);
+                      }}
+                    />
+                    <ControlButton
+                      icon="go-forward-10-sec"
+                      label={PLAYER_MESSAGES.forward10}
+                      compact
+                      hitSlop={SKIP_FORWARD_HIT_SLOP}
+                      onPress={() => {
+                        noteControlInteraction();
+                        model.skip(10);
+                      }}
+                    />
+                  </View>
+                  <Text variant="caption" style={styles.time} accessibilityElementsHidden importantForAccessibility="no">
+                    {`${formatTime(model.position)} / ${formatTime(duration)}`}
+                  </Text>
+                  <View style={styles.spacer} />
+                  <Pressable
+                    onPress={() => {
+                      noteControlInteraction();
+                      model.cycleSpeed();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${PLAYER_MESSAGES.speed} ${speedLabel(model.speed)}`}
+                    hitSlop={TOOLBAR_CONTROL_HIT_SLOP}
+                    style={({ pressed }) => [styles.speed, pressed && styles.pressed]}
+                  >
+                    <Text variant="label" style={styles.light}>
+                      {speedLabel(model.speed)}
+                    </Text>
+                  </Pressable>
+                  <ControlButton
+                    icon="full-screen"
+                    label={PLAYER_MESSAGES.fullscreen}
+                    onPress={() => {
+                      noteControlInteraction();
+                      fullscreen.current?.enter();
+                    }}
+                  />
+                </View>
+              </View>
+            </Animated.View>
           ) : null}
           <StageStatus model={model} academyName={props.academyName ?? null} />
           {upNext && target ? (
@@ -165,39 +493,6 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
             />
           ) : null}
         </View>
-        {source?.material.source === "stream" ? (
-          <View style={styles.controls}>
-            <SeekBar position={model.position} duration={duration} onSeek={(seconds) => model.seekTo(seconds)} />
-            <View style={styles.controlRow}>
-              <Pressable
-                onPress={() => model.togglePlay()}
-                accessibilityRole="button"
-                accessibilityLabel={model.playing ? PLAYER_MESSAGES.pause : model.finished ? PLAYER_MESSAGES.replay : PLAYER_MESSAGES.play}
-                style={({ pressed }) => [styles.playButton, pressed && styles.pressed]}
-              >
-                <Icon name={model.playing ? "pause" : "play"} size={22} color="#000000" opticallyCenter={!model.playing} />
-              </Pressable>
-              <ControlButton icon="go-backward-10-sec" label={PLAYER_MESSAGES.back10} onPress={() => model.skip(-10)} />
-              <ControlButton icon="go-forward-10-sec" label={PLAYER_MESSAGES.forward10} onPress={() => model.skip(10)} />
-              <Text variant="caption" style={styles.time} accessibilityElementsHidden importantForAccessibility="no">
-                {`${formatTime(model.position)} / ${formatTime(duration)}`}
-              </Text>
-              <View style={styles.spacer} />
-              <Pressable
-                onPress={() => model.cycleSpeed()}
-                accessibilityRole="button"
-                accessibilityLabel={`${PLAYER_MESSAGES.speed} ${speedLabel(model.speed)}`}
-                hitSlop={8}
-                style={({ pressed }) => [styles.speed, pressed && styles.pressed]}
-              >
-                <Text variant="label" style={styles.light}>
-                  {speedLabel(model.speed)}
-                </Text>
-              </Pressable>
-              <ControlButton icon="full-screen" label={PLAYER_MESSAGES.fullscreen} onPress={() => fullscreen.current?.enter()} />
-            </View>
-          </View>
-        ) : null}
       </View>
 
       <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
@@ -256,14 +551,55 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
   );
 }
 
-function Poster({ uri, hidden }: { uri: string; hidden: boolean }) {
-  if (hidden) return null;
-  return <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="contain" accessible={false} />;
+function Poster({
+  uri,
+  visible,
+  resizeMode,
+}: {
+  uri: string;
+  visible: boolean;
+  resizeMode: "contain" | "cover";
+}) {
+  if (!visible) return null;
+  return (
+    <View
+      pointerEvents="none"
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={StyleSheet.absoluteFill}
+    >
+      <Image
+        source={{ uri }}
+        style={StyleSheet.absoluteFill}
+        resizeMode={resizeMode}
+        accessible={false}
+      />
+    </View>
+  );
 }
 
-function ControlButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+function ControlButton({
+  icon,
+  label,
+  compact = false,
+  hitSlop,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  compact?: boolean;
+  hitSlop?: HitSlopInsets | number;
+  onPress: () => void;
+}) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} style={({ pressed }) => [styles.control, pressed && styles.pressed]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={hitSlop ?? TOOLBAR_CONTROL_HIT_SLOP}
+      style={({ pressed }) => [compact ? styles.skipControl : styles.control, pressed && styles.pressed]}
+    >
       <Icon name={icon} size={24} color="#FFFFFF" />
     </Pressable>
   );
@@ -333,10 +669,44 @@ function UpNext({ title, remaining, onCancel, onPlay }: { title: string; remaini
   );
 }
 
+const CENTER_PLAY_OPTICAL_STYLE = opticalCenterPlayButtonStyle();
+const CENTER_PLAY_GLYPH_OPTICAL_STYLE = opticalCenterPlayGlyphStyle();
+const TOOLBAR_PLAY_GLYPH_OPTICAL_STYLE = opticalToolbarPlayGlyphStyle();
+const SKIP_BACKWARD_HIT_SLOP = skipControlHitSlop("backward", {
+  outerGap: SPACING.xs,
+  minTapTarget: LAYOUT.minTapTarget,
+});
+const SKIP_FORWARD_HIT_SLOP = skipControlHitSlop("forward", {
+  outerGap: SPACING.xs,
+  minTapTarget: LAYOUT.minTapTarget,
+});
+const TOOLBAR_CONTROL_HIT_SLOP = toolbarControlHitSlop({
+  controlWidth: LAYOUT.minTapTarget,
+  controlHeight: LAYOUT.minTapTarget,
+  minTapTarget: LAYOUT.minTapTarget,
+});
+
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  stage: { backgroundColor: "#000000" },
-  video: { width: "100%", aspectRatio: 16 / 9, backgroundColor: "#000000", overflow: "hidden" },
+  stage: { width: "100%", backgroundColor: "#000000" },
+  video: { width: "100%", backgroundColor: "#000000", overflow: "hidden" },
+  videoFallback: { aspectRatio: 16 / 9 },
+  centerPlayWrap: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  centerPlayPositioned: {
+    position: "absolute",
+  },
+  centerPlayButton: {
+    width: CENTER_PLAY_BUTTON_SIZE,
+    height: CENTER_PLAY_BUTTON_SIZE,
+    borderRadius: CENTER_PLAY_BUTTON_SIZE / 2,
+    backgroundColor: "rgba(255,255,255,0.92)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   overlay: {
     ...StyleSheet.absoluteFill,
     alignItems: "center",
@@ -348,12 +718,28 @@ const styles = StyleSheet.create({
   upNext: { backgroundColor: "rgba(0,0,0,0.82)" },
   upNextActions: { flexDirection: "row", alignItems: "center", gap: SPACING.xs, marginTop: SPACING.xs },
   overlayAction: { minHeight: LAYOUT.minTapTarget, paddingHorizontal: SPACING.md, justifyContent: "center" },
-  controls: { marginTop: -16, paddingHorizontal: LAYOUT.screenInset, paddingBottom: SPACING.xs },
-  controlRow: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
+  controlsOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: CONTROLS_OVERLAY_PADDING_TOP,
+  },
+  controls: { width: "100%", paddingBottom: CONTROLS_BOTTOM_PADDING },
+  controlRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexWrap: "wrap",
+    marginTop: SEEK_BAR_TOOLBAR_OFFSET,
+    columnGap: SPACING.xs,
+    rowGap: SPACING.xxs,
+  },
+  skipGroup: { flexDirection: "row", alignItems: "center", gap: SKIP_CONTROL_GAP },
   playButton: { width: LAYOUT.minTapTarget - 4, height: LAYOUT.minTapTarget - 4, borderRadius: 20, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   control: { width: LAYOUT.minTapTarget, height: LAYOUT.minTapTarget, alignItems: "center", justifyContent: "center" },
+  skipControl: { width: SKIP_CONTROL_WIDTH, height: LAYOUT.minTapTarget, alignItems: "center", justifyContent: "center" },
   speed: { minWidth: LAYOUT.minTapTarget, height: LAYOUT.minTapTarget, alignItems: "center", justifyContent: "center" },
-  time: { color: "#FFFFFF", fontVariant: ["tabular-nums"] },
+  time: { color: "#FFFFFF", fontVariant: ["tabular-nums"], flexShrink: 1 },
   spacer: { flex: 1 },
   pressed: { opacity: 0.6 },
   light: { color: "#FFFFFF" },
