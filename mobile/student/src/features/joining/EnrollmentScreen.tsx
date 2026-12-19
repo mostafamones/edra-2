@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import type { JoinGroup } from "../../api/invitations.ts";
 import { Button, Icon, InlineFeedback, RADII, SPACING, Text, useTheme } from "../../design/index.ts";
-import { useModel } from "../../services.tsx";
+import { useHour12, useModel } from "../../services.tsx";
 import { AuthBackButton, AuthScaffold, AuthWordmark } from "../auth/AuthScaffold.tsx";
 import { useAnnounce } from "../registration/hooks.ts";
 import { capacityLabel, isAvailable, programsOf, scheduleLabel } from "./enrollment.ts";
@@ -153,9 +153,10 @@ function Options({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function GroupOption({ group, selected, disabled, onPress }: { group: JoinGroup; selected: boolean; disabled: boolean; onPress: () => void }) {
+  const hour12 = useHour12();
   const locations = [...new Set(group.slots.map((slot) => slot.location))];
   const location = locations.length === 1 ? locations[0] : null;
-  const schedule = [scheduleLabel(group), location].filter(Boolean).join(" · ") || null;
+  const schedule = [scheduleLabel(group, hour12), location].filter(Boolean).join(" · ") || null;
   return (
     <Option
       title={group.name}

@@ -22,9 +22,9 @@ export type LessonAccessView = Readonly<{
  * How the lesson page reads its state. Access takes precedence over progress: an expired or revoked lesson
  * never reads Watched, and progress never unlocks anything.
  */
-export function lessonAccess(lesson: LessonDetail, academyName: string, locale?: string): LessonAccessView {
+export function lessonAccess(lesson: LessonDetail, academyName: string, locale?: string, hour12?: boolean): LessonAccessView {
   const activities = lesson.progress && lesson.progress.total > 0 ? PAGE_MESSAGES.activities(lesson.progress.completed, lesson.progress.total) : null;
-  const until = lesson.access.expiresAt ? PAGE_MESSAGES.accessUntil(academyDateTime(lesson.access.expiresAt, locale)) : null;
+  const until = lesson.access.expiresAt ? PAGE_MESSAGES.accessUntil(academyDateTime(lesson.access.expiresAt, locale, hour12)) : null;
   switch (lesson.state) {
     case "completed":
       return { title: PAGE_MESSAGES.watched, tone: "success", icon: "checkmark-circle-02", detail: until, activities, blocker: null };
@@ -52,7 +52,7 @@ export function lessonAccess(lesson: LessonDetail, academyName: string, locale?:
         title: PAGE_MESSAGES.expired,
         tone: "warning",
         icon: "clock-01",
-        detail: lesson.access.expiresAt ? academyDateTime(lesson.access.expiresAt, locale) : null,
+        detail: lesson.access.expiresAt ? academyDateTime(lesson.access.expiresAt, locale, hour12) : null,
         activities: null,
         blocker: null,
       };

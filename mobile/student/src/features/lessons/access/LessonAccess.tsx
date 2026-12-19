@@ -20,6 +20,7 @@ import {
   type IconName,
   type StatusTone,
 } from "../../../design/index.ts";
+import { useHour12 } from "../../../services.tsx";
 import { LessonAccessFlow, type LessonAccessCallbacks } from "./accessFlow.ts";
 import { accessTime, COUPON_MAX_LENGTH, type LessonAccessInput, type LessonPrerequisite } from "./accessModel.ts";
 import { ACCESS_MESSAGES, extensionTerms, extensionUsedMessage, grantedMessage, prerequisiteLabel, revokedMessage } from "./messages.ts";
@@ -90,9 +91,10 @@ export type LessonAccessPanelProps = Readonly<{
 /** The presentation of a `LessonAccessFlow`, for pages that own the flow themselves. */
 export function LessonAccessPanel({ flow, onOpenPrerequisite }: LessonAccessPanelProps) {
   useSyncExternalStore(flow.subscribe, () => flow.version);
+  const hour12 = useHour12();
   const { offer, input, granted } = flow;
   if (granted) {
-    return <InlineFeedback tone="success" title={grantedMessage(accessTime(granted.expiresAt, "short"))} />;
+    return <InlineFeedback tone="success" title={grantedMessage(accessTime(granted.expiresAt, "short", undefined, hour12))} />;
   }
 
   const coupon = flow.canOpen("coupon") ? (
@@ -159,6 +161,7 @@ export function LessonAccessPanel({ flow, onOpenPrerequisite }: LessonAccessPane
 export function ExtensionSheet({ flow }: Readonly<{ flow: LessonAccessFlow }>) {
   useSyncExternalStore(flow.subscribe, () => flow.version);
   const { colors } = useTheme();
+  const hour12 = useHour12();
   const submitting = flow.phase === "submitting";
   const unconfirmed = flow.phase === "unconfirmed";
   return (
@@ -188,12 +191,12 @@ export function ExtensionSheet({ flow }: Readonly<{ flow: LessonAccessFlow }>) {
           </Text>
         </View>
         {flow.extensionEndsAt ? (
-          <View style={styles.untilRow} accessible accessibilityLabel={`${ACCESS_MESSAGES.extensionUntil} ${accessTime(flow.extensionEndsAt, "long")}`}>
+          <View style={styles.untilRow} accessible accessibilityLabel={`${ACCESS_MESSAGES.extensionUntil} ${accessTime(flow.extensionEndsAt, "long", undefined, hour12)}`}>
             <Text variant="body" tone="muted">
               {ACCESS_MESSAGES.extensionUntil}
             </Text>
             <Text variant="bodyStrong" style={{ color: colors.foreground }}>
-              {accessTime(flow.extensionEndsAt, "short")}
+              {accessTime(flow.extensionEndsAt, "short", undefined, hour12)}
             </Text>
           </View>
         ) : null}
@@ -251,7 +254,8 @@ export function CouponSheet({ flow }: Readonly<{ flow: LessonAccessFlow }>) {
 }
 
 function ExpiredStatus({ expiredAt }: Readonly<{ expiredAt: string | null }>) {
-  return <AccessStatus tone="warning" icon="clock-01" title={ACCESS_MESSAGES.expired} detail={expiredAt ? accessTime(expiredAt, "long") : undefined} />;
+  const hour12 = useHour12();
+  return <AccessStatus tone="warning" icon="clock-01" title={ACCESS_MESSAGES.expired} detail={expiredAt ? accessTime(expiredAt, "long", undefined, hour12) : undefined} />;
 }
 
 /** Icon tile, title and a fact line; the state is always named in text, never colour alone. */

@@ -7,7 +7,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import type { LessonPage as LessonPageData } from "../../api/studentLessons.ts";
 import { Button, Hairline, Icon, InlineFeedback, LAYOUT, RADII, SPACING, Text, useTheme, type IconName } from "../../design/index.ts";
-import { useModel } from "../../services.tsx";
+import { useHour12, useModel } from "../../services.tsx";
 import type { LessonActionContext, LessonActions } from "./actions.ts";
 import type { LessonsDestinationProps, LessonTarget } from "./destinations.ts";
 import { lessonTarget } from "./library.ts";
@@ -76,6 +76,7 @@ function LessonBody({
   reload: () => void;
 }) {
   const { colors } = useTheme();
+  const hour12 = useHour12();
   const { lesson, academy, place } = page;
   const [mediaId, setMediaId] = useState<string | null>(null);
   const media: LessonActions = bindings.playback ? {
@@ -85,14 +86,14 @@ function LessonBody({
   } : bindings;
   const actions: LessonActions = media.openAssessment || !context.openWork ? media : {
     ...media,
-    openAssessment: ({ academyId, assessmentId, assessmentKind }) => context.openWork?.(assessmentKind === "assignment" ? { academyId, assignmentId: assessmentId } : { academyId, examId: assessmentId }),
+    openAssessment: ({ academyId, assessmentId, assessmentKind }) => context.openWork?.(assessmentKind === "assignment" ? { academyId, assignmentId: assessmentId } : { academyId, examId: assessmentId }, "Lesson"),
   };
   const accessService = bindings.lessonAccess;
   const showActions = accessService && (lesson.state === "expired" || lesson.state === "revoked" || lesson.lockReason === "access");
   const owning = context.academies.find((row) => row.id === academy.id);
   const year = context.detail?.academy.id === academy.id ? context.detail.startYear : null;
   const base: LessonActionContext = { academyId: academy.id, academyName: academy.name, lessonId: lesson.id, lessonTitle: lesson.title, reload };
-  const access = lessonAccess(lesson, academy.name);
+  const access = lessonAccess(lesson, academy.name, undefined, hour12);
   const palette = colors.status[access.tone];
   const tint = access.tone === "neutral" ? colors.mutedForeground : palette.foreground;
   const play = actions.play ? primaryPlay(lesson) : null;

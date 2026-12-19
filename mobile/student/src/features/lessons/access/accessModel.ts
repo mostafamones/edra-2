@@ -126,9 +126,14 @@ export function sameCoupon(a: string, b: string): boolean {
  * "14 December · 8:00 PM" (`long`) or "17 Dec · 10:00 AM" (`short`) in the academy's time zone, whatever
  * the device's zone, as on the rest of the lesson pages.
  */
-export function accessTime(iso: string, month: "long" | "short" = "long", locale?: string): string {
+export function accessTime(iso: string, month: "long" | "short" = "long", locale?: string, hour12?: boolean): string {
   const date = new Date(iso);
   const day = new Intl.DateTimeFormat(locale, { timeZone: ACADEMY_TIME_ZONE, day: "numeric", month }).format(date);
-  const time = new Intl.DateTimeFormat(locale, { timeZone: ACADEMY_TIME_ZONE, hour: "numeric", minute: "2-digit" }).format(date);
+  const time = new Intl.DateTimeFormat(locale, {
+    timeZone: ACADEMY_TIME_ZONE,
+    hour: hour12 === false ? "2-digit" : "numeric",
+    minute: "2-digit",
+    ...(hour12 === undefined ? {} : hour12 ? { hour12: true } : { hourCycle: "h23" }),
+  }).format(date);
   return `${day} · ${time}`;
 }

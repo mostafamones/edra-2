@@ -24,15 +24,16 @@ export function unitProgress(counts: LessonCounts): Readonly<{ label: string; fr
   return { label: upcoming ? `${done} · ${upcoming}` : done, fraction: counts.completed / counts.total };
 }
 
-/** "Tue 22 Dec, 4:00 PM" in the academy's time zone. */
-export function academyDateTime(iso: string, locale?: string): string {
+/** "Tue 22 Dec, 4:00 PM" or "Tue 22 Dec, 16:00" in the academy's time zone. */
+export function academyDateTime(iso: string, locale?: string, hour12?: boolean): string {
   return new Intl.DateTimeFormat(locale, {
     timeZone: ACADEMY_TIME_ZONE,
     weekday: "short",
     day: "numeric",
     month: "short",
-    hour: "numeric",
+    hour: hour12 === false ? "2-digit" : "numeric",
     minute: "2-digit",
+    ...(hour12 === undefined ? {} : hour12 ? { hour12: true } : { hourCycle: "h23" }),
   }).format(new Date(iso));
 }
 
@@ -54,7 +55,7 @@ export type LessonStatus = Readonly<{
  * How a lesson row reads. Access takes precedence over progress (the server already applied it to `state`):
  * an expired or revoked lesson never reads Watched, and a full progress bar never unlocks anything.
  */
-export function lessonStatus(row: LessonRow, academyName: string, locale?: string): LessonStatus {
+export function lessonStatus(row: LessonRow, academyName: string, locale?: string, hour12?: boolean): LessonStatus {
   switch (row.state) {
     case "completed":
       return { label: "Watched", tone: "success", icon: "checkmark-circle-02", detail: null };
@@ -80,7 +81,7 @@ export function lessonStatus(row: LessonRow, academyName: string, locale?: strin
     case "revoked":
       return { label: "Revoked", tone: "danger", icon: "alert-circle", detail: `Contact ${academyName}` };
     case "upcoming":
-      return { label: "Upcoming", tone: "neutral", icon: "calendar-03", detail: row.scheduledFor ? `Opens ${academyDateTime(row.scheduledFor, locale)}` : null };
+      return { label: "Upcoming", tone: "neutral", icon: "calendar-03", detail: row.scheduledFor ? `Opens ${academyDateTime(row.scheduledFor, locale, hour12)}` : null };
   }
 }
 

@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["EdraNotificationPermissionModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.edranotificationpermission.EdraNotificationPermissionModule"]
+  }
+}

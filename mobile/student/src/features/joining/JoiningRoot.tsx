@@ -111,7 +111,7 @@ export function JoiningRoot(props: JoiningRootProps) {
     );
   } else if (postSetupDestination(connected ? "done" : next, false) === "joinOptions") {
     content = skipped ? (
-      <EmptyHome scope={scope} summarySource={home?.summary} onScan={openScanner} onPaste={paste} onSignOut={onSignOut} notice={notice} footer={footer} />
+      <EmptyHome scope={scope} summarySource={home?.summary} onOpenProfile={home?.profile?.open} onScan={openScanner} onPaste={paste} onSignOut={onSignOut} notice={notice} footer={footer} />
     ) : (
       <JoinOptionsScreen onScan={openScanner} onPaste={paste} onSkip={() => setSkipped(true)} onSignOut={onSignOut} notice={notice} footer={footer} />
     );
@@ -133,7 +133,7 @@ export function JoiningRoot(props: JoiningRootProps) {
       />
     );
   } else {
-    content = <EmptyHome scope={scope} summarySource={home?.summary} onScan={openScanner} onPaste={paste} onSignOut={onSignOut} notice={notice} footer={footer} />;
+    content = <EmptyHome scope={scope} summarySource={home?.summary} onOpenProfile={home?.profile?.open} onScan={openScanner} onPaste={paste} onSignOut={onSignOut} notice={notice} footer={footer} />;
   }
   return (
     <>
