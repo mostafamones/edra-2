@@ -3,12 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-start/server-only", () => ({}));
 
 const api = vi.hoisted(() => ({
-  rpc: vi.fn(), adminRpc: vi.fn(), assignmentAcademy: vi.fn(), listMarks: vi.fn(), saveMarks: vi.fn(), recordWork: vi.fn(), createAssignment: vi.fn(),
+  saveNote: vi.fn(), rpc: vi.fn(), adminRpc: vi.fn(), assignmentAcademy: vi.fn(), listMarks: vi.fn(), saveMarks: vi.fn(), recordWork: vi.fn(), createAssignment: vi.fn(),
   examAcademy: vi.fn(), getStudent: vi.fn(), listRecordConcerns: vi.fn(), readConcernRecords: vi.fn(), searchConcernRecords: vi.fn(), sendConcernRecords: vi.fn(),
 }));
 vi.mock("@/modules/concerns/records.server", () => ({
   listRecordConcerns: api.listRecordConcerns, readConcernRecords: api.readConcernRecords, searchConcernRecords: api.searchConcernRecords, sendConcernRecords: api.sendConcernRecords,
 }));
+vi.mock("@/modules/notes/server", () => ({ saveNote: api.saveNote }));
 vi.mock("../service", () => ({ rpc: api.rpc, adminClient: () => ({ rpc: api.adminRpc }) }));
 vi.mock("@/lib/supabase/membership", () => ({ academyMember: vi.fn(async () => ({ role: "instructor" })) }));
 vi.mock("@/modules/assignments/server", () => ({
@@ -56,7 +57,7 @@ describe("catalogue", () => {
     }
     expect(entries.filter((entry) => entry.writes).map((entry) => entry.name).sort())
       .toEqual(["announcement-activity.set", "announcement-as.apply", "announcement-scope.set", "announcement.correct", "announcement.save", "announcement.withdraw",
-        "assignment.create", "assignment.work", "concern.message", "fixture.apply", "lesson.create", "marks.save", "progress-retime.set", "progress-timeline.apply", "progress.set", "section-artwork.set"]);
+        "assignment.create", "assignment.work", "concern.message", "fixture.apply", "lesson.create", "marks.save", "note.create", "progress-retime.set", "progress-timeline.apply", "progress.set", "section-artwork.set"]);
   });
 });
 
@@ -148,4 +149,16 @@ describe("runCommand", () => {
     expect(await runCommand(context, "records.search", { concernId: concern, kind: "assessment" }, false)).toMatchObject({ ok: false, error: "forbidden" });
     expect(api.searchConcernRecords).toHaveBeenCalledWith(academy, concern, "assessment", "", context.authority);
   });
+});
+
+it("limits note fixtures to registered students and uses the developer's authority", async () => {
+  const input = { studentRecordId: student, key, body: "Synthetic observation" };
+  api.rpc.mockResolvedValueOnce(null);
+  expect(await runCommand(context, "note.create", input, true)).toMatchObject({ error: "unregistered_student" });
+  expect(api.saveNote).not.toHaveBeenCalled();
+  api.saveNote.mockResolvedValueOnce(null);
+  expect(await runCommand(context, "note.create", input, true)).toMatchObject({ ok: true });
+  expect(api.saveNote).toHaveBeenCalledWith({ academyId: academy, id: key, note: {
+    studentId: student, body: input.body, sessionId: null, student: false, parent: false, records: [],
+  } }, context.authority);
 });
