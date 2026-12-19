@@ -3,6 +3,7 @@ import { AppState, RefreshControl, ScrollView, StyleSheet, Text, View } from 're
 import type { AcademyContext } from '../../core/ownership.ts'
 import { studentStatus, type AssignmentSummary, type StudentWork } from './api.ts'
 import type { AssignmentsModel } from './assignments.ts'
+import { CorrectionsSheet } from './CorrectionsSheet.tsx'
 import { MarkingSheet } from './MarkingSheet.tsx'
 import { systemAlert, type AssessmentPlatform, type BarItem, type Pane } from './platform.ts'
 import { ScanPane } from './ScanPane.tsx'
@@ -27,12 +28,16 @@ import { FILTERS, SORTS, WorkspaceModel, type AssignmentRouteSummary } from './w
 
 type Props = { summary: AssignmentRouteSummary; context: AcademyContext; parent: AssignmentsModel; platform: AssessmentPlatform; onClose: () => void }
 
-/** One assignment (WorkspaceView.swift): server-searched students with filters, marking entry points and announcement. Authoring stays on the web. */
+/**
+ * One assignment (WorkspaceView.swift): server-searched students with filters, marking entry points and announcement.
+ * Managers open the Answer key for key corrections and exclusions once work has begun; authoring stays on the web.
+ */
 export function WorkspaceScreen({ summary, context, parent, platform, onClose }: Props) {
   const [model] = useState(() => new WorkspaceModel(summary, context, parent))
   useModel(model)
   const [searchText, setSearchText] = useState('')
   const [pane, setPane] = useState<Pane>('students')
+  const [correcting, setCorrecting] = useState(false)
 
   // Loaded once; returning from another tab keeps the list, its paging and any selection. Closing cancels.
   useEffect(() => {
@@ -76,7 +81,7 @@ export function WorkspaceScreen({ summary, context, parent, platform, onClose }:
   // Without a search tab there is nothing to turn into the confirm button.
   const trailing: BarItem | null =
     !model.isSelecting
-      ? null
+      ? (model.corrections ? { kind: 'text', title: 'Answer key', onPress: () => setCorrecting(true) } : null)
       : platform.hasSearchTab
       ? null
       : sending
@@ -91,6 +96,11 @@ export function WorkspaceScreen({ summary, context, parent, platform, onClose }:
   // The sheet's swipe-to-dismiss guard follows the draft.
   const marking = useModel(model.marking)
   const announcement = model.announcement
+  const corrections = model.corrections
+  const closeCorrections = () => {
+    corrections?.select(null)
+    setCorrecting(false)
+  }
   return (
     <>
       {model.state.status === 'loading' ? (
@@ -120,6 +130,9 @@ export function WorkspaceScreen({ summary, context, parent, platform, onClose }:
         onDismiss={() => model.closeAnnouncement()}
       >
         {announcement && <AnnounceSheet model={model} platform={platform} />}
+      </platform.Sheet>
+      <platform.Sheet visible={correcting && corrections !== null} presentation="sheet" dismissDisabled={corrections?.locked} onDismiss={closeCorrections}>
+        {correcting && corrections && <CorrectionsSheet model={corrections} platform={platform} onClose={closeCorrections} />}
       </platform.Sheet>
     </>
   )

@@ -8,6 +8,7 @@ import { FeatureIcon } from '../../../platform/chrome/FeatureIcon.tsx'
 import { useDebounced, useModel } from '../../sessions/screens/hooks.ts'
 import { useRefresh } from '../../sessions/screens/SessionsHomeScreen.tsx'
 import { Empty, Pending, SearchField } from '../../teaching/ui.tsx'
+import { CorrectionsSheet } from '../CorrectionsSheet.tsx'
 import { Box, Line, type Platform } from '../LessonScreen.tsx'
 import type { ExamStudent, ExamSummary } from './contract.ts'
 import { examEvents } from './events.ts'
@@ -110,8 +111,9 @@ export function ExamsView({ list, onOpen, bottom }: { list: ExamListModel; onOpe
 
 /**
  * One exam: its students with work and result state (All, Not received, Needs marking, Marked, Unannounced), search
- * by name or code, and announcement. A long press starts selection of announceable rows; Announce reviews several
- * students first and announces one directly. Rows open the marking sheet.
+ * by name or code, and announcement. A long press starts selection of announceable rows; Announce always reviews the
+ * selection first, even for one student. Rows open the marking sheet. Managers open the Answer key for key
+ * corrections and exclusions once the structure is locked; exams are authored on the web.
  */
 export function ExamScreen({ model, onOpenStudent, platform }: { model: ExamWorkspace; onOpenStudent: (student: ExamStudent) => void; platform: Platform }) {
   const colors = useColors()
@@ -125,6 +127,7 @@ export function ExamScreen({ model, onOpenStudent, platform }: { model: ExamWork
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null)
   const [reviewing, setReviewing] = useState(false)
   const [message, setMessage] = useState<ExamOutcome | null>(null)
+  const [correcting, setCorrecting] = useState(false)
   const refresh = useRefresh(() => model.load())
   const bottom = platform.useBottomInset()
   const exam = model.exam
@@ -139,8 +142,13 @@ export function ExamScreen({ model, onOpenStudent, platform }: { model: ExamWork
     setMessage(outcome.ok ? null : outcome)
     if (outcome.ok || !outcome.uncertain) { setReviewing(false); setSelected(null) }
   }
+  const corrections = model.corrections
   const header = <platform.Header title={exam?.title ?? 'Exam'}
-    trailing={selected ? { title: 'Cancel', onPress: () => setSelected(null) } : undefined} />
+    trailing={selected ? { title: 'Cancel', onPress: () => setSelected(null) } : corrections ? { title: 'Answer key', onPress: () => setCorrecting(true) } : undefined} />
+  const closeCorrections = () => {
+    corrections?.select(null)
+    setCorrecting(false)
+  }
   if (!exam) {
     return (
       <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
@@ -213,14 +221,14 @@ export function ExamScreen({ model, onOpenStudent, platform }: { model: ExamWork
           <Text variant="callout" style={styles.flex}>{chosen.length ? `${chosen.length} selected` : 'Select results to announce'}</Text>
           <View style={styles.barButton}>
             <PrimaryButton title={model.announcing ? 'Announcing…' : 'Announce'} disabled={!chosen.length || model.announcing}
-              onPress={() => (chosen.length === 1 ? void announce(chosen) : setReviewing(true))} />
+              onPress={() => setReviewing(true)} />
           </View>
         </View>
       )}
       <platform.Sheet visible={reviewing} onDismiss={() => setReviewing(false)}>
         {reviewing && (
           <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
-            <platform.Header title={`Announce ${chosen.length} results`} leading={{ title: 'Cancel', role: 'cancel', onPress: () => setReviewing(false), disabled: model.announcing }}
+            <platform.Header title={chosen.length === 1 ? 'Announce 1 result' : `Announce ${chosen.length} results`} leading={{ title: 'Cancel', role: 'cancel', onPress: () => setReviewing(false), disabled: model.announcing }}
               trailing={{ title: 'Announce', role: 'confirm', busy: model.announcing, disabled: model.announcing || !chosen.length, onPress: () => void announce(chosen) }} />
             <ScrollView contentContainerStyle={styles.sheet}>
               {message && !message.ok && <Notice icon="alert-02" tone="warning" title={message.message} />}
@@ -233,6 +241,9 @@ export function ExamScreen({ model, onOpenStudent, platform }: { model: ExamWork
             </ScrollView>
           </View>
         )}
+      </platform.Sheet>
+      <platform.Sheet visible={correcting && !!corrections} dismissDisabled={!!corrections?.locked} onDismiss={closeCorrections}>
+        {correcting && corrections && <CorrectionsSheet model={corrections} onClose={closeCorrections} platform={platform} />}
       </platform.Sheet>
     </View>
   )
@@ -318,7 +329,7 @@ export function ExamSheetScreen({ model, onDone, platform }: { model: ExamSheetM
                     const value = model.physical.get(q.id)
                     const answer = student.submission ? d?.submitted_answer?.choice_id ?? null : entered ? value ?? null : undefined
                     return (
-                      <View key={q.id} style={styles.question} accessible={!enterPhysical} accessibilityLabel={`Question ${q.number}${q.excluded ? ', excluded' : ''}`}>
+                      <View key={q.id} style={[styles.question, q.excluded && styles.faded]} accessible={!enterPhysical} accessibilityLabel={`Question ${q.number}${q.excluded ? ', excluded' : ''}`}>
                         <Text variant="callout" color={q.excluded ? colors.secondary : colors.label}>{`${q.number}.${q.excluded ? ' Excluded' : ''}`}</Text>
                         <View style={styles.choices}>
                           {q.choices.map((c, i) => {
@@ -342,9 +353,9 @@ export function ExamSheetScreen({ model, onDone, platform }: { model: ExamSheetM
                   }
                   const value = model.marks.get(q.id) ?? ''
                   return (
-                    <View key={q.id} style={styles.question}>
+                    <View key={q.id} style={[styles.question, q.excluded && styles.faded]}>
                       <View style={styles.flex}>
-                        <Text variant="callout" numberOfLines={3}>{`${q.number}. ${q.prompt}`}</Text>
+                        <Text variant="callout" numberOfLines={3}>{`${q.number}. ${q.excluded ? 'Excluded · ' : ''}${q.prompt}`}</Text>
                         {!!d?.submitted_answer?.text_answer && <Text variant="small" color={colors.secondary} numberOfLines={6}>{d.submitted_answer.text_answer}</Text>}
                         {problemOf.has(q.id) && <Text variant="small" color={colors.red}>{problemOf.get(q.id)}</Text>}
                       </View>
@@ -379,7 +390,12 @@ export function ExamSheetScreen({ model, onDone, platform }: { model: ExamSheetM
             {canMark && <PrimaryButton title={model.busy === 'marks' ? 'Saving…' : 'Save marks'} disabled={!!model.busy || !model.marksDirty || problems.length > 0} onPress={() => void run(() => model.saveMarks())} />}
             {!readOnly && announceable(student) && !model.dirty && (
               <SecondaryButton title={model.busy === 'announce' ? 'Announcing…' : student.publication_state === 'pending_correction' ? 'Announce correction' : 'Announce result'}
-                disabled={!!model.busy} onPress={() => void run(() => model.announce())} />
+                disabled={!!model.busy} onPress={() => platform.present({
+                  // An explicit review, even for one student: the result being announced and the official one it corrects.
+                  style: 'alert', title: student.publication_state === 'pending_correction' ? 'Announce correction?' : 'Announce result?',
+                  message: [student.full_name, scoreLine(student), student.publication ? `Official now ${decimal(student.publication.total)} / ${decimal(student.publication.max_score)}` : null].filter(Boolean).join(' · '),
+                  actions: [{ title: 'Cancel', role: 'cancel' }, { title: 'Announce', onPress: () => void run(() => model.announce()) }],
+                })} />
             )}
           </View>
         </ScrollView>
@@ -415,6 +431,7 @@ const styles = StyleSheet.create({
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, flex: 1 },
   choice: { minWidth: 44, minHeight: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, paddingHorizontal: 10 },
   blank: { borderColor: 'transparent' },
+  faded: { opacity: 0.45 },
   input: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth * 2, paddingHorizontal: 12, minHeight: 44 },
   mark: { width: 76, textAlign: 'center' },
   area: { minHeight: 96, paddingTop: 12, textAlignVertical: 'top' },

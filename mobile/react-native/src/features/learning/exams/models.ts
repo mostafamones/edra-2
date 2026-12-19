@@ -6,9 +6,10 @@ import { newKey } from '../../../core/key.ts'
 import { Model, UNREADABLE_RESPONSE, type AcademyContext, type APIError, type Result } from '../../sessions/port.ts'
 import type { LoadState } from '../../sessions/live.ts'
 import { failure, type TeachingDeps } from '../../teaching/models.ts'
+import { CorrectionModel, type CorrectionAnswer, type CorrectionBasis, type CorrectionBody } from '../corrections.ts'
 import type { AnnounceAnswer, Exam, ExamPage, ExamStudent, StudentCommandAnswer, StudentDetail } from './contract.ts'
 import { examEvents } from './events.ts'
-import { marksBody, marksFrom, physicalBody, physicalFrom, type PhaseFilter } from './present.ts'
+import { choiceLetter, marksBody, marksFrom, physicalBody, physicalFrom, type PhaseFilter } from './present.ts'
 
 export type ExamOutcome =
   | { ok: true }
@@ -45,6 +46,21 @@ class PendingKeys {
     return key
   }
   settle(signature: string) { this.keys.delete(signature) }
+}
+
+/** The exam's scoring basis for corrections: every question with its original number, key and exclusion. */
+export function examBasis(exam: Exam): CorrectionBasis {
+  return {
+    revision: exam.scoring_revision,
+    maxScore: exam.effective_max_score,
+    keepOneScored: true,
+    fastTotals: false,
+    questions: exam.parts.flatMap((part) => part.questions.map((q) => ({
+      id: q.id, partId: part.id, partTitle: part.title || (part.kind === 'question_sheet' ? 'Question Sheet' : 'Written Work'), number: q.number,
+      maxScore: q.max_score, choice: part.kind === 'question_sheet', excluded: q.excluded,
+      choices: q.choices.map((c, i) => ({ id: c.id, letter: choiceLetter(i), label: c.label, correct: c.is_correct })),
+    }))),
+  }
 }
 
 /** The academy's exams, filtered by phase and title, loaded in pages. */
@@ -126,6 +142,8 @@ export class ExamWorkspace extends Model {
   exam: Exam | null = null
   students: ExamStudent[] = []
   announcing = false
+  /** Managers' key corrections and exclusions; present once the server offers them for this exam. */
+  corrections: CorrectionModel | null = null
   private generation = 0
   private disposed = false
   private readonly keys = new PendingKeys()
@@ -159,10 +177,50 @@ export class ExamWorkspace extends Model {
       this.state = message === null ? { kind: this.exam ? 'loaded' : 'idle' } : { kind: 'failed', message }
       return this.changed()
     }
-    if (exam.ok) this.exam = exam.value
+    if (exam.ok) this.adopt(exam.value)
     if (students?.ok) this.students = students.value.students
     this.state = { kind: 'loaded' }
     this.changed()
+  }
+
+  /** Takes the latest exam document and keeps the corrections basis in step with it. */
+  private adopt(exam: Exam) {
+    this.exam = exam
+    if (!exam.actions?.correct) {
+      // No longer offered (role, archive, closed year): an unconfirmed command stays reachable until it settles.
+      if (!this.corrections?.locked) this.corrections = null
+      else this.corrections.update(examBasis(exam))
+      return
+    }
+    if (this.corrections) this.corrections.update(examBasis(exam))
+    else this.corrections = new CorrectionModel(examBasis(exam), {
+      send: (body, key) => this.sendCorrection(body, key),
+      reload: async () => (await this.load(), this.exam ? examBasis(this.exam) : null),
+      newKey,
+      onCorrected: () => {
+        void this.load()
+        examEvents.emit()
+      },
+    })
+  }
+
+  private async sendCorrection(body: CorrectionBody, key: string): Promise<CorrectionAnswer | null> {
+    const generation = this.generation
+    const result = await this.deps.api.post<Exam>(`api/v1/exams/${this.examId}/corrections`, body, { idempotencyKey: key, structuredErrors: true })
+    if (this.disposed || !this.deps.isCurrent(this.context)) return null
+    if (result.ok) {
+      // A command answer carries no `actions`; the permission read stays until the reload below.
+      const exam = { ...result.value, actions: this.exam?.actions }
+      if (generation === this.generation) this.exam = exam
+      return { ok: true, basis: examBasis(exam) }
+    }
+    const error = result.error
+    if (isUncertain(error)) return { ok: false, kind: 'uncertain', message: UNCERTAIN }
+    if (error.kind === 'rejected') {
+      return { ok: false, kind: error.failure.code === 'EXAM_CONFLICT' ? 'stale' : 'refused', message: error.failure.message }
+    }
+    if (error.kind === 'forbidden') return { ok: false, kind: 'refused', message: "You can't correct this exam's scoring." }
+    return { ok: false, kind: 'refused', message: (await failure(this.deps.owner, error)) ?? "Couldn't correct this exam." }
   }
 
   /** A command answered a newer row for one student: show it without a full reload. */
@@ -379,7 +437,7 @@ export class ExamSheetModel extends Model {
       (key) => this.deps.api.patch<StudentCommandAnswer>(`${this.path}/marks`, body, { idempotencyKey: key, structuredErrors: true }))
   }
 
-  /** Announces this student's complete saved result (no confirmation for one student, as for assignments). */
+  /** Announces this student's complete saved result (after the screen's explicit review). */
   async announce(): Promise<ExamOutcome | null> {
     if (this.busy) return null
     this.busy = 'announce'

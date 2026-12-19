@@ -44,10 +44,10 @@ describe('decoding', () => {
     assert.equal(takesTotal(detail.parts[2]!), true)
 
     const old = decodeDetail({ id: 'a', title: 't', state: 'active', max_score: '1', parts: [{ id: 'p', position: 1, title: 'x', max_score: '1', kind: 'photo_upload', questions: [] }] })
-    assert.deepEqual(old.actions, { mark: false, recordWork: false, announce: false })
+    assert.deepEqual(old.actions, { mark: false, recordWork: false, announce: false, correct: false })
     assert.equal(old.studentCodesEnabled, false)
     assert.equal(takesTotal(old.parts[0]!), false) // an unknown kind is never editable
-    assert.deepEqual(decodeDetail({ ...JSON.parse(DETAIL), actions: {} }).actions, { mark: false, recordWork: false, announce: false })
+    assert.deepEqual(decodeDetail({ ...JSON.parse(DETAIL), actions: {} }).actions, { mark: false, recordWork: false, announce: false, correct: false })
   })
 
   test('keeps Blank, zero and missing answers distinct; older payloads default', () => {
@@ -622,12 +622,13 @@ describe('workspace', () => {
     })
   })
 
-  test('one selected student is announced at once; an uncertain send retries with the same key and versions', async () => {
+  test('one selected student is reviewed before sending; an uncertain send retries with the same key and versions', async () => {
     const { h, model } = await loadedWorkspace([student('s1', { marking: 'complete', total: '20' }), student('s2', { marking: 'partial' })])
     model.startSelecting(model.students[0]!)
-    const first = model.reviewSelection()
-    assert.equal(model.announcement?.direct, true)
-    assert.equal(model.announcement?.state.status, 'sending') // no review: the request is already out
+    await model.reviewSelection()
+    assert.equal(model.announcement?.state.status, 'reviewing') // explicit review even for one student
+    assert.equal(h.fetch.calls.length, 2) // detail and list only: nothing sent yet
+    const first = model.announce()
     await h.fetch.waitFor(3)
     assert.deepEqual(h.body(2), { items: [{ annual_student_record_id: 's1', expected_version: 1 }] })
     model.toggleSelected(model.students[0]!) // the selection is fixed while sending
@@ -662,7 +663,6 @@ describe('workspace', () => {
     model.startSelecting(model.students[0]!)
     model.toggleSelected(model.students[1]!)
     await model.reviewSelection()
-    assert.equal(model.announcement?.direct, false)
     assert.equal(model.announcement?.state.status, 'reviewing')
     assert.equal(h.fetch.calls.length, 2) // detail and list only
     await model.reviewSelection()

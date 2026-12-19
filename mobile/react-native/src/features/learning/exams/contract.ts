@@ -68,6 +68,8 @@ export interface Exam {
   fully_automatic: boolean
   counts: { eligible: number; started: number; in_progress: number; submitted: number; announced: number }
   parts: ExamPart[]
+  /** Bearer detail read: what the caller may do now (absent on older servers and command answers: nothing). */
+  actions?: { correct: boolean }
 }
 
 export interface ExamStudent {

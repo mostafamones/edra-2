@@ -1,8 +1,11 @@
 import { ApiError } from '../../core/api.ts'
 import { LatestRequest, type AcademyContext } from '../../core/ownership.ts'
 import { createCommand, writeOutcome, type WriteCommand } from '../../core/write.ts'
+import { CorrectionModel, type CorrectionAnswer, type CorrectionBasis, type CorrectionBody } from '../learning/corrections.ts'
 import {
   NO_ACTIONS,
+  choiceLetter,
+  isChoiceKind,
   announceBody,
   decodeAnnounceFailures,
   decodeAnnounceResult,
@@ -65,8 +68,6 @@ export type Announcement = Readonly<{
   id: string
   students: readonly StudentWork[]
   state: AnnounceState
-  /** One selected student sent without a review; the sheet appears only for an outcome to act on. */
-  direct: boolean
   command: WriteCommand<ReturnType<typeof announceBody>>
 }>
 
@@ -93,6 +94,20 @@ const queryValue = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, (c) 
 const prefix = (s: string, n: number) => Array.from(s).slice(0, n).join('')
 
 export type AssignmentRouteSummary = Pick<AssignmentSummary, 'id' | 'title'>
+
+/** The assignment's scoring basis for corrections: questions keep their part-local numbers; excluded ones stay listed. */
+export function assignmentBasis(detail: AssignmentDetail): CorrectionBasis {
+  return {
+    revision: detail.scoringRevision,
+    maxScore: detail.maxScore,
+    keepOneScored: false,
+    fastTotals: true,
+    questions: detail.parts.flatMap((part) => part.questions.map((q) => ({
+      id: q.id, partId: part.id, partTitle: part.title, number: q.position, maxScore: q.maxScore, choice: isChoiceKind(part.kind), excluded: q.excluded,
+      choices: q.choices.map((c) => ({ id: c.id, letter: choiceLetter(c), label: c.label, correct: c.isCorrect === true })),
+    }))),
+  }
+}
 
 /**
  * One assignment's workspace: structure, the server-searched student list, the marking sheet and
@@ -122,6 +137,7 @@ export class WorkspaceModel extends Observable {
   private _lookupError: string | null = null
   private _announcement: Announcement | null = null
   private _notice: string | null = null
+  private _corrections: CorrectionModel | null = null
 
   /** Run defaults kept within this assignment: part and entry mode. */
   private runPartId: string | null = null
@@ -166,6 +182,8 @@ export class WorkspaceModel extends Observable {
   get lookupError(): string | null { return this._lookupError }
   get announcement(): Announcement | null { return this._announcement }
   get notice(): string | null { return this._notice }
+  /** Managers' key corrections and exclusions; present once the server offers them. */
+  get corrections(): CorrectionModel | null { return this._corrections }
 
   get actions(): Actions { return this._detail?.actions ?? NO_ACTIONS }
   get hasMore(): boolean { return this._students.length < this._total }
@@ -200,9 +218,60 @@ export class WorkspaceModel extends Observable {
     }
     if (!ticket.isCurrent() || !this.isCurrent) return
     this._detail = detail
+    this.adoptCorrections(detail)
     this._state = { status: 'loaded' }
     this.changed()
     await this.reloadStudents()
+  }
+
+  /** Keeps the corrections basis in step with the latest detail; an unconfirmed command stays reachable. */
+  private adoptCorrections(detail: AssignmentDetail): void {
+    if (!detail.actions.correct) {
+      if (this._corrections?.locked) this._corrections.update(assignmentBasis(detail))
+      else this._corrections = null
+      return
+    }
+    if (this._corrections) return this._corrections.update(assignmentBasis(detail))
+    this._corrections = new CorrectionModel(assignmentBasis(detail), {
+      send: (body, key) => this.sendCorrection(body, key),
+      reload: async () => {
+        await this.load()
+        return this._detail ? assignmentBasis(this._detail) : null
+      },
+      newKey: this.env.newKey,
+      onCorrected: () => void this.load(),
+    })
+  }
+
+  private async sendCorrection(body: CorrectionBody, key: string): Promise<CorrectionAnswer | null> {
+    let corrected: AssignmentDetail
+    try {
+      corrected = await this.env.api.post(`api/v1/assignments/${encodeURIComponent(this.summary.id)}/corrections`, body, key, {
+        structuredErrors: true,
+        decode: decodeDetail,
+      })
+    } catch (error) {
+      if (!this.isCurrent) return null
+      const outcome = writeOutcome(error)
+      switch (outcome.kind) {
+        case 'uncertain':
+        case 'cancelled':
+          return { ok: false, kind: 'uncertain', message: "Couldn't confirm the change. Retry sends the same request." }
+        case 'unauthenticated':
+          await this.env.onUnauthenticated()
+          return { ok: false, kind: 'uncertain', message: 'Sign in again to finish this change.' }
+        case 'forbidden':
+          // An action-level refusal (not a manager): the academy stays.
+          return { ok: false, kind: 'refused', message: "You can't correct this assignment's scoring." }
+        case 'rejected':
+          return { ok: false, kind: outcome.failure.code === 'ASSIGNMENT_CONFLICT' ? 'stale' : 'refused', message: outcome.failure.message }
+      }
+    }
+    if (!this.isCurrent) return null
+    // A command answer has no actions or code setting: keep the detail's until the reload that follows.
+    const detail = this._detail
+    if (detail) this._detail = { ...corrected, actions: detail.actions, studentCodesEnabled: detail.studentCodesEnabled }
+    return { ok: true, basis: assignmentBasis(corrected) }
   }
 
   /** Each chip is fetched the first time it's chosen, then reused until the data changes. */
@@ -457,23 +526,19 @@ export class WorkspaceModel extends Observable {
   }
 
   /** Opens the review for a set of rows; announcing still needs `announce()`. */
-  reviewAnnouncement(students: readonly StudentWork[], direct = false): void {
+  reviewAnnouncement(students: readonly StudentWork[]): void {
     if (students.length === 0) return
     const command = createCommand(announceBody(students), this.env.newKey)
-    this.set(() => (this._announcement = { id: command.key, students, state: { status: 'reviewing' }, command, direct }))
+    this.set(() => (this._announcement = { id: command.key, students, state: { status: 'reviewing' }, command }))
   }
 
   /**
-   * The explicit announce action. One eligible student is sent at once; several are reviewed first.
-   * While a command is open (sending, or its outcome shown) repeat taps start nothing new.
+   * The explicit announce action: the selection is always reviewed first, even one student. While a command is
+   * open (reviewing, sending, or its outcome shown) repeat taps start nothing new.
    */
   async reviewSelection(): Promise<void> {
     if (this._announcement !== null) return
-    const students = this.students.filter((s) => this._selection.has(s.id))
-    const only = students.length === 1 ? students[0]! : null
-    if (only === null || this.announceBlocker(only) !== null) return this.reviewAnnouncement(students)
-    this.reviewAnnouncement(students, true)
-    await this.announce()
+    this.reviewAnnouncement(this.students.filter((s) => this._selection.has(s.id)))
   }
 
   closeAnnouncement(): void {

@@ -8,6 +8,7 @@ React Native assignment list, workspace, marking and announcement screens. Domai
 | `WorkspaceScreen.tsx` | `WorkspaceView.swift` + `AnnounceSheet` |
 | `ScanPane.tsx` | `AssignmentScanView.swift` |
 | `MarkingSheet.tsx` | `MarkingSheet.swift` |
+| `CorrectionsSheet.tsx` | — (Answer key sheet over the workspace) |
 
 ## Native adapter contract
 
@@ -17,7 +18,7 @@ React Native assignment list, workspace, marking and announcement screens. Domai
 - `Tabs`: the workspace's own tab bar. The screen supplies the tabs and their wording. On iOS 26, the search tab has the search role and the screen intercepts it while selecting.
 - `Sheet`: `fullScreen` for the workspace and `sheet` for marking and Announce. The sheet honours `dismissDisabled`. `onDismiss` reports user dismissal. All three use the grouped background as the whole presentation surface (iOS `presentationBackground`, Android `containerColor`), so bar, body and bottom inset match; Sessions sheets keep their default.
 - `Menu` (optional): a tap-to-open menu with a selection tick for the Status and Sort pills. Wire it to the shared `Popup` (`Menu: Popup` in `createFeatureChrome`); until then the pills fall back to `confirm`/`systemConfirm`, which has no tick.
-- `Segmented`, `ContextMenu`, `GlassCapsule` and `Icon`. Student rows no longer use `ContextMenu`: they are plain rows whose long press (and the accessibility long-press action, labelled Select) starts selection with that student when eligible, so a tap always opens marking. Announcing one selected student sends at once; several open the Announce review. `Icon` maps `IconName` to the bundled Hugeicons assets.
+- `Segmented`, `ContextMenu`, `GlassCapsule` and `Icon`. Student rows no longer use `ContextMenu`: they are plain rows whose long press (and the accessibility long-press action, labelled Select) starts selection with that student when eligible, so a tap always opens marking. Announcing always opens the Announce review, even for one selected student. `Icon` maps `IconName` to the bundled Hugeicons assets.
 - `Camera`: the code preview with the shared torch, zoom and pinch controls. It reports all visible codes for each frame. `requestCameraPermission` is also part of this contract. Both come from `assessmentCamera(torchIcon)` in `src/platform/camera`.
 - `confirm` (optional): a confirmation dialog. It defaults to `systemConfirm`, which uses `ActionSheetIOS` on iOS and `Alert` on Android.
 
@@ -30,6 +31,13 @@ Core React Native supplies the remaining native pieces directly: `ActivityIndica
 ```
 
 The shell keeps the current Swift responsibilities: the "Assessments" page chrome, `assignments.load(context)` on each context change, and the academy-switch guard (`assignments.switchNeedsConfirmation` / `activeMarking.save()` / `discardActiveMarking()`).
+
+## Answer key, work status and announcement
+
+- Assessment authoring stays on the web (owner decision 2026-12-19): no create, edit, schedule or lifecycle controls.
+- `CorrectionsSheet.tsx` (assignments) and `learning/CorrectionsSheet.tsx` (exams) share `learning/corrections.ts`: managers move a choice question's key to another existing choice or exclude a question, after a confirmation of the impact. Shown only when the detail grants `actions.correct`.
+- The marking sheet's Work row records the work status (`marking.ts` `recordWork`), only with nothing unsaved. Excluded questions are faded and never entered; a fast total flagged `requires_remark` starts empty.
+- Announce always opens the review sheet, even for one student.
 
 ## Students list
 

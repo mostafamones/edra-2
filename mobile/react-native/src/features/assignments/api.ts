@@ -15,11 +15,25 @@ export type AssignmentSummary = Readonly<{
 export type AssignmentsPage = Readonly<{ total: number; assignments: readonly AssignmentSummary[] }>
 
 /** Server-granted capabilities; a missing one grants nothing. The app never derives permissions. */
-export type Actions = Readonly<{ mark: boolean; recordWork: boolean; announce: boolean }>
-export const NO_ACTIONS: Actions = Object.freeze({ mark: false, recordWork: false, announce: false })
+export type Actions = Readonly<{
+  mark: boolean
+  recordWork: boolean
+  announce: boolean
+  /** Managers' key corrections and exclusions (once work has begun). */
+  correct: boolean
+}>
+export const NO_ACTIONS: Actions = Object.freeze({ mark: false, recordWork: false, announce: false, correct: false })
 
-export type Choice = Readonly<{ id: string; position: number; /** Staff answer key; null when not sent. */ isCorrect: boolean | null }>
-export type Question = Readonly<{ id: string; position: number; maxScore: string; choices: readonly Choice[] }>
+export type Choice = Readonly<{ id: string; position: number; label: string; /** Staff answer key; null when not sent. */ isCorrect: boolean | null }>
+export type Question = Readonly<{
+  id: string
+  /** The original number within the part, kept after exclusions. */
+  position: number
+  maxScore: string
+  /** Kept with its answers and marks but no longer counted; never entered or marked. */
+  excluded: boolean
+  choices: readonly Choice[]
+}>
 export type Part = Readonly<{
   id: string
   position: number
@@ -38,6 +52,8 @@ export type AssignmentDetail = Readonly<{
   parts: readonly Part[]
   studentCodesEnabled: boolean
   actions: Actions
+  /** Incremented by each key correction or exclusion; corrections name the revision reviewed. */
+  scoringRevision: number
 }>
 
 export type Mark = Readonly<{
@@ -47,6 +63,8 @@ export type Mark = Readonly<{
   score: string
   reason: string | null
   fromAnswers: boolean
+  /** A fast total whose part maximum changed through an exclusion: it no longer counts until re-marked. */
+  requiresRemark: boolean
 }>
 /** choiceId null: recorded as unanswered (Blank). */
 export type Answer = Readonly<{ questionId: string; partId: string; choiceId: string | null; score: string }>
@@ -91,6 +109,7 @@ export const isAnnounceable = (s: StudentWork): boolean => s.marking === 'comple
 
 export function studentStatus(s: StudentWork): string {
   if (s.workStatus === 'excused') return 'Excused'
+  if (s.marks.some((m) => m.requiresRemark)) return 'Needs re-marking'
   if (s.marking === 'complete') {
     if (s.publicationState === 'published') return 'Announced'
     return s.publicationState === 'pending_correction' ? 'Correction pending' : 'Marked'
@@ -100,6 +119,12 @@ export function studentStatus(s: StudentWork): string {
 }
 
 // MARK: - Requests
+
+/** Work status values the server records (`expected` is not received). */
+export type WorkStatus = 'expected' | 'submitted' | 'late' | 'missing' | 'excused'
+export const WORK_TITLES: Readonly<Record<WorkStatus, string>> = {
+  expected: 'Not received', submitted: 'Received', late: 'Received late', missing: 'Missing', excused: 'Excused',
+}
 
 /** nil score clears the part. */
 export type MarkEdit = Readonly<{ partId: string; score: string | null; excusedReason: string | null }>
@@ -129,6 +154,11 @@ export function saveMarksBody(recordId: string, expectedVersion: number, marks: 
   }
   if (feedback !== null) body.feedback = feedback
   return body
+}
+
+/** POST .../students/{recordId}/work body. */
+export function workBody(expectedVersion: number, status: WorkStatus) {
+  return { expected_version: expectedVersion, status }
 }
 
 export function announceBody(students: readonly StudentWork[]) {
@@ -194,12 +224,12 @@ function decodeChoice(value: unknown): Choice {
   const o = record(value)
   const isCorrect = o.is_correct
   if (isCorrect != null && typeof isCorrect !== 'boolean') throw new TypeError('is_correct: expected a boolean')
-  return { id: str(o, 'id'), position: int(o, 'position'), isCorrect: isCorrect ?? null }
+  return { id: str(o, 'id'), position: int(o, 'position'), label: optStr(o, 'label') ?? '', isCorrect: isCorrect ?? null }
 }
 
 function decodeQuestion(value: unknown): Question {
   const o = record(value)
-  return { id: str(o, 'id'), position: int(o, 'position'), maxScore: str(o, 'max_score'), choices: list(o, 'choices', decodeChoice) }
+  return { id: str(o, 'id'), position: int(o, 'position'), maxScore: str(o, 'max_score'), excluded: bool(o, 'excluded'), choices: list(o, 'choices', decodeChoice).sort(byPosition) }
 }
 
 function decodePart(value: unknown): Part {
@@ -225,8 +255,9 @@ export function decodeDetail(value: unknown): AssignmentDetail {
     parts: list(o, 'parts', decodePart, false).sort(byPosition),
     studentCodesEnabled: bool(o, 'student_codes_enabled'),
     actions: actions
-      ? { mark: bool(actions, 'mark'), recordWork: bool(actions, 'record_work'), announce: bool(actions, 'announce') }
+      ? { mark: bool(actions, 'mark'), recordWork: bool(actions, 'record_work'), announce: bool(actions, 'announce'), correct: bool(actions, 'correct') }
       : NO_ACTIONS,
+    scoringRevision: typeof o.scoring_revision === 'number' ? int(o, 'scoring_revision') : 1,
   }
 }
 
@@ -238,6 +269,7 @@ function decodeMark(value: unknown): Mark {
     score: str(o, 'score'),
     reason: optStr(o, 'reason'),
     fromAnswers: bool(o, 'from_answers'),
+    requiresRemark: bool(o, 'requires_remark'),
   }
 }
 

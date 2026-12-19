@@ -7,10 +7,10 @@ import * as v from './views.ts'
 const part = (kind: string | null): Part => ({ id: 'p', position: 1, title: 'P', maxScore: '10', kind, questions: [] })
 
 test('access status follows server actions', () => {
-  assert.equal(v.accessStatus({ mark: true, recordWork: true, announce: true }, 'active'), null)
-  assert.equal(v.accessStatus({ mark: true, recordWork: false, announce: true }, 'closed'), 'Closed · received work only')
-  assert.equal(v.accessStatus({ mark: false, recordWork: false, announce: false }, 'archived'), 'Archived · read-only')
-  assert.equal(v.accessStatus({ mark: false, recordWork: false, announce: false }, 'closed'), 'Read-only')
+  assert.equal(v.accessStatus({ mark: true, recordWork: true, announce: true, correct: false }, 'active'), null)
+  assert.equal(v.accessStatus({ mark: true, recordWork: false, announce: true, correct: false }, 'closed'), 'Closed · received work only')
+  assert.equal(v.accessStatus({ mark: false, recordWork: false, announce: false, correct: false }, 'archived'), 'Archived · read-only')
+  assert.equal(v.accessStatus({ mark: false, recordWork: false, announce: false, correct: false }, 'closed'), 'Read-only')
 })
 
 test('overdue only while active', () => {
@@ -45,7 +45,7 @@ test('row wording', () => {
 test('announce states', () => {
   const s = decodeStudent(student())
   const command = { key: 'k', body: { items: [] } } as never
-  const rejected = { id: 'k', students: [s], command, direct: false, state: { status: 'rejected', message: 'Nothing', reasons: { s1: 'Not fully marked' } } } as const
+  const rejected = { id: 'k', students: [s], command, state: { status: 'rejected', message: 'Nothing', reasons: { s1: 'Not fully marked' } } } as const
   assert.equal(v.rejection(rejected, s), 'Not fully marked')
   assert.equal(v.announceDone(rejected.state), true)
   assert.equal(v.announceStatus(rejected.state), 'Nothing')
@@ -53,17 +53,12 @@ test('announce states', () => {
   assert.equal(v.announceDone({ status: 'uncertain', message: 'x' }), false)
 })
 
-test('a direct announcement shows the sheet only for an outcome; a batch is always reviewed', () => {
+test('every announcement is reviewed in the sheet, even for one student', () => {
   const s = decodeStudent(student())
   const command = { key: 'k', body: { items: [] } } as never
-  const at = (direct: boolean, state: Parameters<typeof v.announceStatus>[0]) => v.showsAnnounceSheet({ id: 'k', students: [s], command, direct, state })
   assert.equal(v.showsAnnounceSheet(null), false)
-  assert.equal(at(true, { status: 'reviewing' }), false)
-  assert.equal(at(true, { status: 'sending' }), false)
-  assert.equal(at(true, { status: 'uncertain', message: 'x' }), true)
-  assert.equal(at(true, { status: 'failed', message: 'x' }), true)
-  assert.equal(at(false, { status: 'reviewing' }), true)
-  assert.equal(at(false, { status: 'sending' }), true)
+  assert.equal(v.showsAnnounceSheet({ id: 'k', students: [s], command, state: { status: 'reviewing' } }), true)
+  assert.equal(v.showsAnnounceSheet({ id: 'k', students: [s], command, state: { status: 'sending' } }), true)
 })
 
 test('marking wording and quick bar', () => {

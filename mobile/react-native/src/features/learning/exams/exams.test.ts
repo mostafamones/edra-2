@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import type { RequestPort, Result } from '../../sessions/port.ts'
 import type { Exam, ExamStudent, StudentDetail } from './contract.ts'
 import { ExamListModel, ExamModels, ExamSheetModel, ExamWorkspace } from './models.ts'
+import { examEvents } from './events.ts'
 import { announceable, filterStudents, markProblem, marksBody, physicalBody, workState } from './present.ts'
 
 const context = { academyId: 'a', epoch: 1 }
@@ -260,4 +261,88 @@ test('an action-level 403 on marking is reported without revalidating the academ
   sheet.setMark('q3', '5')
   assert.deepEqual(await sheet.saveMarks(), { ok: false, message: "You can't do this for this exam.", uncertain: false, conflict: false })
   assert.equal(forbidden, 0)
+})
+
+
+test('the answer key is offered only when the server grants corrections, and lists original numbers and exclusions', async () => {
+  let granted = false
+  const { api } = port((method, path) => {
+    if (path.endsWith('/students')) return { ok: true, value: { total: 0, students: [] } }
+    return { ok: true, value: exam({ structure_locked_at: '2026-12-15T10:00:00Z', ...(granted ? { actions: { correct: true } } : {}) }) }
+  })
+  const workspace = new ExamWorkspace(context, 'e1', { api, isCurrent: () => true, owner })
+  await workspace.load()
+  assert.equal(workspace.corrections, null) // instructors, older servers: no entry point
+  granted = true
+  await workspace.load()
+  const c = workspace.corrections!
+  assert.deepEqual(c.basis.questions.map((q) => [q.number, q.choice, q.excluded]), [[1, true, false], [2, true, true], [3, false, false]])
+  granted = false
+  await workspace.load()
+  assert.equal(workspace.corrections, null) // permission gone (archived, role changed)
+  workspace.dispose()
+})
+
+test('exam corrections send the reviewed revision with a key, retry unanswered ones as is, and need review after a changed basis', async () => {
+  let answer: Result<unknown> = { ok: false, error: { kind: 'network' } }
+  let revision = 2
+  const { api, calls } = port((method, path) => {
+    if (method === 'GET' && path.endsWith('/students')) return { ok: true, value: { total: 0, students: [] } }
+    if (method === 'GET') return { ok: true, value: exam({ scoring_revision: revision, effective_max_score: '11.00', actions: { correct: true } }) }
+    return answer
+  })
+  let emitted = 0
+  const off = examEvents.subscribe(() => emitted++)
+  const workspace = new ExamWorkspace(context, 'e1', { api, isCurrent: () => true, owner })
+  await workspace.load()
+  const c = workspace.corrections!
+  c.select('q1')
+  c.choose('c2')
+  assert.equal(await c.correctKey(), false)
+  assert.equal(c.status.kind, 'uncertain')
+  answer = { ok: true, value: exam({ scoring_revision: 3 }) }
+  assert.equal(await c.retry(), true)
+  const posts = calls.filter((x) => x.method === 'POST')
+  assert.equal(posts[0]!.path, 'api/v1/exams/e1/corrections')
+  assert.deepEqual(posts[0]!.body, { kind: 'key', question_id: 'q1', choice_id: 'c2', expected_scoring_revision: 2 })
+  assert.equal(posts[0]!.key, posts[1]!.key)
+  assert.equal(workspace.exam?.actions?.correct, true) // kept until the reload
+  await tick()
+  assert.equal(emitted, 1)
+
+  // Excluding the last scored question is refused before sending; the impact names the new maximum.
+  revision = 3
+  await workspace.load()
+  c.select('q3')
+  assert.equal(c.excludeBlocker(), null)
+  assert.match(c.impact('exclusion'), /from 11 to 1\./)
+  answer = { ok: false, error: { kind: 'rejected', failure: { status: 409, code: 'EXAM_CONFLICT', message: 'The answer key or exclusions changed.' } } }
+  revision = 4
+  assert.equal(await c.exclude(), false)
+  assert.equal(c.selected, 'q3')
+  assert.equal(c.stale, true)
+  assert.equal(await c.exclude(), false) // not sent until reviewed
+  assert.equal(calls.filter((x) => x.method === 'POST').length, 3)
+  c.review()
+  answer = { ok: false, error: { kind: 'forbidden' } }
+  assert.equal(await c.exclude(), false)
+  assert.deepEqual(c.status, { kind: 'failed', message: "You can't correct this exam's scoring." })
+  const sent = calls.filter((x) => x.method === 'POST')
+  assert.deepEqual(sent[3]!.body, { kind: 'exclusion', question_id: 'q3', expected_scoring_revision: 4 })
+  assert.notEqual(sent[3]!.key, sent[2]!.key)
+  off()
+  workspace.dispose()
+})
+
+test('the last scored exam question cannot be excluded', async () => {
+  const { api } = port((method, path) => path.endsWith('/students')
+    ? { ok: true, value: { total: 0, students: [] } }
+    : { ok: true, value: exam({ actions: { correct: true }, parts: [exam().parts[0]!] }) })
+  const workspace = new ExamWorkspace(context, 'e1', { api, isCurrent: () => true, owner })
+  await workspace.load()
+  const c = workspace.corrections!
+  c.select('q1') // q2 is already excluded
+  assert.equal(c.excludeBlocker(), 'At least one question must keep counting.')
+  assert.equal(await c.exclude(), false)
+  workspace.dispose()
 })

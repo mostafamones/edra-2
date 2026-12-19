@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { AppState, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useColorScheme } from 'react-native'
 import { useKeyboardInset } from '../../platform/chrome/useKeyboardInset.ts'
-import { choiceLetter, isWrittenWork, markFor, studentStatus, takesAnswers, takesTotal, type Question } from './api.ts'
+import { choiceLetter, isWrittenWork, markFor, studentStatus, takesAnswers, takesTotal, WORK_TITLES, type Question, type WorkStatus } from './api.ts'
 import { MarkingModel, MODE_TITLES, NOT_ENTERED, type Entry, type Quick } from './marking.ts'
 import { systemConfirm, type AssessmentPlatform, type BarItem, type IconName } from './platform.ts'
 import { displayScore } from './score.ts'
@@ -89,6 +89,7 @@ export function MarkingSheet({ model, platform, onClose }: { model: MarkingModel
       <View ref={body} style={[styles.fill, { backgroundColor: colors.groupedBackground, paddingBottom: keyboard }]}>
         <ScrollView style={styles.fill} contentContainerStyle={[styles.content, quickBar && styles.underQuickBar]} keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'} keyboardShouldPersistTaps="handled">
           <Header model={model} />
+          <Work model={model} confirm={confirm} />
           {model.saveState.status === 'conflict' && <Conflict model={model} />}
           {model.modes.length > 1 && (
             <platform.Segmented
@@ -182,6 +183,32 @@ function Header({ model }: { model: MarkingModel }) {
       {student.publication !== null && student.publicationState === 'pending_correction' && (
         <Text style={[font.footnote, { color: colors.orange }]}>{`Official result ${displayScore(student.publication.total)} until the correction is announced`}</Text>
       )}
+    </View>
+  )
+}
+
+/** The student's work status, changed deliberately through a menu of the statuses the domain allows now. */
+function Work({ model, confirm }: { model: MarkingModel; confirm: NonNullable<AssessmentPlatform['confirm']> }) {
+  const colors = useColors()
+  const status = model.student.workStatus
+  const title = WORK_TITLES[status as WorkStatus] ?? status
+  const options = model.workOptions
+  const saving = model.workState.status === 'saving'
+  const change = () => confirm({
+    title: 'Work status',
+    message: model.hasChanges ? 'Save or discard your marks first.' : undefined,
+    actions: [
+      ...options.map((o) => ({ title: o.title, disabled: o.disabled || !model.canRecordWork, onPress: () => void model.recordWork(o.status) })),
+      { title: 'Cancel', role: 'cancel' as const },
+    ],
+  })
+  return (
+    <View style={[styles.card, styles.between, { backgroundColor: colors.secondaryGroupedBackground }]} accessible={options.length === 0} accessibilityLabel={`Work, ${title}`}>
+      <Text style={[font.body, { color: colors.label }]}>Work</Text>
+      <View style={styles.workValue}>
+        <Text style={[font.body, { color: colors.secondaryLabel }]}>{saving ? 'Saving…' : title}</Text>
+        {options.length > 0 && <TextButton title="Change" disabled={saving || model.workState.status === 'uncertain'} onPress={change} />}
+      </View>
     </View>
   )
 }
@@ -299,10 +326,11 @@ function ChoiceRow({ model, question }: { model: MarkingModel; question: Questio
   const isChoice = (id: string | null) => entry.kind === 'choice' && entry.choiceId === id
   // Tapping the selected chip again returns the question to not entered.
   const pick = (id: string | null) => model.setEntry(question.id, isChoice(id) ? NOT_ENTERED : { kind: 'choice', choiceId: id })
-  const disabled = !model.canEdit
+  // Excluded questions keep their saved answer, faded, and are never entered.
+  const disabled = !model.canEdit || question.excluded
   return (
-    <View style={styles.choiceRow}>
-      <Text style={[font.headline, digits, styles.choicePosition, { color: colors.label }]}>{question.position}</Text>
+    <View style={[styles.choiceRow, question.excluded && styles.faded]}>
+      <Text style={[font.headline, digits, styles.choicePosition, { color: colors.label }]} accessibilityLabel={`Question ${question.position}${question.excluded ? ', excluded' : ''}`}>{question.position}</Text>
       {/* Wraps only when the choices don't fit one line (many letters, large text). */}
       <View style={styles.wrap}>
         {question.choices.map((c) => (
@@ -328,7 +356,7 @@ function WrittenRow({ model, question, inputs, focusProps }: { model: MarkingMod
   const entry: Entry = model.entry(question.id)
   const focus = focusProps(question.id)
   return (
-    <View style={styles.writtenRow}>
+    <View style={[styles.writtenRow, question.excluded && styles.faded]}>
       <Text style={[font.headline, digits, styles.writtenPosition, { color: colors.label }]}>{question.position}</Text>
       <TextInput
         ref={(r) => {
@@ -341,8 +369,8 @@ function WrittenRow({ model, question, inputs, focusProps }: { model: MarkingMod
         keyboardType="decimal-pad"
         value={entry.kind === 'score' ? entry.text : ''}
         onChangeText={(t) => model.setEntry(question.id, t === '' ? NOT_ENTERED : { kind: 'score', text: t })}
-        editable={model.canEdit}
-        accessibilityLabel={`Question ${question.position} mark`}
+        editable={model.canEdit && !question.excluded}
+        accessibilityLabel={`Question ${question.position} mark${question.excluded ? ', excluded' : ''}`}
         onFocus={() => {
           focus.onFocus()
           model.goToQuestion(index)
@@ -374,6 +402,11 @@ function FastMark({ model, focusProps }: { model: MarkingModel; focusProps: Focu
         />
         <Text style={[font.body, digits, { color: colors.secondaryLabel }]}>{`/ ${displayScore(model.part?.maxScore)}`}</Text>
       </View>
+      {model.needsRemark && (
+        <Text style={[font.footnote, { color: colors.orange }]}>
+          {`The maximum changed after an exclusion. Re-mark this part; the earlier ${displayScore(markFor(model.student, model.partId)?.score)} no longer counts.`}
+        </Text>
+      )}
       {/* Excusing is no longer entered here; an earlier excused mark is shown read-only and kept as saved. */}
       {total.excused && <Text style={[font.footnote, { color: colors.secondaryLabel }]}>{total.reason === '' ? 'Excused' : `Excused · ${total.reason}`}</Text>}
     </Card>
@@ -382,9 +415,10 @@ function FastMark({ model, focusProps }: { model: MarkingModel; focusProps: Focu
 
 function Status({ model }: { model: MarkingModel }) {
   const colors = useColors()
-  const { problems, saveState } = model
+  const { problems, saveState, workState } = model
   const message = saveState.status === 'uncertain' || saveState.status === 'failed' ? saveState.message : null
-  if (problems.length === 0 && message === null) return null
+  const work = workState.status === 'uncertain' || workState.status === 'failed' ? workState.message : null
+  if (problems.length === 0 && message === null && work === null) return null
   return (
     <View style={styles.status} accessibilityLiveRegion="polite">
       {problems.map((p) => (
@@ -393,6 +427,12 @@ function Status({ model }: { model: MarkingModel }) {
         </Text>
       ))}
       {message !== null && <Text style={[font.footnote, { color: colors.red }]}>{message}</Text>}
+      {work !== null && <Text style={[font.footnote, { color: colors.red }]}>{work}</Text>}
+      {workState.status === 'uncertain' && (
+        <View style={styles.leading}>
+          <TextButton title="Retry work status" style={font.subheadline} onPress={() => void model.retryWork()} />
+        </View>
+      )}
     </View>
   )
 }
@@ -466,4 +506,6 @@ const styles = StyleSheet.create({
   quickBar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingTop: 24, paddingBottom: 6 },
   quick: { width: 52, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   quickDivider: { width: StyleSheet.hairlineWidth, height: 20 },
+  faded: { opacity: 0.45 },
+  workValue: { flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 },
 })

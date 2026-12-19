@@ -10,12 +10,15 @@ import {
   saveMarksBody,
   takesAnswers,
   takesTotal,
+  workBody,
+  WORK_TITLES,
   type AnswerEdit,
   type AssignmentDetail,
   type MarkEdit,
   type Part,
   type Question,
   type StudentWork,
+  type WorkStatus,
 } from './api.ts'
 import { Observable, type AssignmentsEnvironment } from './environment.ts'
 import { displayScore, formatScore, hundredths } from './score.ts'
@@ -44,6 +47,17 @@ export type SaveState =
   | Readonly<{ status: 'failed'; message: string }>
 
 export type Quick = 'zero' | 'half' | 'full'
+
+/** Recording the student's work status (separate from marks; same version guard). */
+export type WorkState =
+  | Readonly<{ status: 'idle' }>
+  | Readonly<{ status: 'saving' }>
+  /** Unknown outcome; Retry repeats the same status against the same version. */
+  | Readonly<{ status: 'uncertain'; message: string }>
+  | Readonly<{ status: 'failed'; message: string }>
+
+export type WorkOption = Readonly<{ status: WorkStatus; title: string; disabled: boolean }>
+const WORK_ORDER: readonly WorkStatus[] = ['submitted', 'late', 'missing', 'excused', 'expected']
 
 export type MarkingHooks = Readonly<{
   /** The run defaults (part, chosen mode) changed; the workspace keeps them for the next student. */
@@ -89,6 +103,7 @@ function rejectionMessage(failure: ApiFailure): string {
     case 'UNKNOWN_PART': return 'The assignment changed. Close and open it again.'
     case 'NOT_A_RECIPIENT': return "This student isn't on this assignment."
     case 'IDEMPOTENCY_CONFLICT': return "This save didn't match its earlier attempt. Save again."
+    case 'HAS_MARKS': return 'This student has marks. Clear them before recording the work as missing, excused or not received.'
     default: return failure.message
   }
 }
@@ -120,6 +135,9 @@ export class MarkingModel extends Observable {
   private baseFeedback = ''
   /** The unacknowledged request, retried unchanged until the server answers. */
   private pending: WriteCommand<SaveBody> | null = null
+  private _workState: WorkState = { status: 'idle' }
+  /** The unacknowledged work-status request, repeated unchanged on Retry. */
+  private workPending: ReturnType<typeof workBody> | null = null
 
   private readonly env: AssignmentsEnvironment
   private readonly hooks: MarkingHooks
@@ -155,12 +173,13 @@ export class MarkingModel extends Observable {
   get questionIndex(): number { return this._questionIndex }
   get feedback(): string { return this._feedback }
   get saveState(): SaveState { return this._saveState }
+  get workState(): WorkState { return this._workState }
 
   get part(): Part | undefined { return this.assignment.parts.find((p) => p.id === this._partId) }
   get isConflict(): boolean { return this._saveState.status === 'conflict' }
   get isSaving(): boolean { return this._saveState.status === 'saving' }
   get isUncertain(): boolean { return this._saveState.status === 'uncertain' }
-  get canEdit(): boolean { return this.assignment.actions.mark && this.pending === null && !this.isConflict }
+  get canEdit(): boolean { return this.assignment.actions.mark && this.pending === null && this.workPending === null && !this.isConflict }
 
   /** Modes the selected part supports. */
   get modes(): Mode[] {
@@ -222,7 +241,7 @@ export class MarkingModel extends Observable {
   }
 
   setEntry(questionId: string, value: Entry): void {
-    if (!this.canEdit || !this.questions.some((q) => q.id === questionId)) return
+    if (!this.canEdit || !this.questions.some((q) => q.id === questionId && !q.excluded)) return
     this.entries.set(questionId, value)
     this.startEditing(this._partId, 'byQuestion')
     this.changed()
@@ -287,15 +306,25 @@ export class MarkingModel extends Observable {
 
   // MARK: - Progress
 
+  /** Questions that count (excluded ones keep their saved entry but are never entered or totalled). */
+  get scoredQuestions(): readonly Question[] {
+    return this.questions.filter((q) => !q.excluded)
+  }
+
   get enteredCount(): number {
-    return this.questions.filter((q) => this.entry(q.id).kind !== 'notEntered').length
+    return this.scoredQuestions.filter((q) => this.entry(q.id).kind !== 'notEntered').length
+  }
+
+  /** The selected part's saved fast total no longer counts: its maximum changed, so it must be re-marked. */
+  get needsRemark(): boolean {
+    return markFor(this._student, this._partId)?.requiresRemark === true
   }
 
   /** Draft Written Work total of the selected part; choice parts are scored by the server. */
   get draftWrittenTotal(): string | null {
     if (!isWrittenWork(this.part)) return null
     let sum = 0
-    for (const question of this.questions) {
+    for (const question of this.scoredQuestions) {
       const entry = this.entry(question.id)
       if (entry.kind !== 'score') continue
       const value = hundredths(entry.text)
@@ -350,12 +379,12 @@ export class MarkingModel extends Observable {
 
   /** Closing asks Save / Discard / Keep editing. */
   get needsLeaveConfirmation(): boolean {
-    return this.hasChanges || this.isUncertain
+    return this.hasChanges || this.isUncertain || this.workPending !== null
   }
 
   /** Swipe-to-dismiss is allowed. */
   get canDismiss(): boolean {
-    return !(this.hasChanges || this.isSaving || this.isUncertain)
+    return !(this.hasChanges || this.isSaving || this.isUncertain || this.workPending !== null)
   }
 
   private problem(part: Part): string {
@@ -365,6 +394,7 @@ export class MarkingModel extends Observable {
       return `${part.title}: enter a mark from 0 to ${displayScore(part.maxScore)}.`
     }
     const bad = part.questions.find((q) => {
+      if (q.excluded) return false
       const entry = this.entry(q.id)
       return entry.kind === 'score' && valid(entry.text, q.maxScore) === null
     })
@@ -378,6 +408,7 @@ export class MarkingModel extends Observable {
     if (mode === 'byQuestion') {
       const result: Edit[] = []
       for (const question of part.questions) {
+        if (question.excluded) continue
         const draft = this.entry(question.id)
         if (sameEntry(draft, this.baseEntries.get(question.id) ?? NOT_ENTERED)) continue
         if (draft.kind === 'notEntered') result.push({ answer: { kind: 'clear', questionId: question.id } })
@@ -421,7 +452,7 @@ export class MarkingModel extends Observable {
 
   /** Saves the draft (or retries the unacknowledged request unchanged). True only on acknowledgment. */
   async save(): Promise<boolean> {
-    if (this.isSaving || !this.assignment.actions.mark || this.isConflict) return false
+    if (this.isSaving || !this.assignment.actions.mark || this.isConflict || this.workPending !== null) return false
     let command = this.pending
     if (command === null) {
       const body = this.canSave ? this.body() : null
@@ -497,6 +528,90 @@ export class MarkingModel extends Observable {
     }
   }
 
+  // MARK: - Work status
+
+  /**
+   * Statuses the domain allows from here: newly received work needs `recordWork` (closed assignments take no new
+   * work, but received work may still be relabelled); missing, excused and not received need no ordinary marks.
+   * The server decides again (online source, closure, version).
+   */
+  get workOptions(): WorkOption[] {
+    if (!this.assignment.actions.mark) return []
+    const current = this._student.workStatus
+    const received = current === 'submitted' || current === 'late'
+    const marked = this._student.marks.some((m) => m.kind === 'mark')
+    return WORK_ORDER.filter((s) => s !== current).map((status) => ({
+      status,
+      title: WORK_TITLES[status],
+      disabled: status === 'submitted' || status === 'late' ? !(this.assignment.actions.recordWork || received) : marked,
+    }))
+  }
+
+  /** Work status can change only with nothing unsaved or unconfirmed, since it moves the student's version. */
+  get canRecordWork(): boolean {
+    return this.workOptions.some((o) => !o.disabled) && !this.hasChanges && this.pending === null && !this.isSaving && !this.isConflict && this._workState.status !== 'saving'
+  }
+
+  /** Records the work status against the version shown; true only on acknowledgment. */
+  async recordWork(status: WorkStatus): Promise<boolean> {
+    if (this.workPending !== null || !this.canRecordWork || !this.workOptions.some((o) => o.status === status && !o.disabled)) return false
+    this.workPending = workBody(this._student.version, status)
+    return this.sendWork()
+  }
+
+  /** Repeats the unconfirmed work-status request unchanged. */
+  async retryWork(): Promise<boolean> {
+    return this.workPending !== null && this._workState.status !== 'saving' ? this.sendWork() : false
+  }
+
+  private async sendWork(): Promise<boolean> {
+    const body = this.workPending!
+    this._workState = { status: 'saving' }
+    this.changed()
+    const current = () => this.env.isCurrent(this.context)
+    let saved: StudentWork
+    try {
+      saved = await this.env.api.post(
+        `api/v1/assignments/${encodeURIComponent(this.assignment.id)}/students/${encodeURIComponent(this._student.id)}/work`,
+        body,
+        null,
+        { structuredErrors: true, decode: decodeSaveResult },
+      )
+    } catch (error) {
+      if (!current()) return false
+      const outcome = writeOutcome(error)
+      if (outcome.kind === 'rejected' && outcome.failure.code === 'MARKS_CONFLICT') {
+        let latest: StudentWork | null = null
+        try { latest = decodeConflictCurrent(outcome.failure.details) } catch {}
+        // A lost success repeated against the newer version: the latest work already shows the status.
+        if (latest && latest.workStatus === body.status) return this.workSaved(latest)
+        this.workPending = null
+        if (latest) this.rebase(latest, false)
+        this._workState = { status: 'failed', message: "This student's work changed. Review it and try again." }
+      } else if (outcome.kind === 'uncertain' || outcome.kind === 'cancelled' || outcome.kind === 'unauthenticated') {
+        this._workState = { status: 'uncertain', message: outcome.kind === 'unauthenticated' ? 'Sign in again to finish.' : "Couldn't confirm the work status. Retry." }
+      } else {
+        this.workPending = null
+        this._workState = { status: 'failed', message: outcome.kind === 'forbidden' ? "You can't record work for this assignment." : rejectionMessage(outcome.failure) }
+      }
+      this.changed()
+      if (outcome.kind === 'unauthenticated') await this.env.onUnauthenticated()
+      return false
+    }
+    if (!current()) return false
+    return this.workSaved(saved)
+  }
+
+  private workSaved(saved: StudentWork): boolean {
+    this.workPending = null
+    this._workState = { status: 'idle' }
+    this.rebase(saved, false)
+    this.env.feedback?.('success')
+    this.hooks.onSaved(saved)
+    this.changed()
+    return true
+  }
+
   /** Conflict review: start again from the latest server work. */
   useLatest(): void {
     if (this._saveState.status !== 'conflict') return
@@ -519,6 +634,10 @@ export class MarkingModel extends Observable {
   discard(): void {
     this.pending = null
     this._saveState = { status: 'idle' }
+    if (this._workState.status !== 'saving') {
+      this.workPending = null
+      this._workState = { status: 'idle' }
+    }
     this.rebase(this._student, false)
     this.changed()
   }
@@ -540,7 +659,8 @@ export class MarkingModel extends Observable {
     }
     const totals = new Map<string, Total>()
     for (const mark of work.marks) {
-      if (mark.fromAnswers) continue
+      // A total awaiting re-marking starts empty, so entering any mark (even the earlier one) re-marks the part.
+      if (mark.fromAnswers || mark.requiresRemark) continue
       totals.set(mark.partId, { text: displayScore(mark.score), excused: mark.kind === 'excused', reason: mark.reason ?? '' })
     }
     this.baseEntries = entries
