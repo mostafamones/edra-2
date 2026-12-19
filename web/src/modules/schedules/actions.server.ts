@@ -2,7 +2,7 @@ import "@tanstack/react-start/server-only";
 
 import { z } from "zod";
 
-import type { Db } from "@/lib/supabase/authority";
+import type { Authority, Db } from "@/lib/supabase/authority";
 import { academyMember } from "@/lib/supabase/membership";
 import type { Database } from "@/lib/supabase/database.types";
 import { canArchiveSchedule, canCreateSchedule, canEditSchedule } from "./permissions";
@@ -18,7 +18,7 @@ function rpcArgs<Name extends "create_schedule" | "update_schedule">(args: { [K 
   return args as Functions[Name]["Args"];
 }
 
-type Result = { ok: true } | { ok: false; message: string };
+type Result = { ok: true; id?: string } | { ok: false; message: string };
 
 const invalid = (error: z.ZodError): Result => ({ ok: false, message: error.issues[0]?.message ?? "Check the schedule fields." });
 
@@ -40,29 +40,30 @@ const timing = (input: ScheduleInput) => ({
   p_slots: input.slots, p_sessions: input.sessions,
 });
 
-export async function createSchedule(value: unknown): Promise<Result> {
+/** `authority`: the bearer API's caller; omitted for the cookie web action. */
+export async function createSchedule(value: unknown, authority?: Authority | null): Promise<Result> {
   const parsed = scheduleInputSchema.safeParse(value);
   if (!parsed.success) return invalid(parsed.error);
   const input = parsed.data;
-  const actor = await academyMember(input.academyId);
+  const actor = await academyMember(input.academyId, authority);
   if (!actor || !canCreateSchedule(actor.role, input.kind))
     return { ok: false, message: "You do not have permission to create this schedule." };
   const year = await activeYear(actor.db, input);
   if (year.error) return { ok: false, message: year.error };
-  const { error } = await actor.db.rpc("create_schedule", rpcArgs<"create_schedule">({
+  const { data, error } = await actor.db.rpc("create_schedule", rpcArgs<"create_schedule">({
     p_academy_id: input.academyId, p_academic_year_id: year.id, p_kind: input.kind, ...timing(input),
   }));
   if (error) return { ok: false, message: error.message };
 
-  return { ok: true };
+  return { ok: true, id: data };
 }
 
-export async function updateSchedule(scheduleId: string, value: unknown): Promise<Result> {
+export async function updateSchedule(scheduleId: string, value: unknown, authority?: Authority | null): Promise<Result> {
   if (!z.guid().safeParse(scheduleId).success) return { ok: false, message: "Invalid schedule." };
   const parsed = scheduleInputSchema.safeParse(value);
   if (!parsed.success) return invalid(parsed.error);
   const input = parsed.data;
-  const actor = await academyMember(input.academyId);
+  const actor = await academyMember(input.academyId, authority);
   if (!actor) return { ok: false, message: "You do not have permission to edit this schedule." };
   const { data: existing } = await actor.db.from("schedules").select("kind,archived_at")
     .eq("id", scheduleId).eq("academy_id", input.academyId).maybeSingle();
@@ -81,10 +82,10 @@ export async function updateSchedule(scheduleId: string, value: unknown): Promis
   return { ok: true };
 }
 
-export async function archiveSchedule(academyId: string, scheduleId: string): Promise<Result> {
+export async function archiveSchedule(academyId: string, scheduleId: string, authority?: Authority | null): Promise<Result> {
   if (!z.guid().safeParse(academyId).success || !z.guid().safeParse(scheduleId).success)
     return { ok: false, message: "Invalid schedule." };
-  const actor = await academyMember(academyId);
+  const actor = await academyMember(academyId, authority);
   if (!actor) return { ok: false, message: "You do not have permission to archive this schedule." };
   const { data: schedule } = await actor.db.from("schedules").select("kind,archived_at,created_by")
     .eq("id", scheduleId).eq("academy_id", academyId).maybeSingle();

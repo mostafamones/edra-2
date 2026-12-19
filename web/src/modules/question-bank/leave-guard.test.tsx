@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
 import { afterEach, expect, it } from "vitest";
 import { LeaveGuard } from "./leave-guard";
@@ -23,6 +23,7 @@ it("asks before leaving unsaved review work and keeps the review on cancel", asy
   act(() => router.history.push("/library"));
   expect(await screen.findByRole("alertdialog", { name: "Leave this import?" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Keep reviewing" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(screen.getByText("Import page")).toBeTruthy();
   act(() => router.history.push("/library"));
   fireEvent.click(await screen.findByRole("button", { name: "Leave" }));

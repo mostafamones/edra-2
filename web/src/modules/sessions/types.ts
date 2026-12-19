@@ -48,7 +48,15 @@ export type PastSession = Omit<LiveSession, "autoEndAt"> & {
   sessionArchivedByName: string | null;
   /** Roster students marked present or late; null when the database predates the count. */
   attendedCount: number | null;
+  /** Attendance finalization state (the sheet's rule); null when the database predates it. */
+  publication: HistoryPublication | null;
+  /** How many times attendance was finalized; null when the database predates it. */
+  publicationCount: number | null;
 };
+
+/** never finalized, finalized and matching, or finalized with draft changes still to finalize. */
+export type HistoryPublication = "unpublished" | "published" | "pending_corrections";
+export const HISTORY_PUBLICATIONS = ["unpublished", "published", "pending_corrections"] as const satisfies readonly HistoryPublication[];
 
 /** History filter: unarchived sessions (the default), archived sessions only, or both. */
 export type HistoryArchiveFilter = "active" | "archived" | "all";

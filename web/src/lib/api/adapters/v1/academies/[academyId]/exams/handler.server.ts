@@ -2,14 +2,20 @@ import "@tanstack/react-start/server-only";
 
 import { withStaffApi } from "@/lib/api/handler";
 import { preflight } from "@/lib/api/http";
-import { examsResponse } from "@/modules/exams/server";
+import { createExamResponse, examsResponse } from "@/modules/exams/server";
 
-const METHODS = "GET, OPTIONS";
+const METHODS = "GET, POST, OPTIONS";
 
 /** GET /api/v1/academies/{academyId}/exams — exams with derived phase, newest first, paginated. */
 export async function GET(request: Request, { params }: { params: Promise<{ academyId: string }> }) {
   const { academyId } = await params;
   return withStaffApi(request, METHODS, "read", (context) => examsResponse(context, academyId, new URL(request.url).searchParams));
+}
+
+/** POST /api/v1/academies/{academyId}/exams — create an exam with the client's id (a retry answers it). */
+export async function POST(request: Request, { params }: { params: Promise<{ academyId: string }> }) {
+  const { academyId } = await params;
+  return withStaffApi(request, METHODS, "write", (context) => createExamResponse(context, request, academyId));
 }
 
 export function OPTIONS(request: Request) {

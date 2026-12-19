@@ -45,3 +45,34 @@ it("loads all source pages without fetching full details for every lesson", asyn
   expect(api.range.mock.calls).toEqual([[0, 499], [500, 999]]);
   expect(api.from.mock.calls).toEqual([["academy_memberships"], ["content_lessons"], ["content_lessons"]]);
 });
+
+it("scopes the bearer catalog read to one academic year's programs", async () => {
+  const { readContentWorkspace } = await import("./data");
+  const { readOfferingTrackLabels } = await import("@/modules/academies/structure");
+  vi.mocked(readOfferingTrackLabels).mockResolvedValue([]);
+  const filters: [string, string, unknown][] = [];
+  const table = (name: string, rows: unknown[]) => {
+    const chain: Record<string, unknown> = {};
+    for (const method of ["select", "order", "is"]) chain[method] = () => chain;
+    chain.eq = (column: string, value: unknown) => { filters.push([name, `eq:${column}`, value]); return chain; };
+    chain.in = (column: string, value: unknown) => { filters.push([name, `in:${column}`, value]); return chain; };
+    chain.range = async () => ({ data: rows, error: null });
+    chain.then = (resolve: (v: unknown) => void) => resolve({ data: rows, error: null });
+    return chain;
+  };
+  const membership = { select: vi.fn(), eq: vi.fn(), is: vi.fn(), maybeSingle: api.membership };
+  for (const method of [membership.select, membership.eq, membership.is]) method.mockReturnValue(membership);
+  api.from.mockImplementation((name: string) => name === "academy_memberships" ? membership
+    : name === "academic_years" ? table(name, [{ id: "y-new", start_year: 2026, closed_at: null }, { id: "y-old", start_year: 2025, closed_at: "2026-06-01" }])
+    : name === "content_programs" ? table(name, [{ id: "p-1", academic_year_id: "y-new" }])
+    : table(name, []));
+  const workspace = await readContentWorkspace(academyId, undefined, { year: null });
+  expect(workspace.programs.map((p) => p.id)).toEqual(["p-1"]);
+  expect(filters).toContainEqual(["content_programs", "eq:academic_year_id", "y-new"]);
+  for (const scoped of ["content_lessons", "content_curriculum_sections", "content_curriculum_placements"]) {
+    expect(filters).toContainEqual([scoped, "in:program_id", ["p-1"]]);
+  }
+  filters.length = 0;
+  await readContentWorkspace(academyId, undefined, { year: "y-old" });
+  expect(filters).toContainEqual(["content_programs", "eq:academic_year_id", "y-old"]);
+});

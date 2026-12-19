@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { availableCouponTypes, couponBatchPageSchema, couponInput, couponOptionsSchema, formatCoupon, matchesScope, withAcademyScopes } from "./types";
+import { availableCouponTypes, couponBatchCodesSchema, couponBatchPageSchema, couponInput, couponOptionsSchema, formatCoupon, matchesScope, withAcademyScopes } from "./types";
 import { redeemInput } from "../access/types";
 
 it("accepts hand-entered coupons and excludes ambiguous characters and legacy codes", () => {
@@ -49,4 +49,14 @@ it("lists issued batches whose printed prefix predates the current prefix rule",
   const batch = { id: "00000000-0000-4000-8000-000000000001", created_at: "2026-10-24T22:40:06Z", quantity: 1, type_name: "Regular", level: "Secondary 2", track: null, created_by_name: null, closed: false, redeemed: 0, revoked: 0 };
   expect(couponBatchPageSchema.parse({ manager: true, hasMore: false, batches: [{ ...batch, prefix: "S2-LIT-REG" }] }).batches[0].prefix).toBe("S2-LIT-REG");
   expect(() => couponBatchPageSchema.parse({ manager: true, hasMore: false, batches: [{ ...batch, prefix: "s2 lit" }] })).toThrow();
+});
+it("reads the batch function's unit_title as the redeemed lesson", () => {
+  const coupon = { id: crypto.randomUUID(), code: "AB7K9M3R", prefix: "REG", status: "redeemed", redeemed_at: "2026-12-02T10:00:00Z", student_name: "Laila" };
+  const parsed = couponBatchCodesSchema.parse({ manager: true, codes: [
+    { ...coupon, unit_title: "Waves" },
+    { ...coupon, lesson_title: "Light" },
+    { ...coupon, status: "unused", redeemed_at: null, student_name: null, unit_title: null },
+  ] });
+  expect(parsed.codes.map((c) => c.lesson_title)).toEqual(["Waves", "Light", null]);
+  expect(parsed.codes[0]).not.toHaveProperty("unit_title");
 });

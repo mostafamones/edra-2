@@ -8,10 +8,26 @@ info:
     authentication, response, throttling and CORS conventions with `sessions-attendance.openapi.yaml`;
     only what differs is stated here.
 
-    **Operational now (source-checked 2026-10-14).** The three `GET` paths below. Staff commands
-    (preparation, window, archive, physical entry and confirmation, private marks, announcement, key
-    corrections and exclusions) are cookie web actions over the same database operations; they are not
-    part of this HTTP contract.
+    **Operational now (source-checked 2026-10-14; marking commands added 2026-12-15).** The `GET` paths
+    below, plus the staff marking commands every role has on the web: one student's marking detail,
+    physical answer entry and confirmation, private Written Work marks and feedback, and result
+    announcement. They run the same domain operations as the token's user. Each command requires an
+    `Idempotency-Key` header (a UUID created per action and reused on retry), which is the database
+    command key, so a repeat answers the first result (`replayed`). Preparation is also exposed: create
+    (`POST /academies/{academyId}/exams` with the client's `exam_id`). Creation and same-creator replays at
+    version 1 return 201. Other ID collisions return EXAM_CONFLICT. Editing and scheduling use
+    `PATCH /exams/{examId}` against `expected_version`, with the manager-only window optionally in the
+    same transaction. Managers can also use `POST /exams/{examId}/availability` and `POST /exams/{examId}/archive`.
+    Edits, availability and archive use version checks without stored replay responses. After a lost response
+    a retry may return 409. Reload and compare before applying further edits.
+    Drafts are snake_case versions of the web draft (`solution_notes`, `level_id`, `track_id`, `group_ids`,
+    `time_limit_minutes`, parts with `kind` question_sheet|written_work and questions with `model_answer`,
+    `max_score` and `choices` of `{ label, is_correct }`; existing parts, questions and choices keep their
+    `id`). Answers are the staff exam document. The instructor companion does not use preparation,
+    availability or archive (owner decision 2026-12-19: assessment authoring stays on the web); these routes
+    remain for compatibility. Managers' scoring corrections are exposed: `POST /exams/{examId}/corrections`
+    corrects a Question Sheet key or excludes a question against `expected_scoring_revision`, through the
+    same domain operations and guards as the web. `GET /exams/{examId}` reports `actions.correct` for the caller.
 
     **Student database contract (EDRA-83 handoff).** Trusted public wrappers derive the caller's
     connected academy/year record through the shared ordinary-session resolver. Standalone exams
@@ -184,6 +200,89 @@ paths:
         "404": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
+  /api/v1/exams/{examId}/students/{recordId}:
+    get:
+      tags: [Exams]
+      summary: One student's row and per-question detail (answers by source, marks, departures, announced revisions)
+      operationId: getExamStudent
+      parameters: [{ $ref: "#/components/parameters/ExamId" }, { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200": { description: "`{ student: Student, detail: { questions, departures, publications } }`." }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/exams/{examId}/students/{recordId}/physical-answers:
+    patch:
+      tags: [Exams]
+      summary: Save the whole transcribed physical draft against its version (null choice records a blank). Never accepts or announces.
+      operationId: saveExamPhysicalAnswers
+      parameters: [{ $ref: "#/components/parameters/ExamId" }, { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }, { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [expected_version, answers], properties: { expected_version: { type: integer, minimum: 0 }, answers: { type: array, maxItems: 300, items: { type: object, required: [question_id, choice_id], properties: { question_id: { type: string, format: uuid }, choice_id: { type: [string, "null"], format: uuid } } } } } } } } }
+      responses:
+        "200": { description: "`{ outcome: saved, student, replayed }`." }
+        "409": { description: "`EXAM_CONFLICT` with `details: { reason: conflict | source_conflict, current: Student }`, `YEAR_CLOSED` or `IDEMPOTENCY_CONFLICT`." }
+        "422": { description: "`EXAM_REJECTED` with the web message (for example the window closed or the student is not eligible)." }
+  /api/v1/exams/{examId}/students/{recordId}/confirmation:
+    post:
+      tags: [Exams]
+      summary: Confirm received physical work as the accepted submission unless online work was accepted first. Never announces.
+      operationId: confirmExamPhysicalWork
+      parameters: [{ $ref: "#/components/parameters/ExamId" }, { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }, { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [expected_version], properties: { expected_version: { type: integer, minimum: 0 } } } } } }
+      responses:
+        "200": { description: "`{ outcome: confirmed, student, replayed }`." }
+        "409": { description: "`EXAM_CONFLICT` (stale version or `source_conflict`), `YEAR_CLOSED`, `IDEMPOTENCY_CONFLICT`." }
+        "422": { description: "`EXAM_REJECTED`." }
+  /api/v1/exams/{examId}/students/{recordId}/marks:
+    patch:
+      tags: [Exams]
+      summary: Save private Written Work marks (decimal strings; null clears, "0" is a mark) and/or feedback on the accepted submission.
+      operationId: saveExamMarks
+      parameters: [{ $ref: "#/components/parameters/ExamId" }, { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }, { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [expected_version], properties: { expected_version: { type: integer, minimum: 1 }, marks: { type: array, maxItems: 300, items: { type: object, required: [question_id, score], properties: { question_id: { type: string, format: uuid }, score: { type: [string, "null"] } } } }, feedback: { type: string, maxLength: 5000 } } } } } }
+      responses:
+        "200": { description: "`{ outcome: saved, student, replayed }`." }
+        "409": { description: "`EXAM_CONFLICT` with the current row, `YEAR_CLOSED`, `IDEMPOTENCY_CONFLICT`." }
+        "422": { description: "`INVALID_SCORE` or `EXAM_REJECTED` (for example `not_submitted`, an excluded question)." }
+  /api/v1/exams/{examId}/results/publications:
+    post:
+      tags: [Exams]
+      summary: Announce the selected students' complete results against the reviewed scoring revision, all or nothing.
+      operationId: announceExamResults
+      parameters: [{ $ref: "#/components/parameters/ExamId" }, { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [expected_scoring_revision, items], properties: { expected_scoring_revision: { type: integer, minimum: 1 }, items: { type: array, minItems: 1, maxItems: 500, items: { type: object, required: [annual_student_record_id, expected_version], properties: { annual_student_record_id: { type: string, format: uuid }, expected_version: { type: integer, minimum: 1 } } } } } } } } }
+      responses:
+        "200": { description: "`{ outcome: published, replayed, results: [{ annual_student_record_id, outcome: published | corrected | unchanged, revision }] }`." }
+        "409": { description: "`PUBLICATION_REJECTED` with `details.failures: [{ annual_student_record_id, reason: not_submitted | stale | incomplete }]` (nobody announced), or `EXAM_CONFLICT` when the key or exclusions changed (`stale_basis`)." }
+  /api/v1/exams/{examId}/corrections:
+    post:
+      tags: [Exams]
+      summary: Managers correct a Question Sheet answer key or exclude a question, against the reviewed scoring revision. Never edits structure.
+      description: |
+        Owner/Head Admin/Admin only, once the structure is locked, on an unarchived exam of an open year. `kind: key`
+        moves the correct answer to another existing choice of a Question Sheet question; `kind: exclusion` stops a
+        question counting (its number, answers and marks stay; nothing is reinstated). The database recalculates
+        affected results privately and increments `scoring_revision`: announced results stay official until staff
+        announce the corrections (`publication_state: pending_correction`), including results announced automatically.
+        Excluding the last scored question is refused. Retrying an unanswered request repeats the same body and key.
+      operationId: correctExamScoring
+      parameters: [{ $ref: "#/components/parameters/ExamId" }, { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { type: object, additionalProperties: false, required: [kind, question_id, choice_id, expected_scoring_revision], properties: { kind: { const: key }, question_id: { type: string, format: uuid }, choice_id: { type: string, format: uuid }, expected_scoring_revision: { type: integer, minimum: 1 } } }
+                - { type: object, additionalProperties: false, required: [kind, question_id, expected_scoring_revision], properties: { kind: { const: exclusion }, question_id: { type: string, format: uuid }, expected_scoring_revision: { type: integer, minimum: 1 } } }
+      responses:
+        "200":
+          description: The corrected exam document.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Exam" } } }
+        "400": { description: "`INVALID_REQUEST` (missing key or invalid body)." }
+        "403": { description: "`FORBIDDEN` (not a manager, suspended, or not a member)." }
+        "404": { description: "`NOT_FOUND` (unknown or foreign exam)." }
+        "409": { description: "`EXAM_CONFLICT` when the key or exclusions changed since review (`stale_basis`), `YEAR_CLOSED`, `IDEMPOTENCY_CONFLICT`." }
+        "422": { description: "`EXAM_REJECTED`: `invalid_exclusion` (last scored question), `question_excluded`, `unknown_question`, `invalid_state` (structure not locked, archived)." }
 x-edra-student-operations:
   status: cookie-web-answering-integrated-source
   reason: Connected ordinary-session accounts resolve through student_caller_record. Standalone cookie web commands are implemented; attached exams are denied with content_unavailable. EDRA-234 registers fullscreen-first entry and departure handling over the EDRA-233 surface. A cookie-only teardown POST is available; no student bearer API exists. Cloud/browser release gates remain in the module README. Active question material requires a current editor claim; legacy reads expose material only after solution qualification.
@@ -374,6 +473,11 @@ components:
         counts: { type: object }
         corrections: { type: array, items: { type: object } }
         parts: { type: array, items: { type: object }, description: Questions carry `number`, their original exam-wide number, kept after exclusion. }
+        actions:
+          type: object
+          description: Bearer detail read only. What the caller may do now; the database rechecks every command.
+          properties:
+            correct: { type: boolean, description: "Owner/Head Admin/Admin on an unarchived exam of an open year whose structure is locked." }
     Student:
       type: object
       properties:

@@ -2,6 +2,7 @@ import "@tanstack/react-start/server-only";
 
 import { z } from "zod";
 
+import { afterResponse } from "@/lib/server/after-response";
 import { cookieAuthority, type Authority } from "@/lib/supabase/authority";
 import { academyMember } from "@/lib/supabase/membership";
 import type { Json } from "@/lib/supabase/database.types";
@@ -280,6 +281,7 @@ export async function publishResults(
     });
     if (error) return failureFromDatabase(error);
     const result = toPublish(data);
+    afterResponse(() => import("@/modules/notifications/student-dispatch.server").then((m) => m.runStudentNotificationDispatch()));
     return { ok: true, ...result };
   } catch {
     return failure("unavailable");

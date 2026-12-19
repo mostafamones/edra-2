@@ -21,6 +21,13 @@ describe("student assignment command validation", () => {
     expect(commandSchema.safeParse({ ...base, operation: "save", version: 0, answers: { [id]: id }, extra: true }).success).toBe(false);
     expect(commandSchema.safeParse({ academyId: id, assignmentId: id, token: id, operation: "submit", version: 0, scoringRevision: 1 }).success).toBe(false);
   });
+  it("accepts a fenced Written Work mode change only", () => {
+    const mode = { ...base, operation: "mode", version: 0, partId: id, mode: "text", discard: true };
+    expect(commandSchema.safeParse(mode).success).toBe(true);
+    expect(commandSchema.safeParse({ ...mode, mode: "video" }).success).toBe(false);
+    expect(commandSchema.safeParse({ ...mode, version: undefined }).success).toBe(false);
+    expect(commandSchema.safeParse({ ...mode, key: undefined }).success).toBe(false);
+  });
   it("requires a signed-in caller", async () => {
     const result = await runAssignmentCommand({ academyId: id, assignmentId: id, token: id, operation: "read" });
     expect(result).toMatchObject({ ok: false, code: "forbidden" });

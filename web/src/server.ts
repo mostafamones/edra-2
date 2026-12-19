@@ -17,8 +17,22 @@ const worker = {
     if (controller.cron === MEDIA_CRON) context.waitUntil(import('./modules/concerns/media.server').then(media => media.runConcernMediaMaintenance()))
     else {
       context.waitUntil(import('./modules/notifications/server').then(notifications => notifications.runNotificationDispatch()))
+      context.waitUntil(
+        import('./modules/notifications/student-dispatch.server').then(async studentPush => {
+          await studentPush.runStudentNotificationSchedule()
+          await studentPush.runStudentNotificationDispatch()
+        }),
+      )
       context.waitUntil(import('./modules/family/dispatch.server').then(family => family.runParentMessageDispatch()))
-      context.waitUntil(import('./modules/announcements/scheduled.server').then(announcements => announcements.runAnnouncementSchedule()))
+      context.waitUntil(
+        import('./modules/announcements/scheduled.server').then(async announcements => {
+          const result = await announcements.runAnnouncementSchedule()
+          if (result.published > 0) {
+            const studentPush = await import('./modules/notifications/student-dispatch.server')
+            await studentPush.runStudentNotificationDispatch()
+          }
+        }),
+      )
     }
   },
 }

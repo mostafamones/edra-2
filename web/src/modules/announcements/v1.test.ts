@@ -19,7 +19,7 @@ vi.mock("@/lib/supabase/authority", () => ({
   cookieAuthority: async () => null,
 }));
 
-import { announcement, announcements, audience, reaction, reactions, withdrawal } from "./v1";
+import { announcement, announcements, audience, prefill, records, reaction, reactions, withdrawal } from "./v1";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const N = "22222222-2222-4222-8222-222222222222";
@@ -44,6 +44,34 @@ describe("announcements v1", () => {
   it("requires a bearer token and refuses non-UUID path ids before any database call", async () => {
     expect((await announcement.GET(new Request("http://x/"), { academyId: A, announcementId: N })).status).toBe(401);
     expect((await announcement.GET(new Request("http://x/", { headers: auth }), { academyId: A, announcementId: "nope" })).status).toBe(404);
+    expect(state.calls).toEqual([]);
+  });
+
+  it("searches live records in the caller's academy and returns the artwork and release state", async () => {
+    state.result.data = { items: [{ kind: "content_lesson", id: K, label: "Optics", artwork: "physics/prism", artworkColor: "#113366", pending: true }], hasMore: true };
+    const response = await records.GET(new Request("http://x/?q=Optics&offset=20", { headers: auth }), { academyId: A });
+    expect(await response.json()).toMatchObject({ items: [{ id: K, artwork_color: "#113366", pending: true }], has_more: true });
+    expect(state.calls).toEqual([["announcement_record_search", { p_academy_id: A, p_query: "Optics", p_offset: 20 }]]);
+  });
+
+  it("resolves session and class prefill without accepting caller-supplied audiences", async () => {
+    const read = (q: string) => prefill.GET(new Request("http://x/?" + q, { headers: auth }), { academyId: A });
+    state.result.data = { target: { kind: "group", id: N, label: "Group A" }, records: [{ kind: "session", id: K, label: "Optics" }] };
+    expect((await (await read("session_id=" + K)).json()).target.id).toBe(N);
+    state.result.data = null;
+    expect((await read(`schedule_id=${K}&date=2026-12-19&time=13:45`)).status).toBe(409);
+    expect(state.calls).toEqual([
+      ["announcement_class_prefill", { p_academy_id: A, p_session_id: K, p_schedule_id: null, p_date: null, p_time: null }],
+      ["announcement_class_prefill", { p_academy_id: A, p_session_id: null, p_schedule_id: K, p_date: "2026-12-19", p_time: "13:45" }],
+    ]);
+  });
+
+  it("rejects malformed or unauthenticated picker reads before lookup", async () => {
+    expect((await records.GET(new Request("http://x/"), { academyId: A })).status).toBe(401);
+    expect((await records.GET(new Request("http://x/?offset=-1", { headers: auth }), { academyId: A })).status).toBe(400);
+    for (const q of ["", "session_id=bad", "schedule_id=" + K, "session_id=" + K + "&schedule_id=" + N]) {
+      expect((await prefill.GET(new Request("http://x/?" + q, { headers: auth }), { academyId: A })).status).toBe(400);
+    }
     expect(state.calls).toEqual([]);
   });
 

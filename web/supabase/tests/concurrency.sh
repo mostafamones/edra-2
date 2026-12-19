@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Separate-session race tests for staff access, schedule/group/slot, student-record, import,
-# student-code, check-in, attendance-correction, quiz and exam locking, label assignment/deletion, student online-access suspension, scheduled content publication, lesson curriculum placement, concern messaging, concern notifications, developer data CLI fixtures and scheduled announcements. Run only through `npm run test:db`, which validates the isolated target and
+# student-code, check-in, attendance-correction, quiz and exam locking, label assignment/deletion, student online-access suspension, scheduled content publication, lesson curriculum placement, concern messaging, concern notifications, reviewed student joining, native recovery ticket claims, developer data CLI fixtures and scheduled announcements. Run only through `npm run test:db`, which validates the isolated target and
 # exports its connection. Races need real concurrent transactions, so fixtures are committed under a
 # run-specific academy, admin and ids. They are retained: preserved history (sessions, attendance,
 # code ledger) cannot be removed through normal flows. Fresh identities keep reruns collision-free.
@@ -85,6 +85,7 @@ work() { # $1 name, $2 SQL
 run() { work "$@"; }
 start() { work "$@" & }
 hold() { # $1 holder, $2 contender, $3 SQL that takes the contested lock
+  [ ! -e "$OUT/$1.rc" ] || fail "duplicate worker name $1"
   start "$1" "$GATE_FN $3 select pg_temp.gate('$TAG-$2');"
   local deadline=$((SECONDS + 30))
   until psqlx -tA -c "select 1 from pg_stat_activity where application_name = '$TAG-$1' and wait_event = 'PgSleep'" | grep -qx 1; do
@@ -908,6 +909,47 @@ expect_ok 45b "concurrent invite retry failed"
 grep -q connected "$OUT/45a" && grep -q connected "$OUT/45b" || fail "concurrent invitation completion did not connect both callers"
 psqlx -tA -c "select count(*)=1 from public.academy_student_profiles p join public.annual_student_records r on r.academy_student_profile_id=p.id
  where p.academy_id='$ACADEMY' and p.user_id='$USER42' and r.academic_year_id='$YEAR'" | grep -qx t || fail "concurrent completion duplicated participation"
+
+# 49. Reviewed (native) completion: the student reviewed a record, then a staff edit of its shown
+#     details wins the annual row. The waiting confirm re-derives its confirmation under the lock,
+#     reports changed and links nothing; a fresh review then connects.
+USER43="$(uuid)"
+RECORD43="$(new_student 'Reviewed race' 01088880027 null)"
+psqlx >/dev/null <<SQL
+insert into auth.users(id,phone,phone_confirmed_at) values('$USER43','201088880027',now());
+update public.profiles set full_name='Reviewed race student' where id='$USER43';
+insert into public.student_profiles(user_id,parent_phone,parent_phone_verified_at,level_id)
+ values('$USER43','+201100000000',now(),'secondary-1');
+SQL
+as_user43="set local role authenticated; set local request.jwt.claim.sub='$USER43';"
+CONF43="$(psqlx -tA -c "begin; $as_user43 select public.preview_student_invite('$TOKEN41')->>'confirmation'; commit;" | tail -1)"
+[[ "$CONF43" =~ ^[0-9a-f]{64}$ ]] || fail "reviewed existing record returned no confirmation"
+hold 49a 49b "update public.annual_student_records set full_name='Reviewed race renamed' where id='$RECORD43';"
+start 49b "$as_user43 select public.confirm_student_invite('$TOKEN41','connect','$CONF43',null,null);"
+wait
+expect_ok 49a "staff rename failed"
+expect_ok 49b "reviewed completion failed during rename"
+grep -q changed "$OUT/49b" || fail "stale reviewed confirmation did not report changed"
+psqlx -tA -c "select not exists(select 1 from public.academy_student_profiles where academy_id='$ACADEMY' and user_id='$USER43')" | grep -qx t || fail "stale reviewed confirmation linked a profile"
+CONF43B="$(psqlx -tA -c "begin; $as_user43 select public.preview_student_invite('$TOKEN41')->>'confirmation'; commit;" | tail -1)"
+[ "$CONF43B" != "$CONF43" ] || fail "renamed record kept its confirmation"
+psqlx -tA -c "begin; $as_user43 select public.confirm_student_invite('$TOKEN41','connect','$CONF43B',null,null)->>'result'; commit;" | tail -1 | grep -qx connected || fail "fresh reviewed confirmation did not connect"
+
+# 48. Native recovery ticket: two password changes claim the same ticket at once. The second waits on
+#     the ticket row, then finds it held and loses; it stays unusable after the holder commits.
+USER48="$(uuid)"; TICKET48="$(uuid)"
+psqlx >/dev/null <<SQL
+insert into auth.users(id) values('$USER48');
+begin; set local role service_role; select public.issue_recovery_ticket('$TICKET48','$USER48',now()+interval '10 minutes'); commit;
+SQL
+claim48() { echo "set local role service_role; select case when public.claim_recovery_ticket('$TICKET48','$1') then 'claim-won' else 'claim-lost' end;"; }
+hold 48a 48b "$(claim48 "$(uuid)")"
+start 48b "$(claim48 "$(uuid)")"
+wait
+expect_ok 48a "first recovery claim failed"
+expect_ok 48b "concurrent recovery claim failed"
+grep -q claim-won "$OUT/48a" && grep -q claim-lost "$OUT/48b" || fail "concurrent recovery claims both won or both lost"
+psqlx -tA -c "begin; set local role service_role; select public.claim_recovery_ticket('$TICKET48','$(uuid)'); commit;" | grep -qx f || fail "held recovery ticket was claimable again"
 
 # Late optional assignment work must also queue behind and fail a year close (scenario 26).
 psqlx >/dev/null -c "begin; $as_admin select public.create_assignment('$ACADEMY','$YEAR','$COHORT_E','$cohort_draft'); commit;"

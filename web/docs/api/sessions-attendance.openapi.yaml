@@ -126,6 +126,33 @@ paths:
         "429": { $ref: "#/components/responses/Error" }
         "400": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/home:
+    get:
+      tags: [Academies]
+      summary: Staff Home overview of one academy
+      description: |
+        The web Staff Home projection (`staff_home`) for the caller's live academy role: open year,
+        enrolled students, the oldest eight Needs attention tasks with the full count, today's planned
+        schedules, and (where the database reports them) twelve weeks of attendance, Students to watch,
+        recent marked assignments and recent sessions. Instructors do not receive manager-only lesson
+        review tasks; no contact details are returned. A section the database does not report is
+        omitted, never zero. `year` is null without an open academic year. Live sessions come from
+        `GET /api/v1/academies/{academyId}/sessions?state=live`.
+      operationId: getStaffHome
+      parameters:
+        - { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The overview.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffHome" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
   /api/v1/academies/{academyId}/sessions:
     get:
       tags: [Sessions]
@@ -138,7 +165,12 @@ paths:
       operationId: listLiveSessions
       parameters:
         - { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
-        - { name: state, in: query, required: false, schema: { type: string, enum: [live], default: live } }
+        - { name: state, in: query, required: false, description: "`ended` lists session history instead: ended and auto-closed sessions, newest first, in the `PastSession` shape.", schema: { type: string, enum: [live, ended], default: live } }
+        - { name: q, in: query, required: false, description: "History only: searches class, group, level, program and starter name.", schema: { type: string, maxLength: 100 } }
+        - { name: from, in: query, required: false, description: History only. Inclusive academy-time start day., schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, description: History only. Inclusive academy-time start day; not before `from`., schema: { type: string, format: date } }
+        - { name: archive, in: query, required: false, description: History only. Archived sessions are excluded by default., schema: { type: string, enum: [active, archived, all], default: active } }
+        - { name: publication, in: query, required: false, description: "History only. Attendance finalization state; requires database migration 20261222100000 (an older database answers 500).", schema: { type: string, enum: [unpublished, published, pending_corrections] } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
         - { name: cursor, in: query, required: false, description: Opaque; pass `next_cursor` from the previous page., schema: { type: string } }
       responses:
@@ -152,7 +184,10 @@ paths:
                 properties:
                   sessions:
                     type: array
-                    items: { $ref: "#/components/schemas/LiveSession" }
+                    items:
+                      oneOf:
+                        - { $ref: "#/components/schemas/LiveSession" }
+                        - { $ref: "#/components/schemas/PastSession" }
                   next_cursor: { type: [string, "null"] }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
@@ -214,12 +249,16 @@ paths:
         future-dated schedules are included: `meets_today` is a grouping hint, never an eligibility
         filter. Archived schedules are excluded. With no open academic year, `academic_year` is null
         and `schedules` is empty. Pages are complete: follow `next_offset` until it is null.
+        `archive=archived|all` also lists archived schedules (`archived_at` set, `can_start` false) for
+        schedule management; `can_edit` and `can_archive` are the caller's permission hints (Owners, Head
+        Admins and Admins manage every schedule; Instructors edit any one-off and archive one-offs they created).
       operationId: listStartableSchedules
       parameters:
         - { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: q, in: query, required: false, description: Case-insensitive literal match within the title., schema: { type: string, maxLength: 100 } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
         - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: archive, in: query, required: false, schema: { type: string, enum: [active, archived, all], default: active } }
       responses:
         "200":
           description: One page.
@@ -246,6 +285,214 @@ paths:
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Sessions]
+      summary: Create a schedule
+      description: |
+        Runs the web `createSchedule` command as the caller: Owners, Head Admins and Admins create weekly
+        (`recurring`) and one-off schedules, Instructors one-offs only (`403 NOT_PERMITTED`). Mandatory is
+        independent of the kind. One-off dates must fall in the open academic year. Validation failures are
+        `400 INVALID_REQUEST` with the form's message. Not idempotent: after an unanswered request, reload the
+        list before creating again.
+      operationId: createSchedule
+      parameters:
+        - { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScheduleInput" }
+      responses:
+        "201": { description: Created., content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: [string, "null"], format: uuid } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/schedules/{scheduleId}:
+    patch:
+      tags: [Sessions]
+      summary: Edit a schedule
+      description: |
+        Replaces the schedule's title, audience, mandatory flag, location and slots or meetings through the web
+        `updateSchedule` command. The kind cannot change; archived schedules cannot be edited. Instructors edit
+        one-offs only. Started sessions keep their captured roster.
+      operationId: updateSchedule
+      parameters:
+        - { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: scheduleId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScheduleInput" }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/schedules/{scheduleId}/archive:
+    post:
+      tags: [Sessions]
+      summary: Archive a schedule
+      description: Web `archiveSchedule`. Managers archive any schedule; Instructors only one-offs they created. Archived schedules stop appearing for starts; their sessions are kept. Archiving again is `400`.
+      operationId: archiveSchedule
+      parameters:
+        - { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: scheduleId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Archived., content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/groups:
+    get:
+      tags: [Academies]
+      summary: Groups of the open academic year
+      description: |
+        Groups of the open year (unarchived by default; `archive=archived|all` for restoring), by name, with
+        level, track, capacity (null when unlimited), notes, active enrolled records (`active_students`), the
+        planned meetings of their active group schedules and `updated_at` (the edit version). Owners, Head
+        Admins and Admins manage groups (`can_manage`). With no open year, `academic_year` is null and
+        `groups` empty.
+      operationId: listGroups
+      parameters:
+        - { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: archive, in: query, schema: { type: string, enum: [active, archived, all], default: active } }
+      responses:
+        "200":
+          description: Groups.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [academic_year, levels, tracks, groups, can_manage]
+                properties:
+                  academic_year: { type: [object, "null"], properties: { id: { type: string, format: uuid }, start_year: { type: integer } } }
+                  levels: { type: array, items: { type: object, required: [id, name, sort_order], properties: { id: { type: string }, name: { type: string }, sort_order: { type: integer } } } }
+                  tracks: { type: array, description: "The academy's tracks (programs), for schedule audiences.", items: { type: object, required: [id, level_id, name], properties: { id: { type: string, format: uuid }, level_id: { type: string }, name: { type: string } } } }
+                  groups: { type: array, items: { $ref: "#/components/schemas/Group" } }
+                  can_manage: { type: boolean }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Academies]
+      summary: Create a group (managers)
+      description: In the open year. Not idempotent; a repeat after a lost answer is `409 GROUP_NAME_TAKEN`.
+      operationId: createGroup
+      parameters:
+        - { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/GroupInput" } } } }
+      responses:
+        "201": { description: Created., content: { application/json: { schema: { type: object, properties: { id: { type: string }, updated_at: { type: string } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/groups/{groupId}/archive:
+    post:
+      tags: [Academies]
+      summary: Archive a group (managers)
+      description: Refused while schedules or student records use it (`409 GROUP_IN_USE`). Move students with `POST /students/group` first.
+      operationId: archiveGroup
+      parameters:
+        - { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Archived., content: { application/json: { schema: { type: object, properties: { id: { type: string }, updated_at: { type: [string, "null"] } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/groups/{groupId}/restore:
+    post:
+      tags: [Academies]
+      summary: Restore an archived group (managers)
+      description: "`409 GROUP_NAME_TAKEN` when an active group in the same grade and track already uses its name."
+      operationId: restoreGroup
+      parameters:
+        - { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Restored., content: { application/json: { schema: { type: object, properties: { id: { type: string }, updated_at: { type: [string, "null"] } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/groups/{groupId}:
+    patch:
+      tags: [Academies]
+      summary: Edit a group (managers)
+      description: |
+        Name, grade (`level_id`), track, capacity (null for unlimited) and notes, with the group's last-read
+        `updated_at` as `expected_updated_at`; a group changed since is `409 STALE_RECORD` and nothing is
+        written. Grade or track can't change while schedules or student records use it (`409 GROUP_IN_USE`);
+        a name used by another active group of the grade and track is `409 GROUP_NAME_TAKEN`.
+      operationId: updateGroup
+      parameters:
+        - { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/GroupInput"
+                - { type: object, required: [expected_updated_at], properties: { expected_updated_at: { type: string, format: date-time } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { type: object, properties: { id: { type: string }, updated_at: { type: string } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+    get:
+      tags: [Academies]
+      summary: One group with its roster
+      description: The group, its meetings and its active enrolled students (annual record id, name, current student code when the academy uses codes, participation). No contact details. An archived, closed-year or unknown group is `404`.
+      operationId: getGroup
+      parameters:
+        - { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: groupId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The group.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [group, students]
+                properties:
+                  group: { $ref: "#/components/schemas/Group" }
+                  students:
+                    type: array
+                    items: { type: object, required: [id, name, code, participation_type], properties: { id: { type: string, format: uuid }, name: { type: string }, code: { type: [string, "null"] }, participation_type: { type: string } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/v1/sessions/{sessionId}/lessons:
+    get:
+      tags: [Sessions]
+      summary: Lessons taught in a session
+      description: The published lessons recorded as taught (title, lesson id, revision), the lock reason (`archived`, `year_closed`, `finalized` or null) and the change history. Read only; recording lessons stays on the web.
+      operationId: getSessionLessons
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Taught lessons.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [revision, lock_reason, items, history]
+                properties:
+                  revision: { type: integer }
+                  lock_reason: { type: [string, "null"], enum: [archived, year_closed, finalized, null] }
+                  items: { type: array, items: { type: object, required: [lesson_id, revision, title], properties: { lesson_id: { type: string, format: uuid }, revision: { type: integer }, title: { type: string } } } }
+                  history: { type: array, items: { type: object, properties: { revision: { type: integer }, saved_at: { type: string }, saved_by: { type: [string, "null"] }, titles: { type: array, items: { type: string } } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
   /api/v1/sessions/{sessionId}:
@@ -773,6 +1020,48 @@ components:
         name: { type: [string, "null"], description: Display name, else full name; null when neither is set. }
         avatar_url: { type: [string, "null"], format: uri, description: "Signed picture URL; null when there is no picture or it could not be signed right now (the name is still returned)." }
         avatar_expires_at: { type: [string, "null"], format: date-time, description: When `avatar_url` stops working; null with `avatar_url`. }
+    StaffHome:
+      type: object
+      required: [year, as_of, attention_count, students, attention, today]
+      properties:
+        year: { type: [integer, "null"], description: Start year of the open academic year. }
+        as_of: { type: string, format: date-time }
+        attention_count: { type: integer, minimum: 0, description: All matching tasks; `attention` lists the oldest eight. }
+        students:
+          type: object
+          required: [total, online, levels]
+          properties:
+            total: { type: integer }
+            online: { type: integer }
+            levels: { type: array, items: { type: object, required: [id, name, total, online], properties: { id: { type: string }, name: { type: string }, total: { type: integer }, online: { type: integer } } } }
+        attention:
+          type: array
+          items:
+            type: object
+            required: [kind, id, title, amount]
+            properties:
+              kind: { type: string, enum: [attendance, review, assignment], description: "attendance: an ended session id with unfinalized changes; review: a lesson awaiting publication (managers only); assignment: an assignment with submitted online work missing marks (`amount` students)." }
+              id: { type: string, format: uuid }
+              title: { type: string }
+              amount: { type: integer }
+        today:
+          type: array
+          items: { type: object, required: [id, title, location, starts_at, ends_at], properties: { id: { type: string, format: uuid, description: Schedule id. }, title: { type: string }, location: { type: [string, "null"] }, starts_at: { type: string, description: "Academy wall time, HH:MM:SS." }, ends_at: { type: string } } }
+        attendance:
+          type: array
+          description: Twelve Sunday-start weeks (Africa/Cairo), oldest first. Rate is attended over counted.
+          items: { type: object, required: [week, sessions, attended, counted, present, late, absent, excused, added], properties: { week: { type: string, format: date }, sessions: { type: integer }, attended: { type: integer }, counted: { type: integer }, present: { type: integer }, late: { type: integer }, absent: { type: integer }, excused: { type: integer }, added: { type: integer, description: New student records created that week. } } }
+        watch:
+          type: array
+          description: Students with a combined score below 50 or a negative change (four recent weeks against the four before).
+          items: { type: object, required: [id, name, level, score, change, trend], properties: { id: { type: string, format: uuid, description: Annual student record id. }, name: { type: string }, level: { type: string }, score: { type: number }, change: { type: [number, "null"] }, trend: { type: array, items: { type: object, required: [week, score, attendance, assignment], properties: { week: { type: string, format: date }, score: { type: [number, "null"] }, attendance: { type: [number, "null"] }, assignment: { type: [number, "null"] } } } } } }
+        assignments:
+          type: array
+          description: Latest marked assignments, oldest first; `average` is the mean percentage of marked students.
+          items: { type: object, required: [id, title, at, recipients, marked, average, below], properties: { id: { type: string, format: uuid }, title: { type: string }, at: { type: string }, recipients: { type: integer }, marked: { type: integer }, average: { type: number }, below: { type: integer } } }
+        recent:
+          type: array
+          items: { type: object, required: [id, title, started_at, finalized, attended, counted], properties: { id: { type: string, format: uuid }, title: { type: string }, started_at: { type: string, format: date-time }, finalized: { type: boolean }, attended: { type: integer }, counted: { type: integer } } }
     Academy:
       type: object
       required: [id, name, slug, icon, role]
@@ -807,6 +1096,24 @@ components:
         started_by_name: { type: [string, "null"] }
         auto_end_at: { type: string, format: date-time }
         metadata_version: { type: integer, description: The session's own lifecycle version (not the attendance revision). }
+    PastSession:
+      description: A `state=ended` history row.
+      allOf:
+        - $ref: "#/components/schemas/SessionSummary"
+        - type: object
+          required: [academy_name, academy_slug, roster_count, ended_at, ended_by_name, end_reason, session_archived_at, session_archived_by_name, attended_count]
+          properties:
+            academy_name: { type: string }
+            academy_slug: { type: string }
+            roster_count: { type: integer }
+            ended_at: { type: string, format: date-time }
+            ended_by_name: { type: [string, "null"] }
+            end_reason: { type: string, enum: [manual, auto] }
+            session_archived_at: { type: [string, "null"], format: date-time }
+            session_archived_by_name: { type: [string, "null"] }
+            attended_count: { type: [integer, "null"], description: Roster students marked present or late in the current sheet. }
+            publication: { type: [string, "null"], enum: [unpublished, published, pending_corrections, null], description: "Never finalized; finalized and every draft matches; finalized with draft changes still to finalize. Null on a database without migration 20261222100000." }
+            publication_count: { type: [integer, "null"], description: How many times attendance was finalized. }
     LiveSession:
       allOf:
         - $ref: "#/components/schemas/SessionSummary"
@@ -842,7 +1149,7 @@ components:
         session: { $ref: "#/components/schemas/Session" }
     StartableSchedule:
       type: object
-      required: [id, title, kind, audience, mandatory, location, group_id, group_name, level_id, level_name, track_id, track_name, slots, meetings, meets_today, live_session_id, can_start]
+      required: [id, title, kind, audience, mandatory, location, group_id, group_name, level_id, level_name, track_id, track_name, slots, meetings, meets_today, live_session_id, can_start, archived_at, can_edit, can_archive]
       properties:
         id: { type: string, format: uuid }
         title: { type: string }
@@ -878,7 +1185,51 @@ components:
               ends_at: { type: string }
         meets_today: { type: boolean, description: Planned for `today`. Grouping only. }
         live_session_id: { type: [string, "null"], format: uuid, description: The schedule's live session when listed; starting opens it. }
-        can_start: { type: boolean, description: UI hint. The start command re-checks authority. }
+        can_start: { type: boolean, description: UI hint. The start command re-checks authority. False when archived. }
+        archived_at: { type: [string, "null"], format: date-time }
+        can_edit: { type: boolean, description: Caller may edit it (hint; the command re-checks). }
+        can_archive: { type: boolean, description: Caller may archive it (hint; the command re-checks). }
+    ScheduleInput:
+      type: object
+      required: [title, kind, audience, mandatory]
+      properties:
+        title: { type: string, minLength: 2, maxLength: 100 }
+        kind: { type: string, enum: [recurring, one_off] }
+        audience: { type: string, enum: [group, level, program] }
+        group_id: { type: [string, "null"], format: uuid, description: Required for `group`. }
+        level_id: { type: [string, "null"], description: Required for `level` and `program`. }
+        track_id: { type: [string, "null"], format: uuid, description: Required for `program`. }
+        mandatory: { type: boolean }
+        location: { type: [string, "null"], maxLength: 120 }
+        slots: { type: array, maxItems: 20, description: Recurring only., items: { type: object, required: [weekday, starts_at, ends_at], properties: { weekday: { type: integer, minimum: 1, maximum: 7 }, starts_at: { type: string, description: HH:mm }, ends_at: { type: string } } } }
+        meetings: { type: array, maxItems: 50, description: One-off only; dates in the open year., items: { type: object, required: [date, starts_at, ends_at], properties: { date: { type: string, format: date }, starts_at: { type: string }, ends_at: { type: string } } } }
+    GroupInput:
+      type: object
+      required: [name, level_id]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        level_id: { type: string }
+        track_id: { type: [string, "null"], format: uuid }
+        capacity: { type: [integer, "null"], minimum: 1 }
+        notes: { type: [string, "null"], maxLength: 2000 }
+    Group:
+      type: object
+      required: [id, name, level_id, level_name, track_id, track_name, capacity, active_students, meetings]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        level_id: { type: string }
+        level_name: { type: string }
+        track_id: { type: [string, "null"], format: uuid }
+        track_name: { type: [string, "null"] }
+        capacity: { type: [integer, "null"] }
+        active_students: { type: integer }
+        notes: { type: [string, "null"] }
+        archived_at: { type: [string, "null"] }
+        updated_at: { type: string, description: Send as `expected_updated_at` when editing. }
+        meetings:
+          type: array
+          items: { type: object, required: [schedule_id, schedule_title, weekday, occurs_on, starts_at, ends_at], properties: { schedule_id: { type: string, format: uuid }, schedule_title: { type: string }, weekday: { type: [integer, "null"] }, occurs_on: { type: [string, "null"], format: date }, starts_at: { type: string }, ends_at: { type: string } } }
     PermittedActions:
       type: object
       required: [check_in, edit, publish]

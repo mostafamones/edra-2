@@ -119,7 +119,8 @@ select pg_temp.hidden(public.get_my_exam(pg_temp.id('exam')));
 select pg_temp.check((select count(*)=1 and bool_and(id=pg_temp.id('exam-started')) from public.exam_attempts where exam_id=pg_temp.id('exam')),'finalized attempt never retakes');
 update public.exams set opens_at=now()-interval '3 hours',closes_at=now()-interval '1 hour',actual_closes_at=now()-interval '58 minutes' where id=pg_temp.id('exam');
 select edra_private.settle_exam_closure(pg_temp.id('exam'));
-select pg_temp.check(edra_private.exam_student_state(pg_temp.id('exam'),pg_temp.id('record-1'))->'solutions'->'questions'->0 ? 'correct_choice_id','online closure qualifies without manual announcement');
+-- Closure alone does not qualify unannounced online work: review also needs the complete published result.
+select pg_temp.hidden(edra_private.exam_student_state(pg_temp.id('exam'),pg_temp.id('record-1')));
 select pg_temp.check(jsonb_array_length(edra_private.exam_student_state(pg_temp.id('exam'),pg_temp.id('record-2'))->'parts')=2 and edra_private.exam_student_state(pg_temp.id('exam'),pg_temp.id('record-2'))->'solutions' is distinct from 'null'::jsonb,'physical closure plus announcement reveals');
 select pg_temp.hidden(edra_private.exam_student_state(pg_temp.id('exam'),pg_temp.id('record-3')));
 select pg_temp.act('owner');
@@ -128,6 +129,12 @@ select public.save_exam_marks(pg_temp.id('academy'),pg_temp.id('exam'),pg_temp.i
 select public.announce_exam_results(pg_temp.id('academy'),pg_temp.id('exam'),1,jsonb_build_array(jsonb_build_object('annual_student_record_id',pg_temp.id('record-3'),'expected_version',
  (select version from public.exam_work where exam_id=pg_temp.id('exam') and annual_student_record_id=pg_temp.id('record-3')))),gen_random_uuid());
 select pg_temp.check(jsonb_array_length(edra_private.exam_student_state(pg_temp.id('exam'),pg_temp.id('record-3'))->'parts')=2 and edra_private.exam_student_state(pg_temp.id('exam'),pg_temp.id('record-3'))->'solutions' is distinct from 'null'::jsonb,'announcement after closure qualifies');
+select public.save_exam_marks(pg_temp.id('academy'),pg_temp.id('exam'),pg_temp.id('record-1'),(select version from public.exam_work where exam_id=pg_temp.id('exam') and annual_student_record_id=pg_temp.id('record-1')),
+ jsonb_build_object('marks',jsonb_build_array(jsonb_build_object('question_id',pg_temp.id('exam-q2'),'score','0'))),gen_random_uuid());
+select pg_temp.hidden(edra_private.exam_student_state(pg_temp.id('exam'),pg_temp.id('record-1')));
+select public.announce_exam_results(pg_temp.id('academy'),pg_temp.id('exam'),1,jsonb_build_array(jsonb_build_object('annual_student_record_id',pg_temp.id('record-1'),'expected_version',
+ (select version from public.exam_work where exam_id=pg_temp.id('exam') and annual_student_record_id=pg_temp.id('record-1')))),gen_random_uuid());
+select pg_temp.check(edra_private.exam_student_state(pg_temp.id('exam'),pg_temp.id('record-1'))->'solutions'->'questions'->0 ? 'correct_choice_id','online closure plus announcement qualifies');
 select pg_temp.act('outsider');
 set local role authenticated;
 select pg_temp.expect_error($q$select public.get_my_exam(pg_temp.id('exam'))$q$,'student_link_unavailable');

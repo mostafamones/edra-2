@@ -15,7 +15,7 @@ do $$ begin
 end $$;
 create temporary table sa_ids(name text primary key,id uuid not null default gen_random_uuid());
 insert into sa_ids(name) values('owner'),('instructor'),('student'),('inperson'),('other-level'),('outsider'),('academy'),('other-academy'),
-  ('essay'),('choice'),('written'),('attached'),('lesson'),('video'),('answer-video'),('explanation'),('t1'),('t2'),('t3'),('t4'),('t5'),('t6'),('t7');
+  ('essay'),('choice'),('written'),('attached'),('lesson'),('video'),('answer-video'),('explanation'),('t1'),('t2'),('t3'),('t4'),('t5'),('t6'),('t7'),('modes'),('t8');
 grant select on sa_ids to authenticated, service_role;
 create function pg_temp.sid(label text) returns uuid language sql as $$ select id from pg_temp.sa_ids where name=label $$;
 create function pg_temp.act(label text) returns void language plpgsql as $$ begin
@@ -301,6 +301,21 @@ do $$ declare d jsonb; r jsonb; begin
   perform pg_temp.check(public.authorize_content_material(pg_temp.sid('academy'),pg_temp.sid('lesson'),pg_temp.sid('answer-video'))->>'playbackId'='playback-answer-video','answer video authorized');
 end $$;
 reset role;
+-- A correction or a retained official score never substitutes for current lesson access.
+savepoint attached_result;
+set local role authenticated;
+select pg_temp.act('student');
+select pg_temp.check((select (x->>'openWork')::boolean
+  from jsonb_array_elements(public.list_my_student_results(pg_temp.sid('academy'))->'items') x
+  where x->>'id'=pg_temp.sid('attached')::text), 'eligible lesson assignment opens from Results');
+select pg_temp.act('owner');
+select public.revoke_content_access(pg_temp.sid('academy'),pg_temp.sid('lesson'),pg_temp.sid('record-student'),gen_random_uuid(),'Results access test',
+  pg_temp.grant_id());
+select pg_temp.act('student');
+select pg_temp.check((select x->>'status'='published' and x->>'openWork'='false'
+  from jsonb_array_elements(public.list_my_student_results(pg_temp.sid('academy'))->'items') x
+  where x->>'id'=pg_temp.sid('attached')::text), 'revocation keeps the score but removes the Work link');
+rollback to savepoint attached_result;
 savepoint answer_document;
 update public.content_assets set kind='document', mime_type='application/pdf', playback_id=null,
   storage_path=pg_temp.sid('academy')||'/'||pg_temp.sid('lesson')||'/answer.pdf'
@@ -384,6 +399,130 @@ do $$ declare d jsonb; q text; payload jsonb; begin
   perform pg_temp.act('outsider');
   perform pg_temp.fails(format('select public.list_assignment_received_files(%L,%L,%L)',pg_temp.sid('other-academy'),pg_temp.sid('essay'),pg_temp.sid('record-student')),'not_found');
 end $$;
+
+-- Written Work modes: files parts accept files; text parts accept text and files. Switching to text
+-- keeps files, switching to files needs explicit discard of text. Authored points and numbered
+-- exclusions in the editor, and staff see the accepted text and files.
+reset role;
+select pg_temp.act('owner');
+set local role authenticated;
+select public.create_assignment(pg_temp.sid('academy'),pg_temp.sid('year'),pg_temp.sid('modes'),jsonb_build_object('title','Modes','audience','level','level_id','secondary-1',
+  'parts',jsonb_build_array(
+    jsonb_build_object('title','Pick','kind','online_questions','questions',jsonb_build_array(
+      jsonb_build_object('prompt','Pick one','max_score','1','choices',pg_temp.choices(1)))),
+    jsonb_build_object('title','Essay','kind','file_upload','response_mode','upload','questions',jsonb_build_array(
+      jsonb_build_object('prompt','Explain','max_score','2.5','model_answer','Staff only'),
+      jsonb_build_object('prompt','Dropped','max_score','2'))),
+    jsonb_build_object('title','Workbook','kind','file_upload','questions',jsonb_build_array(jsonb_build_object('prompt','','max_score','3'))))));
+reset role;
+-- Fixture: an exclusion before any work exists.
+update public.assignment_part_questions set excluded=true where assignment_id=pg_temp.sid('modes') and prompt='Dropped';
+savepoint excluded_workbook;
+update public.assignment_part_questions set excluded=true where part_id in (select id from public.assignment_parts where assignment_id=pg_temp.sid('modes') and title='Workbook');
+set local role authenticated;
+select pg_temp.act('student');
+do $$ declare d jsonb; begin
+  d:=pg_temp.cmd('modes','claim','t8');
+  perform pg_temp.fails(pg_temp.cmd_sql('modes','mode','t8',jsonb_build_object('generation',1,'version',0,'key',gen_random_uuid(),'partId',d#>>'{parts,2,id}','mode','text','discard',true)),'validation');
+  perform pg_temp.check(pg_temp.cmd('modes','save','t8',jsonb_build_object('generation',1,'version',0,'key',gen_random_uuid(),
+    'answers',jsonb_build_object(d#>>'{parts,1,questions,0,id}',null)))->>'version'='1','files mode permits null');
+end $$;
+rollback to savepoint excluded_workbook;
+create temporary table sa_modes(name text primary key,value text);
+grant all on sa_modes to authenticated, service_role;
+set local role authenticated;
+select pg_temp.act('student');
+do $$ declare d jsonb; essay jsonb; workbook jsonb; pick text; q text; dropped text; f jsonb; v integer; m jsonb; begin
+  d:=pg_temp.cmd('modes','claim','t8');
+  essay:=d#>'{parts,1}'; workbook:=d#>'{parts,2}';
+  pick:=d#>>'{parts,0,questions,0,id}'; q:=essay#>>'{questions,0,id}'; dropped:=essay#>>'{questions,1,id}';
+  insert into pg_temp.sa_modes values('essay',essay->>'id'),('workbook',workbook->>'id'),('q',q),('pick',pick),('pick-choice',d#>>'{parts,0,questions,0,choices,0,id}'),
+    ('workbook-q',workbook#>>'{questions,0,id}');
+  perform pg_temp.check(d#>'{parts,0,mode}'='null'::jsonb and essay->>'mode'='files' and workbook->>'mode'='files','fresh Written Work opens in files');
+  perform pg_temp.check(essay->>'points'='2.50' and essay#>>'{questions,0,points}'='2.50' and d#>>'{parts,0,points}'='1.00','authored points without exclusions');
+  perform pg_temp.check((essay#>>'{questions,1,excluded}')::boolean and essay#>>'{questions,1,number}'='2' and essay#>>'{questions,1,prompt}'=''
+    and essay#>'{questions,1,points}'='null'::jsonb,'excluded question keeps its number only');
+  perform pg_temp.check(workbook#>>'{questions,0,number}'='1' and workbook#>>'{questions,0,prompt}'='' and d::text not like '%Staff only%','separately supplied work is numbered, model answers stay private');
+  perform pg_temp.check(not jsonb_path_exists(d,'$.**.is_correct') and not jsonb_path_exists(d,'$.**.max_score'),'no keys or awarded marks');
+  perform pg_temp.fails(pg_temp.cmd_sql('modes','save','t8',jsonb_build_object('generation',1,'version',0,'key',gen_random_uuid(),'answers',jsonb_build_object(q,'Text in files mode'))),'validation');
+  perform pg_temp.fails(pg_temp.cmd_sql('modes','save','t8',jsonb_build_object('generation',1,'version',0,'key',gen_random_uuid(),'answers',jsonb_build_object(q,''))),'validation');
+  perform pg_temp.fails(pg_temp.cmd_sql('modes','save','t8',jsonb_build_object('generation',1,'version',0,'key',gen_random_uuid(),'answers',jsonb_build_object(q,'  '))),'validation');
+  f:=pg_temp.cmd('modes','register','t8',jsonb_build_object('generation',1,'key',gen_random_uuid(),'partId',essay->>'id','name','draft.pdf','mime','application/pdf','size',10));
+  insert into pg_temp.sa_modes values('file',f->>'fileId'),('path',f->>'path');
+  perform pg_temp.fails(pg_temp.cmd_sql('modes','mode','t8',jsonb_build_object('generation',1,'version',0,'key',gen_random_uuid(),'partId',pick,'mode','text')),'validation');
+  perform pg_temp.fails(pg_temp.cmd_sql('modes','mode','t8',jsonb_build_object('generation',1,'version',0,'key',gen_random_uuid(),'partId',essay->>'id','mode','essay')),'validation');
+  perform pg_temp.fails(pg_temp.cmd_sql('modes','mode','t8',jsonb_build_object('generation',1,'version',9,'key',gen_random_uuid(),'partId',essay->>'id','mode','files')),'draft_conflict');
+end $$;
+reset role;
+insert into storage.objects(bucket_id,name,metadata) select 'assignment-work',value,'{"size":10}' from sa_modes where name='path';
+set local role service_role;
+select public.attest_assignment_upload((select value::uuid from sa_modes where name='file'),repeat('c',64),10,'application/pdf');
+set local role authenticated;
+select pg_temp.act('student');
+do $$ declare d jsonb; essay text:=(select value from pg_temp.sa_modes where name='essay'); q text:=(select value from pg_temp.sa_modes where name='q');
+  workbook text:=(select value from pg_temp.sa_modes where name='workbook'); payload jsonb; v integer; f jsonb; begin
+  perform pg_temp.cmd('modes','finish','t8',jsonb_build_object('generation',1,'key',gen_random_uuid(),'fileId',(select value from pg_temp.sa_modes where name='file')));
+  -- Switching to text keeps accepted files without discard.
+  payload:=jsonb_build_object('generation',1,'version',0,'key',gen_random_uuid(),'partId',essay,'mode','text');
+  d:=pg_temp.cmd('modes','mode','t8',payload);
+  perform pg_temp.check(d#>>'{parts,1,mode}'='text' and (d->>'version')::integer=1
+    and exists(select 1 from jsonb_array_elements(d->'files') x where x->>'partId'=essay and x->>'state'='complete'),'switch to text keeps draft files');
+  perform pg_temp.check(pg_temp.cmd('modes','mode','t8',payload)=d,'exact mode retry replays');
+  perform pg_temp.fails(pg_temp.cmd_sql('modes','mode','t8',payload||jsonb_build_object('mode','files')),'idempotency_conflict');
+  perform pg_temp.check(pg_temp.cmd('modes','mode','t8',jsonb_build_object('generation',1,'version',1,'key',gen_random_uuid(),'partId',essay,'mode','text'))->>'version'='1','same mode is a no-op');
+  -- Text parts also accept uploads; an unfinished one does not block a switch.
+  f:=pg_temp.cmd('modes','register','t8',jsonb_build_object('generation',1,'key',gen_random_uuid(),'partId',essay,'name','b.pdf','mime','application/pdf','size',10));
+  perform pg_temp.fails(pg_temp.cmd_sql('modes','save','t8',jsonb_build_object('generation',1,'version',1,'key',gen_random_uuid(),
+    'answers',jsonb_build_object((d#>>'{parts,1,questions,1,id}'),'Excluded'))),'question_excluded');
+  -- Switches without text need no discard, even with an unfinished upload.
+  perform pg_temp.check(pg_temp.cmd('modes','mode','t8',jsonb_build_object('generation',1,'version',1,'key',gen_random_uuid(),'partId',essay,'mode','files'))->>'version'='2','empty text part switches to files');
+  perform pg_temp.check(pg_temp.cmd('modes','mode','t8',jsonb_build_object('generation',1,'version',2,'key',gen_random_uuid(),'partId',essay,'mode','text'))->>'version'='3','pending upload does not block text');
+  perform pg_temp.cmd('modes','remove','t8',jsonb_build_object('generation',1,'key',gen_random_uuid(),'fileId',f->>'fileId'));
+  perform pg_temp.cmd('modes','save','t8',jsonb_build_object('generation',1,'version',3,'key',gen_random_uuid(),'answers',jsonb_build_object(q,'First draft')));
+  d:=pg_temp.cmd('modes','read','t8');
+  perform pg_temp.check(d->'answers'->>q='First draft' and exists(select 1 from jsonb_array_elements(d->'files') x where x->>'partId'=essay and x->>'state'='complete'),
+    'text part holds text and files together');
+  -- Back to files: text needs explicit discard and is cleared; files stay.
+  perform pg_temp.fails(pg_temp.cmd_sql('modes','mode','t8',jsonb_build_object('generation',1,'version',4,'key',gen_random_uuid(),'partId',essay,'mode','files')),'discard_required');
+  d:=pg_temp.cmd('modes','mode','t8',jsonb_build_object('generation',1,'version',4,'key',gen_random_uuid(),'partId',essay,'mode','files','discard',true));
+  perform pg_temp.check(d#>>'{parts,1,mode}'='files' and not (d->'answers' ? q)
+    and exists(select 1 from jsonb_array_elements(d->'files') x where x->>'partId'=essay),'switch to files clears text and keeps files');
+  d:=pg_temp.cmd('modes','mode','t8',jsonb_build_object('generation',1,'version',5,'key',gen_random_uuid(),'partId',essay,'mode','text'));
+  -- Submission checks each part by its active response; a text part may be answered by files alone.
+  perform pg_temp.fails(pg_temp.cmd_sql('modes','submit','t8',jsonb_build_object('generation',1,'version',6,'key',gen_random_uuid(),'scoringRevision',(d->>'scoringRevision')::integer)),'files_required');
+  perform pg_temp.cmd('modes','mode','t8',jsonb_build_object('generation',1,'version',6,'key',gen_random_uuid(),'partId',workbook,'mode','text'));
+  perform pg_temp.cmd('modes','save','t8',jsonb_build_object('generation',1,'version',7,'key',gen_random_uuid(),
+    'answers',jsonb_build_object((select value from pg_temp.sa_modes where name='workbook-q'),'   ')));
+  perform pg_temp.fails(pg_temp.cmd_sql('modes','submit','t8',jsonb_build_object('generation',1,'version',8,'key',gen_random_uuid(),'scoringRevision',(d->>'scoringRevision')::integer)),'text_required');
+  perform pg_temp.cmd('modes','save','t8',jsonb_build_object('generation',1,'version',8,'key',gen_random_uuid(),
+    'answers',jsonb_build_object((select value from pg_temp.sa_modes where name='workbook-q'),'Workbook answer')));
+  d:=pg_temp.cmd('modes','submit','t8',jsonb_build_object('generation',1,'version',9,'key',gen_random_uuid(),'scoringRevision',(d->>'scoringRevision')::integer));
+  perform pg_temp.check(d->'receipt' is not null and d->'result'='null'::jsonb,'text Written Work waits for staff');
+end $$;
+reset role;
+select pg_temp.check((select response_modes=jsonb_build_object((select value from sa_modes where name='essay'),'text',(select value from sa_modes where name='workbook'),'text')
+  and jsonb_array_length(manifest)=1 and manifest#>>'{0,id}'=(select value from sa_modes where name='file')
+  and answers->>(select value from sa_modes where name='workbook-q')='Workbook answer' and not answers ? (select value from sa_modes where name='q')
+  from public.assignment_online_submissions where assignment_id=pg_temp.sid('modes')),'submission records modes, text and files of text parts');
+select pg_temp.check((select state='complete' and submission_id is not null from public.assignment_work_files where id=(select value::uuid from sa_modes where name='file')),'text part file joins the submission');
+select pg_temp.check((select count(*)=1 from public.assignment_work_files where assignment_id=pg_temp.sid('modes') and state='removed' and submission_id is null),'removed draft file stays out');
+set local role authenticated;
+select pg_temp.act('instructor');
+do $$ declare r jsonb; doc jsonb; version integer; begin
+  r:=public.list_assignment_received_files(pg_temp.sid('academy'),pg_temp.sid('modes'),pg_temp.sid('record-student'));
+  perform pg_temp.check(r->'modes'->>(select value from pg_temp.sa_modes where name='essay')='text' and r->'essays'->(select value from pg_temp.sa_modes where name='q')='null'::jsonb
+    and r->'essays'->>(select value from pg_temp.sa_modes where name='workbook-q')='Workbook answer'
+    and jsonb_array_length(r->'files')=1 and r#>>'{files,0,partId}'=(select value from pg_temp.sa_modes where name='essay'),'staff see text and files of text parts');
+  -- Existing file submissions stay readable as files.
+  r:=public.list_assignment_received_files(pg_temp.sid('academy'),pg_temp.sid('written'),pg_temp.sid('record-student'));
+  perform pg_temp.check(r->'modes'->>(pg_temp.doc('written')#>>'{parts,1,id}')='files' and jsonb_array_length(r->'files')=1,'legacy submission reads as files');
+  select (x->>'version')::integer into version from jsonb_array_elements(public.list_assignment_marks(pg_temp.sid('academy'),pg_temp.sid('modes'))->'items') x
+    where x->>'annual_student_record_id'=pg_temp.sid('record-student')::text;
+  perform public.save_assignment_marks(pg_temp.sid('academy'),pg_temp.sid('modes'),pg_temp.sid('record-student'),null,version,
+    jsonb_build_object('answers',jsonb_build_array(jsonb_build_object('question_id',(select value from pg_temp.sa_modes where name='q'),'score','1'))),gen_random_uuid());
+end $$;
+select pg_temp.act('student');
+select pg_temp.fails(pg_temp.cmd_sql('modes','mode','t8',jsonb_build_object('generation',1,'version',10,'key',gen_random_uuid(),'partId',(select value from sa_modes where name='essay'),'mode','files')),'submitted');
 
 -- Direct table and private function access stays denied.
 select pg_temp.act('student');

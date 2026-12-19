@@ -21,7 +21,7 @@ vi.mock("@/lib/supabase/authority", () => ({
   cookieAuthority: async () => null,
 }));
 
-import { concern, linkCandidates, messages, settlement } from "./v1";
+import { concern, concerns, creationLinkCandidates, direct, linkCandidates, messages, settlement } from "./v1";
 
 const A = "11111111-1111-4111-8111-111111111111";
 const C = "22222222-2222-4222-8222-222222222222";
@@ -85,5 +85,141 @@ describe("concerns v1", () => {
       body: JSON.stringify({ message_id: K, body: "Hi", records: [record] }) }), { academyId: A, concernId: C });
     expect(refused.status).toBe(409);
     expect((await refused.json()).error.code).toBe("RECORD_UNAVAILABLE");
+  });
+
+  it("starts a private chat with the caller's ids and answers the chat it landed in; refusals map to codes", async () => {
+    const U = "44444444-4444-4444-8444-444444444444";
+    const M = "55555555-5555-4555-8555-555555555555";
+    const message = { id: M, concernId: C, seq: 1, revision: 1, authorId: "user-1", authorName: "Me", body: "Hi", mentions: [], createdAt: "2026-12-14T09:00:00Z",
+      editedAt: null, deletedAt: null, replyTo: null, reactions: [], attachments: [] };
+    const send = (body: unknown) => direct.POST(new Request("http://x/", { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify(body) }), { academyId: A });
+    state.result = { data: { concernId: C, academyId: A, message }, error: null };
+    const response = await send({ concern_id: C, message_id: M, user_id: U, body: "Hi", mentions: [] });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ concern_id: C, academy_id: A, message: { id: M, body: "Hi" } });
+    expect(state.calls[0]).toEqual(["start_direct_concern", { p_academy_id: A, p_concern_id: C, p_message_id: M, p_user_id: U, p_body: "Hi", p_mentions: [] }]);
+    state.result = { data: null, error: { code: "P0001", message: "forbidden" } };
+    expect((await send({ concern_id: C, message_id: M, user_id: U, body: "Hi", mentions: [] })).status).toBe(403);
+    expect((await send({ concern_id: C, message_id: M, body: "Hi" })).status).toBe(400);
+    expect((await direct.POST(new Request("http://x/", { method: "POST" }), { academyId: A })).status).toBe(401);
+  });
+
+  it("searches pre-creation link candidates with null concern id, bearer auth, academy scoping and strict validation", async () => {
+    // Missing, invalid, and mixed cookie+bearer authentication are refused before hitting the database.
+    expect((await creationLinkCandidates.GET(new Request("http://x/?kind=student"), { academyId: A })).status).toBe(401);
+    expect((await creationLinkCandidates.GET(new Request("http://x/?kind=student", { headers: { authorization: "Bearer bad.token.here" } }), { academyId: A })).status).toBe(401);
+    const mixed = await creationLinkCandidates.GET(
+      new Request("http://x/?kind=student", { headers: { ...auth, cookie: "edra-auth-v1=session" } }),
+      { academyId: A },
+    );
+    expect(mixed.status).toBe(400);
+    expect((await mixed.json()).error.code).toBe("AMBIGUOUS_AUTHENTICATION");
+
+    // Non-UUID academy id answers 404 before any database call.
+    expect((await creationLinkCandidates.GET(new Request("http://x/?kind=student", { headers: auth }), { academyId: "nope" })).status).toBe(404);
+
+    // Invalid kind or overlong query answers 400 INVALID_REQUEST before any database call.
+    for (const url of [
+      "http://x/",
+      "http://x/?kind=assignment",
+      "http://x/?kind=exam",
+      "http://x/?kind=submission",
+      "http://x/?kind=result",
+      "http://x/?kind=quiz",
+      `http://x/?kind=student&q=${"a".repeat(201)}`,
+    ]) {
+      const bad = await creationLinkCandidates.GET(new Request(url, { headers: auth }), { academyId: A });
+      expect(bad.status).toBe(400);
+      expect((await bad.json()).error.code).toBe("INVALID_REQUEST");
+    }
+    expect(state.calls).toEqual([]);
+
+    // Valid query trims `q`, defaults missing `q` to "", passes null concern id with academy scoping, and returns snake_case { items }.
+    state.result = {
+      data: [{
+        kind: "content_lesson", id: K, label: "Optics", level: "Grade 9", artwork: "abstract/eclipse",
+        artworkColor: "#334455", groupName: null, destination: K,
+      }],
+      error: null,
+    };
+    const okResponse = await creationLinkCandidates.GET(
+      new Request("http://x/?kind=content_lesson&q=%20Optics%20", { headers: auth }),
+      { academyId: A },
+    );
+    expect(okResponse.status).toBe(200);
+    expect(await okResponse.json()).toEqual({
+      items: [{
+        kind: "content_lesson", id: K, label: "Optics", level: "Grade 9", artwork: "abstract/eclipse",
+        artwork_color: "#334455", group_name: null, destination: K,
+      }],
+    });
+    expect(state.calls[0]).toEqual(["concern_link_candidates", {
+      p_academy_id: A, p_concern_id: null, p_kind: "content_lesson", p_query: "Optics",
+    }]);
+
+    state.result = { data: [], error: null };
+    expect((await creationLinkCandidates.GET(new Request("http://x/?kind=assessment", { headers: auth }), { academyId: A })).status).toBe(200);
+    expect(state.calls[1]).toEqual(["concern_link_candidates", {
+      p_academy_id: A, p_concern_id: null, p_kind: "assessment", p_query: "",
+    }]);
+
+    // Non-manager / suspended / cross-academy refusal from Postgres (42501) maps to 403 FORBIDDEN.
+    state.result = { data: null, error: { code: "42501", message: "forbidden" } };
+    const denied = await creationLinkCandidates.GET(
+      new Request("http://x/?kind=student&q=am", { headers: auth }),
+      { academyId: A },
+    );
+    expect(denied.status).toBe(403);
+    expect((await denied.json()).error.code).toBe("FORBIDDEN");
+
+    // Existing concern-specific candidate route still requires a UUID concern id and forwards non-null p_concern_id.
+    expect((await linkCandidates.GET(new Request("http://x/?kind=student", { headers: auth }), { academyId: A, concernId: "not-a-uuid" })).status).toBe(404);
+    const concernDenied = await linkCandidates.GET(
+      new Request("http://x/?kind=student", { headers: auth }),
+      { academyId: A, concernId: C },
+    );
+    expect(concernDenied.status).toBe(403);
+    expect(state.calls.at(-1)).toEqual(["concern_link_candidates", {
+      p_academy_id: A, p_concern_id: C, p_kind: "student", p_query: "",
+    }]);
+  });
+
+  it("creates formal concerns with distinct records atomically and enforces limits and error mapping", async () => {
+    const M = "55555555-5555-4555-8555-555555555555";
+    const U = "44444444-4444-4444-8444-444444444444";
+    const makeId = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
+    const post = (body: unknown) => concerns.POST(
+      new Request("http://x/", { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify(body) }),
+      { academyId: A },
+    );
+    const base = { concern_id: C, message_id: M, title: "Exam check", body: "Please review", participant_ids: [U], whole_team: false, mentions: [] };
+    const opening = { id: M, concernId: C, seq: 1, revision: 1, authorId: "user-1", authorName: "Me", body: "Please review", mentions: [], createdAt: "2026-12-18T10:00:00Z", editedAt: null, deletedAt: null, replyTo: null, reactions: [], attachments: [], records: [] };
+
+    // Up to 50 distinct refs use create_concern_with_records in one transaction.
+    const fifty = Array.from({ length: 50 }, (_, i) => ({ kind: "student", id: makeId(i + 1) }));
+    state.result = { data: { concernId: C, message: opening }, error: null };
+    const created = await post({ ...base, records: fifty });
+    expect(created.status).toBe(200);
+    expect(await created.json()).toMatchObject({ concern_id: C, message: { id: M } });
+    expect(state.calls[0]).toEqual(["create_concern_with_records", expect.objectContaining({
+      p_academy_id: A, p_concern_id: C, p_message_id: M, p_records: fifty,
+    })]);
+
+    // Retry with identical ids and records calls the same atomic RPC cleanly.
+    const retried = await post({ ...base, records: fifty });
+    expect(retried.status).toBe(200);
+    expect(state.calls[1]).toEqual(state.calls[0]);
+
+    // Duplicate refs (case-insensitive) or > 50 refs are rejected before any database call.
+    const beforeInvalid = state.calls.length;
+    expect((await post({ ...base, records: [{ kind: "student", id: K }, { kind: "student", id: K.toUpperCase() }] })).status).toBe(400);
+    expect((await post({ ...base, records: [...fifty, { kind: "student", id: makeId(51) }] })).status).toBe(400);
+    expect(state.calls.length).toBe(beforeInvalid);
+
+    // Unavailable record maps to 409 RECORD_UNAVAILABLE.
+    state.result = { data: null, error: { code: "P0001", message: "record_unavailable" } };
+    const unavailable = await post({ ...base, records: [{ kind: "student", id: K }] });
+    expect(unavailable.status).toBe(409);
+    expect((await unavailable.json()).error.code).toBe("RECORD_UNAVAILABLE");
   });
 });

@@ -2,7 +2,8 @@ import "@tanstack/react-start/server-only";
 
 import { z } from "zod";
 
-import { cookieAuthority, type Db } from "@/lib/supabase/authority";
+import { cookieAuthority, type Authority, type Db } from "@/lib/supabase/authority";
+import { cleanupExamUploads } from "../uploads/data";
 import { studentFailure, studentFailureFromDatabase } from "./errors";
 import {
   toStudentExamClaim, toStudentExamDeparture, toStudentExamEntry, toStudentExamHeartbeat, toStudentExamOverview, toStudentExamPage,
@@ -16,7 +17,8 @@ import {
 } from "./types";
 
 /**
- * Student exam operations for the cookie web boundary. Each call runs as the signed-in account; the
+ * Student exam operations for the cookie web boundary and the native bearer API (src/modules/learning/exams.ts).
+ * The bearer API passes its verified `authority`; the cookie portal omits it. Each call runs as the signed-in account; the
  * database resolves the connected annual record of the academy's open year and re-checks academy,
  * year, suspension, audience, window and standalone access. The academy id only locates the exam.
  * Responses are per-account and never shared-cached.
@@ -25,9 +27,9 @@ import {
 type DatabaseError = { code?: string; message?: string; details?: string };
 
 async function call<T>(
-  run: (db: Db) => PromiseLike<{ data: unknown; error: DatabaseError | null }>, parse: (value: unknown) => T,
+  run: (db: Db) => PromiseLike<{ data: unknown; error: DatabaseError | null }>, parse: (value: unknown) => T, authority?: Authority,
 ): Promise<StudentExamRead<T>> {
-  const caller = await cookieAuthority();
+  const caller = authority ?? await cookieAuthority();
   if (!caller) return studentFailure("forbidden");
   try {
     const { data, error } = await run(caller.db);
@@ -40,14 +42,17 @@ async function call<T>(
 
 const listInput = z.object({ academyId: z.guid(), page: z.number().int().min(1).max(10_000) });
 
-/** One page of the caller's discoverable exams in the academy: resumable and open first, then upcoming, then history. */
-export async function listMyExams(input: { academyId: string; page: number }): Promise<StudentExamRead<StudentExamPage>> {
+/**
+ * One page of the caller's discoverable exams in the academy: resumable and open first, then upcoming, then history.
+ * The native bearer API passes its verified `authority`; the cookie portal omits it.
+ */
+export async function listMyExams(input: { academyId: string; page: number }, authority?: Authority): Promise<StudentExamRead<StudentExamPage>> {
   const parsed = listInput.safeParse(input);
   if (!parsed.success) return studentFailure("validation");
   const { academyId, page } = parsed.data;
   return call((db) => db.rpc("list_my_exams", {
     p_academy_id: academyId, p_limit: STUDENT_EXAM_PAGE_SIZE, p_offset: (page - 1) * STUDENT_EXAM_PAGE_SIZE,
-  }), toStudentExamPage);
+  }), toStudentExamPage, authority);
 }
 
 const examInput = z.object({ academyId: z.guid(), examId: z.guid() });
@@ -57,11 +62,14 @@ const examInput = z.object({ academyId: z.guid(), examId: z.guid() });
  * settlement path; it never starts an attempt or moves a deadline. Undiscoverable, wrong-academy and
  * unknown exams are not_found.
  */
-export async function getMyExamOverview(input: { academyId: string; examId: string }): Promise<StudentExamRead<StudentExamOverview>> {
+export async function getMyExamOverview(input: { academyId: string; examId: string }, authority?: Authority): Promise<StudentExamRead<StudentExamOverview>> {
   const parsed = examInput.safeParse(input);
   if (!parsed.success) return studentFailure("not_found");
   const { academyId, examId } = parsed.data;
-  return call((db) => db.rpc("get_my_exam_overview", { p_academy_id: academyId, p_exam_id: examId }), toStudentExamOverview);
+  const result = await call((db) => db.rpc("get_my_exam_overview", { p_academy_id: academyId, p_exam_id: examId }), toStudentExamOverview, authority);
+  // A read may have settled a timer, closure or physical acceptance: clean up uploads the attempt never accepted.
+  if (result.ok && result.data.attempt && result.data.submission) await settleUploads({ academyId, examId }, authority);
+  return result;
 }
 
 /**
@@ -69,18 +77,33 @@ export async function getMyExamOverview(input: { academyId: string; examId: stri
  * settles due work like the overview and never starts, claims or resets anything. Before solutions
  * qualify the database returns a status reason only; no editor token is involved.
  */
-export async function getMyExamReview(input: { academyId: string; examId: string }): Promise<StudentExamRead<StudentExamReview>> {
+export async function getMyExamReview(input: { academyId: string; examId: string }, authority?: Authority): Promise<StudentExamRead<StudentExamReview>> {
   const parsed = examInput.safeParse(input);
   if (!parsed.success) return studentFailure("not_found");
   const { academyId, examId } = parsed.data;
-  return call((db) => db.rpc("get_my_exam_review", { p_academy_id: academyId, p_exam_id: examId }), toStudentExamReview);
+  return call((db) => db.rpc("get_my_exam_review", { p_academy_id: academyId, p_exam_id: examId }), toStudentExamReview, authority);
+}
+
+/** Outcomes after which the attempt can no longer change: its accepted files are frozen. */
+const TERMINAL = new Set(["finalized", "submitted", "source_conflict", "kicked"]);
+
+/**
+ * Best effort: once an attempt is terminal, deletes its never-accepted upload objects (pending at finalization,
+ * removed, abandoned). The database never reserves accepted files, so history is preserved; failures are ignored.
+ */
+async function settleUploads(exam: { academyId: string; examId: string }, authority?: Authority) {
+  await cleanupExamUploads(exam.academyId, exam.examId, authority).catch(() => undefined);
 }
 
 async function command<T extends object>(
-  run: (db: Db) => PromiseLike<{ data: unknown; error: DatabaseError | null }>, parse: (value: unknown) => T,
+  run: (db: Db) => PromiseLike<{ data: unknown; error: DatabaseError | null }>, parse: (value: unknown) => T, authority?: Authority,
+  exam?: { academyId: string; examId: string },
 ): Promise<StudentExamCommandResult<T>> {
-  const result = await call(run, parse);
-  return result.ok ? { ok: true, ...result.data } : result;
+  const result = await call(run, parse, authority);
+  if (!result.ok) return result;
+  const kind = (result.data as { kind?: unknown }).kind;
+  if (exam && typeof kind === "string" && TERMINAL.has(kind)) await settleUploads(exam, authority);
+  return { ok: true, ...result.data };
 }
 
 const token = z.string().regex(/^[0-9a-f]{64}$/);
@@ -108,43 +131,43 @@ const departureInput = editorInput.extend({ generation, eventId: z.guid(), quest
  * count. Another live editor yields a busy claim without question material; there is no takeover.
  * A recovery token is the document's current claim, presented again after a refresh.
  */
-export async function enterMyExam(input: { academyId: string; examId: string; token: string | null }): Promise<StudentExamCommandResult<StudentExamEntry>> {
+export async function enterMyExam(input: { academyId: string; examId: string; token: string | null }, authority?: Authority): Promise<StudentExamCommandResult<StudentExamEntry>> {
   const parsed = entryInput.safeParse(input);
   if (!parsed.success) return studentFailure("validation");
   const { academyId, examId, token: recovery } = parsed.data;
-  return command((db) => db.rpc("enter_my_exam", { p_academy_id: academyId, p_exam_id: examId, p_token: recovery as string }), toStudentExamEntry);
+  return command((db) => db.rpc("enter_my_exam", { p_academy_id: academyId, p_exam_id: examId, p_token: recovery as string }), toStudentExamEntry, authority);
 }
 
 /** Reclaims the editor after the lease expired (fresh generation), or reports busy while another editor is live. */
-export async function claimMyExamEditor(input: { academyId: string; examId: string; token: string | null }): Promise<StudentExamCommandResult<StudentExamClaimOutcome>> {
+export async function claimMyExamEditor(input: { academyId: string; examId: string; token: string | null }, authority?: Authority): Promise<StudentExamCommandResult<StudentExamClaimOutcome>> {
   const parsed = entryInput.safeParse(input);
   if (!parsed.success) return studentFailure("validation");
   const { academyId, examId, token: current } = parsed.data;
-  return command((db) => db.rpc("claim_my_exam_editor", { p_academy_id: academyId, p_exam_id: examId, p_token: current as string }), toStudentExamClaim);
+  return command((db) => db.rpc("claim_my_exam_editor", { p_academy_id: academyId, p_exam_id: examId, p_token: current as string }), toStudentExamClaim, authority, { academyId, examId });
 }
 
 /** Heartbeat: renews the current editor's lease and returns live attempt metadata and exclusions. */
-export async function renewMyExamEditor(input: { academyId: string; examId: string; token: string }): Promise<StudentExamCommandResult<StudentExamHeartbeatOutcome>> {
+export async function renewMyExamEditor(input: { academyId: string; examId: string; token: string }, authority?: Authority): Promise<StudentExamCommandResult<StudentExamHeartbeatOutcome>> {
   const parsed = editorInput.safeParse(input);
   if (!parsed.success) return studentFailure("validation");
   const { academyId, examId, token: current } = parsed.data;
-  return command((db) => db.rpc("renew_my_exam_editor", { p_academy_id: academyId, p_exam_id: examId, p_token: current }), toStudentExamHeartbeat);
+  return command((db) => db.rpc("renew_my_exam_editor", { p_academy_id: academyId, p_exam_id: examId, p_token: current }), toStudentExamHeartbeat, authority, { academyId, examId });
 }
 
 /** Ends the current editor's lease (best effort). History is untouched. */
-export async function releaseMyExamEditor(input: { academyId: string; examId: string; token: string }): Promise<StudentExamCommandResult<StudentExamReleaseOutcome>> {
+export async function releaseMyExamEditor(input: { academyId: string; examId: string; token: string }, authority?: Authority): Promise<StudentExamCommandResult<StudentExamReleaseOutcome>> {
   const parsed = editorInput.safeParse(input);
   if (!parsed.success) return studentFailure("validation");
   const { academyId, examId, token: current } = parsed.data;
-  return command((db) => db.rpc("release_my_exam_editor", { p_academy_id: academyId, p_exam_id: examId, p_token: current }), toStudentExamRelease);
+  return command((db) => db.rpc("release_my_exam_editor", { p_academy_id: academyId, p_exam_id: examId, p_token: current }), toStudentExamRelease, authority, { academyId, examId });
 }
 
 /** The answering document (questions, own saved answers) for the current editor of an active attempt only. */
-export async function getMyExamAnswering(input: { academyId: string; examId: string; token: string }): Promise<StudentExamCommandResult<StudentExamReadOutcome>> {
+export async function getMyExamAnswering(input: { academyId: string; examId: string; token: string }, authority?: Authority): Promise<StudentExamCommandResult<StudentExamReadOutcome>> {
   const parsed = editorInput.safeParse(input);
   if (!parsed.success) return studentFailure("validation");
   const { academyId, examId, token: current } = parsed.data;
-  return command((db) => db.rpc("get_my_exam_answering", { p_academy_id: academyId, p_exam_id: examId, p_token: current }), toStudentExamRead);
+  return command((db) => db.rpc("get_my_exam_answering", { p_academy_id: academyId, p_exam_id: examId, p_token: current }), toStudentExamRead, authority, { academyId, examId });
 }
 
 /**
@@ -153,7 +176,7 @@ export async function getMyExamAnswering(input: { academyId: string; examId: str
  */
 export async function saveMyExamAnswers(input: {
   academyId: string; examId: string; token: string; generation: number; expectedVersion: number; key: string; answers: StudentExamAnswerPatch[];
-}): Promise<StudentExamCommandResult<StudentExamSaveOutcome>> {
+}, authority?: Authority): Promise<StudentExamCommandResult<StudentExamSaveOutcome>> {
   const parsed = saveInput.safeParse(input);
   if (!parsed.success) return studentFailure("validation");
   const { academyId, examId, token: current, expectedVersion, key, answers, generation } = parsed.data;
@@ -162,25 +185,25 @@ export async function saveMyExamAnswers(input: {
     : { question_id: answer.questionId, choice_id: answer.choiceId });
   return command((db) => db.rpc("save_my_exam_answers", {
     p_academy_id: academyId, p_exam_id: examId, p_token: current, p_generation: generation, p_expected_version: expectedVersion, p_answers: payload, p_key: key,
-  }), toStudentExamSave);
+  }), toStudentExamSave, authority, { academyId, examId });
 }
 
 /** Final submission of the saved answers at the acknowledged version; retries with the same key replay. */
 export async function submitMyExam(input: {
   academyId: string; examId: string; token: string; generation: number; expectedVersion: number; key: string;
-}): Promise<StudentExamCommandResult<StudentExamSubmitOutcome>> {
+}, authority?: Authority): Promise<StudentExamCommandResult<StudentExamSubmitOutcome>> {
   const parsed = submitInput.safeParse(input);
   if (!parsed.success) return studentFailure("validation");
   const { academyId, examId, token: current, expectedVersion, key, generation } = parsed.data;
   return command((db) => db.rpc("submit_my_exam", {
     p_academy_id: academyId, p_exam_id: examId, p_token: current, p_generation: generation, p_expected_version: expectedVersion, p_key: key,
-  }), toStudentExamSubmit);
+  }), toStudentExamSubmit, authority, { academyId, examId });
 }
 
 /** Records one logical departure (EDRA-234 detects them); a repeated event id is counted once. */
 export async function recordMyExamDeparture(input: {
   academyId: string; examId: string; token: string; generation: number; eventId: string; questionId: string | null;
-}): Promise<StudentExamCommandResult<StudentExamDepartureOutcome>> {
+}, authority?: Authority): Promise<StudentExamCommandResult<StudentExamDepartureOutcome>> {
   const parsed = departureInput.safeParse(input);
   if (!parsed.success) return studentFailure("validation");
   const { academyId, examId, token: current, eventId, questionId, generation } = parsed.data;
@@ -188,5 +211,5 @@ export async function recordMyExamDeparture(input: {
     p_academy_id: academyId, p_exam_id: examId, p_token: current, p_generation: generation, p_event_id: eventId,
     // PostgreSQL UUID parameters accept null; generated RPC argument types cannot express this.
     p_question_id: questionId as string,
-  }), toStudentExamDeparture);
+  }), toStudentExamDeparture, authority, { academyId, examId });
 }

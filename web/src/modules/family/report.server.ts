@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { parentReportHref } from "@/lib/routing";
 import { createClient } from "@/lib/supabase/server";
+import type { Authority } from "@/lib/supabase/authority";
 import { academyMember } from "@/lib/supabase/membership";
 
 import { isAcademyManager as canManageReportLinks } from "@/modules/academies/roles";
@@ -46,10 +47,10 @@ export async function getParentReportAttendance(token: unknown, page: unknown): 
 }
 
 // Staff preview: every active staff role of the academy.
-export async function getStaffParentReport(value: unknown): Promise<FamilyResult<ParentReport>> {
+export async function getStaffParentReportAs(authority: Authority | null | undefined, value: unknown): Promise<FamilyResult<ParentReport>> {
   const input = staffInput.safeParse(value);
   if (!input.success) return fail("validation");
-  const actor = await academyMember(input.data.academyId);
+  const actor = await academyMember(input.data.academyId, authority);
   if (!actor) return fail("forbidden");
   const { data, error } = await actor.db.rpc("get_staff_parent_report", { p_academy_id: input.data.academyId, p_record_id: input.data.recordId });
   if (error) return fromDatabase(error);
@@ -57,11 +58,11 @@ export async function getStaffParentReport(value: unknown): Promise<FamilyResult
   return parsed.success ? { ok: true, data: parsed.data } : fail("unavailable");
 }
 
-export async function getStaffParentReportAttendance(value: unknown, page: unknown): Promise<ReportPage> {
+export async function getStaffParentReportAttendanceAs(authority: Authority | null | undefined, value: unknown, page: unknown): Promise<ReportPage> {
   const input = staffInput.safeParse(value);
   const at = cursor.safeParse(page);
   if (!input.success || !at.success || !at.data) return { ok: false, reason: "unavailable" };
-  const actor = await academyMember(input.data.academyId);
+  const actor = await academyMember(input.data.academyId, authority);
   if (!actor) return { ok: false, reason: "unavailable" };
   const { data, error } = await actor.db.rpc("get_staff_parent_report_attendance", {
     p_academy_id: input.data.academyId, p_record_id: input.data.recordId, p_before: at.data.before, p_before_id: at.data.beforeId,
@@ -78,10 +79,10 @@ const toLinkState = (data: unknown): ReportLinkState => {
   return { available: state.available, link: state.link && { url: parentReportHref(state.link.token), createdAt: state.link.createdAt } };
 };
 
-export async function getReportLink(value: unknown): Promise<FamilyResult<ReportLinkState>> {
+export async function getReportLinkAs(authority: Authority | null | undefined, value: unknown): Promise<FamilyResult<ReportLinkState>> {
   const input = staffInput.safeParse(value);
   if (!input.success) return fail("validation");
-  const actor = await academyMember(input.data.academyId);
+  const actor = await academyMember(input.data.academyId, authority);
   if (!actor || !canManageReportLinks(actor.role)) return fail("forbidden");
   const { data, error } = await actor.db.rpc("get_parent_report_link", { p_academy_id: input.data.academyId, p_record_id: input.data.recordId });
   if (error) return fromDatabase(error);
@@ -89,10 +90,10 @@ export async function getReportLink(value: unknown): Promise<FamilyResult<Report
 }
 
 const changeInput = staffInput.extend({ action: z.enum(["create", "replace", "revoke"]) });
-export async function changeReportLink(value: unknown): Promise<FamilyResult<ReportLinkState>> {
+export async function changeReportLinkAs(authority: Authority | null | undefined, value: unknown): Promise<FamilyResult<ReportLinkState>> {
   const input = changeInput.safeParse(value);
   if (!input.success) return fail("validation");
-  const actor = await academyMember(input.data.academyId);
+  const actor = await academyMember(input.data.academyId, authority);
   if (!actor || !canManageReportLinks(actor.role)) return fail("forbidden");
   const { data, error } = await actor.db.rpc("change_parent_report_link", {
     p_academy_id: input.data.academyId, p_record_id: input.data.recordId, p_action: input.data.action,
@@ -100,3 +101,15 @@ export async function changeReportLink(value: unknown): Promise<FamilyResult<Rep
   if (error) return fromDatabase(error);
   try { return { ok: true, data: toLinkState(data) }; } catch { return fail("unavailable"); }
 }
+
+/** Cookie (web) entry point; the bearer API calls `getStaffParentReportAs` with the token's authority. */
+export const getStaffParentReport = (value: unknown) => getStaffParentReportAs(undefined, value);
+
+/** Cookie (web) entry point; the bearer API calls `getStaffParentReportAttendanceAs` with the token's authority. */
+export const getStaffParentReportAttendance = (value: unknown, page: unknown) => getStaffParentReportAttendanceAs(undefined, value, page);
+
+/** Cookie (web) entry point; the bearer API calls `getReportLinkAs` with the token's authority. */
+export const getReportLink = (value: unknown) => getReportLinkAs(undefined, value);
+
+/** Cookie (web) entry point; the bearer API calls `changeReportLinkAs` with the token's authority. */
+export const changeReportLink = (value: unknown) => changeReportLinkAs(undefined, value);

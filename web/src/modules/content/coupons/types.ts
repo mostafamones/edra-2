@@ -32,8 +32,9 @@ export const couponBatchPageSchema = z.object({ manager: z.boolean(), hasMore: z
 })) });
 export type CouponBatch = z.infer<typeof couponBatchPageSchema>["batches"][number];
 export function batchProgram(batch: CouponBatch) { return batch.level === null ? "Whole academy" : `${batch.level}${batch.track ? ` · ${batch.track}` : ""}`; }
+// get_content_coupon_batch names the redeemed lesson `unit_title`; accept either spelling and expose `lesson_title`.
 export const couponBatchCodesSchema = z.object({ manager: z.boolean(), codes: z.array(z.object({
   id: z.guid(), code: z.string().regex(COUPON_PATTERN), prefix: issuedPrefixSchema, status: z.enum(["unused", "redeemed", "revoked"]),
-  redeemed_at: z.string().nullable(), student_name: z.string().nullable(), lesson_title: z.string().nullable(),
-})) });
+  redeemed_at: z.string().nullable(), student_name: z.string().nullable(), lesson_title: z.string().nullish(), unit_title: z.string().nullish(),
+}).transform(({ unit_title, lesson_title, ...coupon }) => ({ ...coupon, lesson_title: lesson_title ?? unit_title ?? null }))) });
 export const couponBatchSchema = z.object({ batchId: z.guid(), codes: z.array(z.object({ id: z.guid(), code: z.string().regex(COUPON_PATTERN), prefix: prefixSchema.default("TYPE") })) });

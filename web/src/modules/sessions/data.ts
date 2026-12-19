@@ -6,7 +6,7 @@ import { cookieAuthority, type Authority, type Db } from "@/lib/supabase/authori
 import { academyMember } from "@/lib/supabase/membership";
 import type { Database } from "@/lib/supabase/database.types";
 import { decodeCursor, DEFAULT_PAGE_SIZE, encodeCursor, MAX_PAGE_SIZE } from "./cursor";
-import { HISTORY_ARCHIVE_FILTERS, type HistoryArchiveFilter, type LiveSessionPage, type PastSessionPage, type ReadResult, type SessionDetail } from "./types";
+import { HISTORY_ARCHIVE_FILTERS, HISTORY_PUBLICATIONS, type HistoryArchiveFilter, type HistoryPublication, type LiveSessionPage, type PastSessionPage, type ReadResult, type SessionDetail } from "./types";
 
 /**
  * Server-only session reads. Every read runs through the caller's Supabase session, so RLS limits
@@ -74,6 +74,9 @@ const pastRowSchema = liveRowSchema.extend({
   archived_at: z.string().nullish(),
   archived_by_name: z.string().nullish(),
   attended_count: z.number().nullish(),
+  // Absent on a database without migration 20261222100000.
+  publication: z.enum(["unpublished", "published", "pending_corrections"]).nullish(),
+  publication_count: z.number().nullish(),
 });
 const rosterRowSchema = z.object({
   annual_student_record_id: z.string(),
@@ -204,6 +207,8 @@ export async function listLiveSessions(query: LiveSessionQuery = {}, authority?:
 /** `from` and `to` are inclusive academy-time days, "YYYY-MM-DD". `archive` defaults to "active". */
 export type SessionHistoryQuery = LiveSessionQuery & {
   search?: string | null; from?: string | null; to?: string | null; archive?: HistoryArchiveFilter | null;
+  /** Needs migration 20261222100000; sent only when set, so older databases keep working without it. */
+  publication?: HistoryPublication | null;
 };
 
 /**
@@ -216,10 +221,12 @@ export function readSessionHistoryQuery(params: URLSearchParams): SessionHistory
   const from = params.get("from");
   const to = params.get("to");
   const archive = params.get("archive");
+  const publication = params.get("publication");
   const isDay = (value: string | null) => value === null || z.iso.date().safeParse(value).success;
   if (!base || (search !== null && search.length > 100) || !isDay(from) || !isDay(to) || (from && to && from > to)) return null;
   if (archive !== null && !(HISTORY_ARCHIVE_FILTERS as readonly string[]).includes(archive)) return null;
-  return { ...base, search, from, to, archive: archive as HistoryArchiveFilter | null };
+  if (publication !== null && !(HISTORY_PUBLICATIONS as readonly string[]).includes(publication)) return null;
+  return { ...base, search, from, to, archive: archive as HistoryArchiveFilter | null, publication: publication as HistoryPublication | null };
 }
 
 /** Ended and auto-closed sessions, newest first, optionally searched, with keyset pagination. Unarchived only unless `archive` says otherwise. */
@@ -247,6 +254,7 @@ export async function listSessionHistory(query: SessionHistoryQuery = {}, author
       p_before_id: cursor?.id ?? null,
       p_limit: limit + 1,
       p_archive: query.archive ?? "active",
+      ...(query.publication ? { p_publication: query.publication } : {}),
     } as unknown as Database["public"]["Functions"]["list_past_sessions"]["Args"]);
     if (error) return { ok: false, status: 500 };
     const rows = z.array(pastRowSchema).parse(data);
@@ -260,6 +268,8 @@ export async function listSessionHistory(query: SessionHistoryQuery = {}, author
           endedAt: row.ended_at, endedByName: row.ended_by_name, endReason: row.end_reason,
           sessionArchivedAt: row.archived_at ?? null, sessionArchivedByName: row.archived_by_name ?? null,
           attendedCount: row.attended_count ?? null,
+          publication: row.publication ?? null,
+          publicationCount: row.publication_count ?? null,
         })),
         nextCursor: rows.length > limit && last ? encodeCursor({ startedAt: last.started_at, id: last.id }) : null,
       },

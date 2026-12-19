@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { StaffApiContext } from "@/lib/api/handler";
 import { apiError, apiJson, readJson, snakeKeys, type ApiErrorCode } from "@/lib/api/http";
 import { decodeCursor, MAX_PAGE_SIZE } from "./cursor";
-import { getSession, listLiveSessions, sessionAcademy } from "./data";
+import { getSession, listLiveSessions, listSessionHistory, readSessionHistoryQuery, sessionAcademy } from "./data";
 import { runStartSession } from "./start";
 import type { SessionDetail, SessionErrorCode } from "./types";
 
@@ -22,10 +22,18 @@ export async function liveSessionsResponse(context: StaffApiContext, academyId: 
   const cursor = params.get("cursor");
   const limitText = params.get("limit");
   const limit = limitText === null ? null : Number(limitText);
-  if (!z.guid().safeParse(academyId).success || (state !== null && state !== "live")
+  if (!z.guid().safeParse(academyId).success || (state !== null && state !== "live" && state !== "ended")
     || (cursor !== null && !decodeCursor(cursor))
     || (limit !== null && (!Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_SIZE))) {
     return apiError(context, "INVALID_REQUEST");
+  }
+  if (state === "ended") {
+    // Session history: ended and auto-closed sessions, newest first; `q`, inclusive academy-day `from`/`to`, `archive`.
+    const query = readSessionHistoryQuery(params);
+    if (!query) return apiError(context, "INVALID_REQUEST");
+    const history = await listSessionHistory({ ...query, academyId, cursor, limit }, context.authority);
+    if (!history.ok) return readStatusError(context, history.status);
+    return apiJson(context, snakeKeys(history.data));
   }
   const result = await listLiveSessions({ academyId, cursor, limit }, context.authority);
   if (!result.ok) return readStatusError(context, result.status);

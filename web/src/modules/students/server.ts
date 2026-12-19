@@ -5,7 +5,9 @@ export { findUnfinishedImport, getImportSummary, listImportRows } from "./record
 export { readRowParams as readImportRowParams } from "./records/imports/params";
 export { getEffectiveStudentCodePattern, getStudentCodeSettings, getStudentCodeState } from "./codes/server";
 export {
-  getMyStudentAcademy, getStudentJoinState, listMyStudentAcademies, pendingStudentEntry, pendingStudentInviteToken,
+  getMyStudentAcademy, getStudentJoinState, listMyStudentAcademies, pendingStudentEntry, pendingStudentInviteToken, readStudentAcademies,
 } from "./enrollment/server";
 export type { StudentAcademyLink } from "./enrollment/server";
+export { readMyStudentCards } from "./identity/cards";
+export type { StudentCard } from "./identity/cards";
 export { getStudentBookingForm, previewStudentBookingEntry } from "./booking/server";

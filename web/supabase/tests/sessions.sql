@@ -414,6 +414,18 @@ do $$ declare page jsonb; begin
   if jsonb_array_length(public.list_past_sessions('55555555-5555-4555-8555-555555555555', null, null, null, null, null, 1)) <> 1 then
     raise exception 'History page size is wrong';
   end if;
+  -- Nothing here was finalized: every row is unpublished and the publication filter follows it.
+  if exists (select 1 from jsonb_array_elements(page) e where e ->> 'publication' <> 'unpublished' or (e ->> 'publication_count')::int <> 0)
+    or jsonb_array_length(public.list_past_sessions('55555555-5555-4555-8555-555555555555', null, null, null, null, null, 50, 'active', 'published')) <> 0
+    or jsonb_array_length(public.list_past_sessions('55555555-5555-4555-8555-555555555555', null, null, null, null, null, 50, 'active', 'unpublished')) < 2 then
+    raise exception 'History publication state or filter is wrong';
+  end if;
+  begin
+    perform public.list_past_sessions('55555555-5555-4555-8555-555555555555', null, null, null, null, null, 50, 'active', 'draft');
+    raise exception 'History accepted an unknown publication filter';
+  exception when raise_exception then
+    if sqlerrm <> 'validation' then raise; end if;
+  end;
   -- Date range: a window around today keeps them, a past window excludes them.
   if jsonb_array_length(public.list_past_sessions('55555555-5555-4555-8555-555555555555', null,
       (now() at time zone 'Africa/Cairo')::date - 1, (now() at time zone 'Africa/Cairo')::date + 1, null, null, 50)) < 2

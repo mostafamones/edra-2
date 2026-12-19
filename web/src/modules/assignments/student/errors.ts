@@ -13,6 +13,8 @@ const MESSAGES: Record<StudentAssignmentErrorCode, string> = {
   file_limit: "Each Written Work part accepts up to 20 files.",
   file_unavailable: "This file couldn’t be uploaded. Remove it and try again.",
   files_required: "Upload at least one file for every Written Work part.",
+  text_required: "Write an answer or upload a file for every Written Work part.",
+  discard_required: "Switching would remove your answer for this part. Confirm to continue.",
   uploads_pending: "Wait for uploads to finish, or remove failed uploads.",
   unsupported_file: "This file isn’t a supported PDF, JPEG, PNG, WebP or HEIC file.",
   throttled: "Too many requests in a short time. Wait a moment and try again.",

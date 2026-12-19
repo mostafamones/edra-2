@@ -1,0 +1,401 @@
+openapi: 3.1.0
+info:
+  title: Edra lessons and learning access API (staff)
+  version: "1.0.0"
+  description: |
+    Bearer-token staff management of a lesson's learning access for native clients: the lesson Access tab
+    of the web. It shares authentication, response, throttling and CORS conventions with
+    `sessions-attendance.openapi.yaml`. Product rules: [learning access](../product/domains/learning-access.md).
+
+    **Authority.** The same RPCs as the web run as the token's user (`get_content_access_workspace`,
+    `get_content_access_history`, `confirm_content_access`, `revoke_content_access`). The database decides
+    eligibility (the lesson's grade and track in its year, published state, open year, account connection,
+    suspension and prerequisites), versions and roles. Every staff role reads, grants and extends; Owners,
+    Head Admins and Admins revoke with a reason.
+
+    **One student per command**, as on the web. There is no bulk grant.
+
+    **Retries.** Grant, extend and revoke require an `Idempotency-Key` UUID (one per user action, reused on
+    retry): a retry returns the original receipt. Grants and extensions also name the grant and published
+    revision the caller reviewed; anything that changed since is `409 ACCESS_CONFLICT` and nothing changes.
+
+    **Finding lessons.** `GET .../lessons` is the staff curriculum catalog of one academic year; lesson ids also
+    come from a student's learning (`GET .../students/{recordId}/learning`).
+
+    **Lessons (staff).** The content workspace for bearer clients: catalog, a lesson's working draft, history,
+    lifecycle (submit, publish now, request changes, feedback, archive, restore), saved versions, manager
+    publication schedules, the existing-assessment picker and uploads. Every command is the web's RPC run as the
+    token's user, so the database decides editing rights (Owners, Head Admins and Admins any lesson; instructors
+    their own unarchived lessons), manager-only publication, open years, optimistic `version`s and attachment rules.
+    Published snapshots are immutable: saving the working draft never changes what students see. Assessments are
+    attached by id from the picker; authoring assignments and exams is not part of this API. `actions` on lessons
+    are presentation hints. Upload and download URLs are credentials: never log them.
+
+    **Lesson retries.** Creation takes the client's `lesson_id`: repeating it (same caller) answers the lesson.
+    A draft save whose answer was lost answers success when the next version already holds the same document;
+    any other newer version is `409 CONTENT_CONFLICT` with `details.version`. Lifecycle commands name the
+    `version` read; a stale one is `409 CONTENT_CONFLICT` with the current `version`, `state`,
+    `published_version`, `published_revision` and `in_review` in `details`. Uploads are keyed by the client's
+    `asset_id` and never upload twice.
+servers:
+  - url: http://app.edra.localhost:3000
+  - url: "{staffOrigin}"
+    variables:
+      staffOrigin:
+        default: https://app.example.invalid
+security:
+  - staffToken: []
+tags:
+  - name: Access
+  - name: Lessons
+paths:
+  /api/v1/academies/{academyId}/lessons:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Lessons]
+      summary: Curriculum catalog of one academic year
+      description: Programs, sections (with their path) and lessons in authored order. Defaults to the newest open year. `status=review` includes published lessons awaiting review. Managers also see pending or stopped schedules.
+      operationId: listLessons
+      parameters:
+        - { name: year, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { type: string, enum: [all, draft, review, published, archived], default: all } }
+        - { name: q, in: query, description: Lesson or section name., schema: { type: string, maxLength: 100 } }
+        - { name: level, in: query, schema: { type: string } }
+        - { name: track, in: query, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The catalog.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  years: { type: array, items: { type: object, properties: { id: { type: string }, start_year: { type: integer }, closed: { type: boolean } } } }
+                  academic_year: { type: [object, "null"] }
+                  manager: { type: boolean }
+                  programs: { type: array, items: { type: object, properties: { id: { type: string }, level_id: { type: string }, level_name: { type: string }, track_id: { type: [string, "null"] }, track_name: { type: [string, "null"] } } } }
+                  sections: { type: array, items: { type: object, properties: { id: { type: string }, program_id: { type: string }, name: { type: string }, artwork: { type: [string, "null"], description: Section’s own artwork only. }, artwork_color: { type: [string, "null"] }, require_lesson_order: { type: boolean }, parent_id: { type: [string, "null"] }, path: { type: array, items: { type: string } } } } }
+                  lessons: { type: array, items: { $ref: "#/components/schemas/LessonRow" } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Lessons]
+      summary: Create a draft lesson
+      description: "`create_content_lesson` in the year/grade/track program, placed at the end of its root. Every staff role. Retrying the same `lesson_id` (same caller) answers 200 with the lesson."
+      operationId: createLesson
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [lesson_id, year_id, level_id, track_id, title], properties: { lesson_id: { type: string, format: uuid }, year_id: { type: string, format: uuid }, level_id: { type: string }, track_id: { type: [string, "null"], format: uuid }, title: { type: string, maxLength: 200 } } }
+      responses:
+        "201": { description: "Created.", content: { application/json: { schema: { $ref: "#/components/schemas/LessonVersion" } } } }
+        "200": { description: "Replay of the same creation.", content: { application/json: { schema: { $ref: "#/components/schemas/LessonVersion" } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/lessons/{lessonId}:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/LessonId" }]
+    get:
+      tags: [Lessons]
+      summary: One lesson with its working draft and effective artwork
+      description: Artwork follows the nearest illustrated ancestor section unless the lesson has its own. State, versions, review request, program (and whether its year is closed), the working draft document, the lesson's registered uploads with state and whether the draft uses them (for reattachment), feedback, published revisions and `actions` hints. No media URLs.
+      operationId: getLesson
+      responses:
+        "200": { description: "The lesson.", content: { application/json: { schema: { type: object, properties: { artwork: { type: [string, "null"] }, artwork_color: { type: [string, "null"] } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [Lessons]
+      summary: Save the working draft
+      description: "`save_content_lesson` from the `version` read; materials are ordered `items` (explanation videos, documents optionally attached to the video before them, existing assessments by id, answers under their assessment). Students keep seeing the published snapshot. See Lesson retries."
+      operationId: saveLessonDraft
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [version, document], properties: { version: { type: integer, minimum: 1 }, document: { $ref: "#/components/schemas/LessonDocument" } } }
+      responses:
+        "200": { description: "Saved (`replayed` when a lost save had already landed).", content: { application/json: { schema: { type: object, properties: { id: { type: string }, version: { type: integer }, replayed: { type: boolean } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/lessons/{lessonId}/history:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/LessonId" }]
+    get:
+      tags: [Lessons]
+      summary: Drafts, saved versions and publications
+      description: The latest 200 draft saves and every publication, newest first, with who saved or published them (names only).
+      operationId: getLessonHistory
+      responses:
+        "200": { description: "History.", content: { application/json: { schema: { type: object } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/lessons/{lessonId}/actions:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/LessonId" }]
+    post:
+      tags: [Lessons]
+      summary: Lesson lifecycle command
+      description: "`change_content_lesson`: `submit` for review (authors), `publish` now, `request_changes`, `feedback`, `archive`, `restore` (managers; restore returns to draft and keeps prior publications). Refusals carry the web message (`422 CONTENT_REJECTED`, e.g. no ready explanation video)."
+      operationId: changeLesson
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [action, version], properties: { action: { type: string, enum: [submit, publish, archive, restore, feedback, request_changes] }, version: { type: integer, minimum: 1 }, feedback: { type: string, maxLength: 5000 } } }
+      responses:
+        "200": { description: "Applied; the lesson's state after it.", content: { application/json: { schema: { type: object } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/lessons/{lessonId}/versions:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/LessonId" }]
+    post:
+      tags: [Lessons]
+      summary: Save the working draft as a version
+      description: "`save_content_draft_version`: the step before first publication or a scheduled publication. Leaves the lesson version and the students' view unchanged."
+      operationId: saveLessonVersion
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [version], properties: { version: { type: integer, minimum: 1 } } } } } }
+      responses:
+        "200": { description: "Saved.", content: { application/json: { schema: { type: object, properties: { saved: { type: boolean } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/lessons/{lessonId}/publication:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/LessonId" }]
+    get:
+      tags: [Lessons]
+      summary: Publication schedule (managers)
+      operationId: getLessonPublication
+      responses:
+        "200": { description: "The schedule (`generation`, `state`, `scheduled_for`, `next_attempt_at`, stopped `reason`) and the saved version that can publish.", content: { application/json: { schema: { type: object } } } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Lessons]
+      summary: Schedule or cancel publication (managers)
+      description: "`schedule` the latest saved version at an academy-local `date` (YYYY-MM-DD) and `time` (HH:mm, Cairo) naming the schedule `generation` read (0 when none), or `cancel` naming it. A changed schedule is `409 CONTENT_CONFLICT`. The server's worker publishes; this request does not."
+      operationId: changeLessonPublication
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { type: object, required: [action, date, time, generation], properties: { action: { const: schedule }, date: { type: string }, time: { type: string }, generation: { type: integer, minimum: 0 } } }
+                - { type: object, required: [action, generation], properties: { action: { const: cancel }, generation: { type: integer, minimum: 1 } } }
+      responses:
+        "200": { description: "The schedule.", content: { application/json: { schema: { type: object, properties: { state: { type: string }, generation: { type: integer }, scheduled_for: { type: string } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/lessons/{lessonId}/assessment-options:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/LessonId" }]
+    get:
+      tags: [Lessons]
+      summary: Existing assessments that can attach to the lesson
+      description: "The web picker (`content_assessment_options`): academy/year, grade/track, complete group coverage, archival and the one-lesson rule. Saving still revalidates."
+      operationId: listLessonAssessmentOptions
+      responses:
+        "200": { description: "Options.", content: { application/json: { schema: { type: object, properties: { assessments: { type: array, items: { type: object, properties: { id: { type: string }, title: { type: string }, kind: { type: string, enum: [assignment, exam] } } } } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/lessons/{lessonId}/requirement-options:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/LessonId" }]
+    get:
+      tags: [Lessons]
+      summary: Lesson settings choices (coupon types, prerequisite candidates, lesson types)
+      description: "The web editor's settings choices. `coupon_types` are the academy's types for the lesson's year and `lessons` the compatible prerequisite candidates with their attachable assignments/exams (`get_content_requirement_options`: same academy/year/grade/track, no self-dependency or cycle; `assessments` null for a lesson with none). `lesson_types` include retired entries so a lesson still using one can keep or clear it; only unretired ones may be newly chosen. The choices are saved in the working draft (`coupon_type_id`, `prerequisites` of `{ lesson_id, kind: access|assignment|exam, assessment_id? }`, `type_id`) and published with it; saving revalidates."
+      operationId: listLessonRequirementOptions
+      responses:
+        "200":
+          description: Choices.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  coupon_types: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string } } } }
+                  lesson_types: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, retired: { type: boolean } } } }
+                  lessons: { type: array, items: { type: object, properties: { id: { type: string }, title: { type: string }, assessments: { type: [array, "null"], items: { type: object, properties: { id: { type: string }, kind: { type: string, enum: [assignment, exam] }, title: { type: string } } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/lessons/{lessonId}/uploads:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/LessonId" }]
+    post:
+      tags: [Lessons]
+      summary: Start (or resume) an upload
+      description: "Registers the client's `asset_id` under lesson editing rights. Videos answer a Mux direct-upload `url` to PUT the bytes (null once the provider already has them); documents (PDF, Word, PowerPoint, images, up to 25 MB) answer a short-lived signed storage upload `url`, then `POST .../assets/{assetId}` `complete`. The URLs are credentials."
+      operationId: startLessonUpload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [asset_id, kind, name, mime, size], properties: { asset_id: { type: string, format: uuid }, kind: { type: string, enum: [video, document] }, name: { type: string, maxLength: 250 }, mime: { type: string }, size: { type: integer, minimum: 1 } } }
+      responses:
+        "200": { description: "Upload target.", content: { application/json: { schema: { type: object, properties: { asset_id: { type: string }, kind: { type: string }, upload: { type: [object, "null"], properties: { method: { const: PUT }, url: { type: string } } } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/assets/{assetId}:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { name: assetId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Lessons]
+      summary: Upload state
+      description: "`uploading`, `processing`, `ready`, `failed` or `deleting`; a pending video is synchronized with its provider."
+      operationId: getLessonAsset
+      responses:
+        "200": { description: "State.", content: { application/json: { schema: { type: object, properties: { id: { type: string }, kind: { type: string }, name: { type: string }, lesson_id: { type: string }, status: { type: string } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Lessons]
+      summary: Complete a document upload
+      operationId: completeLessonAsset
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [action], properties: { action: { const: complete } } } } } }
+      responses:
+        "200": { description: "Ready.", content: { application/json: { schema: { type: object, properties: { id: { type: string }, status: { const: ready } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/lessons/{lessonId}/access:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/LessonId" }]
+    get:
+      tags: [Access]
+      summary: Eligible students and their access
+      description: 10 per page by name. `default_days` is the grant duration, `published_revision` goes back as `expected_revision`, `can_issue` is false for unpublished lessons and closed years, `manager` tells whether revocation is offered.
+      operationId: listLessonAccess
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: status, in: query, description: "Comma-separated: active, locked, expired, revoked, not_connected, suspended.", schema: { type: string } }
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  records:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid, description: Annual student record id. }
+                        name: { type: string }
+                        connected: { type: boolean }
+                        suspended: { type: boolean }
+                        access: { $ref: "#/components/schemas/Access" }
+                  records_has_more: { type: boolean }
+                  default_days: { type: integer }
+                  published_revision: { type: integer }
+                  can_issue: { type: boolean }
+                  manager: { type: boolean }
+                  page: { type: integer }
+                  page_size: { type: integer }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/lessons/{lessonId}/access/{recordId}/history:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/LessonId" }, { $ref: "#/components/parameters/RecordId" }]
+    get:
+      tags: [Access]
+      summary: A student's grants, extensions and revocations
+      operationId: getLessonAccessHistory
+      responses:
+        "200":
+          description: Events, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events: { type: array, items: { type: object, properties: { id: { type: string }, kind: { type: string }, issued_at: { type: string }, starts_at: { type: string }, expires_at: { type: string }, previous_expiry: { type: [string, "null"] }, actor_id: { type: string }, revoked_at: { type: [string, "null"] }, reason: { type: [string, "null"] } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/lessons/{lessonId}/access/{recordId}/grant:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/LessonId" }, { $ref: "#/components/parameters/RecordId" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+    post:
+      tags: [Access]
+      summary: Grant (default duration) or extend access
+      description: Without `extension_hours` grants the lesson's default duration; with it extends current or expired access by that many hours (the web offers days × 24 or hours). Prerequisites and required order apply (`409 PREREQUISITES_REQUIRED`); an ineligible account or placement is `409 STUDENT_UNAVAILABLE`; a closed year `409 YEAR_CLOSED`.
+      operationId: grantLessonAccess
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expected_grant_id, expected_revision]
+              properties:
+                expected_grant_id: { type: [string, "null"], format: uuid, description: The grant shown (null when none). }
+                expected_revision: { type: integer, minimum: 1 }
+                extension_hours: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: The receipt (also for a replay).
+          content:
+            application/json:
+              schema: { type: object, properties: { grant_id: { type: string }, issued_at: { type: string }, expires_at: { type: string }, previous_expiry: { type: [string, "null"] } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/lessons/{lessonId}/access/{recordId}/revoke:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/LessonId" }, { $ref: "#/components/parameters/RecordId" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+    post:
+      tags: [Access]
+      summary: Revoke a grant (managers)
+      operationId: revokeLessonAccess
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [grant_id, reason], properties: { grant_id: { type: string, format: uuid }, reason: { type: string, minLength: 1, maxLength: 1000 } } }
+      responses:
+        "200": { description: "Revoked.", content: { application/json: { schema: { type: object, properties: { revoked: { type: boolean } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    staffToken: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    AcademyId: { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+    LessonId: { name: lessonId, in: path, required: true, schema: { type: string, format: uuid } }
+    RecordId: { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+  schemas:
+    LessonVersion: { type: object, properties: { id: { type: string, format: uuid }, version: { type: integer } } }
+    LessonRow:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        state: { type: string, enum: [draft, review, published, archived] }
+        in_review: { type: boolean }
+        program_id: { type: string }
+        section_id: { type: [string, "null"] }
+        artwork: { type: [string, "null"], description: Bundled artwork ID for this lesson or its nearest illustrated ancestor section. }
+        artwork_color: { type: [string, "null"], description: Hex override for that artwork or null for its original palette. }
+        section_path: { type: array, items: { type: string } }
+        position: { type: [integer, "null"] }
+        optional_review: { type: boolean }
+        version: { type: integer }
+        published_version: { type: integer }
+        published_revision: { type: integer }
+        changed: { type: boolean, description: The working draft differs from the published version. }
+        planned_publication_date: { type: [string, "null"] }
+        mine: { type: boolean }
+        access_days: { type: integer }
+        material: { type: object, properties: { videos: { type: integer }, documents: { type: integer }, assessments: { type: integer }, answers: { type: integer } } }
+        label_ids: { type: array, items: { type: string } }
+        schedule: { type: [object, "null"] }
+        actions: { type: object, description: "Hints: edit, save_version, submit, publish, schedule, request_changes, archive, restore." }
+    LessonDocument:
+      type: object
+      required: [title, description, items]
+      properties:
+        title: { type: string, maxLength: 200 }
+        description: { type: string, maxLength: 10000 }
+        access_days: { type: integer, minimum: 1, description: Default explanation access duration (days). }
+        coupon_type_id: { type: [string, "null"] }
+        type_id: { type: string }
+        prerequisites: { type: array, items: { type: object, properties: { lesson_id: { type: string }, kind: { type: string, enum: [access, assignment, exam] }, assessment_id: { type: string } } } }
+        items:
+          type: array
+          maxItems: 200
+          items: { type: object, required: [id, kind, title], properties: { id: { type: string, format: uuid }, kind: { type: string, enum: [explanation, document, assessment, answer] }, title: { type: string }, asset_id: { type: string }, assessment_kind: { type: string, enum: [assignment, exam] }, assessment_id: { type: string }, attached: { const: true } } }
+    Access:
+      type: object
+      properties:
+        status: { type: string, enum: [locked, active, expired, revoked] }
+        expires_at: { type: [string, "null"], format: date-time }
+        grant_id: { type: [string, "null"], format: uuid }
+  responses:
+    Error:
+      description: Error with a stable code and the web message.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code: { type: string, enum: [INVALID_REQUEST, UNAUTHENTICATED, AMBIGUOUS_AUTHENTICATION, FORBIDDEN, NOT_FOUND, STUDENT_UNAVAILABLE, YEAR_CLOSED, ACCESS_CONFLICT, IDEMPOTENCY_CONFLICT, PREREQUISITES_REQUIRED, CONTENT_CONFLICT, CONTENT_ARCHIVED, CONTENT_REJECTED, THROTTLED, INTERNAL] }
+                  message: { type: string }
+                  request_id: { type: string }

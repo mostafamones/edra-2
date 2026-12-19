@@ -163,6 +163,20 @@ export const concerns = route("GET, POST, OPTIONS", {
   }],
 });
 
+/**
+ * /api/v1/academies/{academyId}/concerns/direct — any staff member starts (or continues) the private chat with
+ * another active staff member of the academy with a text message (`start_direct_concern`). Idempotent by the
+ * caller's `concern_id` and `message_id`; an existing pair chat receives the message instead of a second chat. The
+ * answer names the chat and its academy.
+ */
+export const direct = route("POST, OPTIONS", {
+  POST: ["write", async (context, request, { academyId }) => {
+    const input = await body(request, { academyId });
+    if (!input) return invalid(context);
+    return answer(context, await actions.startDirectConcern(input, context.authority), ({ concernId, academyId: chatAcademy, message }) => ({ concernId, academyId: chatAcademy, message }));
+  }],
+});
+
 export const unread = route("GET, OPTIONS", {
   GET: ["read", (context, _request, { academyId }) => read(context, (db) => db.rpc("concern_unread", { p_academy_id: academyId }), concernUnreadSchema)],
 });
@@ -330,15 +344,21 @@ export const links = route("GET, POST, DELETE, OPTIONS", {
   }],
 });
 
-export const linkCandidates = route("GET, OPTIONS", {
+const candidateQuery = z.object({ kind: concernRecordSearchKindSchema, q: z.string().trim().max(200).default("") });
+
+const candidates = (concernId: (params: Params) => string | null) => route("GET, OPTIONS", {
   GET: ["read", (context, request, params) => {
-    const q = z.object({ kind: concernRecordSearchKindSchema, q: z.string().trim().max(200).default("") }).safeParse(query(request));
+    const q = candidateQuery.safeParse(query(request));
     if (!q.success) return Promise.resolve(invalid(context));
     return read(context, (db) => db.rpc("concern_link_candidates", {
-      p_academy_id: params.academyId, p_concern_id: params.concernId, p_kind: q.data.kind, p_query: q.data.q,
+      // Null searches for a concern being created (management only); generated types omit argument nullability.
+      p_academy_id: params.academyId, p_concern_id: concernId(params) as string, p_kind: q.data.kind, p_query: q.data.q,
     }), concernLinksSchema.transform((items) => ({ items })));
   }],
 });
+
+export const linkCandidates = candidates((params) => params.concernId);
+export const creationLinkCandidates = candidates(() => null);
 
 /** Reserves an upload; `upload_url` is null when an earlier attempt's bytes already arrived. */
 export const attachments = route("POST, OPTIONS", {

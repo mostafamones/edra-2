@@ -1,7 +1,9 @@
 import "@tanstack/react-start/server-only";
 import { z } from "zod";
 import { academyInstant } from "@/lib/academy-time";
+import { afterResponse } from "@/lib/server/after-response";
 import { contentCaller, contentError, contentResult, readContentLesson, readContentWorkspace, readReuseSources, readLessonHistory, readLessonPublication } from "./data";
+import { readAssessmentOptions } from "./options.server";
 import { documentSchema } from "./types";
 
 export async function loadWorkspace(academyId: string) { return readContentWorkspace(academyId); }
@@ -38,6 +40,9 @@ export async function changeLesson(value: unknown) {
   const input = z.object({ academyId: z.guid(), lessonId: z.guid(), version: z.number().int().positive(), action: z.enum(["submit", "publish", "archive", "restore", "feedback", "request_changes"]), feedback: z.string().max(5000).default("") }).parse(value);
   const { db } = await contentCaller(input.academyId);
   const { error } = await db.rpc("change_content_lesson", { p_academy_id: input.academyId, p_lesson_id: input.lessonId, p_version: input.version, p_action: input.action, p_feedback: input.feedback }); contentError(error);
+  if (input.action === "publish") {
+    afterResponse(() => import("@/modules/notifications/student-dispatch.server").then((m) => m.runStudentNotificationDispatch()));
+  }
   });
 }
 export async function saveLessonVersion(value: unknown) {
@@ -85,17 +90,7 @@ export async function copyLesson(value: unknown) {
   const { error } = await db.rpc("copy_content_lesson", { p_academy_id: input.academyId, p_source_id: input.sourceId, p_year_id: input.yearId, p_level_id: input.levelId, p_track_id: input.trackId!, p_lesson_id: input.lessonId }); contentError(error); return input.lessonId;
   });
 }
-export async function assessmentOptions(academyId: string, lessonId: string) {
-  z.guid().parse(lessonId); const { db } = await contentCaller(academyId);
-  const all = [];
-  for (let offset = 0; ; offset += 100) {
-    const { data, error } = await db.rpc("content_assessment_options", { p_academy_id: academyId, p_lesson_id: lessonId, p_offset: offset, p_limit: 100 });
-    contentError(error);
-    const rows = z.array(z.object({ id: z.guid(), title: z.string(), kind: z.enum(["assignment", "exam"]) })).parse(data);
-    all.push(...rows);
-    if (rows.length < 100) return all;
-  }
-}
+export async function assessmentOptions(academyId: string, lessonId: string) { return readAssessmentOptions(academyId, lessonId); }
 
 export async function reuseMaterial(value: unknown) {
   return contentResult(async () => {

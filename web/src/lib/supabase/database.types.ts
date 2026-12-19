@@ -1121,6 +1121,7 @@ export type Database = {
           late: boolean
           manifest: Json
           record_id: string
+          response_modes: Json
           scoring_revision: number
           submitted_at: string
         }
@@ -1134,6 +1135,7 @@ export type Database = {
           late: boolean
           manifest: Json
           record_id: string
+          response_modes?: Json
           scoring_revision: number
           submitted_at: string
         }
@@ -1147,6 +1149,7 @@ export type Database = {
           late?: boolean
           manifest?: Json
           record_id?: string
+          response_modes?: Json
           scoring_revision?: number
           submitted_at?: string
         }
@@ -2412,6 +2415,57 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      auth_recovery_attempts: {
+        Row: {
+          created_at: string
+          id: number
+          phone_hash: string
+          requester_hash: string
+        }
+        Insert: {
+          created_at?: string
+          id?: never
+          phone_hash: string
+          requester_hash: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          phone_hash?: string
+          requester_hash?: string
+        }
+        Relationships: []
+      }
+      auth_recovery_tickets: {
+        Row: {
+          claim_id: string | null
+          claimed_at: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          spent_at: string | null
+          user_id: string
+        }
+        Insert: {
+          claim_id?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          expires_at: string
+          id: string
+          spent_at?: string | null
+          user_id: string
+        }
+        Update: {
+          claim_id?: string | null
+          claimed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          spent_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       concern_attachments: {
         Row: {
@@ -9017,6 +9071,53 @@ export type Database = {
           },
         ]
       }
+      student_preferences: {
+        Row: {
+          auto_advance: boolean
+          class_reminder_minutes: number
+          playback_speed: number
+          push_announcements: boolean
+          push_assignments: boolean
+          push_classes: boolean
+          push_exams: boolean
+          save_recent_searches: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          auto_advance?: boolean
+          class_reminder_minutes?: number
+          playback_speed?: number
+          push_announcements?: boolean
+          push_assignments?: boolean
+          push_classes?: boolean
+          push_exams?: boolean
+          save_recent_searches?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          auto_advance?: boolean
+          class_reminder_minutes?: number
+          playback_speed?: number
+          push_announcements?: boolean
+          push_assignments?: boolean
+          push_classes?: boolean
+          push_exams?: boolean
+          save_recent_searches?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "student_profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       student_profiles: {
         Row: {
           created_at: string
@@ -9357,6 +9458,19 @@ export type Database = {
       announcement_record_search: { Args: { p_academy_id: string; p_offset: number; p_query: string }; Returns: Json }
       announcement_staff_context: { Args: { p_academy_id: string }; Returns: Json }
       announcement_unread: { Args: { p_academy_id: string }; Returns: number }
+      attest_exam_upload: {
+        Args: {
+          p_file_id: string
+          p_mime: string
+          p_sha256: string
+          p_size: number
+        }
+        Returns: undefined
+      }
+      authorize_exam_received_file: {
+        Args: { p_academy_id: string; p_file_id: string }
+        Returns: Json
+      }
       cancel_announcement_schedule: { Args: { p_academy_id: string; p_expected_version: number; p_id: string }; Returns: Json }
       correct_announcement: {
         Args: { p_academy_id: string; p_body: string; p_expected_version: number; p_id: string; p_title: string }
@@ -9375,12 +9489,24 @@ export type Database = {
         Returns: Json
       }
       dev_run_staff: { Args: { p_run_id: string }; Returns: Json }
+      exam_upload_cleanup: {
+        Args: { p_academy_id: string; p_completed?: string[]; p_exam_id: string }
+        Returns: Json
+      }
+      exam_upload_command: {
+        Args: { p_academy_id: string; p_exam_id: string; p_input: Json }
+        Returns: Json
+      }
       get_announcement: { Args: { p_academy_id: string; p_id: string }; Returns: Json }
       get_announcement_scope: { Args: { p_academy_id: string; p_user_id: string }; Returns: Json }
       get_staff_parent_announcement: { Args: { p_academy_id: string; p_id: string; p_record_id: string }; Returns: Json }
       list_announcement_reactors: { Args: { p_academy_id: string; p_id: string }; Returns: Json }
       list_announcements: {
         Args: { p_academy_id: string; p_before: string | null; p_before_id: string | null; p_box: string; p_limit: number; p_query: string | null; p_status: string | null }
+        Returns: Json
+      }
+      list_exam_received_files: {
+        Args: { p_academy_id: string; p_exam_id: string; p_record_id: string }
         Returns: Json
       }
       list_my_announcements: {
@@ -9410,6 +9536,20 @@ export type Database = {
       set_my_announcement_reaction: { Args: { p_academy_id: string; p_emoji: string | null; p_id: string }; Returns: Json }
       set_parent_announcement_reaction: { Args: { p_emoji: string | null; p_id: string; p_token: string }; Returns: Json }
       withdraw_announcement: { Args: { p_academy_id: string; p_expected_version: number; p_id: string }; Returns: Json }
+      claim_student_notification_deliveries: { Args: { p_limit?: number; p_providers?: string[] }; Returns: Json }
+      complete_student_notification_delivery: { Args: { p_delivery_id: string; p_outcome: string; p_retry_after?: number | null; p_status?: number | null }; Returns: undefined }
+      forget_student_push_devices: { Args: never; Returns: number }
+      generate_due_student_notifications: { Args: { p_now?: string; p_limit?: number }; Returns: Json }
+      list_my_student_inbox: {
+        Args: { p_academy_id?: string | null; p_before?: string | null; p_before_id?: string | null; p_filter?: string; p_limit?: number }
+        Returns: Json
+      }
+      mark_my_student_inbox_read: { Args: { p_academy_id?: string | null }; Returns: Json }
+      mark_my_student_notification_read: { Args: { p_academy_id: string; p_id: string }; Returns: boolean }
+      open_my_student_announcement: { Args: { p_academy_id: string; p_id: string }; Returns: Json }
+      register_student_push_device: { Args: { p_device_id: string; p_platform: string; p_provider: string; p_token: string }; Returns: Json }
+      student_inbox_unread: { Args: { p_academy_id?: string | null }; Returns: number }
+      unregister_student_push_device: { Args: { p_device_id: string }; Returns: boolean }
       academy_role_for: {
         Args: { target_academy_id: string }
         Returns: Database["public"]["Enums"]["academy_role"]
@@ -9562,12 +9702,20 @@ export type Database = {
         Args: never
         Returns: number
       }
+      begin_recovery_verification: {
+        Args: { p_phone_hash: string; p_requester_hash: string }
+        Returns: Json
+      }
       bump_attendance_revision: {
         Args: { p_session: Database["public"]["Tables"]["sessions"]["Row"] }
         Returns: number
       }
       can_join_attendance_channel: {
         Args: { p_topic: string }
+        Returns: boolean
+      }
+      can_access_student_preferences: {
+        Args: { p_user_id: string }
         Returns: boolean
       }
       can_join_concern_channel: { Args: { p_topic: string }; Returns: boolean }
@@ -9750,6 +9898,10 @@ export type Database = {
         Args: { p_allowed_phones?: string[]; p_limit: number }
         Returns: Json
       }
+      claim_recovery_ticket: {
+        Args: { p_claim_id: string; p_id: string }
+        Returns: boolean
+      }
       claim_signup_whatsapp_verification: {
         Args: { p_claim_hash: string; p_id: string }
         Returns: Json
@@ -9924,8 +10076,28 @@ export type Database = {
         }
         Returns: Json
       }
+      confirm_student_booking_entry: {
+        Args: {
+          p_confirmation: string
+          p_group_id: string
+          p_intent: string
+          p_token: string
+          p_track_id: string
+        }
+        Returns: Json
+      }
       confirm_student_import: {
         Args: { p_expected_revision: number; p_session_id: string }
+        Returns: Json
+      }
+      confirm_student_invite: {
+        Args: {
+          p_confirmation: string
+          p_group_id: string
+          p_intent: string
+          p_token: string
+          p_track_id: string
+        }
         Returns: Json
       }
       consume_api_quota: {
@@ -10958,6 +11130,10 @@ export type Database = {
         }
         Returns: Json
       }
+      issue_recovery_ticket: {
+        Args: { p_expires_at: string; p_id: string; p_user_id: string }
+        Returns: boolean
+      }
       link_concern_entity: {
         Args: {
           p_academy_id: string
@@ -11054,8 +11230,13 @@ export type Database = {
         Args: { p_academy_id: string; p_from: string; p_to: string }
         Returns: Json
       }
+      list_my_curriculum_units: { Args: { p_academy_id: string }; Returns: Json }
       list_my_exams: {
         Args: { p_academy_id: string; p_limit?: number; p_offset?: number }
+        Returns: Json
+      }
+      list_my_curriculum_artwork: {
+        Args: { p_academy_id: string; p_scope?: string }
         Returns: Json
       }
       list_my_lesson_curriculum: {
@@ -11070,6 +11251,18 @@ export type Database = {
       }
       list_my_results: { Args: { p_academy_id: string }; Returns: Json }
       list_my_student_academies: { Args: never; Returns: Json }
+      list_my_student_attendance: {
+        Args: {
+          p_academy_id: string
+          p_period?: string
+          p_schedule_id?: string
+          p_session_id?: string
+          p_starts_at?: string
+        }
+        Returns: Json
+      }
+      list_my_student_cards: { Args: never; Returns: Json }
+      list_my_student_results: { Args: { p_academy_id?: string }; Returns: Json }
       list_parent_messages: {
         Args: {
           p_academy_id: string
@@ -11088,6 +11281,7 @@ export type Database = {
           p_before_started_at: string
           p_from: string
           p_limit: number
+          p_publication?: string
           p_search: string
           p_to: string
         }
@@ -11606,6 +11800,10 @@ export type Database = {
       release_push_subscription: {
         Args: { p_auth: string; p_endpoint: string }
         Returns: undefined
+      }
+      release_recovery_ticket: {
+        Args: { p_claim_id: string; p_id: string }
+        Returns: boolean
       }
       release_signup_whatsapp_verification: {
         Args: { p_claim_hash: string; p_id: string }
@@ -12211,6 +12409,10 @@ export type Database = {
       signup_whatsapp_verification_status: {
         Args: { p_claim_hash: string; p_id: string }
         Returns: Json
+      }
+      spend_recovery_ticket: {
+        Args: { p_claim_id: string; p_id: string }
+        Returns: boolean
       }
       staff_can_manage_invitation: {
         Args: {

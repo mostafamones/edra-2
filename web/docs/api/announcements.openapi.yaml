@@ -88,6 +88,50 @@ paths:
         "403": { description: "FORBIDDEN, NOT_PERMITTED (academy/staff-wide as instructor), NO_ANNOUNCEMENT_SCOPE, AUDIENCE_REJECTED", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "409": { description: YEAR_CLOSED, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "422": { description: "TARGET_UNAVAILABLE (unknown or other-academy id), RECORD_RELEASED, NO_RECIPIENTS; 409 RECORD_UNAVAILABLE", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  /api/v1/academies/{academyId}/announcements/records:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Announcements]
+      summary: Find academy records the caller can attach
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+      responses:
+        "200":
+          description: Live records and whether another page exists
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, has_more]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Record" } }
+                  has_more: { type: boolean }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/announcements/prefill:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Announcements]
+      summary: Resolve the initial audience and attachment for a session or upcoming class
+      description: Pass session_id alone or schedule_id with date and time in the academy time zone.
+      parameters:
+        - { name: session_id, in: query, schema: { type: string, format: uuid } }
+        - { name: schedule_id, in: query, schema: { type: string, format: uuid } }
+        - { name: date, in: query, schema: { type: string, format: date } }
+        - { name: time, in: query, schema: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' } }
+      responses:
+        "200":
+          description: Suggested target and attachment for review before sending
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [target, records]
+                properties:
+                  target: { type: object, properties: { kind: { type: string, enum: [level, group, session, class] }, id: { type: string }, label: { type: string } } }
+                  records: { type: array, maxItems: 1, items: { $ref: "#/components/schemas/Record" } }
+        "409": { description: RECORD_UNAVAILABLE }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/academies/{academyId}/announcements/context:
     parameters: [{ $ref: "#/components/parameters/AcademyId" }]
     get:
@@ -360,6 +404,8 @@ components:
         level: { type: [string, "null"] }
         at: { type: [string, "null"], format: date-time }
         destination: { type: [string, "null"] }
+        artwork: { type: [string, "null"] }
+        artwork_color: { type: [string, "null"] }
         pending: { type: boolean, description: A lesson or assessment students cannot see yet }
     Announcement:
       allOf:
@@ -409,24 +455,13 @@ components:
         items:
           type: array
           items:
-            type: object
-            properties:
-              id: { type: string }
-              state: { type: string }
-              mode: { type: string }
-              delivery: { type: [string, "null"] }
-              title: { type: string }
-              author_name: { type: [string, "null"] }
-              mine: { type: boolean }
-              published_at: { type: [string, "null"] }
-              scheduled_for: { type: [string, "null"] }
-              updated_at: { type: string }
-              failure: { type: [string, "null"] }
-              edited_at: { type: [string, "null"] }
-              audience: { type: [string, "null"] }
-              recipients: { type: [integer, "null"] }
-              unread: { type: [boolean, "null"], description: received box only }
-              sort_at: { type: string, description: Keyset cursor value }
+            allOf:
+              - $ref: "#/components/schemas/Announcement"
+              - type: object
+                properties:
+                  audience: { type: [string, "null"] }
+                  unread: { type: [boolean, "null"], description: received box only }
+                  sort_at: { type: string, description: Keyset cursor value }
     ScopeItem:
       type: object
       properties: { kind: { type: string, enum: [level, group] }, id: { type: string }, label: { type: string } }

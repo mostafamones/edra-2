@@ -14,7 +14,7 @@ vi.mock("@/lib/supabase/authority", () => ({
         const chain: Record<string, unknown> = {
           select: () => chain, eq: () => chain, is: () => chain, not: () => chain,
           update: () => { state.writes.push(table); return chain; },
-          maybeSingle: async () => ({ data: table === "academy_memberships" && state.role ? { role: state.role } : null, error: null }),
+          maybeSingle: async () => ({ data: table === "academy_memberships" ? (state.role ? { role: state.role } : null) : { id: GROUP }, error: null }),
           single: async () => ({ data: { id: GROUP }, error: null }),
         };
         return chain;
@@ -38,7 +38,7 @@ describe("group management authority", () => {
 
   it("denies an Instructor, a non-member and a recovery session before writing", async () => {
     state.role = "instructor";
-    expect(await archiveGroup(ACADEMY, GROUP)).toEqual({ ok: false, message: "You do not have permission to archive groups." });
+    expect(await archiveGroup(ACADEMY, GROUP)).toEqual({ ok: false, code: "forbidden", message: "You do not have permission to archive groups." });
     state.role = null;
     expect((await archiveGroup(ACADEMY, GROUP)).ok).toBe(false);
     state.role = "owner"; state.recovery = true;

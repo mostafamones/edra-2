@@ -135,11 +135,19 @@ export async function completeSignupVerification(input: unknown, db: ServiceDb |
 export async function startParentVerification(phoneInput: unknown, deps = { db: serviceDb(), inbound: whatsappInboundConfig() }): Promise<VerificationResult<ParentChallenge>> {
   const authority = await cookieAuthority();
   if (!authority) return fail("not_authenticated");
+  return startParentVerificationFor(authority.userId, phoneInput, deps);
+}
+
+/**
+ * Opens a parent link for an already authenticated ordinary session (cookie or bearer). `userId` must
+ * come from that verified authority, never from the request body.
+ */
+export async function startParentVerificationFor(userId: string, phoneInput: unknown, deps = { db: serviceDb(), inbound: whatsappInboundConfig() }): Promise<VerificationResult<ParentChallenge>> {
   const phone = typeof phoneInput === "string" ? normalizeEgyptianPhone(phoneInput) : null;
   if (!phone) return fail("invalid_phone");
   if (!deps.db || !deps.inbound) return fail("unavailable");
   const token = newChallengeToken("parent_phone");
-  const { data, error } = await deps.db.rpc("start_parent_whatsapp_verification", { p_user_id: authority.userId, p_phone: phone, p_token_hash: hashSecret(token) });
+  const { data, error } = await deps.db.rpc("start_parent_whatsapp_verification", { p_user_id: userId, p_phone: phone, p_token_hash: hashSecret(token) });
   if (error) return fail("unavailable");
   const result = started.safeParse(data);
   if (!result.success) return fail(refused.safeParse(data).data?.status ?? "unavailable");
@@ -156,8 +164,12 @@ const parentStatus = z.union([
 export async function readParentVerification(db: ServiceDb | null = serviceDb()): Promise<VerificationResult<ParentStatus>> {
   const authority = await cookieAuthority();
   if (!authority) return fail("not_authenticated");
+  return readParentVerificationFor(authority.userId, db);
+}
+
+export async function readParentVerificationFor(userId: string, db: ServiceDb | null = serviceDb()): Promise<VerificationResult<ParentStatus>> {
   if (!db) return fail("unavailable");
-  const { data, error } = await db.rpc("parent_whatsapp_verification_status", { p_user_id: authority.userId });
+  const { data, error } = await db.rpc("parent_whatsapp_verification_status", { p_user_id: userId });
   const result = parentStatus.safeParse(data);
   return error || !result.success ? fail("unavailable") : { ok: true, data: result.data };
 }
@@ -165,9 +177,14 @@ export async function readParentVerification(db: ServiceDb | null = serviceDb())
 export async function cancelParentVerification(id: unknown, db: ServiceDb | null = serviceDb()): Promise<VerificationResult<boolean>> {
   const authority = await cookieAuthority();
   if (!authority) return fail("not_authenticated");
+  return cancelParentVerificationFor(authority.userId, id, db);
+}
+
+/** Withdraws only the caller's own open link; another account's id changes nothing and answers false. */
+export async function cancelParentVerificationFor(userId: string, id: unknown, db: ServiceDb | null = serviceDb()): Promise<VerificationResult<boolean>> {
   if (!z.guid().safeParse(id).success) return fail("invalid_request");
   if (!db) return fail("unavailable");
-  const { data, error } = await db.rpc("cancel_parent_whatsapp_verification", { p_user_id: authority.userId, p_id: id as string });
+  const { data, error } = await db.rpc("cancel_parent_whatsapp_verification", { p_user_id: userId, p_id: id as string });
   return error ? fail("unavailable") : { ok: true, data: Boolean(data) };
 }
 

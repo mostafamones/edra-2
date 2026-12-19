@@ -198,6 +198,7 @@ const answeringSchema = z.object({
     id: uuid, title: z.string(), instructions: z.string().nullable(), kind: z.enum(EXAM_PART_KINDS),
     questions: z.array(z.object({
       id: uuid, number: z.number().int().positive(), prompt: z.string(), excluded: z.boolean(),
+      points: z.string().nullish(),
       choices: z.array(z.object({ id: uuid, label: z.string() })),
     })),
   })),
@@ -221,7 +222,8 @@ function toAnswering(value: z.infer<typeof answeringSchema>): StudentExamAnsweri
     parts: value.parts.map((part) => ({
       id: part.id, title: part.title, instructions: part.instructions ?? "", kind: part.kind,
       questions: part.questions.map((question) => ({
-        id: question.id, number: question.number, prompt: question.prompt, excluded: question.excluded || excluded.has(question.id),
+        id: question.id, number: question.number, prompt: question.prompt, points: question.points ?? null,
+        excluded: question.excluded || excluded.has(question.id),
         kind: part.kind, partId: part.id, choices: question.choices,
       })),
     })),

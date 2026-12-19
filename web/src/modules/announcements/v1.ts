@@ -113,6 +113,32 @@ export const announcements = route("GET, POST, OPTIONS", {
   }],
 });
 
+/** The shared staff record search resolves visibility and pending publication as this caller. */
+export const records = route("GET, OPTIONS", {
+  GET: ["read", async (context, request, { academyId }) => {
+    const params = z.object({ q: z.string().max(100).default(""), offset: z.coerce.number().int().min(0).max(10_000).default(0) }).safeParse(query(request));
+    if (!params.success) return invalid(context);
+    return answer(context, await domain.searchRecords({ academyId, query: params.data.q, offset: params.data.offset }, context.authority));
+  }],
+});
+
+const occurrence = z.union([
+  z.strictObject({ session_id: z.guid() }),
+  z.strictObject({ schedule_id: z.guid(), date: z.iso.date(), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/) }),
+]);
+
+export const prefill = route("GET, OPTIONS", {
+  GET: ["read", async (context, request, { academyId }) => {
+    const params = occurrence.safeParse(query(request));
+    if (!params.success) return invalid(context);
+    const source = "session_id" in params.data ? { sessionId: params.data.session_id }
+      : { scheduleId: params.data.schedule_id, date: params.data.date, time: params.data.time };
+    const result = await domain.classPrefill({ academyId, ...source }, context.authority);
+    if (result.ok && !result.data) return apiError(context, "RECORD_UNAVAILABLE");
+    return answer(context, result);
+  }],
+});
+
 export const context = route("GET, OPTIONS", {
   GET: ["read", async (context, _request, { academyId }) => answer(context, await domain.getStaffContext({ academyId }, context.authority))],
 });
