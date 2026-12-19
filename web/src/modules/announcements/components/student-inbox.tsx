@@ -1,3 +1,4 @@
+import { AcademicNotes } from "@/modules/notes";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -20,14 +21,14 @@ type Item = NonNullable<StudentNoteGroup["items"]>[number];
 
 /**
  * The student's Notifications: announcements from every connected academy, newest first per academy. The Notes
- * filter holds announcements (and, later, shared academic notes). Opening one marks it read for this student only.
+ * filter holds announcements and shared academic notes. Only announcements have read receipts.
  */
 export function StudentNotifications() {
   const client = useQueryClient();
   const [filter, setFilter] = useState<Filter>("all");
   const query = useQuery({ queryKey: studentNoteKeys.list(null), queryFn: () => fetchStudentNotes({}), staleTime: 0 });
   const [opened, setOpened] = useState<Item | null>(null);
-  const groups = (query.data?.groups ?? []).filter((group) => group.items === null || group.items.length > 0);
+  const groups = (query.data?.groups ?? []).filter((group) => group.items === null || group.items.length > 0 || group.academic === null || group.academic?.length);
   const academies = new Map((query.data?.groups ?? []).map((group) => [group.academy.slug, group.academy.name]));
   const multiple = academies.size > 1;
 
@@ -54,7 +55,8 @@ export function StudentNotifications() {
           {multiple && <h2 className="font-heading text-lg font-medium">{group.academy.name}</h2>}
           {group.items === null
             ? <Alert><AlertTitle>This academy could not be loaded.</AlertTitle></Alert>
-            : <div className="rounded-xl border bg-card px-3"><NoteList items={group.items} onOpen={setOpened} /></div>}
+            : group.items.length > 0 && <div className="rounded-xl border bg-card px-3"><NoteList items={group.items} onOpen={setOpened} /></div>}
+          <AcademicNotes source={{ kind: "portal", academyId: group.academy.id }} initial={group.academic ?? undefined} />
         </section>
       ))}
       <NoteDialog openKey={opened ? `${opened.academySlug}:${opened.id}` : null}

@@ -313,6 +313,7 @@ function Sheet({ sheet, syncedAt, channelStatus, peers }: { sheet: AttendanceShe
         )}
 
         <SheetTable
+          noteSession={session.yearOpen && !session.archivedAt ? { id: session.id, label: session.scheduleTitle } : undefined}
           total={sheet.entries.length}
           rows={rows}
           editable={editable}

@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 const file = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 // Server-function and Supabase modules the previewed components import, each replaced by a synthetic fixture.
 const fixtures: Record<string, string> = {
+  "../src/modules/notes/actions": "./notes.tsx",
   "../src/modules/content/coupons/actions": "./coupons.ts",
   "../src/modules/content/field-actions": "./catalog.ts",
   "../src/modules/content/actions": "./content.ts",

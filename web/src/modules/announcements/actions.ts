@@ -59,7 +59,7 @@ export const saveScope = (value: In<"setScope">) => setScopeFn({ data: { value }
 
 // Students (cookie session; the student's own records only).
 type T = typeof Student;
-const notesFn = createServerFn({ method: "POST" }).validator(input).handler(async ({ data }) => (await student()).loadStudentNotes(data.value));
+const notesFn = createServerFn({ method: "POST" }).validator(input).handler(async ({ data }) => (await student()).loadStudentNotes(data.value, true));
 const openFn = createServerFn({ method: "POST" }).validator(input).handler(async ({ data }) => (await student()).openStudentNote(data.value));
 const studentReactFn = createServerFn({ method: "POST" }).validator(input).handler(async ({ data }) => (await student()).reactStudentNote(data.value));
 const studentUnreadFn = createServerFn({ method: "GET" }).handler(async () => (await student()).studentUnread());

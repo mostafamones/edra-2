@@ -1,0 +1,76 @@
+import { test, expect } from "@playwright/test";
+import { isolate } from "./isolate";
+
+for (const width of [360, 1440]) for (const theme of ["light", "dark"]) {
+  test(`academic notes at ${width} in ${theme}`, async ({ page }, info) => {
+    await isolate(page);
+    await page.setViewportSize({ width, height: 760 });
+    await page.goto(`/?view=notes&theme=${theme}`);
+    const captured: unknown[] = [];
+    await page.exposeFunction("captureNote", (note: unknown) => captured.push(note));
+    await page.evaluate(() => window.addEventListener("preview-note", e => {
+      void (window as unknown as { captureNote: (value: unknown) => void }).captureNote((e as CustomEvent).detail);
+    }));
+    const dialog = page.getByRole("dialog");
+    const open = page.getByRole("button", { name: "Add note for Ali Hassan" });
+    const opacity = () => open.evaluate(el => getComputedStyle(el).opacity);
+    await page.mouse.move(0, 0);
+    await expect.poll(opacity).toBe("0");
+    await page.getByText("Ali Hassan").first().hover();
+    await expect.poll(opacity).toBe("1");
+    await page.mouse.move(0, 0);
+    await open.focus();
+    await expect.poll(opacity).toBe("1");
+    await page.keyboard.press("Enter");
+    await expect(dialog.getByLabel("Note", { exact: true })).toBeFocused();
+    await expect(dialog.getByText("Ali Hassan")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Save note" })).toBeDisabled();
+    await dialog.getByLabel("Note", { exact: true }).fill("Excellent work today. أحسنت يا علي");
+    await dialog.getByRole("checkbox", { name: "Parent" }).click();
+    await expect(dialog.getByRole("checkbox", { name: "Student" })).not.toBeChecked();
+    const card = dialog.locator('[data-slot="card"]').filter({ hasText: "Ali Hassan" });
+    const divider = card.locator('[data-slot="separator"]');
+    const checkDivider = async () => {
+      await expect(divider).toBeVisible();
+      expect(await divider.evaluate(el => el.clientWidth === el.parentElement!.clientWidth)).toBe(true);
+    };
+    await checkDivider();
+    const attached = card.getByRole("button", { name: "Remove Group A" });
+    await expect(attached).toBeVisible();
+    const record = await attached.boundingBox();
+    const textarea = await dialog.getByRole("textbox", { name: "Note" }).boundingBox();
+    expect(record!.y + record!.height).toBeLessThan(textarea!.y);
+    expect(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath("note.png") });
+    await dialog.getByRole("button", { name: "Preview" }).click();
+    await expect(dialog.getByText("Excellent work", { exact: false })).toBeVisible();
+    await checkDivider();
+    await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+    await expect(card.getByText("Session", { exact: true })).toBeVisible();
+    await expect(attached).toHaveCount(0);
+    await expect(card.getByRole("link")).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("preview.png") });
+    await dialog.getByRole("button", { name: "Save and share" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(open).toBeFocused();
+    await expect.poll(() => captured[0]).toMatchObject({ parent: true, student: false, sessionId: null, records: [{ kind: "session" }] });
+    await page.getByRole("button", { name: "Add note for Group A" }).click();
+    await expect(dialog.getByText("Staff only")).toBeVisible();
+    await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+    await dialog.getByLabel("Note", { exact: true }).fill("Revisit substitution.");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Keep editing" }).click();
+    await expect(dialog.getByLabel("Note", { exact: true })).toHaveValue("Revisit substitution.");
+    await dialog.getByRole("button", { name: "Save note" }).click();
+    await expect.poll(() => captured[1]).toMatchObject({ studentId: null, student: false, parent: false, records: [] });
+    await page.getByRole("button", { name: "Add note", exact: true }).click();
+    const search = await dialog.locator('[data-slot="input-group"]').first().boundingBox();
+    const picker = await dialog.locator('[data-slot="card"]').first().boundingBox();
+    expect(search!.y - picker!.y).toBeLessThan(16);
+    await page.screenshot({ path: info.outputPath("search.png") });
+    await dialog.getByRole("option", { name: /Ali Hassan/ }).click();
+    await card.getByRole("button", { name: "Remove Term exam" }).click();
+    await expect(card.locator('[data-slot="separator"]')).toHaveCount(0);
+    await expect(card.getByRole("button", { name: "Change" })).toBeVisible();
+  });
+}

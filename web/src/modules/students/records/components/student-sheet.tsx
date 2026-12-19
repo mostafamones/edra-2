@@ -1,3 +1,4 @@
+import { AddNote } from "@/modules/notes";
 import Link from "@/components/shared/link";
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -163,6 +164,7 @@ export function StudentSheet({
                               nextDone={rows[index + 1]?.node === "done"}
                               badges={
                                 <>
+                                  {lesson.state !== "archived" && !student?.archivedAt && <AddNote compact reveal name={lesson.title} target={{ studentId: recordId, record: { kind: "content_lesson", id: lesson.id, label: lesson.title } }} />}
                                   {lesson.state === "archived" && <Badge variant="outline">Archived</Badge>}
                                   {lesson.state !== "archived" && !lesson.inPlacement && <Badge variant="outline">Outside placement</Badge>}
                                 </>

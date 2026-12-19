@@ -1,3 +1,6 @@
+import { useNewNote, AcademicNotes } from "@/modules/notes";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { NoteAddIcon } from "@hugeicons/core-free-icons";
 import { useState, type ReactNode } from "react";
 import { ScoreDistribution, type Breakdown } from "@/components/shared/assessment/workspace/distribution";
 import { OverviewContent } from "@/components/shared/assessment/workspace/overview";
@@ -37,10 +40,13 @@ export function AssessmentRecord({ academy, details, permissions, badge, setup, 
   parts, progress, totals, ranked, groups, loaded, loading, retry }: Props) {
   const { type, value } = details;
   const [pending, setPending] = useState<PendingLifecycle | null>(null);
+  const newNote = useNewNote();
   if (loading && !loaded) return <WorkspaceSkeleton label={`Loading ${type}`} />;
   const max = details.type === "exam" ? details.value.effectiveMaxScore : details.value.maxScore;
   const scores = Number(max) > 0 ? totals.map(total => total / Number(max) * 100) : [];
   const average = scores.length ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null;
+  const note = newNote && value.yearOpen && !value.archivedAt ? <DropdownMenuItem onSelect={() => newNote({ record: { kind: type, id: value.id, label: value.title } })}>
+    <HugeiconsIcon icon={NoteAddIcon} strokeWidth={1.5} aria-hidden="true" />Add note</DropdownMenuItem> : null;
   const closeFirst = type === "assignment" && permissions.close && !permissions.archive;
   return (
     <WorkspaceView noun={type} route={TYPE_ROUTES[type]} id={value.id} title={value.title} description={value.instructions}
@@ -49,7 +55,7 @@ export function AssessmentRecord({ academy, details, permissions, badge, setup, 
       meta={onStudents => <AssessmentRecordFacts details={details} onStudents={onStudents} />}
       mark={permissions.mark} canEdit={permissions.edit} editInMenu={!permissions.editStructure}
       more={edit => <>
-        {more(edit, permissions.archive || closeFirst ? (
+        {more(edit || note ? <>{edit}{note}</> : null, permissions.archive || closeFirst ? (
           <DropdownMenuItem variant="destructive" disabled={!permissions.archive}
             onSelect={() => setPending({ item: { type, id: value.id }, version: value.version, action: "archive", opener: null })}>
             <IconArchive />Archive
@@ -59,7 +65,7 @@ export function AssessmentRecord({ academy, details, permissions, badge, setup, 
         <LifecycleDialog academyId={academy.id} pending={pending} onClose={() => setPending(null)} />
       </>}
       yearOpen={value.yearOpen} archived={value.archivedAt !== null} ready={value.ready} setup={setup}
-      overview={layout => (
+      overview={layout => <>
         <OverviewContent layout={layout} parts={parts} ready={value.ready} loaded={loaded} retry={retry}
           topStudents={value.ready && (ranked !== undefined || loading) ? (
             <TopStudentsCard students={ranked} maxScore={max} loading={loading} onViewAll={() => layout.showStudents()} />
@@ -73,7 +79,8 @@ export function AssessmentRecord({ academy, details, permissions, badge, setup, 
                 onSelect: (kind, id) => layout.showStudents({ kind, id, outcome: "lost" }) }} />
           )}
         </OverviewContent>
-      )}
+        <AcademicNotes source={{ kind: type, academyId: academy.id, id: value.id }} />
+      </>}
     />
   );
 }

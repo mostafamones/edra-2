@@ -19,3 +19,5 @@ Use View, State and Theme to inspect the examples. In History, edit the title, o
 The harness uses existing theme CSS but local Arial/monospace fallbacks rather than the application font assets. Screenshots establish composition and state behavior, not final branded typography. A live application/font review remains necessary before visual approval. Automated accessibility checks do not establish complete accessibility.
 
 Vite and axe-core were already in the lockfile as transitive dependencies. They are now explicit dev dependencies at the same locked versions; no new transitive packages or protected primitives were added.
+
+View `notes` exercises the staff academic note composer from a session, an attendance row and an assessment. Student lookups use an in-memory fixture. Saving validates the payload and emits a preview event only.

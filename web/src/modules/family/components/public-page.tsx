@@ -1,3 +1,4 @@
+import { AcademicNotes } from "@/modules/notes";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -29,7 +30,7 @@ export function PublicParentReportPage() {
       ready={token !== undefined}
       load={() => token ? fetchParentReport(token) : Promise.resolve({ ok: false, reason: "unavailable" })}
       loadOlder={page => fetchParentReportPage(token!, page)}
-      announcements={token ? <ParentAnnouncements source={{ kind: "report", token }} /> : null}
+      announcements={token ? <><ParentAnnouncements source={{ kind: "report", token }} /><AcademicNotes source={{ kind: "report", token }} /></> : null}
     />
   );
 }
@@ -45,7 +46,7 @@ export function ParentReportPreviewPage({ academyId, recordId }: { academyId: st
         return result.ok ? { ok: true, report: result.data } : { ok: false, reason: result.code === "unavailable" ? "error" : "unavailable" };
       }}
       loadOlder={page => fetchStaffParentReportPage(academyId, recordId, page)}
-      announcements={<ParentAnnouncements source={{ kind: "preview", academyId, recordId }} />}
+      announcements={<><ParentAnnouncements source={{ kind: "preview", academyId, recordId }} /><AcademicNotes source={{ kind: "preview", academyId, id: recordId }} /></>}
     />
   );
 }
