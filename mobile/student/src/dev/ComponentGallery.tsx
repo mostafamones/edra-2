@@ -325,7 +325,7 @@ export function ComponentGallery({ onPreviewBootstrap }: { onPreviewBootstrap: (
           <Text variant="section">Status, Loading & Feedback</Text>
           <View style={styles.wrapRow}>
             <StatusBadge label="Published" tone="success" />
-            <StatusBadge label="Due soon" tone="warning" />
+            <StatusBadge label="Due soon" tone="warning" icon="clock-01" />
             <StatusBadge label="Opens 3:00 PM" tone="info" />
             <StatusBadge label="Overdue" tone="danger" />
             <StatusBadge label="Draft" tone="neutral" />

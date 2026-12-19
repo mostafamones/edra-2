@@ -20,7 +20,7 @@ export type StatusTone = "neutral" | "success" | "warning" | "info" | "danger";
 const DEFAULT_STATUS_ICONS: Record<StatusTone, IconName> = {
   neutral: "information-circle",
   success: "checkmark-circle-02",
-  warning: "clock-01",
+  warning: "alert-circle",
   info: "information-circle",
   danger: "alert-circle",
 };

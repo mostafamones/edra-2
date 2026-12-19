@@ -77,6 +77,13 @@ export function AuthScaffold({ compact = false, leading, trailing, children, act
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      {/* Scrolled content (keyboard, feedback) passes under the light status bar instead of colliding with it. */}
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[styles.statusBackdrop, { height: insets.top, backgroundColor: heroPalette.bgFrom }]}
+      />
     </View>
   );
 }
@@ -129,6 +136,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   scroll: { flexGrow: 1 },
   hero: { aspectRatio: undefined, borderRadius: 0 },
+  statusBackdrop: { position: "absolute", top: 0, left: 0, right: 0 },
   heroFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: "35%" },
   leading: { position: "absolute", left: LAYOUT.screenInset + SPACING.xs },
   trailing: { position: "absolute", right: LAYOUT.screenInset },

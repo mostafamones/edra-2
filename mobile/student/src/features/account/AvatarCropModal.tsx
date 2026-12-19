@@ -19,6 +19,8 @@ export type CroppedResult = Readonly<{
 
 const ZOOM_STEP = 0.25;
 const OUTPUT_SIZE = 512;
+/** Disabled zoom glyph: dimmed but still legible on the dark circle (the circle itself stays visible). */
+const DISABLED_GLYPH = "rgba(255,255,255,0.42)";
 
 /**
  * Full-screen square-in-circle avatar crop modal matching the web Discord-style crop geometry.
@@ -157,7 +159,7 @@ export function AvatarCropModal({
             accessible
             accessibilityRole="adjustable"
             accessibilityLabel="Crop area. Drag to reposition the photo."
-            style={[styles.viewport, { width: viewport, height: viewport, borderColor: "rgba(255,255,255,0.28)" }]}
+            style={[styles.viewport, { width: viewport, height: viewport }]}
           >
             {source && layout ? (
               <Image
@@ -173,10 +175,9 @@ export function AvatarCropModal({
                 }}
               />
             ) : null}
-            <View
-              pointerEvents="none"
-              style={styles.circleGuide}
-            />
+            {/* The frame is an overlay so the content box is exactly `viewport`, matching the crop geometry. */}
+            <View pointerEvents="none" style={styles.frame} />
+            <View pointerEvents="none" style={styles.circleGuide} />
           </View>
 
           <View style={styles.zoomRow}>
@@ -186,15 +187,13 @@ export function AvatarCropModal({
               disabled={working || zoom <= MIN_ZOOM}
               accessibilityRole="button"
               accessibilityLabel="Zoom out"
+              accessibilityState={{ disabled: working || zoom <= MIN_ZOOM }}
               style={({ pressed }) => [
                 styles.zoomButton,
-                {
-                  backgroundColor: "rgba(255,255,255,0.14)",
-                  opacity: working || zoom <= MIN_ZOOM ? 0.4 : pressed ? 0.7 : 1,
-                },
+                { opacity: pressed ? 0.7 : 1 },
               ]}
             >
-              <Icon name="minus-sign" size={18} color="#FFFFFF" />
+              <Icon name="minus-sign" size={18} color={working || zoom <= MIN_ZOOM ? DISABLED_GLYPH : "#FFFFFF"} />
             </Pressable>
             <View style={styles.zoomTrack}>
               <View
@@ -213,15 +212,13 @@ export function AvatarCropModal({
               disabled={working || zoom >= MAX_ZOOM}
               accessibilityRole="button"
               accessibilityLabel="Zoom in"
+              accessibilityState={{ disabled: working || zoom >= MAX_ZOOM }}
               style={({ pressed }) => [
                 styles.zoomButton,
-                {
-                  backgroundColor: "rgba(255,255,255,0.14)",
-                  opacity: working || zoom >= MAX_ZOOM ? 0.4 : pressed ? 0.7 : 1,
-                },
+                { opacity: pressed ? 0.7 : 1 },
               ]}
             >
-              <Icon name="add-01" size={18} color="#FFFFFF" />
+              <Icon name="add-01" size={18} color={working || zoom >= MAX_ZOOM ? DISABLED_GLYPH : "#FFFFFF"} />
             </Pressable>
           </View>
 
@@ -245,10 +242,11 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: LAYOUT.minTapTarget },
   headerAction: { minWidth: 64, minHeight: LAYOUT.minTapTarget, justifyContent: "center" },
   stage: { alignItems: "center", gap: SPACING.lg },
-  viewport: { overflow: "hidden", borderWidth: 1, borderRadius: RADII.md, backgroundColor: "#111111" },
+  viewport: { overflow: "hidden", borderRadius: RADII.md, backgroundColor: "#111111" },
+  frame: { ...StyleSheet.absoluteFill, borderWidth: 1, borderRadius: RADII.md, borderColor: "rgba(255,255,255,0.28)" },
   circleGuide: { ...StyleSheet.absoluteFill, borderRadius: RADII.pill, borderWidth: 2, borderColor: "rgba(255,255,255,0.92)" },
   zoomRow: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: SPACING.sm, width: "100%", maxWidth: 280 },
-  zoomButton: { width: 40, height: 40, borderRadius: RADII.pill, alignItems: "center", justifyContent: "center" },
+  zoomButton: { width: 40, height: 40, borderRadius: RADII.pill, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.14)" },
   zoomTrack: { flex: 1, height: 4, borderRadius: RADII.pill, backgroundColor: "rgba(255,255,255,0.22)", overflow: "hidden" },
   zoomFill: { height: "100%", borderRadius: RADII.pill },
   errorWrap: { width: "100%", maxWidth: 360 },

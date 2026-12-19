@@ -7,6 +7,7 @@ import { ALL_ACADEMIES, type HomeSelection } from "../features/home/selection.ts
 import { SearchScreen } from "../features/search/SearchScreen.tsx";
 import type { RootScreenProps } from "../navigation/RootNavigator.tsx";
 import { useModel } from "../services.tsx";
+import { createPreviewAcademicNotesService } from "./previewAcademicNotes.ts";
 import { getSharedPreviewAccount } from "./previewAccountSession.ts";
 import { createPreviewSearch } from "./previewSearch.ts";
 import { PREVIEW_SEARCH, type PreviewSearchScenario } from "./samples.ts";
@@ -60,6 +61,8 @@ export function DevSearch({ route, navigation }: RootScreenProps<"DevSearch">) {
   const saveRecentSearches = useModel(shared.preferences).value.saveRecentSearches;
   const [selection, setSelection] = useState<HomeSelection>(ALL_ACADEMIES);
   const [opened, setOpened] = useState<string | null>(null);
+  // Search returns preview academic notes; without a bound service their rows would open nothing.
+  const [academicNotesService] = useState(() => createPreviewAcademicNotesService());
 
   const preview = useMemo(
     () => createPreviewSearch(scenario, shared.scope, shared.searchHistory),
@@ -98,6 +101,7 @@ export function DevSearch({ route, navigation }: RootScreenProps<"DevSearch">) {
       <SearchScreen
         context={context}
         service={preview.service}
+        academicNotesService={academicNotesService}
         history={preview.history}
         saveRecentSearches={saveRecentSearches}
         initialQuery={preview.initialQuery}

@@ -25,8 +25,12 @@ function assignment(n: number): Assignment {
   };
 }
 export function previewEditor(workbook: boolean, written = false): Editor {
+  // Question numbers run continuously across parts, as the server numbers them.
+  let numbered = 0;
   const parts = Array.from({ length: written ? 1 : workbook ? 3 : 2 }, (_, i): Part => {
     const files = written || (!workbook && i === 1);
+    const first = numbered;
+    numbered += workbook ? 30 : files ? 1 : 3;
     return {
       id: id(100 + i),
       title: files ? "Written work" : ["Motion", "Acceleration", "Forces"][i]!,
@@ -36,7 +40,7 @@ export function previewEditor(workbook: boolean, written = false): Editor {
       mode: files ? "files" : null,
       points: null,
       questions: Array.from({ length: workbook ? 30 : files ? 1 : 3 }, (_, j) => {
-        const n = i * 30 + j + 1;
+        const n = first + j + 1;
         const excluded = !workbook && !files && j === 1;
         return {
           id: id(1000 + n),
