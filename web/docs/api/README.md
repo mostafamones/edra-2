@@ -7,6 +7,7 @@
 - [Exams OpenAPI](exams.openapi.yaml).
 - [Concerns OpenAPI](concerns.openapi.yaml).
 - [Announcements OpenAPI](announcements.openapi.yaml).
+- [Academic notes OpenAPI](notes.openapi.yaml).
 
 Contracts were checked against current route handlers, v1 builders, shared HTTP authority/errors and relevant domain types. This is source verification, not deployment or cloud verification. Bearer authentication is separate from cookie web actions; mixed cookie/bearer requests are rejected. Native clients do not need CORS; browser callers use configured origins.
 
@@ -27,3 +28,5 @@ Exams v1 is staff reads only (list, detail with key, students with work, departu
 Concerns v1 exposes every concern operation of the web panel to bearer clients: inbox, unread, search, active staff for participant choice, detail, message pages and revision catch-up, send/edit/delete, reactions, read receipts, typing, mute, history, participants, rename, settle/reopen, Owner recovery, record links, media upload/verify/discard/download and in-app concern notifications. Handlers (`src/modules/concerns/v1.ts`) call the same database commands as the web panel. Browser push subscription stays web-only; native push is separate delivery.
 
 Announcements v1 exposes the staff side to bearer clients: list (sent, drafts and scheduled, received; keyset pages), detail, composer context, audience search and deduplicated count preview, create (the `Idempotency-Key` is the announcement id) and edit with a draft/schedule/publish action, schedule cancellation, deletion of unpublished drafts, correction, withdrawal, staff read receipts, reactions, reaction identities and instructor publishing scope (`/api/v1/academies/{academyId}/staff/{userId}/announcement-scope`). Handlers (`src/modules/announcements/v1.ts`) call the same domain operations as the web app. Students and parents have no bearer access: students use the cookie learning portal and parents their private report link. Migrations `20261223120000`, `20261223130000` and `20261223140000` must be applied to the target database; source support is not deployment.
+
+Academic notes v1 exposes the staff side to bearer clients: note history for a student, session, assignment, exam or lesson (offset pages of 10), create (the `Idempotency-Key` is the note id), student search, attachable record search and a preview of parent-visible notes. Handlers (`src/modules/notes/v1.ts`) call the same domain operations as the web composer and history. Editing, retraction and WhatsApp delivery are not available yet. Students and parents have no bearer access. Migration `20261225120000` must be applied to the target database; source support is not deployment.

@@ -1,0 +1,209 @@
+openapi: 3.1.0
+info:
+  title: Edra academic notes API (staff)
+  version: "1.0.0"
+  description: |
+    Bearer-token academic notes for signed-in Edra staff (owner, head_admin, admin, instructor), for native
+    clients. It shares authentication, response (snake_case JSON, `Cache-Control: no-store`, `X-Request-Id`),
+    throttling and CORS conventions with `sessions-attendance.openapi.yaml`; only what differs is stated here.
+    Product rules: [academic notes](../product/domains/notes.md).
+
+    **Authority.** Every operation runs as the token's user through the same database functions as the web
+    composer and note history, which recheck active membership, tenant and the open academic year on every
+    request. `403 FORBIDDEN` means the caller is not an active staff member of the academy: drop its local data.
+    Path ids that are not UUIDs answer `404` without a database call.
+
+    **Subjects.** A note is about exactly one student (an annual student record in the open year) or one session.
+    Session notes are staff-only. Student notes are staff-only unless shared with the student, the parent or both;
+    those choices are independent. Notes never change attendance, marks or reporting.
+
+    **Retries.** Creation requires an `Idempotency-Key` UUID header, which becomes the note id. Repeating the same
+    request returns `201` again; reusing the key for a different note answers `409 IDEMPOTENCY_CONFLICT`.
+    Editing and retraction are not available yet.
+
+    **Privacy.** Attached records are stored as frozen titles. Students and parents have no bearer access: students
+    read shared notes in the learning portal and parents in their private report, with titles and kinds only.
+servers:
+  - url: http://app.edra.localhost:3000
+    description: Local development (the staff origin; requires the app.edra.localhost host)
+  - url: "{staffOrigin}"
+    description: Deployed staff origin (the value of EDRA_APP_ORIGIN)
+    variables:
+      staffOrigin:
+        default: https://app.example.invalid
+security:
+  - staffToken: []
+tags:
+  - name: Notes
+  - name: Composer
+paths:
+  /api/v1/academies/{academyId}/notes:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Notes]
+      summary: List notes about a student or session, or attached to a record (10 per page, newest first)
+      description: |
+        `kind=student` lists the student's notes; `kind=session` lists the session's whole-class notes and
+        student notes that attach it; `exam`, `assignment` and `content_lesson` list notes attaching that record.
+        Request the next page with `offset` plus 10 while a page is full.
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [student, session, exam, assignment, content_lesson] } }
+        - { name: id, in: query, required: true, schema: { type: string, format: uuid }, description: Annual student record, session, exam, assignment or lesson id }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: A page of notes
+          content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/StaffNote" } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Notes]
+      summary: Create a note
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/NoteInput" } } }
+      responses:
+        "201":
+          description: Saved (also returned for an identical retry)
+          content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid } } } } }
+        default:
+          description: |
+            `400 INVALID_REQUEST` for a malformed note (blank or over 5000 characters, both or neither subject,
+            a shared session note, duplicate records or more than 10). `422 TARGET_UNAVAILABLE` when the student or
+            session is not active in the open year. `409 RECORD_UNAVAILABLE` when an attached record is archived,
+            outside the open year or the note's own session. `409 IDEMPOTENCY_CONFLICT` as described above.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  /api/v1/academies/{academyId}/notes/students:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Composer]
+      summary: Find students a note can be about (30 per page)
+      description: Active open-year students matching `q` across name, student code and group. Pass `id` to resolve one student.
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100, default: "" } }
+        - { name: id, in: query, schema: { type: string, format: uuid } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: Matching students
+          content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/Student" } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/notes/records:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Composer]
+      summary: Search records a note can attach
+      description: |
+        Sessions, assignments, exams and lessons from the web composer's record search. The server filters other
+        kinds out of each page of up to 36 results, so a page may hold fewer items; continue with `offset` plus 36
+        while `has_more` is true. Exclude the note's own session before attaching.
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100, default: "" } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+      responses:
+        "200":
+          description: Attachable records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Record" } }
+                  has_more: { type: boolean }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/notes/shared:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Notes]
+      summary: Preview a student's parent-visible notes (10 per page)
+      description: The projection the parent report shows. Student-visible notes use the same shape.
+      parameters:
+        - { name: student_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: A page of shared notes
+          content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: "#/components/schemas/SharedNote" } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    staffToken: { type: http, scheme: bearer, bearerFormat: JWT, description: A Supabase access token of a staff account }
+  parameters:
+    AcademyId: { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid }, description: Becomes the note id; reuse it when retrying }
+  responses:
+    Error: { description: Error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum: [INVALID_REQUEST, UNAUTHENTICATED, AMBIGUOUS_AUTHENTICATION, FORBIDDEN, NOT_FOUND, THROTTLED, INTERNAL,
+                TARGET_UNAVAILABLE, RECORD_UNAVAILABLE, IDEMPOTENCY_CONFLICT]
+            message: { type: string }
+            request_id: { type: string }
+    NoteInput:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 5000, description: Plain text, trimmed; line breaks are preserved }
+        student_id: { type: [string, "null"], format: uuid, description: Annual student record. Exactly one of student_id and session_id }
+        session_id: { type: [string, "null"], format: uuid, description: Whole-class session note (staff-only) }
+        share_with_student: { type: boolean, default: false, description: Student notes only }
+        share_with_parent: { type: boolean, default: false, description: Student notes only }
+        records:
+          type: array
+          maxItems: 10
+          default: []
+          items:
+            type: object
+            additionalProperties: false
+            required: [kind, id]
+            properties:
+              kind: { type: string, enum: [session, assignment, exam, content_lesson] }
+              id: { type: string, format: uuid }
+    Record:
+      type: object
+      description: A record resolved for the reader. A null label means unavailable (removed or no longer readable).
+      properties:
+        kind: { type: string }
+        id: { type: string }
+        label: { type: [string, "null"] }
+        info: { type: [string, "null"] }
+        level: { type: [string, "null"] }
+        at: { type: [string, "null"], format: date-time }
+        destination: { type: [string, "null"] }
+    StaffNote:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        author: { type: string, description: Author name captured when saved }
+        created: { type: string, format: date-time }
+        subject: { type: string, description: The student's name, or "Whole class" for a session note }
+        student: { type: boolean, description: Shared with the student }
+        parent: { type: boolean, description: Shared with the parent }
+        records: { type: array, items: { $ref: "#/components/schemas/Record" } }
+    SharedNote:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string }
+        author: { type: string }
+        created: { type: string, format: date-time }
+        records:
+          type: array
+          items: { type: object, properties: { kind: { type: string, enum: [session, assignment, exam, content_lesson] }, label: { type: string } } }
+    Student:
+      type: object
+      properties:
+        id: { type: string, format: uuid, description: Annual student record }
+        label: { type: string }
+        level: { type: string }
+        group_name: { type: [string, "null"] }
+        code: { type: [string, "null"] }
