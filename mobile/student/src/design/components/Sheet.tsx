@@ -1,8 +1,10 @@
+import { requireNativeView, requireOptionalNativeModule } from "expo";
 import {
   createContext,
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -23,9 +25,10 @@ import {
   StyleSheet,
   View,
   type HostInstance,
+  type ViewProps,
 } from "react-native";
 import { NavigationContainerRefContext, NavigationContext, NavigationRouteContext } from "@react-navigation/native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "../icons/Icon.tsx";
 import { useTheme } from "../theme.tsx";
@@ -41,6 +44,8 @@ export type SheetProps = {
   /** Close button, scrim, Android back and (iOS) a completed swipe-down. Not called while `dismissDisabled`. */
   onClose: () => void;
   scrollable?: boolean;
+  scrollKey?: string;
+  scrollPosition?: { y: number };
   /** Blocks every dismissal gesture and the close button (for example while saving). */
   dismissDisabled?: boolean;
   children: ReactNode;
@@ -58,6 +63,22 @@ export type SheetProps = {
  */
 export function Sheet(props: SheetProps) {
   return Platform.OS === "ios" ? <IOSSheet {...props} /> : <AndroidSheet {...props} />;
+}
+
+const NativeClose = Platform.OS === "ios" && requireOptionalNativeModule("EdraSheet")
+  ? requireNativeView<ViewProps & {
+      contentHeight: number;
+      dark: boolean;
+      disabled: boolean;
+      label: string;
+      onCloseRequest: () => void;
+    }>("EdraSheet")
+  : null;
+
+/** A group of rows on the same surface as its parent sheet. */
+export function SheetRows({ children }: { children: ReactNode }) {
+  const { colors } = useTheme();
+  return <View style={[styles.rows, { borderColor: colors.border }]}>{children}</View>;
 }
 
 function IOSSheet(props: SheetProps) {
@@ -81,19 +102,25 @@ function IOSSheet(props: SheetProps) {
       key={presentation}
       visible={visible}
       presentationStyle="pageSheet"
+      // The modal's default white backdrop also covers UIKit's sheet material.
       animationType={reducedMotion ? "none" : "slide"}
       allowSwipeDismissal={!dismissDisabled}
       onRequestClose={requestClose}
     >
-      <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-        <SheetCard {...props} title={title} onDismiss={close} platform="ios" />
-      </KeyboardAvoidingView>
+      <SafeAreaProvider>
+        <KeyboardAvoidingView behavior="padding" style={styles.flex}>
+          <SheetCard {...props} title={title} onDismiss={close} platform="ios" />
+        </KeyboardAvoidingView>
+      </SafeAreaProvider>
     </Modal>
   );
 }
 
 function SheetCard({
   title,
+  visible,
+  scrollKey,
+  scrollPosition,
   scrollable = true,
   dismissDisabled = false,
   children,
@@ -112,8 +139,22 @@ function SheetCard({
   const insets = useSafeAreaInsets();
   const isIOS = platform === "ios";
 
+  const [headerHeight, setHeaderHeight] = useState(LAYOUT.minTapTarget + 2 * SPACING.sm);
+  const [bodyHeight, setBodyHeight] = useState(0);
+  const [footerHeight, setFooterHeight] = useState(0);
+  // UIKit adds the bottom safe area to a custom detent. Measure the unbounded scroll content,
+  // never the viewport, so a short sheet can grow again when its data changes.
+  const contentHeight = headerHeight + bodyHeight + (footer ? footerHeight : 0) + 2;
+  const offset = useMemo(() => ({ x: 0, y: scrollPosition?.y ?? 0 }), [scrollPosition]);
   const body = scrollable ? (
     <ScrollView
+      key={scrollKey}
+      onContentSizeChange={isIOS ? (_, height) => setBodyHeight(height) : undefined}
+      contentOffset={scrollPosition ? offset : undefined}
+      scrollEventThrottle={scrollPosition ? 16 : undefined}
+      onScroll={scrollPosition && visible ? (event) => {
+        scrollPosition.y = Math.max(0, event.nativeEvent.contentOffset.y);
+      } : undefined}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}
@@ -121,17 +162,18 @@ function SheetCard({
       {children}
     </ScrollView>
   ) : (
-    <View style={styles.staticContent}>{children}</View>
+    <View style={styles.staticContent} onLayout={isIOS ? (event) => setBodyHeight(event.nativeEvent.layout.height) : undefined}>{children}</View>
   );
 
   return (
     <View
+      collapsable={isIOS ? undefined : false}
       style={[
         styles.sheet,
         isIOS ? styles.sheetIOS : styles.sheetAndroid,
         {
           backgroundColor: colors.surface,
-          paddingBottom: keyboardVisible ? SPACING.md : Math.max(insets.bottom, SPACING.md),
+          paddingBottom: isIOS ? insets.bottom : keyboardVisible ? SPACING.md : Math.max(insets.bottom, SPACING.md),
         },
       ]}
     >
@@ -141,25 +183,36 @@ function SheetCard({
         </View>
       ) : null}
 
-      <View style={styles.header}>
-        <Text ref={titleRef} variant="section" style={styles.title} numberOfLines={2}>
+      <View style={styles.header} onLayout={isIOS ? (event) => setHeaderHeight(event.nativeEvent.layout.height) : undefined}>
+        <Text ref={titleRef} variant="section" accessibilityRole="header" style={styles.title} numberOfLines={2}>
           {title}
         </Text>
-        <Pressable
-          onPress={onDismiss}
-          disabled={dismissDisabled}
-          accessibilityRole="button"
-          accessibilityLabel={`Close ${title}`}
-          accessibilityState={{ disabled: dismissDisabled }}
-          hitSlop={8}
-          style={({ pressed }) => [
-            styles.closeButton,
-            pressed && !dismissDisabled ? { backgroundColor: colors.surfaceMuted } : null,
-            dismissDisabled ? styles.disabled : null,
-          ]}
-        >
-          <Icon name="cancel-01" size={20} color={colors.foreground} />
-        </Pressable>
+        {isIOS && NativeClose ? (
+          <NativeClose
+            style={styles.closeButton}
+            dark={colors.scheme === "dark"}
+            contentHeight={contentHeight}
+            label={`Close ${title}`}
+            disabled={dismissDisabled}
+            onCloseRequest={onDismiss}
+          />
+        ) : (
+          <Pressable
+            onPress={onDismiss}
+            disabled={dismissDisabled}
+            accessibilityRole="button"
+            accessibilityLabel={`Close ${title}`}
+            accessibilityState={{ disabled: dismissDisabled }}
+            hitSlop={8}
+            style={({ pressed }) => [
+              styles.closeButton,
+              pressed && !dismissDisabled ? { backgroundColor: colors.surfaceMuted } : null,
+              dismissDisabled ? styles.disabled : null,
+            ]}
+          >
+            <Icon name="cancel-01" size={20} color={colors.foreground} />
+          </Pressable>
+        )}
       </View>
 
       <Hairline />
@@ -168,7 +221,7 @@ function SheetCard({
       {footer ? (
         <>
           <Hairline />
-          <View style={styles.footer}>{footer}</View>
+          <View style={styles.footer} onLayout={isIOS ? (event) => setFooterHeight(event.nativeEvent.layout.height) : undefined}>{footer}</View>
         </>
       ) : null}
     </View>
@@ -198,14 +251,31 @@ export function SheetHost({ children }: { children: ReactNode }) {
   if (Platform.OS === "ios") return <>{children}</>;
   return (
     <SheetHostContext.Provider value={stack}>
-      <View style={styles.flex} importantForAccessibility={open ? "no-hide-descendants" : "auto"}>
+      <View
+        collapsable={false}
+        style={styles.flex}
+        pointerEvents={open ? "none" : "auto"}
+        importantForAccessibility={open ? "no-hide-descendants" : "auto"}
+        accessibilityElementsHidden={open}
+      >
         {children}
       </View>
-      {entries.map(([id, entry]) => (
-        <View key={id} style={StyleSheet.absoluteFill} pointerEvents="box-none">
-          {entry.element}
-        </View>
-      ))}
+      {entries.map(([id, entry], index) => {
+        const isTop = index === entries.length - 1;
+        return (
+          <View
+            key={id}
+            collapsable={false}
+            style={StyleSheet.absoluteFill}
+            pointerEvents={isTop ? "box-none" : "none"}
+            importantForAccessibility={isTop ? "yes" : "no-hide-descendants"}
+            accessibilityElementsHidden={!isTop}
+            accessibilityViewIsModal={isTop}
+          >
+            {entry.element}
+          </View>
+        );
+      })}
     </SheetHostContext.Provider>
   );
 }
@@ -334,9 +404,8 @@ const styles = StyleSheet.create({
   androidCardWrap: {
     maxHeight: "88%",
   },
-  sheet: {
-    overflow: "hidden",
-  },
+  rows: { borderWidth: 1, borderRadius: RADII.md, overflow: "hidden" },
+  sheet: { overflow: "hidden" },
   sheetIOS: {
     flex: 1,
   },

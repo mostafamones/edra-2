@@ -1,20 +1,27 @@
-import { Modal, Pressable, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { ReactNode } from "react";
+import { Modal, Platform, Pressable, StyleSheet, View } from "react-native";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Hairline, Icon, LAYOUT, ListRow, RADII, SPACING, Text, useTheme, type IconName } from "../../../design/index.ts";
+import { Hairline, Icon, LAYOUT, ListRow, RADII, Sheet, SheetRows, SPACING, Text, useTheme, type IconName } from "../../../design/index.ts";
 
 export type UploadOption = { label: string; icon: IconName; onPress: () => void; disabled: boolean };
 
-/**
- * Compact, content-height bottom sheet for the Upload choices.
- *
- * It is its own transparent native modal so it stacks above the assignment modal on both platforms; the shared
- * `Sheet` draws Android sheets in the root `SheetHost`, which sits under any open native modal, and is a
- * full-height page sheet on iOS. Android Back and the scrim close this sheet before anything beneath it.
- */
+// Android needs its own modal above Work because the root SheetHost is beneath it.
 export function UploadSheet({ visible, options, onClose }: { visible: boolean; options: UploadOption[]; onClose: () => void }) {
-  const { colors, reducedMotion } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { reducedMotion } = useTheme();
+  const rows = options.map((option, i) => (
+    <ListRow
+      key={option.label}
+      title={option.label}
+      leadingIcon={option.icon}
+      onPress={option.onPress}
+      disabled={option.disabled}
+      showDivider={i < options.length - 1}
+    />
+  ));
+  if (Platform.OS === "ios") {
+    return <Sheet visible={visible} title="Upload" onClose={onClose}><SheetRows>{rows}</SheetRows></Sheet>;
+  }
   return (
     <Modal
       visible={visible}
@@ -24,48 +31,49 @@ export function UploadSheet({ visible, options, onClose }: { visible: boolean; o
       animationType={reducedMotion ? "none" : "fade"}
       onRequestClose={onClose}
     >
-      <View style={styles.root}>
-        <Pressable
-          style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
-          onPress={onClose}
-          accessible={false}
-          importantForAccessibility="no"
-        />
-        <View
-          accessibilityViewIsModal
-          style={[styles.card, { backgroundColor: colors.surface, paddingBottom: Math.max(insets.bottom, SPACING.md) }]}
-        >
-          <View style={styles.handleWrap} accessible={false} importantForAccessibility="no-hide-descendants">
-            <View style={[styles.handle, { backgroundColor: colors.sheetHandle }]} />
-          </View>
-          <View style={styles.header}>
-            <Text variant="section" accessibilityRole="header" style={styles.title}>
-              Upload
-            </Text>
-            <Pressable
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="Close Upload"
-              hitSlop={8}
-              style={({ pressed }) => [styles.close, pressed ? { backgroundColor: colors.surfaceMuted } : null]}
-            >
-              <Icon name="cancel-01" size={20} color={colors.foreground} />
-            </Pressable>
-          </View>
-          <Hairline />
-          {options.map((option, i) => (
-            <ListRow
-              key={option.label}
-              title={option.label}
-              leadingIcon={option.icon}
-              onPress={option.onPress}
-              disabled={option.disabled}
-              showDivider={i < options.length - 1}
-            />
-          ))}
-        </View>
-      </View>
+      <SafeAreaProvider>
+        <AndroidUploadContent rows={rows} onClose={onClose} />
+      </SafeAreaProvider>
     </Modal>
+  );
+}
+
+function AndroidUploadContent({ rows, onClose }: { rows: ReactNode; onClose: () => void }) {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={styles.root}>
+      <Pressable
+        style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
+        onPress={onClose}
+        accessible={false}
+        importantForAccessibility="no"
+      />
+      <View
+        accessibilityViewIsModal
+        style={[styles.card, { backgroundColor: colors.surface, paddingBottom: insets.bottom + SPACING.md }]}
+      >
+        <View style={styles.handleWrap} accessible={false} importantForAccessibility="no-hide-descendants">
+          <View style={[styles.handle, { backgroundColor: colors.sheetHandle }]} />
+        </View>
+        <View style={styles.header}>
+          <Text variant="section" accessibilityRole="header" style={styles.title}>
+            Upload
+          </Text>
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Close Upload"
+            hitSlop={8}
+            style={({ pressed }) => [styles.close, pressed ? { backgroundColor: colors.surfaceMuted } : null]}
+          >
+            <Icon name="cancel-01" size={20} color={colors.foreground} />
+          </Pressable>
+        </View>
+        <Hairline />
+        {rows}
+      </View>
+    </View>
   );
 }
 

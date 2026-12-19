@@ -56,7 +56,7 @@ export {
   type ButtonVariant,
 } from "./components/Button.tsx";
 export { TextField, type TextFieldProps } from "./components/TextField.tsx";
-export { Sheet, SheetHost, type SheetProps } from "./components/Sheet.tsx";
+export { Sheet, SheetRows, SheetHost, type SheetProps } from "./components/Sheet.tsx";
 export {
   EmptyState,
   InlineFeedback,

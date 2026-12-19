@@ -1,4 +1,4 @@
-import { StyleSheet, Switch, View } from "react-native";
+import { Platform, StyleSheet, Switch, View } from "react-native";
 
 import { useTheme } from "../theme.tsx";
 import { LAYOUT, SPACING } from "../tokens/spacing.ts";
@@ -13,6 +13,8 @@ type Props = {
 
 export function LabeledSwitch({ label, value, disabled, onValueChange }: Props) {
   const { colors } = useTheme();
+  const switchTrackFalse =
+    Platform.OS === "android" && colors.scheme === "light" ? colors.inputBorder : colors.surfaceMuted;
   return (
     <View style={styles.row}>
       <Text variant="label" style={styles.label} importantForAccessibility="no" accessibilityElementsHidden>
@@ -24,7 +26,8 @@ export function LabeledSwitch({ label, value, disabled, onValueChange }: Props) 
         disabled={disabled}
         onValueChange={onValueChange}
         accessibilityLabel={label}
-        trackColor={{ false: colors.surfaceMuted, true: colors.primary }}
+        trackColor={{ false: switchTrackFalse, true: colors.primary }}
+        thumbColor={Platform.OS === "android" ? "#FFFFFF" : undefined}
         ios_backgroundColor={colors.surfaceMuted}
       />
     </View>

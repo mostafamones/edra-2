@@ -10,6 +10,7 @@ import { Text } from "./Text.tsx";
 export type ListRowProps = {
   title: string;
   subtitle?: string;
+  compactSubtitle?: boolean;
   leadingIcon?: IconName;
   leading?: ReactNode;
   trailingTitle?: string;
@@ -35,6 +36,7 @@ export type ListRowProps = {
 export function ListRow({
   title,
   subtitle,
+  compactSubtitle = false,
   leadingIcon,
   leading,
   trailingTitle,
@@ -65,7 +67,7 @@ export function ListRow({
           {title}
         </Text>
         {subtitle ? (
-          <Text variant="caption" tone="muted" numberOfLines={2} style={styles.subtitle}>
+          <Text variant="caption" tone="muted" numberOfLines={2} style={compactSubtitle ? styles.compactSubtitle : styles.subtitle}>
             {subtitle}
           </Text>
         ) : null}
@@ -197,6 +199,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  compactSubtitle: { marginTop: 1 },
   subtitle: {
     marginTop: 2,
   },

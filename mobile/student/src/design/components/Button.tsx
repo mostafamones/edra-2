@@ -39,8 +39,34 @@ export function Button({
 }: ButtonProps) {
   const { colors } = useTheme();
   const isDisabled = disabled || loading;
+  const mutedDisabled = disabled && !loading;
 
   const palette = (() => {
+    if (mutedDisabled) {
+      if (variant === "ghost") {
+        return {
+          bg: "transparent",
+          bgPressed: "transparent",
+          fg: colors.mutedForeground,
+          border: "transparent",
+        };
+      }
+      if (variant === "outline") {
+        return {
+          bg: "transparent",
+          bgPressed: "transparent",
+          fg: colors.mutedForeground,
+          border: colors.border,
+        };
+      }
+      const disabledBg = colors.scheme === "dark" ? colors.surfaceElevated : colors.secondary;
+      return {
+        bg: disabledBg,
+        bgPressed: disabledBg,
+        fg: colors.mutedForeground,
+        border: "transparent",
+      };
+    }
     switch (variant) {
       case "primary":
         return {
@@ -109,7 +135,7 @@ export function Button({
           borderWidth: variant === "outline" ? StyleSheet.hairlineWidth * 2 : 0,
           alignSelf: fullWidth ? "stretch" : "flex-start",
         },
-        isDisabled ? styles.disabled : null,
+        loading && !disabled ? styles.loading : null,
         style,
       ]}
     >
@@ -151,7 +177,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: "center",
   },
-  disabled: {
-    opacity: 0.5,
+  loading: {
+    opacity: 0.8,
   },
 });
