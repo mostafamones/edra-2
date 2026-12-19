@@ -175,7 +175,7 @@ export function ExamQuestions(props: Props) {
         ) : (
           <>
             {props.parts.length > 1 && (
-              <View style={styles.tabs}>
+              <View style={styles.tabs} accessibilityRole="tablist">
                 {props.parts.map((group, position) => {
                   const last = lastIn(group);
                   return (

@@ -117,7 +117,7 @@ export function ResultsScreen({ context, academyId, service, close, openWork }: 
           title="Results"
           close={close}
         />
-        <View style={styles.filters}>
+        <View style={styles.filters} accessibilityRole="tablist">
           <View pointerEvents="none" style={[styles.filterTrack, { backgroundColor: colors.scheme === "dark" ? colors.surface : colors.surfaceMuted }]} />
           {TYPES.map((type) => (
             <Pressable

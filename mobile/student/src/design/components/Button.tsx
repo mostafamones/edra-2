@@ -20,6 +20,8 @@ export type ButtonProps = {
   fullWidth?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
+  /** A segment in a tab-like switch: announced as a tab with its selected state. */
+  tab?: { selected: boolean };
   style?: StyleProp<ViewStyle>;
 };
 
@@ -35,6 +37,7 @@ export function Button({
   fullWidth = false,
   accessibilityLabel,
   accessibilityHint,
+  tab,
   style,
 }: ButtonProps) {
   const { colors } = useTheme();
@@ -121,10 +124,10 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={isDisabled}
-      accessibilityRole="button"
+      accessibilityRole={tab ? "tab" : "button"}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
+      accessibilityState={{ disabled: isDisabled, busy: loading, selected: tab?.selected }}
       style={({ pressed }) => [
         styles.base,
         {

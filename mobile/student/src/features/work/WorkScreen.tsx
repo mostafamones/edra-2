@@ -75,9 +75,9 @@ export function WorkTab({ context, service }: Props) {
       <View style={{ gap: 12 }}>
         <Text variant="display">Work</Text>
         <View style={s.line}>
-          <View style={s.tabs}>
+          <View style={s.tabs} accessibilityRole="tablist">
             {["To do", "Submitted"].map((label, i) => (
-              <Button key={label} size="sm" label={label} variant={submitted === !!i ? "secondary" : "ghost"} onPress={() => setSubmitted(!!i)} />
+              <Button key={label} size="sm" label={label} tab={{ selected: submitted === !!i }} variant={submitted === !!i ? "secondary" : "ghost"} onPress={() => setSubmitted(!!i)} />
             ))}
           </View>
           <Button
