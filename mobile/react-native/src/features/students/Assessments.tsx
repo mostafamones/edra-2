@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native'
 import { Notice, SecondaryButton, Text } from '../../design/components.tsx'
 import { DIVIDER } from '../../design/divider.ts'
 import { useTheme } from '../../design/theme.ts'
@@ -11,16 +11,18 @@ import type { TeachingDeps } from '../teaching/models.ts'
 import { Empty, Pending } from '../teaching/ui.tsx'
 import type { StudentRecord } from './contract.ts'
 import { StudentAssessments } from './models.ts'
-import { assessmentHistoryRow } from './present.ts'
+import { assessmentHistoryRow, type StudentAssessmentLink } from './present.ts'
 import { useTone } from './ui.tsx'
 
 /**
  * The record's assessment history (the web student sheet's Assessments list): work status, private marking and the
- * announced result side by side, with pending corrections called out. Read-only; marking stays in Assessments.
+ * announced result side by side, with pending corrections called out. Read-only here; a row opens the exam (with this
+ * student's marking) or the assignment workspace through `onOpen`, where marking happens.
  */
-export function AssessmentsPage({ context, deps, record, leading, trailing, platform }: {
+export function AssessmentsPage({ context, deps, record, leading, trailing, platform, onOpen }: {
   context: AcademyContext; deps: TeachingDeps; record: StudentRecord; leading: HeaderProps['leading']; trailing: HeaderProps['trailing']
   platform: Pick<SessionsPlatform, 'Header' | 'useBottomInset'>
+  onOpen?: (assessment: StudentAssessmentLink) => void
 }) {
   const theme = useTheme()
   const tone = useTone()
@@ -39,7 +41,7 @@ export function AssessmentsPage({ context, deps, record, leading, trailing, plat
       <FlatList
         data={model.state.kind === 'loaded' ? items : []}
         keyExtractor={(item) => `${item.kind}:${item.id}`}
-        contentContainerStyle={[styles.list, { paddingBottom: 16 + bottom }]}
+        contentContainerStyle={[styles.list, { paddingBottom: bottom + 24 }]}
         ListHeaderComponent={items.length ? <Text variant="callout" color={theme.muted} style={styles.head}>{record.full_name}</Text> : undefined}
         ListEmptyComponent={empty}
         ListFooterComponent={model.state.kind === 'loaded' && !model.done ? (
@@ -55,7 +57,8 @@ export function AssessmentsPage({ context, deps, record, leading, trailing, plat
           return (
             <View style={[styles.shell, { backgroundColor: theme.card, borderColor: theme.border }, index === 0 && styles.first, index === items.length - 1 && styles.last]}>
               {index > 0 && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}
-              <View style={styles.row} accessible
+              <Pressable style={({ pressed }) => [styles.row, pressed && onOpen && { backgroundColor: theme.fill }]}
+                accessibilityRole={onOpen ? 'button' : undefined} onPress={onOpen ? () => onOpen({ kind: item.kind, id: item.id, title: item.title }) : undefined}
                 accessibilityLabel={[item.title, kind, row.work, `Private marking ${row.marking}`, `Announced ${row.announced}`, row.correction ? 'Pending correction' : null].filter(Boolean).join(', ')}>
                 <View style={[styles.well, { backgroundColor: theme.soft }]}>
                   <FeatureIcon name={item.kind === 'exam' ? 'graduation-cap' : 'file-edit'} size={20} color={theme.accentText} />
@@ -66,16 +69,17 @@ export function AssessmentsPage({ context, deps, record, leading, trailing, plat
                   <View style={styles.figures}>
                     <View style={styles.figure}>
                       <Text variant="caption" color={theme.muted}>Private marking</Text>
-                      <Text variant="callout" color={item.score === null ? theme.muted : theme.text}>{row.marking}</Text>
+                      <Text variant="callout" color={row.markingAbsent ? theme.muted : theme.text}>{row.marking}</Text>
                     </View>
                     <View style={styles.figure}>
                       <Text variant="caption" color={theme.muted}>Announced</Text>
-                      <Text variant="callout" color={item.publication ? theme.text : theme.muted}>{row.announced}</Text>
+                      <Text variant="callout" color={row.announcedAbsent ? theme.muted : theme.text}>{row.announced}</Text>
                     </View>
                   </View>
                   {row.correction && <Text variant="small" color={tone('warn')}>Private changes differ from the announced result</Text>}
                 </View>
-              </View>
+                {onOpen && <View style={styles.chevron}><FeatureIcon name="chevron-right" size={16} color={theme.muted} /></View>}
+              </Pressable>
             </View>
           )
         }}
@@ -96,4 +100,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0, gap: 2 },
   figures: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 6, marginTop: 6 },
   figure: { gap: 1 },
+  chevron: { alignSelf: 'center' },
 })

@@ -3,11 +3,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { RequestPort, Result } from '../sessions/port.ts'
 import type { ParentReport, StudentRecord } from './contract.ts'
-import { DEFAULT_DIRECTORY, LessonAccessModel, StudentAssessments, StudentCommands, StudentProfileModel, StudentsDirectory } from './models.ts'
+import { openRecord } from '../../app/recordRouting.ts'
+import { LearningNavigator } from '../learning/navigation.ts'
+import { DEFAULT_DIRECTORY, LessonAccessModel, mergeHistory, StudentAssessments, StudentCommands, StudentProfileModel, StudentsDirectory } from './models.ts'
 import { StudentsNavigator } from './navigation.ts'
 import {
   activityRows, assessmentHistoryRow, decimalText, durationLabel, draftFrom, extensionHours, extensionPreview, grantPreview, shortenedHours, draftProblems, domesticPhone, EMPTY_DRAFT, fieldErrors, filterLessons, formatScore, initials, inputFrom, isGroupCompatible,
-  normalizePhone, onlineAccess, placementLine, yearStats,
+  normalizePhone, onlineAccess, placementLine, studentAssessmentRecord, yearStats,
 } from './present.ts'
 
 const context = { academyId: 'a', epoch: 1 }
@@ -231,9 +233,11 @@ test('assessment history keeps private marking, the announced result and correct
   assert.equal(decimalText('8.50'), '8.5')
   assert.equal(decimalText('10.00'), '10')
   assert.equal(decimalText('0.25'), '0.25')
-  assert.deepEqual(assessmentHistoryRow(historyItem()), { work: 'Submitted', marking: '8.5 / 10', announced: '9 / 10', correction: false })
+  assert.deepEqual(assessmentHistoryRow(historyItem()),
+    { work: 'Submitted', marking: '8.5 / 10', announced: '9 / 10', correction: false, markingAbsent: false, announcedAbsent: false })
+  // Absent values are flagged so both read in the muted color.
   assert.deepEqual(assessmentHistoryRow(historyItem({ work: null, score: null, publication: null, publication_state: null })),
-    { work: 'No work recorded', marking: 'Not marked', announced: 'Not announced', correction: false })
+    { work: 'No work recorded', marking: 'Not marked', announced: 'Not announced', correction: false, markingAbsent: true, announcedAbsent: true })
   const pending = assessmentHistoryRow(historyItem({ complete: false, publication_state: 'pending_correction', work: 'late' }))
   assert.equal(pending.marking, '8.5 / 10 · Incomplete')
   assert.equal(pending.work, 'Submitted late')
@@ -282,4 +286,60 @@ test('assessment paging advances past a completely overlapping page', async () =
   assert.deepEqual(calls.map((c) => c.path.split('offset=')[1]), ['0', '2', '4'])
   assert.deepEqual(model.items.map((item) => item.id), ['a', 'b', 'c'])
   assert.equal(model.done, true)
+})
+
+test('history merging keeps one row per assessment across and within pages', () => {
+  const a = historyItem({ id: 'a' }) as never
+  const b = historyItem({ id: 'b' }) as never
+  const examA = historyItem({ id: 'a', kind: 'exam' }) as never
+  // A page that repeats itself, or rows already shown, adds each assessment once; an exam and an assignment may share an id.
+  assert.deepEqual(mergeHistory([], [a, a, b]).map((i) => `${i.kind}:${i.id}`), ['assignment:a', 'assignment:b'])
+  assert.deepEqual(mergeHistory([a], [b, a, examA]).map((i) => `${i.kind}:${i.id}`), ['assignment:a', 'assignment:b', 'exam:a'])
+})
+
+test('a first page with repeated rows still pages from the server offset', async () => {
+  const { api, calls } = port((_m, path) => {
+    const offset = Number(path.split('offset=')[1])
+    return { ok: true, value: { offset, total: 3, items: offset === 0 ? [historyItem({ id: 'a' }), historyItem({ id: 'a' })] : [historyItem({ id: 'b' })] } }
+  })
+  const model = new StudentAssessments(context, 'r1', { api, isCurrent: () => true, owner })
+  await model.load()
+  assert.deepEqual(model.items.map((i) => i.id), ['a'])
+  await model.loadMore()
+  assert.deepEqual(calls.map((c) => c.path.split('offset=')[1]), ['0', '2'])
+  assert.deepEqual(model.items.map((i) => i.id), ['a', 'b'])
+  assert.equal(model.done, true)
+})
+
+test('history rows open the exam with this student or the assignment workspace through the shared route', () => {
+  const route = (options: { unsaved?: boolean; academyId?: string } = {}) => {
+    const learning = new LearningNavigator()
+    const students = new StudentsNavigator()
+    const calls: unknown[] = []
+    const targets = {
+      context: { academyId: options.academyId ?? 'a', epoch: 1 }, academyName: 'North', learning, students,
+      selectTab: (tab: string) => calls.push(['tab', tab]), openPage: (page: unknown) => calls.push(['page', page]),
+      showSession: (session: unknown) => calls.push(['session', session]), openAssignment: (assignment: unknown) => calls.push(['assignment', assignment]),
+      hasUnsavedChanges: () => !!options.unsaved,
+    }
+    return { learning, students, calls, targets }
+  }
+  const exam = route()
+  assert.equal(openRecord(studentAssessmentRecord({ kind: 'exam', id: 'ex1', title: 'Midterm' }, 'rec1'), exam.targets), true)
+  assert.equal(exam.learning.segment, 'exams')
+  assert.deepEqual(exam.learning.path.map((r) => r.kind === 'examStudent' ? [r.kind, r.examId, r.recordId] : [r.kind]), [['exam'], ['examStudent', 'ex1', 'rec1']])
+  assert.deepEqual(exam.calls, [['tab', 'assessments']])
+
+  // Assignments have no per-student route: the workspace opens (which also selects its tab).
+  const assignment = route()
+  assert.equal(openRecord(studentAssessmentRecord({ kind: 'assignment', id: 'as1', title: 'Homework' }, 'rec1'), assignment.targets), true)
+  assert.deepEqual(assignment.calls, [['assignment', { id: 'as1', title: 'Homework' }]])
+  assert.equal(assignment.learning.path.length, 0)
+
+  // Unsaved marks or a missing academy never navigate.
+  for (const blocked of [route({ unsaved: true }), route({ academyId: ' ' })]) {
+    assert.equal(openRecord(studentAssessmentRecord({ kind: 'exam', id: 'ex1', title: 'Midterm' }, 'rec1'), blocked.targets), false)
+    assert.equal(blocked.learning.path.length, 0)
+    assert.equal(blocked.calls.length, 0)
+  }
 })

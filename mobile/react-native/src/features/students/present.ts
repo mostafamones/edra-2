@@ -1,5 +1,6 @@
 // Pure presentation and form rules for Students. Validation mirrors the web (web/src/lib/phone.ts and the record
 // form); the server decides.
+import type { HistoricalRecord } from '../records/contract.ts'
 import type { Group, GroupsPage } from '../teaching/contract.ts'
 import type {
   AssessmentHistoryItem, DirectoryRow, LessonAccessState, LessonAccessStatus, ParentReport, Participation, ReportActivity, ReportStatus, StudentInput, StudentRecord,
@@ -246,5 +247,22 @@ export function assessmentHistoryRow(item: AssessmentHistoryItem) {
     marking: item.score === null ? 'Not marked' : `${of(item.score, item.maximum)}${item.complete ? '' : ' · Incomplete'}`,
     announced: item.publication ? of(item.publication.total, item.publication.max_score) : 'Not announced',
     correction: item.publication_state === 'pending_correction',
+    /** Absent values ("Not marked", "Not announced") read in the muted color, as every other missing value. */
+    markingAbsent: item.score === null,
+    announcedAbsent: !item.publication,
+  }
+}
+
+/** An assessment the profile can open: a history row or an announced result. */
+export type StudentAssessmentLink = Readonly<{ kind: 'exam' | 'assignment'; id: string; title: string }>
+
+/**
+ * The shared record route for one of this student's assessments: the exam opens with this student's marking
+ * (the exam student route), an assignment opens its workspace (which has no per-student route yet).
+ */
+export function studentAssessmentRecord(link: StudentAssessmentLink, recordId: string): HistoricalRecord {
+  return {
+    kind: 'result', id: link.id, label: link.title, info: null, level: null, at: null, destination: link.id,
+    artwork: null, artworkColor: null, pending: false, assessment: link.kind, student: recordId,
   }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { AppState, Platform, View } from 'react-native'
 import { ApiClient } from '../core/api.ts'
-import type { AccountScope } from '../core/ownership.ts'
+import type { AcademyContext, AccountScope } from '../core/ownership.ts'
 import { AccessRoot } from '../features/access/AccessRoot.tsx'
 import type { AuthController } from '../features/access/auth.ts'
 // Extensionless so Metro picks `platform.ios.ts` on iOS.
@@ -27,6 +27,7 @@ import { SessionLessons } from '../features/teaching/SessionLessons.tsx'
 import { TeachingScreen } from '../features/teaching/TeachingScreen.tsx'
 import { StudentForm } from '../features/students/StudentForm.tsx'
 import { StudentProfile } from '../features/students/StudentProfile.tsx'
+import { studentAssessmentRecord, type StudentAssessmentLink } from '../features/students/present.ts'
 import { StudentsNavigator } from '../features/students/navigation.ts'
 import { StudentsScreen } from '../features/students/StudentsScreen.tsx'
 import { ConcernsScreen } from '../features/concerns/ConcernsScreen.tsx'
@@ -212,6 +213,30 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
       return
     }
     openRecord(record, {
+      context: capturedContext,
+      academyName: selected.name,
+      learning,
+      students,
+      selectTab: shell.selectTab,
+      openPage: shell.openPage,
+      showSession: shell.showSession,
+      openAssignment: shell.openAssignment,
+      hasUnsavedChanges: () => shell.assignments.switchNeedsConfirmation,
+    })
+  }
+  /** A student's exam or assignment from their profile, through the shared record route and the same guards as Concerns. */
+  const handleOpenStudentAssessment = (capturedContext: AcademyContext, assessment: StudentAssessmentLink, recordId: string) => {
+    if (!scope.isActive || !academies.isCurrent(capturedContext) || !context || !selected) return
+    if (shell.assignments.switchNeedsConfirmation) {
+      sessionsPlatform.present({
+        style: 'alert',
+        title: 'Unsaved marks',
+        message: 'Save or discard your unsaved assignment marks before opening this assessment.',
+        actions: [{ title: 'OK', role: 'cancel' }],
+      })
+      return
+    }
+    openRecord(studentAssessmentRecord(assessment, recordId), {
       context: capturedContext,
       academyName: selected.name,
       learning,
@@ -486,7 +511,8 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
                   guarded: route.kind === 'form',
                   element: route.kind === 'profile'
                     ? <StudentProfile key={route.key} context={context} deps={shell.teachingDeps} student={route.student} timeZone={shell.timetable.timeZone}
-                        onEdit={(recordId) => students.openForm(recordId)} platform={sessionsPlatform} />
+                        onEdit={(recordId) => students.openForm(recordId)} platform={sessionsPlatform}
+                        onOpenAssessment={(assessment, recordId) => handleOpenStudentAssessment(context, assessment, recordId)} />
                     : <StudentForm key={route.key} context={context} deps={shell.teachingDeps} recordId={route.recordId} platform={sessionsPlatform}
                         onDone={(created) => (created ? students.replaceTop({ kind: 'profile', student: created }) : students.pop(index))} />,
                 })) : NO_ROUTES}

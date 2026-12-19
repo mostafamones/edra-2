@@ -327,6 +327,19 @@ export class StudentLearning extends Model {
   }
 }
 
+/** Appends a page to the history, once per assessment (a page may repeat rows already shown, or repeat itself). */
+export function mergeHistory(items: readonly AssessmentHistoryItem[], page: readonly AssessmentHistoryItem[]): AssessmentHistoryItem[] {
+  const seen = new Set(items.map((item) => `${item.kind}:${item.id}`))
+  const merged = [...items]
+  for (const item of page) {
+    const key = `${item.kind}:${item.id}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    merged.push(item)
+  }
+  return merged
+}
+
 /**
  * The record's assessment history, newest pages loaded deliberately ("Show more"). A reload starts over; answers
  * from an older load or another academy selection never commit.
@@ -363,8 +376,9 @@ export class StudentAssessments extends Model {
       this.state = page.message === null ? { kind: 'idle' } : { kind: 'failed', message: page.message }
       return this.changed()
     }
-    this.items = page.value.items
-    this.nextOffset = this.items.length
+    this.items = mergeHistory([], page.value.items)
+    // Count server rows, not distinct ones, so the next page starts after everything this one covered.
+    this.nextOffset = page.value.items.length
     this.total = this.nextOffset ? page.value.total : 0
     this.state = { kind: 'loaded' }
     this.changed()
@@ -383,8 +397,7 @@ export class StudentAssessments extends Model {
     }
     // Count server rows even when a shifting page overlaps the previous one.
     this.nextOffset += page.value.items.length
-    const seen = new Set(this.items.map((item) => `${item.kind}:${item.id}`))
-    this.items = [...this.items, ...page.value.items.filter((item) => !seen.has(`${item.kind}:${item.id}`))]
+    this.items = mergeHistory(this.items, page.value.items)
     this.total = page.value.total
     // An empty page ends paging even if the total says otherwise (the history changed meanwhile).
     if (!page.value.items.length) this.total = this.items.length

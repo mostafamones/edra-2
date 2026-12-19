@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { ActivityIndicator, RefreshControl, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native'
 import { Card, Notice, PrimaryButton, Rise, SecondaryButton, Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
 import { type } from '../../design/type.ts'
@@ -18,8 +18,10 @@ import { AssessmentsPage } from './Assessments.tsx'
 import { LearningAccessPage, LessonAccessPageView } from './LearningAccess.tsx'
 import { StudentCommands, StudentProfileModel } from './models.ts'
 import type { StudentRef } from './navigation.ts'
-import { activityRows, domesticPhone, formatScore, identityLine, onlineAccess, PARTICIPATION, placementLine, STATUS_LABEL, yearLabel, yearStats } from './present.ts'
+import { activityRows, domesticPhone, type StudentAssessmentLink, formatScore, identityLine, onlineAccess, PARTICIPATION, placementLine, STATUS_LABEL, yearLabel, yearStats } from './present.ts'
 import { ActionLine, Badge, Chip, Field, Group, Initials, useTone, type Tone } from './ui.tsx'
+
+const ABSENT = '—'
 
 type Platform = Pick<SessionsPlatform, 'Header' | 'Sheet' | 'present' | 'useBottomInset'>
 
@@ -36,15 +38,19 @@ export type ProfileSheet =
  * profile.html: the staff profile, presented from the parent-facing report (latest activity, this year's
  * attendance, results and learning) under the record's identity. Details (compact.html), Learning access
  * (access.html), the parent report (wa-back.html) and Manage (manage.html) open in one sheet with nested back.
- * Permission hints come from the record; every command is rechecked by the server.
+ * Permission hints come from the record; every command is rechecked by the server. Results and the assessment
+ * history open the exam or assignment through `onOpenAssessment`, after the sheet has closed; the parent report
+ * preview never navigates.
  */
-export function StudentProfile({ context, deps, student, timeZone, onEdit, platform }: {
+export function StudentProfile({ context, deps, student, timeZone, onEdit, onOpenAssessment, platform }: {
   context: AcademyContext
   deps: TeachingDeps
   student: StudentRef
   timeZone: string | null
   /** Opens the record form (details or placement). */
   onEdit: (recordId: string) => void
+  /** Opens one of this student's assessments in its workspace (the app checks the academy and unsaved work). */
+  onOpenAssessment?: (assessment: StudentAssessmentLink, recordId: string) => void
   platform: Platform
 }) {
   const theme = useTheme()
@@ -55,7 +61,19 @@ export function StudentProfile({ context, deps, student, timeZone, onEdit, platf
   useEffect(() => studentEvents.subscribe(() => void model.load()), [model])
   const refresh = useRefresh(() => model.load())
   const bottom = platform.useBottomInset()
-  const [sheet, setSheet] = useState<ProfileSheet | null>(null)
+  const [sheet, setSheetState] = useState<ProfileSheet | null>(null)
+  // Navigation waits for the sheet to finish closing, so another tab never opens under a presented sheet.
+  const afterSheet = useRef<(() => void) | null>(null)
+  const setSheet = (next: ProfileSheet | null) => {
+    if (next) afterSheet.current = null
+    setSheetState(next)
+  }
+  const sheetDismissed = () => {
+    setSheetState(null)
+    const pending = afterSheet.current
+    afterSheet.current = null
+    pending?.()
+  }
   const record = model.record.value
   const report = model.report.value
   const name = record?.full_name ?? student.name
@@ -69,6 +87,12 @@ export function StudentProfile({ context, deps, student, timeZone, onEdit, platf
     )
   }
 
+  const recordId = record.id
+  const openAssessment = onOpenAssessment ? (assessment: StudentAssessmentLink) => {
+    if (!sheet) return onOpenAssessment(assessment, recordId)
+    afterSheet.current = () => onOpenAssessment(assessment, recordId)
+    setSheetState(null)
+  } : undefined
   const readOnly = record.academic_year.closed ? 'Closed academic year · read-only' : null
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
@@ -93,13 +117,13 @@ export function StudentProfile({ context, deps, student, timeZone, onEdit, platf
           <Chip title="Report" icon="file-edit" onPress={() => setSheet({ page: 'report' })} />
         </View>
         {model.record.state.kind === 'failed' && <Notice icon="wifi-off-01" title="Couldn't refresh this student" detail={model.record.state.message} action="Retry" onAction={() => void model.load()} />}
-        {report ? <ReportBody report={report} model={model} timeZone={timeZone} tone={tone} onAssessments={() => setSheet({ page: 'assessments' })} />
+        {report ? <ReportBody report={report} model={model} timeZone={timeZone} tone={tone} onAssessments={() => setSheet({ page: 'assessments' })} onOpen={openAssessment} />
           : model.report.state.kind === 'failed'
             ? <Notice icon="cloud-off" title="Couldn't load attendance and results" detail={model.report.state.message} action="Retry" onAction={() => void model.load()} />
             : <Pending label="Loading activity" />}
       </ScrollView>
-      <platform.Sheet visible={!!sheet} onDismiss={() => setSheet(null)}>
-        {sheet && <SheetPage sheet={sheet} setSheet={setSheet} context={context} deps={deps} record={record} report={report} reportState={model.report.state} onReload={() => void model.load()} timeZone={timeZone} onEdit={onEdit} platform={platform} />}
+      <platform.Sheet visible={!!sheet} onDismiss={sheetDismissed}>
+        {sheet && <SheetPage sheet={sheet} setSheet={setSheet} context={context} deps={deps} record={record} report={report} reportState={model.report.state} onReload={() => void model.load()} timeZone={timeZone} onEdit={onEdit} onOpenAssessment={openAssessment} platform={platform} />}
       </platform.Sheet>
     </View>
   )
@@ -123,8 +147,14 @@ function OneLineName({ name }: { name: string }) {
   )
 }
 
-/** The year's report; on the profile (not the parent preview) it also opens the full staff assessment history. */
-function ReportBody({ report, model, timeZone, tone, onAssessments }: { report: ParentReport; model?: StudentProfileModel; timeZone: string | null; tone: (t: Tone) => string; onAssessments?: () => void }) {
+/**
+ * The year's report. Only on the profile (never the parent preview, which shows what a parent sees) does it open the
+ * full staff assessment history and each result's exam or assignment.
+ */
+function ReportBody({ report, model, timeZone, tone, onAssessments, onOpen }: {
+  report: ParentReport; model?: StudentProfileModel; timeZone: string | null; tone: (t: Tone) => string; onAssessments?: () => void
+  onOpen?: (assessment: StudentAssessmentLink) => void
+}) {
   const theme = useTheme()
   const rows = activityRows(report.latest, (d) => shortDay(d, timeZone))
   const stats = yearStats(report)
@@ -151,11 +181,11 @@ function ReportBody({ report, model, timeZone, tone, onAssessments }: { report: 
       <Rise index={1}>
         <SectionTitle title="This year" detail={yearLabel(report.year.start_year)} />
         <View style={styles.stats}>
-          <Stat label="Attendance" value={stats.attendance ? `${stats.attendance.rate}%` : '—'}
+          <Stat label="Attendance" value={stats.attendance ? `${stats.attendance.rate}%` : ABSENT}
             detail={stats.attendance ? `${stats.attendance.attended} of ${stats.attendance.counted} sessions` : 'No counted sessions'}>
             {report.attendance && stats.attendance ? <AttendanceBar present={report.attendance.present} late={report.attendance.late} absent={report.attendance.absent} /> : null}
           </Stat>
-          <Stat label="Results" value={stats.results ? `${stats.results.average}%` : '—'}
+          <Stat label="Results" value={stats.results ? `${stats.results.average}%` : ABSENT}
             detail={stats.results ? `Average of ${stats.results.count}` : 'No announced results'} />
         </View>
         <Stat label="Learning" value={`${stats.learning.completed} / ${stats.learning.total}`} detail="Lessons completed" />
@@ -184,14 +214,18 @@ function ReportBody({ report, model, timeZone, tone, onAssessments }: { report: 
           <SectionTitle title="Results" detail={String(report.results.length)} />
           <Group>
             {report.results.map((r) => (
-              <View key={`${r.type}:${r.id}`} style={styles.activity} accessible accessibilityLabel={[r.title, r.type === 'exam' ? 'Exam' : 'Assignment', `${r.score} of ${r.max_score}`, r.corrected ? 'Corrected' : null].filter(Boolean).join(', ')}>
+              <Pressable key={`${r.type}:${r.id}`} accessibilityRole={onOpen ? 'button' : undefined}
+                onPress={onOpen ? () => onOpen({ kind: r.type, id: r.id, title: r.title }) : undefined}
+                style={({ pressed }) => [styles.activity, pressed && onOpen && { backgroundColor: theme.fill }]}
+                accessibilityLabel={[r.title, r.type === 'exam' ? 'Exam' : 'Assignment', `${r.score} of ${r.max_score}`, r.corrected ? 'Corrected' : null].filter(Boolean).join(', ')}>
                 <View style={[styles.well, { backgroundColor: theme.soft }]}><FeatureIcon name={r.type === 'exam' ? 'graduation-cap' : 'file-edit'} size={20} color={theme.accentText} /></View>
                 <View style={styles.flex}>
                   <Text variant="title" numberOfLines={2}>{r.title}</Text>
                   <Text variant="small" color={theme.muted}>{[shortDay(r.announced_at, timeZone), r.type === 'exam' ? 'Exam' : 'Assignment', r.corrected ? 'Corrected' : null].filter(Boolean).join(' · ')}</Text>
                 </View>
                 <Text variant="callout" color={tone(r.percent >= 50 ? 'good' : 'bad')}>{`${formatScore(r.score)} / ${formatScore(r.max_score)}`}</Text>
-              </View>
+                {onOpen && <FeatureIcon name="chevron-right" size={16} color={theme.muted} />}
+              </Pressable>
             ))}
           </Group>
         </Rise>
@@ -211,7 +245,8 @@ function Stat({ label, value, detail, children }: { label: string; value: string
     <Card padded style={styles.stat}>
       <View accessible accessibilityLabel={`${label}, ${value}, ${detail}`}>
         <Text variant="callout" color={theme.muted}>{label}</Text>
-        <Text variant="number">{value}</Text>
+        {/* An absent figure reads muted, as the history's "Not marked" and "Not announced". */}
+        <Text variant="number" color={value === ABSENT ? theme.muted : theme.text}>{value}</Text>
         <Text variant="small" color={theme.muted}>{detail}</Text>
       </View>
       {children}
@@ -233,9 +268,10 @@ function AttendanceBar({ present, late, absent }: { present: number; late: numbe
   )
 }
 
-function SheetPage({ sheet, setSheet, context, deps, record, report, reportState, onReload, timeZone, onEdit, platform }: {
+function SheetPage({ sheet, setSheet, context, deps, record, report, reportState, onReload, timeZone, onEdit, onOpenAssessment, platform }: {
   sheet: ProfileSheet; setSheet: (sheet: ProfileSheet | null) => void; context: AcademyContext; deps: TeachingDeps; record: StudentRecord
-  report: ParentReport | null; reportState: StudentProfileModel['report']['state']; onReload: () => void; timeZone: string | null; onEdit: (recordId: string) => void; platform: Platform
+  report: ParentReport | null; reportState: StudentProfileModel['report']['state']; onReload: () => void; timeZone: string | null; onEdit: (recordId: string) => void
+  onOpenAssessment?: (assessment: StudentAssessmentLink) => void; platform: Platform
 }) {
   const close = () => setSheet(null)
   const back = 'back' in sheet && sheet.back ? sheet.back : null
@@ -256,7 +292,7 @@ function SheetPage({ sheet, setSheet, context, deps, record, report, reportState
       return <LearningAccessPage context={context} deps={deps} record={record} leading={leading} trailing={trailing} timeZone={timeZone} platform={platform}
         onOpen={(lesson) => setSheet({ page: 'lesson', lessonId: lesson.id, title: lesson.title, back: sheet })} />
     case 'assessments':
-      return <AssessmentsPage context={context} deps={deps} record={record} leading={leading} trailing={trailing} platform={platform} />
+      return <AssessmentsPage context={context} deps={deps} record={record} leading={leading} trailing={trailing} platform={platform} onOpen={onOpenAssessment} />
     case 'lesson':
       return <LessonAccessPageView context={context} deps={deps} record={record} lessonId={sheet.lessonId} title={sheet.title} leading={leading} trailing={trailing} timeZone={timeZone} platform={platform} />
   }
