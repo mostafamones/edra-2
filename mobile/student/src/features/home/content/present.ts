@@ -10,6 +10,7 @@ import type {
   TodayItem,
 } from "../../../api/studentHome.ts";
 import type { IconName } from "../../../design/icons/Icon.tsx";
+import { classTarget } from "../../records/navigation.ts";
 import type { HomeNavigation } from "../seams.ts";
 import { HOME_CONTENT_MESSAGES as M } from "./messages.ts";
 
@@ -153,9 +154,14 @@ export function dayOffset(iso: string, today: string, timeZone: string): number 
   return dayNumber(localDate(iso, timeZone)) - dayNumber(today);
 }
 
-/** "4:30 PM" (device locale's hour cycle) in the academy time zone. */
-export function clockTime(iso: string, timeZone: string, locale?: string): string {
-  return new Date(iso).toLocaleTimeString(locale, { timeZone, hour: "numeric", minute: "2-digit" });
+/** "4:30 PM" or "16:30" (respecting `hour12` when supplied) in the academy time zone. */
+export function clockTime(iso: string, timeZone: string, locale?: string, hour12?: boolean): string {
+  return new Date(iso).toLocaleTimeString(locale, {
+    timeZone,
+    hour: hour12 === false ? "2-digit" : "numeric",
+    minute: "2-digit",
+    ...(hour12 === undefined ? {} : { hour12 }),
+  });
 }
 
 /** "Today", "Tomorrow", else the weekday ("Thursday") in the academy time zone. */
@@ -167,28 +173,27 @@ export function dayLabel(iso: string, today: string, timeZone: string, locale?: 
 }
 
 /** A time on today's date, else prefixed with its day ("Thursday 3:00 PM"). */
-function when(iso: string, today: string, timeZone: string, locale?: string): string {
-  const time = clockTime(iso, timeZone, locale);
+function when(iso: string, today: string, timeZone: string, locale?: string, hour12?: boolean): string {
+  const time = clockTime(iso, timeZone, locale, hour12);
   return dayOffset(iso, today, timeZone) === 0 ? time : `${dayLabel(iso, today, timeZone, locale)} ${time}`;
 }
 
 export type UpNextView = Readonly<{ when: string; title: string; location: string | null; academyName: string | null; onPress?: () => void; accessibilityLabel: string }>;
 
-export function upNextView(item: ClassItem, home: Pick<StudentHome, "date" | "timeZone" | "academies" | "academyId">, navigation?: HomeNavigation | null, locale?: string): UpNextView {
-  const label = item.live ? "Live now" : `${dayLabel(item.startsAt, home.date, home.timeZone, locale)} · ${clockTime(item.startsAt, home.timeZone, locale)}`;
+export function upNextView(item: ClassItem, home: Pick<StudentHome, "date" | "timeZone" | "academies" | "academyId">, navigation?: HomeNavigation | null, locale?: string, hour12?: boolean): UpNextView {
+  const label = item.live ? "Live now" : `${dayLabel(item.startsAt, home.date, home.timeZone, locale)} · ${clockTime(item.startsAt, home.timeZone, locale, hour12)}`;
   const academyName = home.academyId === null ? academyOf(home.academies, item.academyId)?.name ?? null : null;
   const openClass = navigation?.openClass;
+  const target = classTarget(item);
   return {
     when: label,
     title: item.title,
     location: item.location,
     academyName,
-    onPress: openClass ? () => openClass(classTarget(item)) : undefined,
+    onPress: openClass && target ? () => openClass(target) : undefined,
     accessibilityLabel: [M.upNext, academyName, item.title, label, item.location].filter(Boolean).join(", "),
   };
 }
-
-const classTarget = (item: ClassItem) => ({ academyId: item.academyId, sessionId: item.sessionId, scheduleId: item.scheduleId });
 
 export type TodayRowView = Readonly<{
   key: string;
@@ -212,20 +217,22 @@ export function todayRow(
   now: Date,
   navigation?: HomeNavigation | null,
   locale?: string,
+  hour12?: boolean,
 ): TodayRowView {
   const subtitle = home.academyId === null ? (academyOf(home.academies, item.academyId)?.name ?? null) : null;
   const { date, timeZone } = home;
   switch (item.kind) {
     case "class": {
       const openClass = navigation?.openClass;
+      const target = classTarget(item);
       return {
-        key: `class:${item.sessionId ?? item.scheduleId ?? item.startsAt}:${item.academyId}`,
+        key: `class:${item.sessionId ?? `${item.scheduleId}:${item.startsAt}`}:${item.academyId}`,
         icon: "school-01",
         title: item.title,
         subtitle,
-        value: clockTime(item.startsAt, timeZone, locale),
+        value: clockTime(item.startsAt, timeZone, locale, hour12),
         meta: item.live ? "Live now" : item.location,
-        onPress: openClass ? () => openClass(classTarget(item)) : undefined,
+        onPress: openClass && target ? () => openClass(target) : undefined,
       };
     }
     case "assignment_due": {
@@ -235,7 +242,7 @@ export function todayRow(
         icon: "file-edit",
         title: item.title,
         subtitle,
-        value: when(item.dueAt, date, timeZone, locale),
+        value: when(item.dueAt, date, timeZone, locale, hour12),
         meta: Date.parse(item.dueAt) < now.getTime() ? "Past due" : "Due",
         onPress: openAssignment ? () => openAssignment({ academyId: item.academyId, assignmentId: item.id }) : undefined,
       };
@@ -244,9 +251,9 @@ export function todayRow(
       const openExam = navigation?.openExam;
       const onPress = openExam ? () => openExam({ academyId: item.academyId, examId: item.id }) : undefined;
       const base = { key: `exam:${item.id}`, icon: "clock-01" as const, title: item.title, subtitle, onPress };
-      if (item.phase === "opens") return { ...base, value: when(item.opensAt, date, timeZone, locale), meta: "Opens" };
-      if (item.phase === "closes" && item.closesAt) return { ...base, value: when(item.closesAt, date, timeZone, locale), meta: "Closes" };
-      return { ...base, value: "Open", meta: item.closesAt ? `Until ${when(item.closesAt, date, timeZone, locale)}` : null };
+      if (item.phase === "opens") return { ...base, value: when(item.opensAt, date, timeZone, locale, hour12), meta: "Opens" };
+      if (item.phase === "closes" && item.closesAt) return { ...base, value: when(item.closesAt, date, timeZone, locale, hour12), meta: "Closes" };
+      return { ...base, value: "Open", meta: item.closesAt ? `Until ${when(item.closesAt, date, timeZone, locale, hour12)}` : null };
     }
   }
 }

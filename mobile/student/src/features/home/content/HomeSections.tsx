@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 
+import type { ConnectedAcademy } from "../../../api/academies.ts";
 import { ArtworkBanner, Button, Icon, InlineFeedback, LAYOUT, ListRow, RADII, SPACING, SkeletonBlock, Text, useTheme } from "../../../design/index.ts";
+import { accessLabel, academySelection, type HomeSelection } from "../selection.ts";
 import { HOME_CONTENT_MESSAGES as M } from "./messages.ts";
 import { clampIndex, todayAccessibilityLabel, type CardView, type RecordRowView, type TodayRowView, type UpNextView } from "./present.ts";
 
@@ -207,6 +209,28 @@ export function RecordsSection({ rows, failures, onRetry }: { rows: readonly Rec
   );
 }
 
+export function AcademyRows({ title, academies, onSelect }: { title: string; academies: readonly ConnectedAcademy[]; onSelect: (selection: HomeSelection) => void }) {
+  return (
+    <View style={styles.section}>
+      <SectionTitle title={title} />
+      <Rows>
+        {academies.map((academy, index) => (
+          <ListRow
+            compactSubtitle
+            key={academy.id}
+            title={academy.name}
+            subtitle={accessLabel(academy.access) ?? undefined}
+            leadingIcon="school-01"
+            showChevron
+            showDivider={index < academies.length - 1}
+            onPress={() => onSelect(academySelection(academy.id))}
+          />
+        ))}
+      </Rows>
+    </View>
+  );
+}
+
 function SectionTitle({ title }: { title: string }) {
   return (
     <Text variant="section" accessibilityRole="header">
@@ -235,6 +259,7 @@ type RowProps = {
 function Row({ icon, title, subtitle, value, meta, onPress, label, divider }: RowProps) {
   const row = (
     <ListRow
+      compactSubtitle
       title={title}
       subtitle={subtitle ?? undefined}
       leadingIcon={icon}

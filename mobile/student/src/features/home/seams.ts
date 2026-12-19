@@ -3,12 +3,15 @@ import type { ReactNode } from "react";
 
 import type { AcademyDetail, ConnectedAcademy } from "../../api/academies.ts";
 import type { StudentHomeService } from "../../api/studentHome.ts";
+import type { StudentSearchService } from "../../api/studentSearch.ts";
 import type { IconName } from "../../design/icons/Icon.tsx";
 import { Model } from "../../core/model.ts";
 import { LatestRequest, type AccountScope } from "../../core/scope.ts";
 import { sectionsFor, type HomeSectionKey } from "./content/present.ts";
 import type { LessonsDestinations } from "../lessons/destinations.ts";
 import type { HomeSelection } from "./selection.ts";
+import type { RecordsServices } from "../records/RecordsStack.tsx";
+import type { ClassTarget } from "../../api/attendance.ts";
 
 /**
  * Home's data source and typed seams for later milestones. Every control that depends on an unbound seam is
@@ -26,12 +29,15 @@ import type { HomeSelection } from "./selection.ts";
  */
 export type HomeSeams = Readonly<{
   work?: import("../../api/work.ts").WorkService | null;
+  records?: RecordsServices;
   lessonPages?: LessonPagesBinding;
   lesson?: LessonsDestinations["lesson"];
   feed?: StudentHomeService | null;
+  search?: StudentSearchService | null;
   navigation?: HomeNavigation | null;
   summary?: StudentSummarySource | null;
   notifications?: Readonly<{ open: () => void }> | null;
+  profile?: Readonly<{ open: () => void }> | null;
   id?: Readonly<{ open: (academyId: string | null) => void }> | null;
   tabs?: TabDestinations | null;
 }>;
@@ -45,7 +51,7 @@ export type HomeNavigation = Readonly<{
   /** Lessons/player (milestone 12): resume this lesson directly. */
   openLesson?: (target: Readonly<{ academyId: string; lessonId: string; title: string; unitId: string | null }>) => void;
   /** Class detail: a started session or a planned occurrence. */
-  openClass?: (target: Readonly<{ academyId: string; sessionId: string | null; scheduleId: string | null }>) => void;
+  openClass?: (target: ClassTarget) => void;
   /** Work: one assignment. */
   openAssignment?: (target: Readonly<{ academyId: string; assignmentId: string }>) => void;
   /** Work: one exam's overview (never starts an attempt). */
@@ -58,7 +64,7 @@ export type HomeNavigation = Readonly<{
 
 /** What Home's later sections and tabs read: the account, the selection and the selected academy. */
 export type HomeContext = Readonly<{
-  openWork?: (target: import("../work/work.ts").WorkTarget) => void;
+  openWork?: (target: import("../work/work.ts").WorkTarget, origin: import("../work/work.ts").WorkOrigin) => void;
   scope: AccountScope;
   selection: HomeSelection;
   academies: readonly ConnectedAcademy[];
@@ -82,6 +88,7 @@ export type HomeShell = Readonly<{
   preferredName: string | null;
   openScanner: () => void;
   openPaste: () => void;
+  openProfile?: () => void;
   signOut: () => void;
 }>;
 

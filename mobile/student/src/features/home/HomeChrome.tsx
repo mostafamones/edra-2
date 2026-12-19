@@ -1,10 +1,11 @@
+import { requireNativeView, requireOptionalNativeModule } from "expo";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AppState, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { AppState, Image, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ViewProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { ConnectedAcademy } from "../../api/academies.ts";
 import type { AccountScope } from "../../core/scope.ts";
-import { Button, Icon, LAYOUT, ListRow, RADII, SPACING, Sheet, Text, useTheme } from "../../design/index.ts";
+import { Button, Icon, LAYOUT, ListRow, RADII, SPACING, Sheet, SheetRows, Text, useTheme } from "../../design/index.ts";
 import { useModel } from "../../services.tsx";
 import { JoinChoices } from "../joining/JoiningScreens.tsx";
 import { StudentSummaryModel, type StudentSummarySource } from "./seams.ts";
@@ -22,32 +23,46 @@ export function useStudentSummary(source: StudentSummarySource | null | undefine
   return useModel(model).summary;
 }
 
+const StatusBlur = Platform.OS === "ios" && requireOptionalNativeModule("EdraStatusBlur")
+  ? requireNativeView<ViewProps & { dark: boolean }>("EdraStatusBlur")
+  : null;
+
 /** Home's scrolling canvas: safe areas, the content inset and, when ready, native pull-to-refresh. */
 export function HomeFrame({ children, tabbed = false, refreshing = false, onRefresh }: { children: ReactNode; tabbed?: boolean; refreshing?: boolean; onRefresh?: () => void }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const isAndroid = Platform.OS === "android";
   return (
-    <View style={[frameStyles.screen, { backgroundColor: colors.background }]}>
+    <View collapsable={false} style={[frameStyles.screen, { backgroundColor: colors.background, paddingTop: isAndroid ? insets.top : 0 }]}>
       <ScrollView
-        contentContainerStyle={[frameStyles.content, { paddingTop: insets.top + SPACING.sm, paddingBottom: (tabbed && Platform.OS === "android" ? 0 : insets.bottom) + SPACING.xl }]}
+        contentContainerStyle={[frameStyles.content, { paddingTop: (isAndroid ? 0 : insets.top) + SPACING.sm, paddingBottom: (tabbed && isAndroid ? 0 : insets.bottom) + SPACING.xl }]}
         contentInsetAdjustmentBehavior="never"
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.mutedForeground} colors={[colors.primary]} progressBackgroundColor={colors.surfaceElevated} /> : undefined}
       >
         {children}
       </ScrollView>
+      {StatusBlur && insets.top > 0 && (
+        <StatusBlur
+          pointerEvents="none"
+          dark={colors.scheme === "dark"}
+          style={[frameStyles.status, { height: insets.top }]}
+        />
+      )}
     </View>
   );
 }
 
-/** The header row: `leading` (academy selector or wordmark), the optional ID shortcut and the avatar. */
+/** The header row: `leading` (academy selector or wordmark), optional search trigger, optional ID shortcut and avatar. */
 export function HomeHeader({
   leading,
+  onOpenSearch,
   onOpenId,
   preferredName,
   avatarUrl = null,
   onOpenAccount,
 }: {
   leading: ReactNode;
+  onOpenSearch?: () => void;
   onOpenId?: () => void;
   preferredName: string | null;
   avatarUrl?: string | null;
@@ -56,9 +71,25 @@ export function HomeHeader({
   return (
     <View style={styles.header}>
       <View style={styles.headerLeading}>{leading}</View>
+      {onOpenSearch ? <SearchShortcut onPress={onOpenSearch} /> : null}
       {onOpenId ? <IdShortcut onPress={onOpenId} /> : null}
       <Avatar preferredName={preferredName} avatarUrl={avatarUrl} onPress={onOpenAccount} />
     </View>
+  );
+}
+
+function SearchShortcut({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Search"
+      hitSlop={4}
+      style={({ pressed }) => [styles.searchButton, { backgroundColor: colors.surfaceMuted, opacity: pressed ? 0.7 : 1 }]}
+    >
+      <Icon name="search-01" size={20} color={colors.foreground} opticallyCenter />
+    </Pressable>
   );
 }
 
@@ -252,7 +283,7 @@ export function AcademiesSheet({
   };
   return (
     <Sheet visible={visible} title="Academies" onClose={onClose} scrollable>
-      <View style={styles.sheetRows}>
+      <SheetRows>
         {rows.map((row, index) => {
           const selected = selection !== null && sameSelection(selection, row.selection);
           return (
@@ -268,7 +299,7 @@ export function AcademiesSheet({
             />
           );
         })}
-      </View>
+      </SheetRows>
       <View style={styles.sheetJoin}>
         <Text variant="section" accessibilityRole="header">
           Join another academy
@@ -289,6 +320,13 @@ const styles = StyleSheet.create({
   headerLeading: { flex: 1, flexDirection: "row", alignItems: "center" },
   selector: { flexDirection: "row", alignItems: "center", gap: SPACING.xs, flexShrink: 1, minHeight: LAYOUT.minTapTarget },
   selectorName: { flexShrink: 1 },
+  searchButton: {
+    width: LAYOUT.minTapTarget,
+    height: LAYOUT.minTapTarget,
+    borderRadius: RADII.pill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   idButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -304,11 +342,11 @@ const styles = StyleSheet.create({
   bell: { width: LAYOUT.minTapTarget, height: LAYOUT.minTapTarget, borderRadius: RADII.pill, alignItems: "center", justifyContent: "center" },
   dot: { position: "absolute", top: 9, right: 10, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   sheetBody: { paddingBottom: SPACING.md },
-  sheetRows: { paddingBottom: SPACING.sm },
   sheetJoin: { gap: SPACING.sm, paddingBottom: SPACING.md },
 });
 
 const frameStyles = StyleSheet.create({
+  status: { position: "absolute", top: 0, left: 0, right: 0 },
   screen: { flex: 1 },
   content: { flexGrow: 1, width: "100%", maxWidth: 560, alignSelf: "center", paddingHorizontal: HOME_INSET, gap: SPACING.lg },
 });

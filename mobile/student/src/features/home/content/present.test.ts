@@ -180,7 +180,21 @@ test("up next names the day, time and room, and opens the class only when bound"
   assert.equal(upNextView({ ...item, live: true }, home(), null, EN).when, "Live now");
   const { opened, navigation } = recorder();
   upNextView(item, home(), navigation, EN).onPress?.();
-  assert.deepEqual(opened, [["class", { academyId: A, sessionId: null, scheduleId: item.scheduleId }]]);
+  assert.deepEqual(opened, [["class", { academyId: A, sessionId: null, scheduleId: item.scheduleId, startsAt: item.startsAt }]]);
+  const unaddressable = { ...item, scheduleId: null };
+  assert.equal(upNextView(unaddressable, home(), navigation, EN).onPress, undefined);
+  assert.equal(todayRow(unaddressable, home(), new Date(item.startsAt), navigation, EN).onPress, undefined);
+});
+
+test("Today distinguishes two occurrences of the same class schedule", () => {
+  const { opened, navigation } = recorder();
+  const starts = ["2026-12-15T10:00:00Z", "2026-12-15T14:00:00Z"];
+  const rows = starts.map((start) => todayRow(klass(A, start), home(), new Date(starts[0]!), navigation, EN));
+  assert.notEqual(rows[0]!.key, rows[1]!.key);
+  for (const row of rows) row.onPress?.();
+  assert.deepEqual(opened, starts.map((startsAt) => [
+    "class", { academyId: A, sessionId: null, scheduleId: klass(A, startsAt).scheduleId, startsAt },
+  ]));
 });
 
 test("Today rows: rooms, live classes, due and past due, opening and closing exam edges", () => {
@@ -219,7 +233,7 @@ test("Today rows open their owning academy's destination only when bound", () =>
   const { opened, navigation } = recorder();
   for (const item of items) todayRow(item, home(), now, navigation, EN).onPress?.();
   assert.deepEqual(opened, [
-    ["class", { academyId: A, sessionId: "s-live", scheduleId: klass(A, "").scheduleId }],
+    ["class", { academyId: A, sessionId: "s-live", scheduleId: null }],
     ["assignment", { academyId: B, assignmentId: "w1" }],
     ["exam", { academyId: A, examId: "e1" }],
   ]);
@@ -249,9 +263,12 @@ test("My records: the latest announced total, attended of finalized, None yet be
 
   const { opened, navigation } = recorder();
   for (const row of recordRows({ results, attendance: { attended: 1, total: 2 }, unavailable: empty }, null, navigation)) row.onPress?.();
+  for (const row of recordRows({ results, attendance: { attended: 0, total: 0 }, unavailable: empty }, A, navigation)) row.onPress?.();
   assert.deepEqual(opened, [
     ["results", { academyId: null }],
     ["attendance", { academyId: null }],
+    ["results", { academyId: A }],
+    ["attendance", { academyId: A }],
   ]);
 });
 

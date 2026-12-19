@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 
-import type { AcademiesService, AcademyDetail, ConnectedAcademy } from "../../api/academies.ts";
+import type { AcademiesService, AcademyDetail } from "../../api/academies.ts";
 import type { HomeAcademy } from "../../api/studentHome.ts";
 import type { AccountScope } from "../../core/scope.ts";
 import {
@@ -17,23 +17,26 @@ import {
   useTheme,
   type IconName,
 } from "../../design/index.ts";
-import { useModel } from "../../services.tsx";
+import { useModel, useServices } from "../../services.tsx";
 import { useAnnounce } from "../registration/hooks.ts";
 import { accessStatus, yearSpan } from "../academy/messages.ts";
 import { Reveal } from "../academy/Reveal.tsx";
 import { EmptyHome } from "./EmptyHome.tsx";
 import { AcademiesSheet, AcademySelector, AccountSheet, Greeting, HomeFrame, HomeHeader, HOME_INSET, Wordmark, useStudentSummary } from "./HomeChrome.tsx";
 import { HomeFeedModel, type FeedState } from "./content/feed.ts";
-import { ContinueCarousel, HeroSkeleton, RecordsSection, RowsSkeleton, TodaySection, UpNextCard } from "./content/HomeSections.tsx";
+import { AcademyRows, ContinueCarousel, HeroSkeleton, RecordsSection, RowsSkeleton, TodaySection, UpNextCard } from "./content/HomeSections.tsx";
 import { HOME_CONTENT_MESSAGES } from "./content/messages.ts";
 import { cardView, contentView, heroOf, reconciledDetail, sectionsFor, recordFailures, recordRows, startIndex, todayRow, upNextView, type HomeContentView } from "./content/present.ts";
 import { HomeStack } from "./HomeStack.tsx";
 import { HomeModel } from "./homeModel.ts";
 import { allowedSections, hasTabs, type HomeContext, type HomeNavigation, type HomeSeams } from "./seams.ts";
-import { accessLabel, academySelection, idTarget, otherAcademies, selectionLabel, type HomeSelection } from "./selection.ts";
+import { idTarget, otherAcademies, selectionLabel, type HomeSelection } from "./selection.ts";
 import { WorkModal, WorkTab } from "../work/WorkScreen.tsx";
-import type { WorkTarget } from "../work/work.ts";
+import type { WorkOrigin, WorkTarget } from "../work/work.ts";
+import { RecordsStack } from "../records/RecordsStack.tsx";
+import { canFollowRecordsLink } from "../records/navigation.ts";
 import { StudentShell } from "./StudentShell.tsx";
+import { SearchStack } from "../search/SearchStack.tsx";
 
 export type HomeHostProps = {
   service: AcademiesService;
@@ -61,9 +64,13 @@ export type HomeHostProps = {
  * `HomeFeedModel` per account mount.
  */
 export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan, onPaste, onSignOut, notice, seams = {}, footer }: HomeHostProps) {
-  const [workTarget, openWork] = useState<WorkTarget | null>(null);
+  const [workModal, setWorkModal] = useState<{ target: WorkTarget; origin: WorkOrigin } | null>(null);
+  const openWork = (target: WorkTarget, origin: WorkOrigin) => {
+    if (scope.isActive) setWorkModal({ target, origin });
+  };
+  const openFromHome = (target: WorkTarget) => openWork(target, "Home");
   const work = seams.work;
-  if (work) seams = { ...seams, navigation: { ...seams.navigation, openAssignment: openWork, openExam: openWork }, tabs: { ...seams.tabs, work: (context) => <WorkTab context={context} service={work} /> } };
+  if (work) seams = { ...seams, navigation: { ...seams.navigation, openAssignment: openFromHome, openExam: openFromHome }, tabs: { ...seams.tabs, work: (context) => <WorkTab context={context} service={work} /> } };
   const [model] = useState(() => new HomeModel({ service, scope, preferred, onSelect }));
   useEffect(() => {
     model.start();
@@ -75,8 +82,16 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
   useModel(feed);
   // The feed follows the ready selection; a refresh re-reads it quietly.
   const feedSelection = state.phase === "ready" ? state.selection : null;
+  const { accountEvents, preferences, links } = useServices();
+  const { version: accountRevision } = useModel(accountEvents);
+  const { pendingDestination } = useModel(links);
+  const hour12 = useModel(preferences).value.timeFormat === "12h";
   const [learningRevision, setLearningRevision] = useState(0);
-  const refreshCount = state.refreshCount + learningRevision;
+  const [unreadOverride, setUnreadOverride] = useState<number | null>(null);
+  useEffect(() => {
+    setUnreadOverride(null);
+  }, [feed.unread, scope]);
+  const refreshCount = state.refreshCount + learningRevision + accountRevision;
   useEffect(() => feed.show(feedSelection, refreshCount), [feed, feedSelection, refreshCount]);
   // Connected Home takes the name and unread state from the feed; the summary seam serves when it's unbound.
   const summary = useStudentSummary(feed.bound ? null : seams.summary, scope, state.refreshCount);
@@ -84,31 +99,32 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
   const blocked = state.phase === "blocked";
   const preferredName = blocked ? null : feed.bound ? (feed.account?.name ?? null) : (summary?.preferredName ?? null);
   const avatarUrl = blocked ? null : (feed.bound ? feed.account?.avatarUrl : summary?.avatarUrl) ?? null;
-  const hasUnread = blocked ? null : feed.bound ? (feed.unread === null ? null : feed.unread > 0) : (summary?.hasUnread ?? null);
+  const effectiveUnread = unreadOverride !== null ? unreadOverride : feed.unread;
+  const hasUnread = blocked ? null : feed.bound ? (effectiveUnread === null ? null : effectiveUnread > 0) : (summary?.hasUnread ?? null);
   // Only the first reveal after the welcome animates; switching, retrying or refreshing never replays it.
   const [staged, setStaged] = useState(entrance);
   const unstage = () => setStaged(false);
   useAnnounce(state.phase === "failed" || state.phase === "blocked" ? state.error : null);
 
-  if (state.phase === "empty") {
-    return <EmptyHome scope={scope} summarySource={seams.summary} onScan={onScan} onPaste={onPaste} onSignOut={onSignOut} notice={notice} footer={footer} />;
-  }
-
   const answer = state.selection && feed.stateFor(state.selection);
   const currentFeed = answer?.status === "ready" ? answer.home : null;
-  const connected = currentFeed ? state.academies.map((academy) => {
-    const latest = feed.academy(academy.id);
-    return latest && latest.access !== "active" ? { ...academy, access: latest.access } : academy;
-  }) : state.academies;
   const detail = state.detail.status === "ready" ? state.detail.detail : null;
+  const selectedDetail = state.selection?.kind === "academy" && state.selection.academyId === detail?.academy.id
+    ? reconciledDetail(detail, currentFeed ? feed.academy(detail.academy.id) : null)
+    : null;
+  const connected = state.academies.map((academy) => {
+    const access = (selectedDetail?.academy.id === academy.id ? selectedDetail.access : null)
+      ?? (currentFeed ? feed.academy(academy.id)?.access : null);
+    return access && access !== "active" && access !== academy.access ? { ...academy, access } : academy;
+  });
   const context: HomeContext | null =
-    state.phase === "ready" && state.selection
+    state.phase === "ready" && state.selection && scope.isActive
       ? {
           scope,
           openWork: work ? openWork : undefined,
           selection: state.selection,
           academies: connected,
-          detail: state.selection.kind === "academy" && detail ? reconciledDetail(detail, currentFeed ? feed.academy(detail.academy.id) : null) : null,
+          detail: selectedDetail,
           refreshCount,
           shell: {
             reloadAcademies: () => model.reload(),
@@ -122,11 +138,22 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
             preferredName,
             openScanner: onScan,
             openPaste: onPaste,
+            openProfile: seams.profile?.open,
             signOut: onSignOut,
           },
         }
       : null;
-  const renderFeed = (openLesson?: HomeNavigation["openLesson"]) => (
+  const workAvailable = !!(context && work && workModal && canFollowRecordsLink(context, workModal.target.academyId));
+  useEffect(() => {
+    if (workModal && !workAvailable) setWorkModal(null);
+  }, [workModal, workAvailable]);
+
+  if (!scope.isActive) return null;
+  if (state.phase === "empty") {
+    return <EmptyHome scope={scope} summarySource={seams.summary} onOpenProfile={seams.profile?.open} onScan={onScan} onPaste={onPaste} onSignOut={onSignOut} notice={notice} footer={footer} />;
+  }
+
+  const renderFeed = (navigation: HomeNavigation, openNotifications?: () => void, openSearch?: () => void) => (
     <HomeView
       model={model}
       feed={feed}
@@ -136,23 +163,79 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
       avatarUrl={avatarUrl}
       hasUnread={hasUnread}
       context={context}
-      seams={openLesson ? { ...seams, navigation: { ...seams.navigation, openLesson } } : seams}
+      seams={{
+        ...seams,
+        navigation,
+        notifications: openNotifications ? { open: openNotifications } : seams.notifications,
+      }}
+      onOpenSearch={openSearch}
       onScan={onScan}
       onPaste={onPaste}
       onSignOut={onSignOut}
       notice={notice}
       footer={footer}
+      hour12={hour12}
       tabbed={hasTabs(seams.tabs) && (state.phase === "loading" || state.phase === "ready")}
     />
   );
-  const home = context && seams.lesson
-    ? <HomeStack context={context} lesson={seams.lesson} pages={seams.lessonPages} renderFeed={renderFeed} />
-    : renderFeed();
-  // The tab bar belongs to connected Home (loading or ready); failures, blocked accounts and empty Home have none.
-  if (!hasTabs(seams.tabs) || (state.phase !== "loading" && state.phase !== "ready")) return home;
+  const renderShell = (recordsNavigation?: Pick<HomeNavigation, "openResults" | "openAttendance" | "openClass"> & { openNotifications?: () => void }) => {
+    const navigation = { ...seams.navigation, ...recordsNavigation };
+    const openNotifications = recordsNavigation?.openNotifications;
+    const androidSearch = Platform.OS === "android" ? seams.search ?? null : null;
+    const home = context && (seams.lesson || androidSearch)
+      ? (
+          <HomeStack
+            context={context}
+            lesson={seams.lesson}
+            pages={seams.lessonPages}
+            search={androidSearch}
+            renderFeed={(openLesson, openSearch) =>
+              renderFeed(openLesson ? { ...navigation, openLesson } : navigation, openNotifications, openSearch)
+            }
+          />
+        )
+      : renderFeed(navigation, openNotifications);
+    // Failures and blocked accounts use Home without tabs.
+    if (!hasTabs(seams.tabs) || (state.phase !== "loading" && state.phase !== "ready")) return home;
+    const iosSearch =
+      Platform.OS === "ios" && context && seams.search
+        ? (onClose: () => void) => (
+            <SearchStack
+              context={context}
+              service={seams.search!}
+              lessonPages={seams.lessonPages}
+              onClose={onClose}
+              tabbed
+            />
+          )
+        : null;
+    return <StudentShell home={home} tabs={seams.tabs} context={context} search={iosSearch} />;
+  };
+  // Revalidating memberships from a focused records screen keeps that screen mounted during the read.
+  const recordsContext = context ? { ...context, shell: { ...context.shell, reloadAcademies: () => model.refresh() } } : null;
   return <>
-    <StudentShell home={home} tabs={seams.tabs!} context={context} />
-    {context && work && workTarget && <WorkModal context={context} service={work} target={workTarget} close={() => openWork(null)} />}
+    {seams.records ? (
+      <RecordsStack
+        context={recordsContext}
+        services={seams.records}
+        lesson={seams.lesson}
+        lessonPages={seams.lessonPages}
+        hour12={hour12}
+        onUnreadChanged={setUnreadOverride}
+        pendingDestination={pendingDestination}
+        consumeDestination={() => links.consumeDestination()}
+        renderShell={renderShell}
+      />
+    ) : renderShell()}
+    {context && work && workModal && workAvailable && (
+      <WorkModal
+        key={"assignmentId" in workModal.target ? `assignment:${workModal.target.academyId}:${workModal.target.assignmentId}` : `exam:${workModal.target.academyId}:${workModal.target.examId}`}
+        context={context}
+        service={work}
+        {...workModal}
+        close={() => setWorkModal(null)}
+      />
+    )}
   </>;
 }
 
@@ -166,16 +249,18 @@ type HomeViewProps = {
   hasUnread: boolean | null;
   context: HomeContext | null;
   seams: HomeSeams;
+  onOpenSearch?: () => void;
   onScan: () => void;
   onPaste: () => void;
   onSignOut: () => void;
   notice?: string | null;
   footer?: ReactNode;
+  hour12: boolean;
   /** Inside the native tab shell (the tab bar provides the bottom inset). */
   tabbed: boolean;
 };
 
-function HomeView({ model, feed, staged, unstage, preferredName, avatarUrl, hasUnread, context, seams, onScan, onPaste, onSignOut, notice, footer, tabbed }: HomeViewProps) {
+function HomeView({ model, feed, staged, unstage, preferredName, avatarUrl, hasUnread, context, seams, onOpenSearch, onScan, onPaste, onSignOut, notice, footer, hour12, tabbed }: HomeViewProps) {
   const state = useModel(model);
   const [choosing, setChoosing] = useState(false);
   const [account, setAccount] = useState(false);
@@ -196,7 +281,7 @@ function HomeView({ model, feed, staged, unstage, preferredName, avatarUrl, hasU
   const refreshError = state.refreshError ? HOME_CONTENT_MESSAGES.refreshFailed : feed.refreshError ? HOME_CONTENT_MESSAGES.refreshFailed : null;
   const retryRefresh = () => (state.refreshError ? model.refresh() : feed.retry());
   useAnnounce(detailError ?? refreshError ?? notice);
-  const content: ContentProps = { feed, navigation: seams.navigation ?? null, staged, onSelect: select };
+  const content: ContentProps = { feed, navigation: seams.navigation ?? null, staged, hour12, onSelect: select };
 
   return (
     <HomeFrame
@@ -214,10 +299,11 @@ function HomeView({ model, feed, staged, unstage, preferredName, avatarUrl, hasU
       <Reveal stage="header" enabled={staged}>
         <HomeHeader
           leading={label && state.phase === "ready" ? <AcademySelector label={label} onPress={() => setChoosing(true)} /> : <Wordmark />}
+          onOpenSearch={state.phase === "ready" ? onOpenSearch : undefined}
           onOpenId={id && target ? () => id.open(target.academyId) : undefined}
           preferredName={preferredName}
           avatarUrl={avatarUrl}
-          onOpenAccount={() => setAccount(true)}
+          onOpenAccount={seams.profile?.open ?? (() => setAccount(true))}
         />
       </Reveal>
       <Reveal stage="greeting" enabled={staged} style={styles.greeting}>
@@ -287,7 +373,7 @@ function HomeSkeleton({ content }: { content: boolean }) {
   );
 }
 
-type ContentProps = { feed: HomeFeedModel; navigation: HomeNavigation | null; staged: boolean; onSelect: (selection: HomeSelection) => void };
+type ContentProps = { feed: HomeFeedModel; navigation: HomeNavigation | null; staged: boolean; hour12: boolean; onSelect: (selection: HomeSelection) => void };
 type SectionProps = ContentProps & { context: HomeContext };
 
 /** The feed's content for this selection, or its loading or failure state. */
@@ -302,7 +388,7 @@ function useContent(feed: HomeFeedModel, context: HomeContext): { state: FeedSta
  * access state, Today and My records as access allows, then the other academies. Without the Home API the
  * banner and the record's level, track and group show.
  */
-function AcademyHome({ detail, context, feed, navigation, staged, onSelect }: SectionProps & { detail: AcademyDetail }) {
+function AcademyHome({ detail, context, feed, navigation, staged, hour12, onSelect }: SectionProps & { detail: AcademyDetail }) {
   const allowed = allowedSections(detail);
   const { state, view } = useContent(feed, context);
   const status = accessStatus(detail.access, detail.academy.name);
@@ -314,13 +400,13 @@ function AcademyHome({ detail, context, feed, navigation, staged, onSelect }: Se
   return (
     <>
       <Reveal stage="hero" enabled={staged} style={styles.stack}>
-        {sections && allowed.has("continueLearning") ? <Hero state={state} view={view} navigation={navigation} academyId={detail.academy.id} fallback={banner} retry={() => feed.retry()} /> : banner}
+        {sections && allowed.has("continueLearning") ? <Hero state={state} view={view} navigation={navigation} hour12={hour12} academyId={detail.academy.id} fallback={banner} retry={() => feed.retry()} /> : banner}
       </Reveal>
       <Reveal stage="daily" enabled={staged} style={styles.stack}>
         {status ? <StatusLine icon={statusIcon(detail.access)} tone={status.tone} title={status.title} message={status.message} /> : null}
         {showRecord ? <RecordRows detail={detail} /> : null}
         {sections && state.status === "failed" ? <InlineFeedback tone="danger" title={state.message} actionLabel="Try again" onAction={() => feed.retry()} /> : null}
-        {sections && allowed.has("today") ? <Today state={state} view={view} navigation={navigation} retry={() => feed.retry()} /> : null}
+        {sections && allowed.has("today") ? <Today state={state} view={view} navigation={navigation} hour12={hour12} retry={() => feed.retry()} /> : null}
       </Reveal>
       {sections && allowed.has("records") ? (
         <Reveal stage="records" enabled={staged}>
@@ -337,7 +423,7 @@ function AcademyHome({ detail, context, feed, navigation, staged, onSelect }: Se
 }
 
 /** All academies: the content across academies (each item gated by its academy's access), then each academy to open. */
-function AllAcademiesHome({ context, feed, navigation, staged, onSelect }: SectionProps) {
+function AllAcademiesHome({ context, feed, navigation, staged, hour12, onSelect }: SectionProps) {
   const { state, view } = useContent(feed, context);
   const access = state.status === "ready" ? state.home.academies : context.academies;
   const showToday = access.some((academy) => sectionsFor(academy.access).has("today"));
@@ -347,11 +433,11 @@ function AllAcademiesHome({ context, feed, navigation, staged, onSelect }: Secti
       {feed.bound ? (
         <>
           <Reveal stage="hero" enabled={staged} style={styles.stack}>
-            {showToday ? <Hero state={state} view={view} navigation={navigation} academyId={null} fallback={null} retry={() => feed.retry()} /> : null}
+            {showToday ? <Hero state={state} view={view} navigation={navigation} hour12={hour12} academyId={null} fallback={null} retry={() => feed.retry()} /> : null}
           </Reveal>
           <Reveal stage="daily" enabled={staged} style={styles.stack}>
             {state.status === "failed" ? <InlineFeedback tone="danger" title={state.message} actionLabel="Try again" onAction={() => feed.retry()} /> : null}
-            {showToday ? <Today state={state} view={view} navigation={navigation} retry={() => feed.retry()} /> : null}
+            {showToday ? <Today state={state} view={view} navigation={navigation} hour12={hour12} retry={() => feed.retry()} /> : null}
           </Reveal>
           <Reveal stage="records" enabled={staged}>
             {showRecords ? <Records state={state} view={view} navigation={navigation} academyId={null} retry={() => feed.retry()} /> : null}
@@ -368,7 +454,7 @@ function AllAcademiesHome({ context, feed, navigation, staged, onSelect }: Secti
 type PartProps = { state: FeedState; view: HomeContentView | null; navigation: HomeNavigation | null };
 
 /** Continue learning, else the next class, else `fallback` (the academy banner, or nothing in All academies). */
-function Hero({ state, view, navigation, academyId, fallback, retry }: PartProps & { academyId: string | null; fallback: ReactNode; retry: () => void }) {
+function Hero({ state, view, navigation, hour12, academyId, fallback, retry }: PartProps & { hour12: boolean; academyId: string | null; fallback: ReactNode; retry: () => void }) {
   if (state.status === "loading") return <HeroSkeleton />;
   if (state.status !== "ready" || !view) return <>{fallback}</>;
   const home = state.home;
@@ -388,7 +474,7 @@ function Hero({ state, view, navigation, academyId, fallback, retry }: PartProps
   }
   if (hero.kind === "upNext") {
     const owner = home.academies.find((academy) => academy.id === hero.item.academyId) ?? null;
-    return <UpNextCard view={upNextView(hero.item, home, navigation)} artwork={owner?.bannerArtwork ?? null} artworkColor={owner?.bannerColor ?? null} />;
+    return <UpNextCard view={upNextView(hero.item, home, navigation, undefined, hour12)} artwork={owner?.bannerArtwork ?? null} artworkColor={owner?.bannerColor ?? null} />;
   }
   return (
     <>
@@ -398,11 +484,11 @@ function Hero({ state, view, navigation, academyId, fallback, retry }: PartProps
   );
 }
 
-function Today({ state, view, navigation, retry }: PartProps & { retry: () => void }) {
+function Today({ state, view, navigation, hour12, retry }: PartProps & { hour12: boolean; retry: () => void }) {
   const now = useNow(state);
   if (state.status === "loading") return <RowsSkeleton title={HOME_CONTENT_MESSAGES.today} />;
   if (state.status !== "ready" || !view) return null;
-  const rows = view.today.map((item) => todayRow(item, state.home, now, navigation));
+  const rows = view.today.map((item) => todayRow(item, state.home, now, navigation, undefined, hour12));
   return <TodaySection rows={rows} failed={view.unavailable.has("today")} onRetry={retry} />;
 }
 
@@ -500,31 +586,6 @@ function StatusLine({ icon, tone, title, message }: { icon: IconName; tone: "inf
             {message}
           </Text>
         ) : null}
-      </View>
-    </View>
-  );
-}
-
-function AcademyRows({ title, academies, onSelect }: { title: string; academies: readonly ConnectedAcademy[]; onSelect: (selection: HomeSelection) => void }) {
-  return (
-    <View style={styles.stack}>
-      <Text variant="section" accessibilityRole="header">
-        {title}
-      </Text>
-      <View style={styles.bleed}>
-        <Hairline />
-        {academies.map((academy, index) => (
-          <ListRow
-            key={academy.id}
-            title={academy.name}
-            subtitle={accessLabel(academy.access) ?? undefined}
-            leadingIcon="school-01"
-            showChevron
-            showDivider={index < academies.length - 1}
-            onPress={() => onSelect(academySelection(academy.id))}
-          />
-        ))}
-        <Hairline />
       </View>
     </View>
   );
