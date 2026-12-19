@@ -13,7 +13,7 @@ Student notes start staff-only. Staff can independently choose **Student** and *
 
 The first [parent report](parent-reports.md) and [WhatsApp](messages.md) release has no dependency on academic notes under the 2026-12-04 scope decision.
 
-[Announcements](announcements.md) remain academy communications even when sent to one student. They never enter academic performance history. The student portal's Notifications page has a **Notes** filter for announcements and, later, explicitly shared academic notes.
+[Announcements](announcements.md) remain academy communications even when sent to one student. They never enter academic performance history. The student portal's Notifications popover has a **Notes** tab for explicitly shared academic notes.
 
 ## Web composer and history
 

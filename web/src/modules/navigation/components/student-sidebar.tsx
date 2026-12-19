@@ -15,7 +15,6 @@ import {
   SidebarGroupContent,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
@@ -24,7 +23,6 @@ import {
 import { STUDENT_GROUPS } from "../manifest";
 import { STUDENT_SIDEBAR_ICONS } from "../sidebar-icons";
 import { PortalFooter } from "./portal-footer";
-import { useStudentAnnouncementUnread } from "@/modules/announcements";
 
 /** Academies the student is connected to, for Search. */
 export type StudentSidebarAcademy = { name: string; slug: string; participationType?: string | null };
@@ -35,7 +33,6 @@ export function StudentSidebar({ academies = [] }: { academies?: StudentSidebarA
   const studentPath = usePortalPath("student");
   const academy = useSearchParams().get("academy");
   const { setOpenMobile } = useSidebar();
-  const unread = useStudentAnnouncementUnread();
   const closeMobile = () => setOpenMobile(false);
   const isActive = (item: string) => studentPath === item || (item !== "/learn" && studentPath.startsWith(`${item}/`));
   const filtered = (item: string) => academy && academies.some((entry) => entry.slug === academy) ? `${href(item)}?${new URLSearchParams({ academy })}` : href(item);
@@ -71,7 +68,6 @@ export function StudentSidebar({ academies = [] }: { academies?: StudentSidebarA
                         <span>{item.label}</span>
                       </Link>
                     </SidebarMenuButton>
-                    {item.href === "/learn/notifications" && unread > 0 && <SidebarMenuBadge aria-label={`${unread} unread`}>{unread}</SidebarMenuBadge>}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>

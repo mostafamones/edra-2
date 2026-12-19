@@ -58,7 +58,6 @@ export const STAFF_SIDEBAR_ICONS: Record<string, SidebarIcon> = {
 export const STUDENT_SIDEBAR_ICONS: Record<string, SidebarIcon> = {
   "/learn": Home07Icon,
   "/learn/calendar": Calendar03Icon,
-  "/learn/notifications": Notification01Icon,
   "/learn/lessons": Book02Icon,
   "/learn/assignments": AssignmentsIcon,
   "/learn/exams": Note01Icon,

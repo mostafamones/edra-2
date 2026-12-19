@@ -13,6 +13,7 @@ import { useSidebar } from "@/components/ui/sidebar";
 import { useAccountProfile } from "@/modules/account";
 import { useAuth } from "@/modules/auth";
 import { DeveloperModeButton } from "@/modules/development";
+import { StudentNotifications } from "@/modules/announcements";
 
 import { useCanonicalHref } from "../use-routing";
 
@@ -28,7 +29,7 @@ export function PortalFooter({ portal = "staff" }: { portal?: "staff" | "student
           <HugeiconsIcon icon={Settings01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
         </Link>
       </Button>}
-      <Popover>
+      {portal === "student" ? <StudentNotifications className="group-data-[collapsible=icon]:hidden" /> : <Popover>
         <PopoverTrigger asChild>
           <Button variant="ghost" size="icon" aria-label="Notifications" className="text-sidebar-foreground/75 group-data-[collapsible=icon]:hidden">
             <HugeiconsIcon icon={BellIcon} size={20} strokeWidth={1.5} aria-hidden="true" />
@@ -38,7 +39,7 @@ export function PortalFooter({ portal = "staff" }: { portal?: "staff" | "student
           <PopoverTitle className="border-b px-4 py-3">Notifications</PopoverTitle>
           <p className="px-4 py-10 text-center text-sm text-muted-foreground">No notifications yet</p>
         </PopoverContent>
-      </Popover>
+      </Popover>}
       <DeveloperModeButton className="group-data-[collapsible=icon]:hidden" />
       <div className="flex-1 group-data-[collapsible=icon]:hidden" />
       <ProfileMenu portal={portal} />

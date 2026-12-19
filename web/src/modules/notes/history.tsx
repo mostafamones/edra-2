@@ -20,7 +20,7 @@ import { SharedAttachments } from "./attachments";
 import { useNewNote } from "./trigger";
 import type { NoteSource, NoteTarget } from "./model";
 
-export function AcademicNotes({ source, initial, variant = "card", compact = false, outline = false, addTarget }: { variant?: "card" | "popover" | "overview"; source: NoteSource; initial?: Awaited<ReturnType<typeof listNotes>>; compact?: boolean; outline?: boolean; addTarget?: NoteTarget }) {
+export function AcademicNotes({ source, initial, variant = "card", compact = false, outline = false, addTarget }: { variant?: "card" | "popover" | "overview" | "list"; source: NoteSource; initial?: Awaited<ReturnType<typeof listNotes>>; compact?: boolean; outline?: boolean; addTarget?: NoteTarget }) {
   const newNote = useNewNote();
   const [open, setOpen] = useState(false);
   const add = newNote && addTarget ? () => {
@@ -82,9 +82,11 @@ export function AcademicNotes({ source, initial, variant = "card", compact = fal
             <span dir="auto" className="text-xs font-medium wrap-anywhere">{item.subject}</span>
           </Card>
         )}
+        {variant === "list" && !("subject" in item) && item.records.length > 0 && <div className="mt-1.5"><SharedAttachments records={item.records} /></div>}
       </div>
     </article>)}
   </div>;
+  if (variant === "list") return <div className="flex min-w-0 flex-col gap-1">{notes}{footer}</div>;
   if (variant === "overview") return <Card className="border bg-transparent shadow-none min-w-0 gap-2 rounded-xl p-4" aria-label="Academic notes">
     <h4 className="border-b pb-2 text-sm font-semibold">Academic notes</h4>
     {notes}

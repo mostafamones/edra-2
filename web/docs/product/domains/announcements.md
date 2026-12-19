@@ -87,7 +87,7 @@ The composer is one dialog for new announcements, drafts, schedules and correcti
 
 ## Student experience
 
-**Notifications** in the learning portal lists announcements from every connected academy, newest first, with unread markers and an unread count in the navigation. Its **Notes** filter is where announcements and, later, explicitly shared academic notes appear; academic notes are not part of this release.
+**Notifications** in the learning portal opens from the bell in the sidebar footer, not a separate page. It lists announcements from every connected academy, newest first, with unread markers and an unread count on the bell. Its **Notes** tab lists explicitly shared academic notes.
 
 An announcement opens as a **Shared note**: a centered dialog on wide screens and a full-screen view on phones, with the academy banner, the student's own grade and group, the author, publication time, title, body, reactions and attached records. Opening marks it read for that student. Students see only announcements delivered to their own current-year record in that academy; never drafts, staff announcements, parent-only announcements, other students' announcements or the audience. Online-access suspension does not hide announcements (like results and attendance); an archived record or a closed year does.
 
