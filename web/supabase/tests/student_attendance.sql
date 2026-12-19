@@ -107,7 +107,7 @@ reset role;
 -- Put the original outside 30 days but inside 90. Its detail remains reachable from the replacement.
 alter table public.sessions disable trigger sessions_protect_write;
 update public.sessions set started_at = now() - interval '40 days', ended_at = now() - interval '40 days' + interval '1 hour',
-  auto_end_at = now() - interval '40 days' + interval '1 hour' where id = pg_temp.id('original');
+  auto_end_at = now() - interval '40 days' + interval '2 hours' where id = pg_temp.id('original');
 alter table public.sessions enable trigger sessions_protect_write;
 
 select pg_temp.act('student');
