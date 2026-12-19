@@ -6,6 +6,7 @@
 // command keeps its body and Idempotency-Key so Retry repeats it instead of sending a new one.
 import { Model } from '../../core/model.ts'
 import { displayScore, formatScore, hundredths } from '../assignments/score.ts'
+export { SIGNED_OUT_MESSAGE } from '../assignments/environment.ts'
 
 export type CorrectionChoice = Readonly<{ id: string; letter: string; label: string; correct: boolean }>
 export type CorrectionQuestion = Readonly<{

@@ -19,7 +19,7 @@ import {
   type StudentsPage,
 } from './api.ts'
 import { failureMessage, type AssignmentsModel } from './assignments.ts'
-import { ACCESS_LOST_MESSAGE, Observable, type AssignmentsEnvironment } from './environment.ts'
+import { ACCESS_LOST_MESSAGE, Observable, SIGNED_OUT_MESSAGE, type AssignmentsEnvironment } from './environment.ts'
 import { MarkingModel, type Mode } from './marking.ts'
 import { ScanFilter } from './scan.ts'
 
@@ -258,8 +258,9 @@ export class WorkspaceModel extends Observable {
         case 'cancelled':
           return { ok: false, kind: 'uncertain', message: "Couldn't confirm the change. Retry sends the same request." }
         case 'unauthenticated':
+          // Definitive and not applied; the sign-out ends this account scope, so no command stays owed.
           await this.env.onUnauthenticated()
-          return { ok: false, kind: 'uncertain', message: 'Sign in again to finish this change.' }
+          return { ok: false, kind: 'refused', message: SIGNED_OUT_MESSAGE }
         case 'forbidden':
           // An action-level refusal (not a manager): the academy stays.
           return { ok: false, kind: 'refused', message: "You can't correct this assignment's scoring." }
@@ -435,6 +436,7 @@ export class WorkspaceModel extends Observable {
           this.runMode = mode
         },
         onSaved: (saved) => this.saved(saved),
+        onAbandoned: () => void this.reloadStudents(),
       },
       detail,
       student,

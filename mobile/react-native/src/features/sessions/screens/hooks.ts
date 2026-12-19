@@ -2,9 +2,14 @@ import { useEffect, useReducer, useRef, useSyncExternalStore } from 'react'
 import type { Model } from '../port.ts'
 import type { Dialog, SessionsPlatform } from './platform.ts'
 
-/** Re-renders on every committed model change; read the model's fields and getters directly. */
-export function useModel<M extends Model>(model: M): M {
-  useSyncExternalStore(model.subscribe, () => model.version)
+const unobserved = () => () => {}
+
+/**
+ * Re-renders on every committed model change; read the model's fields and getters directly. A nullable model
+ * (one that comes and goes) is accepted so the subscription can sit before any early return.
+ */
+export function useModel<M extends Model | null>(model: M): M {
+  useSyncExternalStore(model?.subscribe ?? unobserved, () => model?.version ?? -1)
   return model
 }
 

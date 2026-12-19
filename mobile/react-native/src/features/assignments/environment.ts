@@ -19,6 +19,8 @@ export type AssignmentsEnvironment = Readonly<{
 
 export const NETWORK_MESSAGE = "Can't reach the server. Check your connection and try again."
 export const ACCESS_LOST_MESSAGE = 'You no longer have access to this academy.'
+/** A definitive 401: the request didn't apply and the account scope ends with the sign-out, so nothing is retried. */
+export const SIGNED_OUT_MESSAGE = 'Your session ended. Sign in again.'
 
 /**
  * Change notification for React: `useSyncExternalStore(model.subscribe, model.getVersion)`, then read the

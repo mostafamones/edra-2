@@ -250,8 +250,7 @@ export class Shell extends Model {
         if ((await marking.save()) && this.academies.context === context) this.academies.select(academy.id)
       },
       discard: () => {
-        if (!unchanged()) return
-        this.assignments.discardActiveMarking()
+        if (!unchanged() || !this.assignments.discardActiveMarking()) return
         this.academies.select(academy.id)
       },
     }

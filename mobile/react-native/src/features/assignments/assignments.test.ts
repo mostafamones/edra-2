@@ -337,7 +337,7 @@ describe('marking draft', () => {
     assert.deepEqual([h.signedOut, h.forbidden], [[], []])
   })
 
-  test('401 keeps the command for after sign-in; 403 ends it', async () => {
+  test('401 ends the command (not applied, the account scope ends) and keeps the draft; 403 ends it too', async () => {
     const h = new Harness()
     const { model } = marking(h, { part: 'p3' })
     model.setTotal({ text: '1', excused: false, reason: '' })
@@ -347,13 +347,15 @@ describe('marking draft', () => {
     await h.fetch.waitFor(2)
     h.fetch.respond(1, 401, '') // after the forced refresh
     await save
-    assert.deepEqual(model.saveState, { status: 'uncertain', message: 'Sign in again to finish saving.' })
+    assert.deepEqual(model.saveState, { status: 'failed', message: 'Your session ended. Sign in again.' })
     assert.equal(h.signedOut.length, 1)
-    const retry = model.save()
+    assert.equal(model.hasChanges, true, 'the draft stays')
+    assert.equal(model.isUncertain, false, 'nothing is owed to a later account')
+    const again = model.save()
     await h.fetch.waitFor(3)
-    assert.equal(h.key(2), h.key(0))
+    assert.notEqual(h.key(2), h.key(0), 'a new save is a new command')
     h.fetch.respond(2, 403, errorJSON('FORBIDDEN'))
-    await retry
+    await again
     assert.equal(model.saveState.status, 'failed')
     assert.equal(h.forbidden.length, 1)
     assert.equal(model.canEdit, true)

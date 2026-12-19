@@ -37,6 +37,8 @@ The shell keeps the current Swift responsibilities: the "Assessments" page chrom
 - Assessment authoring stays on the web (owner decision 2026-12-19): no create, edit, schedule or lifecycle controls.
 - `CorrectionsSheet.tsx` (assignments) and `learning/CorrectionsSheet.tsx` (exams) share `learning/corrections.ts`: managers move a choice question's key to another existing choice or exclude a question, after a confirmation of the impact. Shown only when the detail grants `actions.correct`.
 - The marking sheet's Work row records the work status (`marking.ts` `recordWork`), only with nothing unsaved. Excluded questions are faded and never entered; a fast total flagged `requires_remark` starts empty.
+- Requests in flight can't be dropped: while a correction, save or work status is sending or unconfirmed, swipe, Android Back and Close/Done do nothing (the hosts subscribe to the correction model so the sheet guard stays current), and the bar shows progress. An unconfirmed correction or work status offers Retry with the same request; an unconfirmed work status can also be left deliberately ("Close without confirming"), which rereads the students. The academy-switch and record-route guards cover the same states, and Discard waits for an in-flight request.
+- A current 401 is definitive and was not applied: the command is dropped and the account signs out (its scope and every model end), so no retry carries over to another account. Drafts are kept until then. Stale answers (another account or academy) never sign out.
 - Announce always opens the review sheet, even for one student.
 
 ## Students list

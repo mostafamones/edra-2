@@ -20,7 +20,7 @@ import {
   type StudentWork,
   type WorkStatus,
 } from './api.ts'
-import { Observable, type AssignmentsEnvironment } from './environment.ts'
+import { Observable, SIGNED_OUT_MESSAGE, type AssignmentsEnvironment } from './environment.ts'
 import { displayScore, formatScore, hundredths } from './score.ts'
 
 export type Mode = 'byQuestion' | 'fast'
@@ -64,6 +64,8 @@ export type MarkingHooks = Readonly<{
   onDefaults: (partId: string, mode: Mode) => void
   /** An acknowledged save. */
   onSaved: (student: StudentWork) => void
+  /** A work-status request was left unconfirmed on purpose: the shown work may be stale, so reread it. */
+  onAbandoned?: () => void
 }>
 
 type Edit = { mark: MarkEdit } | { answer: AnswerEdit }
@@ -174,6 +176,10 @@ export class MarkingModel extends Observable {
   get feedback(): string { return this._feedback }
   get saveState(): SaveState { return this._saveState }
   get workState(): WorkState { return this._workState }
+  get isWorkSaving(): boolean { return this._workState.status === 'saving' }
+  get isWorkUncertain(): boolean { return this._workState.status === 'uncertain' }
+  /** A request is in flight: nothing may close the sheet or start another command until it answers. */
+  get isBusy(): boolean { return this.isSaving || this.isWorkSaving }
 
   get part(): Part | undefined { return this.assignment.parts.find((p) => p.id === this._partId) }
   get isConflict(): boolean { return this._saveState.status === 'conflict' }
@@ -377,7 +383,7 @@ export class MarkingModel extends Observable {
     return !this.isUncertain && this.replacements.length > 0
   }
 
-  /** Closing asks Save / Discard / Keep editing. */
+  /** Closing asks first: Save / Discard / Keep editing, or Retry / Leave unconfirmed for a work status. */
   get needsLeaveConfirmation(): boolean {
     return this.hasChanges || this.isUncertain || this.workPending !== null
   }
@@ -492,7 +498,9 @@ export class MarkingModel extends Observable {
     const outcome = writeOutcome(error)
     switch (outcome.kind) {
       case 'unauthenticated':
-        this._saveState = { status: 'uncertain', message: 'Sign in again to finish saving.' }
+        // Definitive and not applied; the sign-out ends this account scope, so no retry is owed. The draft stays.
+        this.pending = null
+        this._saveState = { status: 'failed', message: SIGNED_OUT_MESSAGE }
         return
       case 'forbidden':
         this.pending = null
@@ -588,8 +596,12 @@ export class MarkingModel extends Observable {
         this.workPending = null
         if (latest) this.rebase(latest, false)
         this._workState = { status: 'failed', message: "This student's work changed. Review it and try again." }
-      } else if (outcome.kind === 'uncertain' || outcome.kind === 'cancelled' || outcome.kind === 'unauthenticated') {
-        this._workState = { status: 'uncertain', message: outcome.kind === 'unauthenticated' ? 'Sign in again to finish.' : "Couldn't confirm the work status. Retry." }
+      } else if (outcome.kind === 'uncertain' || outcome.kind === 'cancelled') {
+        this._workState = { status: 'uncertain', message: "Couldn't confirm the work status. Retry." }
+      } else if (outcome.kind === 'unauthenticated') {
+        // Definitive and not applied: the account scope ends with the sign-out, so no retry is owed or kept.
+        this.workPending = null
+        this._workState = { status: 'failed', message: SIGNED_OUT_MESSAGE }
       } else {
         this.workPending = null
         this._workState = { status: 'failed', message: outcome.kind === 'forbidden' ? "You can't record work for this assignment." : rejectionMessage(outcome.failure) }
@@ -630,16 +642,20 @@ export class MarkingModel extends Observable {
     this.changed()
   }
 
-  /** Drops the draft and any unconfirmed request. */
+  /**
+   * Drops the draft and any unconfirmed request. Nothing changes while a request is in flight: its answer must
+   * land first. Leaving an unconfirmed work status rereads the students, since the server may have applied it.
+   */
   discard(): void {
+    if (this.isBusy) return
+    const abandoned = this.workPending !== null
     this.pending = null
     this._saveState = { status: 'idle' }
-    if (this._workState.status !== 'saving') {
-      this.workPending = null
-      this._workState = { status: 'idle' }
-    }
+    this.workPending = null
+    this._workState = { status: 'idle' }
     this.rebase(this._student, false)
     this.changed()
+    if (abandoned) this.hooks.onAbandoned?.()
   }
 
   /** Back in the foreground: an unconfirmed save retries with the same key. */

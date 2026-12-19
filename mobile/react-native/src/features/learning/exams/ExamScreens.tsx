@@ -119,6 +119,8 @@ export function ExamScreen({ model, onOpenStudent, platform }: { model: ExamWork
   const colors = useColors()
   const theme = useTheme()
   useModel(model)
+  // The answer key's own changes (sending, unconfirmed) drive its sheet's dismissal guard; subscribed before any return.
+  const corrections = useModel(model.corrections)
   useEffect(() => {
     if (model.state.kind === 'idle') void model.load()
   }, [model])
@@ -142,10 +144,11 @@ export function ExamScreen({ model, onOpenStudent, platform }: { model: ExamWork
     setMessage(outcome.ok ? null : outcome)
     if (outcome.ok || !outcome.uncertain) { setReviewing(false); setSelected(null) }
   }
-  const corrections = model.corrections
   const header = <platform.Header title={exam?.title ?? 'Exam'}
     trailing={selected ? { title: 'Cancel', onPress: () => setSelected(null) } : corrections ? { title: 'Answer key', onPress: () => setCorrecting(true) } : undefined} />
+  // An unconfirmed correction keeps the sheet open (swipe, Back, Done) until it settles or Retry lands it.
   const closeCorrections = () => {
+    if (corrections?.locked) return
     corrections?.select(null)
     setCorrecting(false)
   }

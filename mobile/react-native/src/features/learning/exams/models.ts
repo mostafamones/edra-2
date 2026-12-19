@@ -6,7 +6,7 @@ import { newKey } from '../../../core/key.ts'
 import { Model, UNREADABLE_RESPONSE, type AcademyContext, type APIError, type Result } from '../../sessions/port.ts'
 import type { LoadState } from '../../sessions/live.ts'
 import { failure, type TeachingDeps } from '../../teaching/models.ts'
-import { CorrectionModel, type CorrectionAnswer, type CorrectionBasis, type CorrectionBody } from '../corrections.ts'
+import { CorrectionModel, SIGNED_OUT_MESSAGE, type CorrectionAnswer, type CorrectionBasis, type CorrectionBody } from '../corrections.ts'
 import type { AnnounceAnswer, Exam, ExamPage, ExamStudent, StudentCommandAnswer, StudentDetail } from './contract.ts'
 import { examEvents } from './events.ts'
 import { choiceLetter, marksBody, marksFrom, physicalBody, physicalFrom, type PhaseFilter } from './present.ts'
@@ -220,6 +220,11 @@ export class ExamWorkspace extends Model {
       return { ok: false, kind: error.failure.code === 'EXAM_CONFLICT' ? 'stale' : 'refused', message: error.failure.message }
     }
     if (error.kind === 'forbidden') return { ok: false, kind: 'refused', message: "You can't correct this exam's scoring." }
+    if (error.kind === 'unauthenticated') {
+      // Definitive and not applied; the sign-out ends this account scope, so no command stays owed (as for assignments).
+      await this.deps.owner.onUnauthenticated()
+      return { ok: false, kind: 'refused', message: SIGNED_OUT_MESSAGE }
+    }
     return { ok: false, kind: 'refused', message: (await failure(this.deps.owner, error)) ?? "Couldn't correct this exam." }
   }
 

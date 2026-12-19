@@ -24,6 +24,7 @@ import {
   tabAction,
   workspaceTabs,
 } from './views.ts'
+import { useModel as useCorrections } from '../sessions/screens/hooks.ts'
 import { FILTERS, SORTS, WorkspaceModel, type AssignmentRouteSummary } from './workspace.ts'
 
 type Props = { summary: AssignmentRouteSummary; context: AcademyContext; parent: AssignmentsModel; platform: AssessmentPlatform; onClose: () => void }
@@ -35,6 +36,8 @@ type Props = { summary: AssignmentRouteSummary; context: AcademyContext; parent:
 export function WorkspaceScreen({ summary, context, parent, platform, onClose }: Props) {
   const [model] = useState(() => new WorkspaceModel(summary, context, parent))
   useModel(model)
+  // The answer key's own changes (sending, unconfirmed) drive its sheet's dismissal guard, so subscribe here too.
+  const corrections = useCorrections(model.corrections)
   const [searchText, setSearchText] = useState('')
   const [pane, setPane] = useState<Pane>('students')
   const [correcting, setCorrecting] = useState(false)
@@ -96,10 +99,15 @@ export function WorkspaceScreen({ summary, context, parent, platform, onClose }:
   // The sheet's swipe-to-dismiss guard follows the draft.
   const marking = useModel(model.marking)
   const announcement = model.announcement
-  const corrections = model.corrections
+  // An unconfirmed correction keeps the sheet open (swipe, Back, Close) until it settles or Retry lands it.
   const closeCorrections = () => {
+    if (corrections?.locked) return
     corrections?.select(null)
     setCorrecting(false)
+  }
+  const closeMarking = () => {
+    if (marking !== null && !marking.canDismiss) return
+    model.closeMarking()
   }
   return (
     <>
@@ -120,7 +128,7 @@ export function WorkspaceScreen({ summary, context, parent, platform, onClose }:
           }
         />
       )}
-      <platform.Sheet visible={marking !== null} presentation="sheet" dismissDisabled={marking !== null && !marking.canDismiss} onDismiss={() => model.closeMarking()}>
+      <platform.Sheet visible={marking !== null} presentation="sheet" dismissDisabled={marking !== null && !marking.canDismiss} onDismiss={closeMarking}>
         {marking && <MarkingSheet key={marking.student.id} model={marking} platform={platform} onClose={() => model.closeMarking()} />}
       </platform.Sheet>
       <platform.Sheet
@@ -131,7 +139,7 @@ export function WorkspaceScreen({ summary, context, parent, platform, onClose }:
       >
         {announcement && <AnnounceSheet model={model} platform={platform} />}
       </platform.Sheet>
-      <platform.Sheet visible={correcting && corrections !== null} presentation="sheet" dismissDisabled={corrections?.locked} onDismiss={closeCorrections}>
+      <platform.Sheet visible={correcting && corrections !== null} presentation="sheet" dismissDisabled={!!corrections?.locked} onDismiss={closeCorrections}>
         {correcting && corrections && <CorrectionsSheet model={corrections} platform={platform} onClose={closeCorrections} />}
       </platform.Sheet>
     </>

@@ -36,7 +36,29 @@ export function MarkingSheet({ model, platform, onClose }: { model: MarkingModel
     } else void model.save()
   }
   const close = () => {
+    // An in-flight save or work status must answer first: closing (or Discard) can't drop it.
+    if (model.isBusy) return
     if (!model.needsLeaveConfirmation) return onClose()
+    if (model.isWorkUncertain) {
+      // No marks are unsaved here (work changes only with nothing unsaved): Retry repeats the same request, or the
+      // sheet closes deliberately without confirmation and the list is reread.
+      return confirm({
+        title: 'Work status not confirmed',
+        actions: [
+          { title: 'Retry', onPress: () => void model.retryWork() },
+          {
+            title: 'Close without confirming',
+            role: 'destructive',
+            onPress: () => {
+              if (model.isBusy) return
+              model.discard()
+              onClose()
+            },
+          },
+          { title: 'Keep open', role: 'cancel' },
+        ],
+      })
+    }
     confirm({
       title: leaveTitle(model.student.fullName),
       actions: [
@@ -45,6 +67,8 @@ export function MarkingSheet({ model, platform, onClose }: { model: MarkingModel
           title: 'Discard',
           role: 'destructive',
           onPress: () => {
+            // The dialog may outlive a save started meanwhile (Save, foreground retry).
+            if (model.isBusy) return
             model.discard()
             onClose()
           },
@@ -74,10 +98,12 @@ export function MarkingSheet({ model, platform, onClose }: { model: MarkingModel
     onBlur: () => setFocus((f) => (f === id ? null : f)),
   })
 
-  const leading: BarItem = { kind: 'icon', icon: 'cancel-01', label: 'Close', disabled: model.isSaving, onPress: close }
-  const trailing: BarItem = model.isSaving
+  const leading: BarItem = { kind: 'icon', icon: 'cancel-01', label: 'Close', disabled: model.isBusy, onPress: close }
+  const trailing: BarItem = model.isBusy
     ? { kind: 'progress' }
-    : model.needsLeaveConfirmation
+    : model.isWorkUncertain
+      ? { kind: 'text', title: 'Retry', prominent: true, onPress: () => void model.retryWork() }
+      : model.needsLeaveConfirmation
       ? { kind: 'text', title: model.isUncertain ? 'Retry' : 'Save', prominent: true, disabled: !model.canRequestSave, onPress: requestSave }
       : // Nothing unsaved: finish with this student.
         { kind: 'text', title: 'Done', prominent: true, onPress: onClose }

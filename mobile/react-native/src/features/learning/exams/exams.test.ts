@@ -346,3 +346,34 @@ test('the last scored exam question cannot be excluded', async () => {
   assert.equal(await c.exclude(), false)
   workspace.dispose()
 })
+
+test('an exam correction 401 drops the command and signs out like assignments; a stale answer neither signs out nor drops it', async () => {
+  let current = true
+  const signOuts: number[] = []
+  const { api, calls } = port((method, path) => {
+    if (method === 'GET' && path.endsWith('/students')) return { ok: true, value: { total: 0, students: [] } }
+    if (method === 'GET') return { ok: true, value: exam({ scoring_revision: 2, actions: { correct: true } }) }
+    return { ok: false, error: { kind: 'unauthenticated' } }
+  })
+  const workspace = new ExamWorkspace(context, 'e1', { api, isCurrent: () => current, owner: { ...owner, onUnauthenticated: () => void signOuts.push(1) } })
+  await workspace.load()
+  const c = workspace.corrections!
+  c.select('q1')
+  c.choose('c2')
+  assert.equal(await c.correctKey(), false)
+  assert.deepEqual(c.status, { kind: 'failed', message: 'Your session ended. Sign in again.' })
+  assert.equal(c.locked, false, 'nothing is owed to a later account')
+  assert.equal(await c.retry(), false)
+  assert.deepEqual(signOuts, [1])
+
+  // Another selection now: nothing commits or signs out; the unconfirmed command keeps the sheet locked.
+  current = false
+  assert.equal(await c.correctKey(), false)
+  assert.equal(c.status.kind, 'uncertain')
+  assert.equal(c.locked, true)
+  c.select(null)
+  assert.equal(c.selected, 'q1')
+  assert.deepEqual(signOuts, [1])
+  assert.equal(calls.filter((x) => x.method === 'POST').length, 2)
+  workspace.dispose()
+})

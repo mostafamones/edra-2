@@ -199,9 +199,32 @@ test('foreground revalidates access and refreshes live sessions only for an unch
 })
 
 function dirtyMarking(saves: boolean) {
-  const marking = { hasChanges: true, canRequestSave: true, saved: 0, discarded: 0, save: async () => (marking.saved++, saves), discard: () => void marking.discarded++ }
+  const marking = {
+    hasChanges: true, needsLeaveConfirmation: true, isBusy: false, canRequestSave: true, saved: 0, discarded: 0,
+    save: async () => (marking.saved++, saves), discard: () => void marking.discarded++,
+  }
   return marking
 }
+
+test('a request in flight or an unconfirmed work status also guards a switch; Discard waits for the answer', async () => {
+  const { shell } = setup()
+  await shell.academies.load()
+  await tick()
+  const marking = Object.assign(dirtyMarking(true), { hasChanges: false, needsLeaveConfirmation: false, isBusy: true, canRequestSave: false })
+  shell.assignments.activeMarking = marking as unknown as MarkingModel
+  assert.equal(shell.assignments.switchNeedsConfirmation, true)
+  const guard = shell.chooseAcademy('b')!
+  guard.discard()
+  assert.equal(marking.discarded, 0, 'an in-flight request is never dropped')
+  assert.equal(shell.academies.selected?.id, 'a')
+  // Answered but unconfirmed (work status): leaving is a deliberate choice.
+  marking.isBusy = false
+  marking.needsLeaveConfirmation = true
+  assert.equal(shell.assignments.switchNeedsConfirmation, true)
+  shell.chooseAcademy('b')!.discard()
+  assert.equal(marking.discarded, 1)
+  assert.equal(shell.academies.selected?.id, 'b')
+})
 
 test('switching away from unsaved marks asks first: Discard switches, Save switches only after an acknowledged save', async () => {
   const { shell } = setup()

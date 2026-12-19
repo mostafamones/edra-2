@@ -73,16 +73,22 @@ export class AssignmentsModel extends Observable {
   get context(): AcademyContext | null { return this._context }
   get hasMore(): boolean { return this._assignments.length < this._total }
 
-  /** A voluntary switch to another academy must ask Save / Discard / Keep editing first. */
+  /**
+   * A voluntary switch to another academy (or a record route) must ask first: unsaved marks, a request in flight
+   * or an unconfirmed save or work status.
+   */
   get switchNeedsConfirmation(): boolean {
-    return this.activeMarking?.hasChanges === true
+    const marking = this.activeMarking
+    return marking !== null && (marking.needsLeaveConfirmation || marking.isBusy)
   }
 
-  /** Discard the open draft before a confirmed switch. */
-  discardActiveMarking(): void {
+  /** Discard the open draft before a confirmed switch; false while a request is in flight (it must answer first). */
+  discardActiveMarking(): boolean {
+    if (this.activeMarking?.isBusy) return false
     this.activeMarking?.discard()
     this.activeMarking = null
     this.changed()
+    return true
   }
 
   /** Loads the first page for `context`. A different context drops the list and any open draft first. */
