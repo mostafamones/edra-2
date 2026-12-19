@@ -37,7 +37,7 @@ Expo autolinks the Apple auth and camera modules. `modules/edra-auth/ios/Shared/
 
 ## Commands
 
-Run everything from `mobile/react-native`.
+Run everything from `mobile/staff`.
 
 ```sh
 npm ci

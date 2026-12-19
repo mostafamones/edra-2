@@ -13,7 +13,7 @@ Development-only harnesses. They render shipping feature components over in-memo
 To run it, start Metro from a copy of the project whose `package.json` `main` is `preview/index.ts`, then open that server in the development client. Never commit that change. For example:
 
 ```sh
-cp -R mobile/react-native /tmp/edra-preview && cd /tmp/edra-preview
+cp -R mobile/staff /tmp/edra-preview && cd /tmp/edra-preview
 node -e "const f='package.json',p=require('./'+f);p.main='preview/index.ts';require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
 npx expo start --dev-client --port 8083
 ```
