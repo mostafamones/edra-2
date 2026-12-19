@@ -9318,6 +9318,36 @@ export type Database = {
       }
     }
     Functions: {
+      academic_note_students: {
+        Args: {
+          p_academy_id: string
+          p_id?: string
+          p_offset?: number
+          p_search: string
+        }
+        Returns: Json
+      }
+      my_academic_notes: {
+        Args: { p_academy_id: string; p_offset: number }
+        Returns: Json
+      }
+      parent_academic_notes: {
+        Args: { p_offset: number; p_token: string }
+        Returns: Json
+      }
+      save_academic_note: {
+        Args: { p_academy_id: string; p_id: string; p_note: Json }
+        Returns: string
+      }
+      staff_academic_notes: {
+        Args: {
+          p_academy_id: string
+          p_id: string
+          p_kind: string
+          p_offset: number
+        }
+        Returns: Json
+      }
       // Provisional handwritten signatures (announcements, migrations 20261223120000/20261223130000/20261224150000/20261224160000) until the next CI
       // database-types artifact replaces them.
       announcement_class_prefill: {
