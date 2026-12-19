@@ -28,6 +28,7 @@ export type SessionState = "unconfigured" | "restoring" | "restoreFailed" | "end
  * resolves only after this cleanup finishes, so awaiting it from inside a cleanup never settles.
  */
 export type AccountCleanup = (scope: AccountScope, requests: CleanupRequests) => void | Promise<void>;
+export type BeforeSignOutHook = (scope: AccountScope) => void | Promise<void>;
 
 export type CleanupRequests = Readonly<{ signOut: () => void }>;
 
@@ -56,6 +57,7 @@ export class SessionController extends Model {
 
   private readonly authority: AuthAuthority | null;
   private readonly cleanups = new Set<AccountCleanup>();
+  private readonly beforeSignOutHooks = new Set<BeforeSignOutHook>();
   private generation = 0;
   private restoring: Promise<void> | null = null;
   private unsubscribe: (() => void) | null = null;
@@ -85,6 +87,15 @@ export class SessionController extends Model {
   onAccountEnd(cleanup: AccountCleanup): () => void {
     this.cleanups.add(cleanup);
     return () => void this.cleanups.delete(cleanup);
+  }
+
+  /**
+   * Registers a bounded hook that runs BEFORE credentials are cleared on explicit sign-out (e.g., to
+   * unregister a push device token while the bearer session is still valid). Failures never block sign-out.
+   */
+  onBeforeSignOut(hook: BeforeSignOutHook): () => void {
+    this.beforeSignOutHooks.add(hook);
+    return () => void this.beforeSignOutHooks.delete(hook);
   }
 
   /** Cold-launch restoration. Concurrent calls share one attempt. */
@@ -204,6 +215,9 @@ export class SessionController extends Model {
     this.state = "ending";
     const authority = this.authority;
     const run = async () => {
+      if (target.kind === "signedOut" && target.clearCredentials && ended) {
+        await this.runBeforeSignOut(ended);
+      }
       if (target.kind === "signedOut" && target.clearCredentials && authority) {
         try {
           await authority.signOut();
@@ -228,6 +242,14 @@ export class SessionController extends Model {
     ended?.end();
     if (notify) this.changed();
     return settled(done);
+  }
+
+  private async runBeforeSignOut(scope: AccountScope): Promise<void> {
+    for (const hook of [...this.beforeSignOutHooks]) {
+      try {
+        await hook(scope);
+      } catch {}
+    }
   }
 
   private async runCleanups(scope: AccountScope | null): Promise<void> {

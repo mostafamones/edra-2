@@ -23,6 +23,8 @@ const config: ExpoConfig = {
   },
   android: {
     package: STUDENT_APP_ID,
+    // Required on Android 13+ (API 33+) for the Settings notification prompt to be presented.
+    permissions: ["android.permission.POST_NOTIFICATIONS"],
     blockedPermissions: [
       "android.permission.RECORD_AUDIO",
       "android.permission.READ_EXTERNAL_STORAGE",
@@ -69,6 +71,14 @@ const config: ExpoConfig = {
     ],
     // Lesson videos play only in the visible player: no background audio mode or Picture in Picture.
     ["expo-video", { supportsBackgroundPlayback: false, supportsPictureInPicture: false }],
+    [
+      "expo-notifications",
+      {
+        defaultChannel: "edra-student-default",
+        enableRemoteNotifications: true,
+        enableBackgroundRemoteNotifications: false,
+      },
+    ],
   ],
 };
 

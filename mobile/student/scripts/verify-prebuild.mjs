@@ -103,6 +103,10 @@ for (const rules of ["secure_store_backup_rules.xml", "secure_store_data_extract
   expect(`Android ${rules} excludes SecureStore preferences`, /<exclude[^>]+path="SecureStore"/.test(content));
 }
 expect("Android requests the camera for invitations and written work", manifest.includes('android.permission.CAMERA"'));
+expect(
+  "Android declares POST_NOTIFICATIONS for Android 13+ settings prompt",
+  manifest.includes('android.permission.POST_NOTIFICATIONS"'),
+);
 for (const permission of ["RECORD_AUDIO", "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE", "SYSTEM_ALERT_WINDOW"]) {
   expect(
     `Android removes ${permission}`,
@@ -114,6 +118,16 @@ for (const permission of ["RECORD_AUDIO", "READ_EXTERNAL_STORAGE", "WRITE_EXTERN
 expect("iOS declares no background audio mode", !/<key>UIBackgroundModes<\/key>[\s\S]*?<string>audio<\/string>/.test(infoPlist));
 expect("Android declares no Picture in Picture activity", !manifest.includes('android:supportsPictureInPicture="true"'));
 expect("Android declares no media playback service", !manifest.includes("FOREGROUND_SERVICE_MEDIA_PLAYBACK"));
+
+// Push notifications (expo-notifications): iOS aps-environment entitlement and Android default channel.
+const entitlements = files("ios").find((p) => p.endsWith(".entitlements"));
+const entitlementsContent = entitlements ? readFileSync(entitlements, "utf8") : "";
+expect("iOS entitlements include aps-environment", entitlementsContent.includes("<key>aps-environment</key>"));
+expect("iOS declares no background remote-notification mode", !/<key>UIBackgroundModes<\/key>[\s\S]*?<string>remote-notification<\/string>/.test(infoPlist));
+expect(
+  "Android declares expo-notifications default channel",
+  manifest.includes('android:value="edra-student-default"'),
+);
 
 const generated = [...files("ios"), ...files("android")].filter((p) => /\.(pbxproj|plist|gradle|xml|json|properties)$/.test(p));
 const leaks = generated.filter((p) => INSTRUCTOR_IDS.some((id) => readFileSync(p, "utf8").includes(id)));
