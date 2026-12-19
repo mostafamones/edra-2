@@ -238,6 +238,8 @@ begin
   perform pg_temp.check(not jsonb_path_exists(doc, '$.**.is_correct') and not jsonb_path_exists(doc, '$.**.correct_choice_id')
     and not jsonb_path_exists(doc, '$.**.model_answer') and not jsonb_path_exists(doc, '$.**.max_score')
     and doc::text not like '%SECRET-MODEL%' and doc::text not like '%SECRET-NOTES%', 'no keys, model answers, notes or marks');
+  perform pg_temp.check(doc->'state'->'parts'->0->'questions'->0->>'points' = '2.00' and doc->'state'->'parts'->0->'questions'->1->>'points' = '1.00'
+    and doc->'state'->'parts'->1->'questions'->0->>'points' = '2.00', 'authored points for the active attempt');
   perform pg_temp.check(doc->'state'->'answers' = '[]'::jsonb and doc->'state'->'editor'->>'generation' = '1', 'no answers yet');
   doc := public.get_my_exam_answering(pg_temp.id('academy'), pg_temp.id('main'), repeat('b', 64));
   perform pg_temp.check(doc->>'status' = 'lost' and doc->>'reason' = 'replaced' and pg_temp.no_material(doc), 'a wrong token reads nothing');

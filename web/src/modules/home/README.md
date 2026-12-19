@@ -21,7 +21,7 @@ The daily overview prioritizes actionable work, today's teaching and active enro
 
 `staff_home` is a protected read-only aggregate. It checks the caller's live academy role, uses a fixed empty search path, explicitly restricts every academy/year source, and returns no contact details. Submission tables remain private; a corrective migration changes the projection to SECURITY DEFINER rather than granting browser table reads. Existing destination commands still authorize independently. Instructor responses omit manager publication tasks.
 
-One overview RPC replaces the history read; the separate live query retains its existing key and thirty-second refresh. Overview cache keys include academy, with a thirty-second stale window and minute refresh. Existing auth lifecycle clears account/preview data. The request receives cancellation. Presentation and student navigation require no additional summary endpoint.
+One overview RPC replaces the history read; bearer clients read the same projection through `GET /api/v1/academies/{academyId}/home` (`schema.ts` is the shared shape, emitted in snake_case); the separate live query retains its existing key and thirty-second refresh. Overview cache keys include academy, with a thirty-second stale window and minute refresh. Existing auth lifecycle clears account/preview data. The request receives cancellation. Presentation and student navigation require no additional summary endpoint.
 
 ## Verification
 

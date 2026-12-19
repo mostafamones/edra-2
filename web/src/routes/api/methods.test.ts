@@ -12,8 +12,13 @@ const modules = import.meta.glob([
 ], { eager: true }) as Record<string, { Route: { options: { server?: { handlers?: unknown } } } }>;
 
 describe("HTTP route method responses", () => {
-  it("covers all 101 migrated handlers", () => {
-    expect(Object.keys(modules)).toHaveLength(101);
+  it("covers all 215 migrated handlers", () => {
+    expect(Object.keys(modules)).toHaveLength(215);
+  });
+
+  it.each(["attendance", "results", "search", "academic-notes"])("exposes student %s as a read-only route", (name) => {
+    const handlers = modules[`./v1/student/${name}.ts`].Route.options.server!.handlers;
+    expect(Object.keys(handlers ?? {}).sort()).toEqual(["ANY", "GET", "OPTIONS"]);
   });
 
   it.each(Object.entries(modules))("returns the baseline empty 405 for %s", (_path, module) => {

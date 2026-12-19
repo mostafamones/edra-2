@@ -99,6 +99,30 @@ paths:
           description: Created, or the original on retry
           content: { application/json: { schema: { type: object, properties: { concern_id: { type: string, format: uuid }, message: { $ref: "#/components/schemas/Message" } } } } }
         default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/concerns/direct:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    post:
+      tags: [Concerns]
+      summary: Start (or continue) a private chat with another staff member (any staff role)
+      description: "Text-only first message. Idempotent by `concern_id` and `message_id`: a retry returns the original result. If the pair already has a private chat (possibly in another shared academy) the message lands there; `academy_id` names the chat's academy. The other person must be active staff of the academy."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [concern_id, message_id, user_id, body, mentions]
+              properties:
+                concern_id: { type: string, format: uuid }
+                message_id: { type: string, format: uuid }
+                user_id: { type: string, format: uuid, description: The other staff member. }
+                body: { type: string, minLength: 1, maxLength: 4000 }
+                mentions: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The chat holding the message
+          content: { application/json: { schema: { type: object, properties: { concern_id: { type: string, format: uuid }, academy_id: { type: string, format: uuid }, message: { $ref: "#/components/schemas/Message" } } } } }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/academies/{academyId}/concerns/unread:
     parameters: [{ $ref: "#/components/parameters/AcademyId" }]
     get:
@@ -160,6 +184,18 @@ paths:
                         role: { type: string, enum: [owner, head_admin, admin, instructor] }
                         name: { type: [string, "null"] }
                         avatar_url: { type: [string, "null"] }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/concerns/links/candidates:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Concerns]
+      summary: Records of one picker kind in the academy when creating a concern (Owner, Head Admin, Admin), at most 20
+      description: Management-only pre-creation candidate search matching concern creation authority. Non-managers and callers outside the academy receive `403 FORBIDDEN`.
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [student, group, session, schedule, assessment, content_lesson] }, description: "`assessment` finds assignments and exams." }
+        - { name: q, in: query, schema: { type: string, maxLength: 200, default: "" } }
+      responses:
+        "200": { $ref: "#/components/responses/Links" }
         default: { $ref: "#/components/responses/Error" }
   /api/v1/academies/{academyId}/concerns/{concernId}:
     parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/ConcernId" }]

@@ -5,6 +5,7 @@ import { academyMember } from "@/lib/supabase/membership";
 import { startableOfferingSchedules } from "@/modules/academies/structure";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import type { Database } from "@/lib/supabase/database.types";
+import { canArchiveSchedule, canEditSchedule } from "./permissions";
 import { ACADEMY_TIME_ZONE, academyNow } from "./time";
 
 /**
@@ -41,6 +42,12 @@ export type StartableSchedule = {
   liveSessionId: string | null;
   /** Whether the caller may start it now. A hint for the UI; the start command re-checks. */
   canStart: boolean;
+  /** When it was archived; archived schedules are listed only with `archive=archived|all` and never start. */
+  archivedAt: string | null;
+  /** The caller may edit it (managers: any active schedule; instructors: active one-offs). Hint only; writes re-check. */
+  canEdit: boolean;
+  /** The caller may archive it (managers: any active schedule; instructors: one-offs they created). Hint only. */
+  canArchive: boolean;
 };
 
 export type StartableSchedulePage = {
@@ -54,7 +61,9 @@ export type StartableSchedulePage = {
   nextOffset: number | null;
 };
 
-export type ScheduleQuery = { academyId: string; search?: string | null; limit?: number | null; offset?: number | null };
+export type ScheduleArchiveFilter = "active" | "archived" | "all";
+export const SCHEDULE_ARCHIVE_FILTERS = ["active", "archived", "all"] as const satisfies readonly ScheduleArchiveFilter[];
+export type ScheduleQuery = { academyId: string; search?: string | null; limit?: number | null; offset?: number | null; archive?: ScheduleArchiveFilter | null };
 export type ScheduleReadResult<T> = { ok: true; data: T } | { ok: false; status: 400 | 403 | 500 };
 
 /** Escapes LIKE wildcards so search text matches literally. */
@@ -87,8 +96,11 @@ export async function listStartableSchedules(query: ScheduleQuery, authority?: A
     if (year.error) return { ok: false, status: 500 };
     if (!year.data) return { ok: true, data: empty };
 
-    let schedulesQuery = startableOfferingSchedules(query.academyId, db).select("id,title,kind,audience,group_id,level_id,track_id,mandatory,location")
-      .eq("academy_id", query.academyId).eq("academic_year_id", year.data.id).is("archived_at", null);
+    const archive = query.archive ?? "active";
+    let schedulesQuery = startableOfferingSchedules(query.academyId, db).select("id,title,kind,audience,group_id,level_id,track_id,mandatory,location,archived_at,created_by")
+      .eq("academy_id", query.academyId).eq("academic_year_id", year.data.id);
+    if (archive === "active") schedulesQuery = schedulesQuery.is("archived_at", null);
+    else if (archive === "archived") schedulesQuery = schedulesQuery.not("archived_at", "is", null);
     if (search) schedulesQuery = schedulesQuery.ilike("title", likePattern(search));
     // One extra row tells whether another page exists.
     const listed = await schedulesQuery.order("title").order("id").range(offset, offset + limit);
@@ -163,7 +175,10 @@ export async function listStartableSchedules(query: ScheduleQuery, authority?: A
             meetsToday: own.some((slot) => slot.weekday === weekday) || dated.some((meeting) => meeting.occursOn === today),
             liveSessionId: liveBySchedule.get(row.id) ?? null,
             // Every active staff role may start any active schedule of the open year.
-            canStart: true,
+            canStart: !row.archived_at,
+            archivedAt: row.archived_at ?? null,
+            canEdit: canEditSchedule(caller.role, row),
+            canArchive: canArchiveSchedule(caller.role, row, caller.userId),
           };
         }),
         nextOffset: listed.data.length > limit ? offset + limit : null,

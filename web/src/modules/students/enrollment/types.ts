@@ -26,6 +26,8 @@ const studentSchema = z.object({
   levelName: z.string().nullable(),
   trackName: z.string().nullable(),
   groupName: z.string().nullable(),
+  // Current code while the academy has student codes enabled; only on existing-record confirmation.
+  studentCode: z.string().nullable().optional(),
 });
 
 /** Known account details offered to a signed-in first-time student on the booking form. */
@@ -40,11 +42,12 @@ export type BookingPrefill = z.infer<typeof prefillSchema>;
 
 const responseSchema = z.discriminatedUnion("result", [
   z.object({ result: z.literal("connected"), academy: academySchema }),
-  z.object({ result: z.literal("existing"), academy: academySchema, student: studentSchema }),
+  // confirmation: opaque fingerprint of this resolution, required by the reviewed (native) completion.
+  z.object({ result: z.literal("existing"), academy: academySchema, student: studentSchema, confirmation: z.string().optional() }),
   // groupOptional is false only when booking settings require a group; the ordinary invite omits it.
   z.object({
     result: z.literal("enroll"), academy: academySchema, returning: z.boolean(), programs: z.array(programSchema),
-    groupOptional: z.boolean().default(true),
+    groupOptional: z.boolean().default(true), confirmation: z.string().optional(),
   }),
   // Booking entry for a first-time student: register through the public form instead.
   z.object({ result: z.literal("form"), academy: academySchema, prefill: prefillSchema.optional() }),

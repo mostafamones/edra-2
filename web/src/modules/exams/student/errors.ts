@@ -13,6 +13,7 @@ const MESSAGES: Record<StudentExamErrorCode, string> = {
   source_conflict: "Your work for this exam was already received.",
   unknown_question: "This question is no longer part of the exam.",
   question_excluded: "This question was removed from the exam.",
+  uploads_pending: "Wait for your files to finish uploading, or remove them, before submitting.",
   idempotency_conflict: "Your answers couldn’t be saved. Reload the exam to continue.",
   throttled: "Too many requests in a short time. Wait a moment and try again.",
   unavailable: "Could not reach the server. Check your connection and try again.",

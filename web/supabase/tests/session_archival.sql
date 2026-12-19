@@ -13,7 +13,7 @@ do $$ begin
     or has_function_privilege('authenticated', 'edra_private.claim_attendance_effect(uuid)', 'execute')
     or has_function_privilege('authenticated', 'edra_private.attendance_effect_pending(uuid)', 'execute')
     or has_function_privilege('authenticated', 'public.broadcast_session_change()', 'execute')
-    or has_function_privilege('anon', 'public.list_past_sessions(uuid, text, date, date, timestamptz, uuid, integer, text)', 'execute')
+    or has_function_privilege('anon', 'public.list_past_sessions(uuid, text, date, date, timestamptz, uuid, integer, text, text)', 'execute')
     or has_table_privilege('anon', 'public.counted_attendance', 'select')
     or not has_table_privilege('authenticated', 'public.counted_attendance', 'select')
     or has_table_privilege('authenticated', 'public.session_archive_requests', 'select')
@@ -391,6 +391,16 @@ begin
       'e9555555-5555-4555-8555-555555555555', null, null, null, null, null, 50, 'archived')) x) then
     raise exception 'History rows lack archival state';
   end if;
+  -- s1 was finalized: History reports it as finalized (or with corrections pending), and the publication
+  -- filter keeps it out of the never-finalized drafts.
+  if (select x->>'publication' not in ('published', 'pending_corrections') or (x->>'publication_count')::int < 1
+      from jsonb_array_elements(public.list_past_sessions(
+        'e9555555-5555-4555-8555-555555555555', null, null, null, null, null, 50, 'archived')) x) then
+    raise exception 'History rows lack the publication state';
+  end if;
+  select string_agg(value->>'id', ',') into ids from jsonb_array_elements(public.list_past_sessions(
+    'e9555555-5555-4555-8555-555555555555', null, null, null, null, null, 50, 'archived', 'unpublished'));
+  if ids is not null then raise exception 'The unpublished filter lists a finalized session: %', ids; end if;
   select string_agg(value->>'id', ',') into ids from jsonb_array_elements(public.list_live_sessions(
     'e9555555-5555-4555-8555-555555555555', null, null, 50));
   if ids is distinct from current_setting('test.s2') then raise exception 'Live list is wrong after archival: %', ids; end if;

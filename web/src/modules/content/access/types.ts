@@ -43,12 +43,20 @@ export type CurriculumLesson = Curriculum["lessons"][number];
 export const CURRICULUM_PAGE_SIZE = 100;
 export const lessonPlaceSchema = z.object({ path: pathSchema, next: z.object({ id: z.guid(), title: z.string() }).nullable(), blocker: blockerSchema });
 export type LessonPlace = z.infer<typeof lessonPlaceSchema>;
+const artworkRefSchema = z.object({ artwork: z.string(), color: z.string().nullable() });
+/** Own artwork only (no inheritance); ids are unvalidated catalog references. */
+export const curriculumArtworkSchema = z.object({
+  academy: artworkRefSchema.nullable(),
+  sections: z.array(artworkRefSchema.extend({ id: z.guid() })),
+  lessons: z.array(artworkRefSchema.extend({ id: z.guid() })),
+});
+export type CurriculumArtwork = z.infer<typeof curriculumArtworkSchema>;
 export const learningLessonSchema = z.object({
   id: z.guid(), title: z.string(), description: z.string(), accessDays: z.number().int().positive(), access: accessSchema, extensionAvailable: z.boolean(),
   couponType: z.string().nullable().optional(), prerequisitesMet: z.boolean().default(true),
   progress: lessonProgressSchema.optional(),
   prerequisites: z.array(z.object({ lessonId: z.guid(), kind: z.enum(["access", "assignment", "exam"]), assessmentId: z.guid().nullable(), lessonTitle: z.string(), title: z.string(), submitted: z.boolean() })).default([]),
-  items: z.array(z.object({ id: z.guid(), kind: z.enum(["explanation", "document", "assessment", "answer"]), title: z.string(), available: z.boolean(), assessmentKind: z.preprocess((value: unknown) => value === "quiz" ? "exam" : value, z.enum(["assignment", "exam"]).nullable()), assessmentId: z.guid().optional() })),
+  items: z.array(z.object({ id: z.guid(), kind: z.enum(["explanation", "document", "assessment", "answer"]), title: z.string(), available: z.boolean(), assessmentKind: z.preprocess((value: unknown) => value === "quiz" ? "exam" : value, z.enum(["assignment", "exam"]).nullable()), assessmentId: z.guid().nullish() })),
 });
 export type LearningLesson = z.infer<typeof learningLessonSchema>;
 export const materialSchema = z.object({ kind: z.enum(["video", "document"]), playbackId: z.string().nullable(), storagePath: z.string().nullable(), expiresAt: z.string(), youtubeId: z.string().regex(/^[A-Za-z0-9_-]{11}$/).nullable().optional(), durationSeconds: z.number().positive().nullable().optional() });
@@ -79,5 +87,12 @@ export function learningError(error: { message?: string; code?: string } | null)
     lesson_order_required: "Finish the earlier required lesson first.",
     validation: "Check the fields and try again.",
   };
-  throw new Error(messages[error.code ?? ""] ?? messages[error.message ?? ""] ?? "Could not complete this action. Please retry.");
+  // Database exceptions arrive as the message (P0001); keep the code for transports that map it.
+  const code = error.code && messages[error.code] ? error.code : error.message ?? error.code ?? "unknown";
+  throw Object.assign(new Error(messages[code] ?? "Could not complete this action. Please retry."), { code });
+}
+
+/** The database code a learning read failed with (for example `student_unavailable`), or null for other failures. */
+export function learningErrorCode(error: unknown): string | null {
+  return error instanceof Error && typeof (error as { code?: unknown }).code === "string" ? (error as unknown as { code: string }).code : null;
 }

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Edra assignments API (staff)
-  version: "1.2.0"
+  version: "1.3.0"
   description: |
     Bearer-token API for signed-in Edra staff (owner, head_admin, admin, instructor): read assignments, read and
     search each student's work, answers and marks, save per-question answers or part marks (including by student
@@ -11,8 +11,27 @@ info:
 
     **Not in this contract.** Student reads, drafts, Written Work uploads and submissions are a
     cookie-session web flow (EDRA-81; see the assignments module README), not a bearer API scope.
-    Student account linking and online-access suspension exist in the students module. Creating,
-    editing, closing and reopening assignments and recording work status are staff web actions for now.
+    Student account linking and online-access suspension exist in the students module.
+
+    **Corrections and work status (added 2026-12-19).** `POST /api/v1/assignments/{assignmentId}/corrections`
+    lets Owner/Head Admin/Admin correct a choice question's key or exclude a question once work has begun, against
+    `expected_scoring_revision`, through the same domain operation as the web (`actions.correct` on the detail read).
+    `POST /api/v1/assignments/{assignmentId}/students/{recordId}/work` records one student's work status against
+    the student `version` (every staff role, the web's rules). The instructor companion does not use the authoring
+    routes below (owner decision 2026-12-19: assessment authoring stays on the web); they remain for compatibility.
+
+    **Authoring (added 2026-12-15).** `POST /api/v1/academies/{academyId}/assignments` creates an active
+    assignment from `{ assignment_id, academic_year_id, draft }` with the client's id. Creation and authorized
+    same-creator replays return 201. An ID collision with another creator returns IDEMPOTENCY_CONFLICT.
+    Typed essays cannot be created.
+    `PATCH /api/v1/assignments/{assignmentId}` saves `{ expected_version, draft }` (ASSIGNMENT_CONFLICT when
+    stale; after marking starts or once closed only Owner/Head Admin/Admin may save text details);
+    `POST /api/v1/assignments/{assignmentId}/state` runs `{ expected_version, action: close | reopen | archive }`
+    (managers). Edits and state changes use version checks, without stored replay responses. After a lost
+    response a retry may return 409. Reload and compare before applying further edits. Drafts are snake_case forms of the web draft (`level_id`, `track_id`, `group_ids`, `due_at`,
+    parts with `kind` online_questions | answer_sheet | file_upload, `response_mode` upload for essays and
+    questions with `max_score`, optional `model_answer` and `choices` of `{ label, is_correct }`; existing
+    parts, questions and choices keep their `id`). Answers are the staff assignment document.
 
     **Current source contract.** Introductory scope reconciled on 2026-10-23; deployment/cloud state is not asserted.
     Active assignments do not require a Publish action. Head Admin has the Owner/Admin assignment
@@ -257,6 +276,49 @@ paths:
         "422": { description: "`NOT_A_RECIPIENT`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
         "429": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
+  /api/v1/assignments/{assignmentId}/students/{recordId}/received:
+    get:
+      tags: [Marks]
+      summary: A student's accepted online work
+      description: |
+        For reviewing online submissions: the accepted submission time, accepted Written Work text by part
+        id (`essays`) and the accepted files (id, part, name, size, type). Drafts are never listed. The
+        database checks the live staff role and the academy. Marks and private feedback are saved with
+        `PATCH .../marks` (per-student `expected_version`, Idempotency-Key) and announced separately with
+        `POST .../results/publications`; moving to the next student is client navigation after the save is
+        acknowledged.
+      operationId: getReceivedWork
+      parameters:
+        - { name: assignmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: recordId, in: path, required: true, description: Annual student record id., schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Accepted work.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  submitted_at: { type: [string, "null"], format: date-time }
+                  essays: { type: object, additionalProperties: { type: [string, "null"] } }
+                  files: { type: array, items: { type: object, properties: { id: { type: string, format: uuid }, part_id: { type: string, format: uuid }, name: { type: string }, size: { type: integer }, mime: { type: string } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/assignments/{assignmentId}/received-files/{fileId}:
+    get:
+      tags: [Marks]
+      summary: Open one accepted file
+      description: A 60-second private URL (PDF and images open inline; other types download), signed only after the database confirms the caller is active staff and the file belongs to an accepted submission in this academy. Request a new one when it expires; never store it.
+      operationId: openReceivedFile
+      parameters:
+        - { name: assignmentId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The URL.
+          content:
+            application/json:
+              schema: { type: object, required: [url, name, mime, expires_in], properties: { url: { type: string, format: uri }, name: { type: string }, mime: { type: string }, expires_in: { type: integer } } }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/assignments/{assignmentId}/results/publications:
     post:
       tags: [Marks]
@@ -324,6 +386,75 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
+  /api/v1/assignments/{assignmentId}/corrections:
+    post:
+      tags: [Assignments]
+      summary: Managers correct a choice question's answer key or exclude a question, against the reviewed scoring revision
+      operationId: correctAssignmentScoring
+      description: >
+        `kind: key` moves the correct answer of an Online questions or Answer sheet question to another existing
+        choice; `kind: exclusion` stops a question counting while keeping its number, answers and marks. The database
+        recalculates affected results privately and increments `scoring_revision`; announced results stay official
+        until staff announce the corrections (`publication_state: pending_correction`). A part whose current mark was
+        entered only as a fast total and whose maximum changes is flagged `requires_remark` and must be re-marked
+        before its revised result can be announced. Never edits structure, text, choices or student answers.
+        Retrying an unanswered request repeats the same body and key.
+      parameters:
+        - { $ref: "#/components/parameters/AssignmentId" }
+        - { $ref: "#/components/parameters/IdempotencyKey" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { type: object, additionalProperties: false, required: [kind, question_id, choice_id, expected_scoring_revision], properties: { kind: { const: key }, question_id: { type: string, format: uuid }, choice_id: { type: string, format: uuid }, expected_scoring_revision: { type: integer, minimum: 1 } } }
+                - { type: object, additionalProperties: false, required: [kind, question_id, expected_scoring_revision], properties: { kind: { const: exclusion }, question_id: { type: string, format: uuid }, expected_scoring_revision: { type: integer, minimum: 1 } } }
+      responses:
+        "200":
+          description: The corrected staff assignment document.
+          content: { application/json: { schema: { $ref: "#/components/schemas/Assignment" } } }
+        "400": { description: "`INVALID_REQUEST` (missing key, invalid body, `question_excluded`, `validation` such as the current key)." }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { description: "`FORBIDDEN` (not a manager, suspended, or not a member)." }
+        "404": { description: "`NOT_FOUND` (unknown or foreign assignment)." }
+        "409": { description: "`ASSIGNMENT_CONFLICT` when the key or exclusions changed since review (`stale_basis`), `ASSIGNMENT_NOT_OPEN` (no work yet, archived), `YEAR_CLOSED`, `IDEMPOTENCY_CONFLICT`." }
+        "422": { description: "`UNKNOWN_PART` (the question is not a choice question of this assignment)." }
+  /api/v1/assignments/{assignmentId}/students/{recordId}/work:
+    post:
+      tags: [Marks]
+      summary: Record one student's work status against the version read
+      operationId: recordWork
+      description: >
+        `status` expected (not received), submitted, late, missing or excused, with an optional `received_at` for
+        submitted/late and a short `note`. A stale `expected_version` writes nothing and returns `409 MARKS_CONFLICT`
+        with the current student. A closed assignment accepts no newly received work; missing or excused need the
+        student's marks cleared first; a student whose online work was selected cannot be recorded physically.
+      parameters:
+        - { $ref: "#/components/parameters/AssignmentId" }
+        - { name: recordId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expected_version, status]
+              properties:
+                expected_version: { type: integer, minimum: 1 }
+                status: { type: string, enum: [expected, submitted, late, missing, excused] }
+                received_at: { type: [string, "null"], format: date-time }
+                note: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: "`{ outcome: saved | unchanged, student }`."
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "`MARKS_CONFLICT` with `error.details.current`, `HAS_MARKS`, `ASSIGNMENT_CLOSED`, `ASSIGNMENT_CONFLICT` (online source selected), `YEAR_CLOSED`." }
+        "422": { description: "`NOT_A_RECIPIENT`." }
 components:
   securitySchemes:
     staffToken:
@@ -424,12 +555,16 @@ components:
                 mark: { type: boolean, description: Save answers and marks for received work. }
                 record_work: { type: boolean, description: Record newly received physical work (false once closed). }
                 announce: { type: boolean }
+                correct: { type: boolean, description: "Correct a key or exclude a question: Owner/Head Admin/Admin once work has begun on an active or closed assignment of an open year." }
             academy_id: { type: string, format: uuid }
             instructions: { type: string }
             group_ids: { type: array, items: { type: string, format: uuid } }
             year_open: { type: boolean }
             has_activity: { type: boolean, description: True once work, marks, or a publication exists. }
             ready: { type: boolean, description: Every part has a complete scoring structure; required for work and marks. }
+            scoring_revision: { type: integer, description: Incremented by each key correction or exclusion; corrections send the revision reviewed. }
+            authored_max_score: { type: string, description: The maximum before exclusions; `max_score` is the effective maximum. }
+            corrections: { type: array, items: { type: object }, description: "Correction history: `{ revision, question_id, part_id, operation: key | exclusion, previous_choice_id, choice_id, previous_max_score, max_score, created_by, created_at }`." }
             parts:
               type: array
               items:
@@ -461,7 +596,8 @@ components:
                       required: [id, position, prompt, max_score, choices]
                       properties:
                         id: { type: string, format: uuid }
-                        position: { type: integer, description: Display number, 1-based. }
+                        position: { type: integer, description: Display number, 1-based; unchanged by exclusion. }
+                        excluded: { type: boolean, description: Kept with its answers and marks but no longer counts. }
                         prompt: { type: string }
                         model_answer: { type: string, description: Optional staff-only essay model answer. }
                         max_score: { type: string }
@@ -509,6 +645,7 @@ components:
               score: { type: string }
               reason: { type: [string, "null"], description: Required for excused adjustments. }
               from_answers: { type: boolean, description: True when the mark is derived from the part's per-question answers; false for a fast or excused mark. }
+              requires_remark: { type: boolean, description: A fast total whose part maximum changed through an exclusion; re-mark the part before announcing the revised result. }
         answers:
           type: array
           description: Saved per-question entries. A question without one is not entered; `choice_id` null is an explicit unanswered entry.

@@ -7,7 +7,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { IMAGE_BUCKET, imagePath } from "@/components/shared/assessment/images/tokens";
-import { cookieAuthority, type Db } from "@/lib/supabase/authority";
+import { cookieAuthority, type Authority, type Db } from "@/lib/supabase/authority";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { detectWorkFile } from "./content";
 import { studentAssignmentFailure, studentAssignmentFailureFromDatabase } from "./errors";
@@ -21,7 +21,8 @@ import {
  * Student assignment operations for the cookie web boundary. Every call runs as the signed-in
  * account; the database resolves the open-year annual record and re-checks academy, suspension,
  * audience, closure, entitlement, source/result locks and the editor claim. Academy and assignment
- * ids only locate work. Responses are per-account allowlisted DTOs.
+ * ids only locate work. Responses are per-account allowlisted DTOs. The native bearer API passes its
+ * verified `authority`; the cookie portal omits it.
  */
 
 export const WORK_BUCKET = "assignment-work";
@@ -36,8 +37,10 @@ export function storageAdmin() {
   return createClient<Database>(publicEnv.supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-async function call<T>(run: (db: Db) => PromiseLike<{ data: unknown; error: DatabaseError | null }>, parse: (value: unknown) => T): Promise<StudentAssignmentResult<T>> {
-  const caller = await cookieAuthority();
+async function call<T>(
+  run: (db: Db) => PromiseLike<{ data: unknown; error: DatabaseError | null }>, parse: (value: unknown) => T, authority?: Authority,
+): Promise<StudentAssignmentResult<T>> {
+  const caller = authority ?? await cookieAuthority();
   if (!caller) return studentAssignmentFailure("forbidden");
   try {
     const { data, error } = await run(caller.db);
@@ -52,23 +55,25 @@ export const STUDENT_ASSIGNMENT_PAGE_SIZE = 25;
 const listInput = z.object({ academyId: z.guid(), page: z.number().int().min(1).max(4000), search: z.string().max(100), lessonId: z.guid().optional() });
 
 /** One page of the caller's assignments in the academy, optionally only those of one content lesson. */
-export async function listMyAssignments(input: { academyId: string; page: number; search: string; lessonId?: string }): Promise<StudentAssignmentResult<StudentAssignmentPage>> {
+export async function listMyAssignments(
+  input: { academyId: string; page: number; search: string; lessonId?: string }, authority?: Authority,
+): Promise<StudentAssignmentResult<StudentAssignmentPage>> {
   const parsed = listInput.safeParse(input);
   if (!parsed.success) return studentAssignmentFailure("validation");
   const { academyId, page, search, lessonId } = parsed.data;
   return call((db) => db.rpc("list_my_assignments", {
     p_academy_id: academyId, p_offset: (page - 1) * STUDENT_ASSIGNMENT_PAGE_SIZE, p_search: search.trim(), ...(lessonId && { p_lesson_id: lessonId }),
-  }), (value) => pageSchema.parse(value));
+  }), (value) => pageSchema.parse(value), authority);
 }
 
 const assignmentInput = z.object({ academyId: z.guid(), assignmentId: z.guid() });
 
 /** Metadata and action state only. Reading never creates a draft, selects a source or claims the editor. */
-export async function getMyAssignment(input: { academyId: string; assignmentId: string }): Promise<StudentAssignmentResult<StudentAssignment>> {
+export async function getMyAssignment(input: { academyId: string; assignmentId: string }, authority?: Authority): Promise<StudentAssignmentResult<StudentAssignment>> {
   const parsed = assignmentInput.safeParse(input);
   if (!parsed.success) return studentAssignmentFailure("not_found");
   return call((db) => db.rpc("get_my_assignment", { p_academy_id: parsed.data.academyId, p_assignment_id: parsed.data.assignmentId }),
-    (value) => assignmentSchema.parse(value));
+    (value) => assignmentSchema.parse(value), authority);
 }
 
 const editor = assignmentInput.extend({ token: z.guid() });
@@ -89,6 +94,10 @@ export const commandSchema = z.discriminatedUnion("operation", [
   }).strict(),
   fenced.extend({ operation: z.literal("finish"), fileId: z.guid() }).strict(),
   fenced.extend({ operation: z.literal("remove"), fileId: z.guid() }).strict(),
+  // Written Work response mode (docs/api/student-written.md): one active response per part.
+  fenced.extend({
+    operation: z.literal("mode"), version, partId: z.guid(), mode: z.enum(["files", "text"]), discard: z.boolean().optional(),
+  }).strict(),
 ]);
 export type AssignmentCommand = z.infer<typeof commandSchema>;
 
@@ -102,7 +111,7 @@ function rpcCommand(db: Db, command: AssignmentCommand) {
   return db.rpc("assignment_student_command", { p_input: command as unknown as Json });
 }
 
-export async function runAssignmentCommand(value: unknown): Promise<StudentAssignmentResult<unknown>> {
+export async function runAssignmentCommand(value: unknown, authority?: Authority): Promise<StudentAssignmentResult<unknown>> {
   const parsed = commandSchema.safeParse(value);
   if (!parsed.success) return studentAssignmentFailure("validation");
   const command = parsed.data;
@@ -111,21 +120,21 @@ export async function runAssignmentCommand(value: unknown): Promise<StudentAssig
       const outcome = claimSchema.parse(data);
       return ("busy" in outcome ? outcome : publicDocument(outcome)) satisfies ClaimOutcome;
     }
-    if (command.operation === "read") return publicDocument(data);
+    if (command.operation === "read" || command.operation === "mode") return publicDocument(data);
     if (command.operation === "submit") return assignmentSchema.parse(data);
     if (command.operation === "register") return z.object({ fileId: z.guid(), path: z.string() }).parse(data);
     return data;
   };
-  return call((db) => rpcCommand(db, command), parse);
+  return call((db) => rpcCommand(db, command), parse, authority);
 }
 
 /** Starts one Written Work upload: a pending owned file row and a signed one-time upload URL for a fresh object. */
-export async function startWorkUpload(value: unknown): Promise<StudentAssignmentResult<{ fileId: string; url: string }>> {
+export async function startWorkUpload(value: unknown, authority?: Authority): Promise<StudentAssignmentResult<{ fileId: string; url: string }>> {
   const parsed = commandSchema.safeParse(value);
   if (!parsed.success || parsed.data.operation !== "register") return studentAssignmentFailure("validation");
   const admin = storageAdmin();
   if (!admin) return studentAssignmentFailure("unavailable");
-  const registered = await call((db) => rpcCommand(db, parsed.data), (data) => z.object({ fileId: z.guid(), path: z.string() }).parse(data));
+  const registered = await call((db) => rpcCommand(db, parsed.data), (data) => z.object({ fileId: z.guid(), path: z.string() }).parse(data), authority);
   if (!registered.ok) return registered;
   const signed = await admin.storage.from(WORK_BUCKET).createSignedUploadUrl(registered.data.path);
   if (signed.error || !signed.data) return studentAssignmentFailure("unavailable");
@@ -137,12 +146,12 @@ export async function startWorkUpload(value: unknown): Promise<StudentAssignment
  * and size, attests its digest, then the student's fenced finish command accepts it. Invalid
  * bytes are removed from the draft and deleted.
  */
-export async function finishWorkUpload(value: unknown): Promise<StudentAssignmentResult<EditorDocument>> {
+export async function finishWorkUpload(value: unknown, authority?: Authority): Promise<StudentAssignmentResult<EditorDocument>> {
   const parsed = commandSchema.safeParse(value);
   if (!parsed.success || parsed.data.operation !== "finish") return studentAssignmentFailure("validation");
   const command = parsed.data;
   const admin = storageAdmin();
-  const caller = await cookieAuthority();
+  const caller = authority ?? await cookieAuthority();
   if (!caller) return studentAssignmentFailure("forbidden");
   if (!admin) return studentAssignmentFailure("unavailable");
   const base = { academyId: command.academyId, assignmentId: command.assignmentId, token: command.token };
@@ -150,15 +159,22 @@ export async function finishWorkUpload(value: unknown): Promise<StudentAssignmen
     const read = await rpcCommand(caller.db, { ...base, operation: "read" });
     if (read.error) return studentAssignmentFailureFromDatabase(read.error);
     const doc = editorSchema.parse(read.data);
-    const file = doc.files.find((entry) => entry.id === command.fileId && entry.state === "pending");
+    const file = doc.files.find((entry) => entry.id === command.fileId);
     if (!file || doc.generation !== command.generation) return studentAssignmentFailure("file_unavailable");
+    // A previous finish may have committed before its response was lost. Ask the
+    // database to verify the original key and payload before returning the document.
+    if (file.state === "complete") {
+      const replay = await rpcCommand(caller.db, command);
+      if (replay.error) return studentAssignmentFailureFromDatabase(replay.error);
+      return { ok: true, data: publicDocument(doc) };
+    }
     const download = await admin.storage.from(WORK_BUCKET).download(file.path);
     if (download.error || !download.data) return studentAssignmentFailure("file_unavailable");
     const bytes = new Uint8Array(await download.data.arrayBuffer());
     const type = bytes.length === file.size && bytes.length <= WORK_FILE_MAX_BYTES ? await detectWorkFile(bytes) : null;
     if (!type || !sameWorkFileType(type, file.mime)) {
       await rpcCommand(caller.db, { ...base, operation: "remove", generation: command.generation, key: crypto.randomUUID(), fileId: file.id });
-      await cleanupWorkFiles(command.academyId, command.assignmentId);
+      await cleanupWorkFiles(command.academyId, command.assignmentId, caller);
       return studentAssignmentFailure("unsupported_file");
     }
     const digest = createHash("sha256").update(bytes).digest("hex");
@@ -175,9 +191,9 @@ export async function finishWorkUpload(value: unknown): Promise<StudentAssignmen
 }
 
 /** Deletes the caller's removed or abandoned draft objects in small reserved batches. Never accepted files. */
-export async function cleanupWorkFiles(academyId: string, assignmentId: string) {
+export async function cleanupWorkFiles(academyId: string, assignmentId: string, authority?: Authority) {
   const admin = storageAdmin();
-  const caller = await cookieAuthority();
+  const caller = authority ?? await cookieAuthority();
   if (!admin || !caller) return;
   try {
     let completed: string[] = [];
@@ -196,13 +212,13 @@ export async function cleanupWorkFiles(academyId: string, assignmentId: string) 
 const imagesInput = editor.extend({ imageIds: z.array(z.guid()).min(1).max(20) });
 
 /** Short-lived URLs for question images in the caller's current editing document only. */
-export async function signWorkImages(value: unknown): Promise<StudentAssignmentResult<Record<string, string>>> {
+export async function signWorkImages(value: unknown, authority?: Authority): Promise<StudentAssignmentResult<Record<string, string>>> {
   const parsed = imagesInput.safeParse(value);
   if (!parsed.success) return studentAssignmentFailure("validation");
   const { academyId, assignmentId, token, imageIds } = parsed.data;
   const authorized = await call((db) => db.rpc("authorize_my_assignment_images", {
     p_input: { academyId, assignmentId, token }, p_ids: [...new Set(imageIds)],
-  }), (data) => z.array(z.guid()).parse(data ?? []));
+  }), (data) => z.array(z.guid()).parse(data ?? []), authority);
   if (!authorized.ok) return authorized;
   const urls: Record<string, string> = {};
   if (authorized.data.length === 0) return { ok: true, data: urls };

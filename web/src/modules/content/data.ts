@@ -1,7 +1,7 @@
 import "@tanstack/react-start/server-only";
 import { z } from "zod";
-import { cookieAuthority } from "@/lib/supabase/authority";
 import { knownArtworkId } from "@/lib/artwork/schema";
+import { cookieAuthority, type Authority } from "@/lib/supabase/authority";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import { isAcademyManager } from "@/modules/academies/roles";
 import { readOfferingTrackLabels } from "@/modules/academies/structure";
@@ -14,9 +14,14 @@ export async function contentResult<T>(run: () => Promise<T>): Promise<ContentRe
   catch (error) { return { ok: false, message: error instanceof z.ZodError ? "Check the fields and try again." : error instanceof Error ? error.message : "Could not complete this change. Please retry." }; }
 }
 
-export async function contentCaller(academyId: string) {
+/** The signed-in caller (cookie authority), or `authority` when given (the bearer API's token authority). */
+export async function contentCaller(academyId: string, authority?: Authority | null) {
+  return contentCallerAs(authority === undefined ? await cookieAuthority() : authority, academyId);
+}
+
+/** `contentCaller` for an explicit caller (the bearer API's token authority). */
+export async function contentCallerAs(caller: Authority | null, academyId: string) {
   if (!z.guid().safeParse(academyId).success) throw new Error("Invalid academy.");
-  const caller = await cookieAuthority();
   if (!caller) throw new Error("Sign in to continue.");
   const { data, error } = await caller.db.from("academy_memberships").select("role").eq("academy_id", academyId).eq("user_id", caller.userId).is("suspended_at", null).maybeSingle();
   if (error || !data) throw new Error("You no longer have access to this academy.");
@@ -32,24 +37,48 @@ const MESSAGES: Record<string, string> = {
     field_name_taken: "That name is already in use here.", field_retired: "This entry is retired. Refresh and try again.", invalid_field_option: "Choose an option from this academy’s fields.", field_option_retired: "That option is retired. Choose another one.", invalid_lesson_type: "Choose a type from this academy.", lesson_type_retired: "That type is retired. Choose another one.", invalid_lesson_field: "Choose a field from this academy.", lesson_field_retired: "That field is retired. Choose another one.", not_found: "This item no longer exists. Refresh and try again.",
     confirmation_required: "Save a version before scheduling.", nothing_to_publish: "Nothing has changed since the live version.", schedule_in_past: "Choose a future time.", schedule_conflict: "This schedule changed. Review it and try again.", scheduler_authority_lost: "The manager who scheduled this no longer has publishing permission. Reschedule it.", retries_exhausted: "Publication kept failing. Reschedule it or publish now.", publication_failed: "Publication failed. Reschedule it or publish now.",
 };
-const contentMessage = (code: string) => MESSAGES[code] ?? "Could not complete this change. Please retry.";
+export const contentMessage = (code: string) => MESSAGES[code] ?? "Could not complete this change. Please retry.";
 export function contentError(error: { message?: string } | null) {
   if (error) throw new Error(contentMessage(error.message ?? ""));
 }
-export async function readContentWorkspace(academyId: string) {
-  const { db, userId, manager } = await contentCaller(academyId);
-  // Read revisions before placements so a concurrent move always invalidates the displayed revision.
-  const programs = await fetchAllPages((from, to) => db.from("content_programs").select("*").eq("academy_id", academyId).order("id").range(from, to));
+/**
+ * The academy's content workspace. `scope.year` (the bearer catalog) reads only one academic year's programs, lessons,
+ * sections and placements — the requested year, else the newest open one, else the newest — instead of every year;
+ * the years list and the academy-wide reference data are the same either way. Same RLS client and queries otherwise.
+ */
+export async function readContentWorkspace(academyId: string, authority?: Authority | null, scope?: { year: string | null }) {
+  const { db, userId, manager } = await contentCaller(academyId, authority);
+  const yearsQuery = db.from("academic_years").select("id,start_year,closed_at").eq("academy_id", academyId).order("start_year", { ascending: false });
+  const readPrograms = (yearId?: string) => fetchAllPages((from, to) => {
+    const query = db.from("content_programs").select("*").eq("academy_id", academyId);
+    return (yearId ? query.eq("academic_year_id", yearId) : query).order("id").range(from, to);
+  });
+  let programIds: string[] | null = null;
+  let yearsResult: Awaited<typeof yearsQuery> | null = null;
+  let programs: Awaited<ReturnType<typeof readPrograms>> = [];
+  if (scope) {
+    yearsResult = await yearsQuery;
+    contentError(yearsResult.error);
+    const all = yearsResult.data ?? [];
+    const chosen = scope.year ? all.find((y) => y.id === scope.year) : all.find((y) => !y.closed_at) ?? all[0];
+    programs = chosen ? await readPrograms(chosen.id) : [];
+    programIds = programs.map((p) => p.id);
+  } else {
+    // Read revisions before placements so a concurrent move always invalidates the displayed revision.
+    programs = await readPrograms();
+  }
+  // Scoped reads filter by the year's programs (none: nothing to read).
+  const inPrograms = <Q extends { in: (column: string, values: string[]) => Q }>(query: Q) => (programIds ? query.in("program_id", programIds.length ? programIds : ["00000000-0000-0000-0000-000000000000"]) : query);
   const [lessons, years, levels, tracks, names, availableTracks, trackYearLabels, lessonLabels, openSchedules, sections, placements] = await Promise.all([
-    fetchAllPages((from, to) => db.from("content_lessons").select("*").eq("academy_id", academyId).order("updated_at", { ascending: false }).order("id").range(from, to)),
-    db.from("academic_years").select("id,start_year,closed_at").eq("academy_id", academyId).order("start_year", { ascending: false }),
+    fetchAllPages((from, to) => inPrograms(db.from("content_lessons").select("*").eq("academy_id", academyId)).order("updated_at", { ascending: false }).order("id").range(from, to)),
+    yearsResult ? Promise.resolve(yearsResult) : yearsQuery,
     db.from("academy_levels").select("level_id,sort_order").eq("academy_id", academyId).is("stopped_at", null).order("sort_order"), db.from("academy_tracks").select("id,level_id,name").eq("academy_id", academyId), db.from("global_levels").select("id,name"),
     db.from("academy_tracks").select("id,level_id,name").eq("academy_id", academyId).is("retired_at", null),
     readOfferingTrackLabels(academyId, db),
     fetchAllPages((from, to) => db.from("content_lesson_labels").select("lesson_id,label_id").eq("academy_id", academyId).order("lesson_id").order("label_id").range(from, to)),
     manager ? fetchAllPages((from, to) => db.from("content_publication_schedules").select("lesson_id,state,scheduled_for").eq("academy_id", academyId).in("state", ["pending", "stopped"]).order("lesson_id").range(from, to)) : [],
-    fetchAllPages((from, to) => db.from("content_curriculum_sections").select("id,program_id,name,require_lesson_order,created_by,artwork,artwork_color").eq("academy_id", academyId).order("id").range(from, to)),
-    fetchAllPages((from, to) => db.from("content_curriculum_placements").select("program_id,lesson_id,section_id,parent_section_id,position,optional_review").eq("academy_id", academyId)
+    fetchAllPages((from, to) => inPrograms(db.from("content_curriculum_sections").select("id,program_id,name,require_lesson_order,created_by,artwork,artwork_color").eq("academy_id", academyId)).order("id").range(from, to)),
+    fetchAllPages((from, to) => inPrograms(db.from("content_curriculum_placements").select("program_id,lesson_id,section_id,parent_section_id,position,optional_review").eq("academy_id", academyId))
       .order("program_id").order("parent_section_id").order("position").range(from, to)),
   ]);
   for (const response of [years, levels, tracks, names, availableTracks]) contentError(response.error);
@@ -64,9 +93,9 @@ export async function readContentWorkspace(academyId: string) {
     sections: sections as CurriculumSection[], placements: placements as CurriculumPlacement[] };
 }
 export type ContentWorkspace = Awaited<ReturnType<typeof readContentWorkspace>>;
-export async function readContentLesson(academyId: string, lessonId: string) {
+export async function readContentLesson(academyId: string, lessonId: string, authority?: Authority | null) {
   z.guid().parse(lessonId);
-  const { db, userId, manager } = await contentCaller(academyId);
+  const { db, userId, manager } = await contentCaller(academyId, authority);
   const { data: lesson, error } = await db.from("content_lessons").select("*").eq("academy_id", academyId).eq("id", lessonId).single();
   contentError(error);
   if (!lesson) throw new Error("Lesson not found.");
@@ -115,9 +144,9 @@ export async function readReuseSources(academyId: string, lessonId: string) {
 }
 
 /** Stored drafts and publications of one lesson, newest first, with the names of who wrote them. */
-export async function readLessonHistory(academyId: string, lessonId: string) {
+export async function readLessonHistory(academyId: string, lessonId: string, authority?: Authority | null) {
   z.guid().parse(lessonId);
-  const { db } = await contentCaller(academyId);
+  const { db } = await contentCaller(academyId, authority);
   // shortcut: only the latest 200 draft saves are shown; page the query if lessons outgrow that.
   const [drafts, revisions, candidates] = await Promise.all([
     db.from("content_drafts").select("id,kind,document,saved_by,saved_at").eq("academy_id", academyId).eq("lesson_id", lessonId).order("saved_at", { ascending: false }).order("id", { ascending: false }).limit(200),
@@ -143,9 +172,9 @@ export async function readLessonHistory(academyId: string, lessonId: string) {
 export type LessonHistory = Awaited<ReturnType<typeof readLessonHistory>>;
 
 /** A manager's view of the lesson's schedule and whether a saved version can publish. RLS hides schedules from everyone else. */
-export async function readLessonPublication(academyId: string, lessonId: string) {
+export async function readLessonPublication(academyId: string, lessonId: string, authority?: Authority | null) {
   z.guid().parse(lessonId);
-  const { db, manager } = await contentCaller(academyId);
+  const { db, manager } = await contentCaller(academyId, authority);
   if (!manager) throw new Error(contentMessage("forbidden"));
   const { data: lesson, error } = await db.from("content_lessons").select("published_revision").eq("academy_id", academyId).eq("id", lessonId).single();
   contentError(error);

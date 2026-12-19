@@ -29,6 +29,8 @@ export type ApiErrorCode =
   | "STUDENT_CODE_NOT_FOUND"
   | "STUDENT_CODE_AMBIGUOUS"
   | "ASSIGNMENT_CONFLICT"
+  | "ASSIGNMENT_REFUSED"
+  | "EXAM_REFUSED"
   | "ASSIGNMENT_NOT_OPEN"
   | "ASSIGNMENT_CLOSED"
   | "MARKS_CONFLICT"
@@ -61,6 +63,56 @@ export type ApiErrorCode =
   | "TARGET_UNAVAILABLE"
   | "RECORD_RELEASED"
   | "NO_RECIPIENTS"
+  | "UNEXPECTED_CREDENTIALS"
+  | "STUDENT_ACCOUNT_REQUIRED"
+  | "ACCOUNT_PHONE_UNVERIFIED"
+  | "ACCOUNT_CONFLICT"
+  | "SIGNUP_USE_CODE"
+  | "VERIFICATION_PENDING"
+  | "VERIFICATION_ENDED"
+  | "ALREADY_REGISTERED"
+  | "SIGNUP_CONFLICT"
+  | "SIGNUP_COMPLETED"
+  | "WEAK_PASSWORD"
+  | "INVALID_CODE"
+  | "RECOVERY_EXPIRED"
+  | "SIGN_OUT_INCOMPLETE"
+  | "SAME_PHONE"
+  | "SETUP_COMPLETE"
+  | "PARENT_LINK_UNAVAILABLE"
+  | "PROFILE_INCOMPLETE"
+  | "UNSUPPORTED_RECIPIENT"
+  | "DELIVERY_FAILED"
+  | "INVITATION_INVALID"
+  | "ENTRY_CHANGED"
+  | "LEARNING_UNAVAILABLE"
+  | "LESSON_ACCESS_REQUIRED"
+  | "LESSON_ORDER_REQUIRED"
+  | "MATERIAL_UNAVAILABLE"
+  | "PROGRESS_UNAVAILABLE"
+  | "COUPON_UNAVAILABLE"
+  | "COUPON_USED"
+  | "COUPON_TYPE_MISMATCH"
+  | "PREREQUISITES_REQUIRED"
+  | "EXTENSION_USED"
+  | "EXTENSION_NOT_ELIGIBLE"
+  | "SERVICE_UNAVAILABLE"
+  | "DUPLICATE_STUDENT_PHONE"
+  | "INVALID_PLACEMENT"
+  | "STALE_RECORD"
+  | "ARCHIVED_RECORD"
+  | "STALE_SUSPENSION"
+  | "GROUP_IN_USE"
+  | "GROUP_NAME_TAKEN"
+  | "STUDENT_UNAVAILABLE"
+  | "ACCESS_CONFLICT"
+  | "CONTENT_CONFLICT"
+  | "CONTENT_ARCHIVED"
+  | "CONTENT_REJECTED"
+  | "EXAM_CONFLICT"
+  | "EXAM_REJECTED"
+  | "COUPON_TYPE_EXISTS"
+  | "COUPON_TYPE_IN_USE"
   | "INTERNAL";
 
 const STATUS: Record<ApiErrorCode, number> = {
@@ -88,6 +140,8 @@ const STATUS: Record<ApiErrorCode, number> = {
   STUDENT_CODE_NOT_FOUND: 404,
   STUDENT_CODE_AMBIGUOUS: 409,
   ASSIGNMENT_CONFLICT: 409,
+  ASSIGNMENT_REFUSED: 409,
+  EXAM_REFUSED: 409,
   ASSIGNMENT_NOT_OPEN: 409,
   ASSIGNMENT_CLOSED: 409,
   MARKS_CONFLICT: 409,
@@ -120,6 +174,56 @@ const STATUS: Record<ApiErrorCode, number> = {
   TARGET_UNAVAILABLE: 422,
   RECORD_RELEASED: 422,
   NO_RECIPIENTS: 422,
+  UNEXPECTED_CREDENTIALS: 400,
+  STUDENT_ACCOUNT_REQUIRED: 403,
+  ACCOUNT_PHONE_UNVERIFIED: 403,
+  SIGNUP_USE_CODE: 409,
+  VERIFICATION_PENDING: 409,
+  VERIFICATION_ENDED: 410,
+  ALREADY_REGISTERED: 409,
+  SIGNUP_CONFLICT: 409,
+  SIGNUP_COMPLETED: 409,
+  WEAK_PASSWORD: 422,
+  INVALID_CODE: 422,
+  RECOVERY_EXPIRED: 401,
+  SIGN_OUT_INCOMPLETE: 502,
+  SAME_PHONE: 422,
+  SETUP_COMPLETE: 409,
+  PARENT_LINK_UNAVAILABLE: 409,
+  PROFILE_INCOMPLETE: 409,
+  UNSUPPORTED_RECIPIENT: 422,
+  DELIVERY_FAILED: 502,
+  INVITATION_INVALID: 404,
+  ENTRY_CHANGED: 409,
+  LEARNING_UNAVAILABLE: 403,
+  LESSON_ACCESS_REQUIRED: 403,
+  LESSON_ORDER_REQUIRED: 409,
+  MATERIAL_UNAVAILABLE: 409,
+  PROGRESS_UNAVAILABLE: 409,
+  COUPON_UNAVAILABLE: 422,
+  COUPON_USED: 409,
+  COUPON_TYPE_MISMATCH: 422,
+  PREREQUISITES_REQUIRED: 409,
+  EXTENSION_USED: 409,
+  EXTENSION_NOT_ELIGIBLE: 409,
+  ACCOUNT_CONFLICT: 409,
+  SERVICE_UNAVAILABLE: 503,
+  DUPLICATE_STUDENT_PHONE: 409,
+  INVALID_PLACEMENT: 422,
+  STALE_RECORD: 409,
+  ARCHIVED_RECORD: 409,
+  STALE_SUSPENSION: 409,
+  GROUP_IN_USE: 409,
+  GROUP_NAME_TAKEN: 409,
+  STUDENT_UNAVAILABLE: 409,
+  ACCESS_CONFLICT: 409,
+  CONTENT_CONFLICT: 409,
+  CONTENT_ARCHIVED: 409,
+  CONTENT_REJECTED: 422,
+  EXAM_CONFLICT: 409,
+  EXAM_REJECTED: 422,
+  COUPON_TYPE_EXISTS: 409,
+  COUPON_TYPE_IN_USE: 409,
   INTERNAL: 500,
 };
 
@@ -148,6 +252,8 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   STUDENT_CODE_NOT_FOUND: "No student in this session's academy has this code.",
   STUDENT_CODE_AMBIGUOUS: "This code was issued to more than one student. Use annual_student_record_id; staff must issue a new code.",
   ASSIGNMENT_CONFLICT: "Someone else changed this assignment first. Review the latest version and try again.",
+  ASSIGNMENT_REFUSED: "This assignment work was refused (details.reason).",
+  EXAM_REFUSED: "This exam action was refused (details.reason).",
   ASSIGNMENT_NOT_OPEN: "This assignment is not ready for marking, or it is archived.",
   ASSIGNMENT_CLOSED: "This assignment is closed, so no newly received work can be recorded.",
   MARKS_CONFLICT: "This student's marks changed after you loaded them. Review the current values and try again.",
@@ -180,6 +286,56 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   TARGET_UNAVAILABLE: "Part of the audience is not available in this academy's open year.",
   RECORD_RELEASED: "Students can already see the publication record, so it cannot hold the announcement.",
   NO_RECIPIENTS: "This audience has no recipients.",
+  UNEXPECTED_CREDENTIALS: "This endpoint takes no credentials. Send it without an Authorization header or session cookie.",
+  STUDENT_ACCOUNT_REQUIRED: "Staff accounts cannot use the student API.",
+  ACCOUNT_PHONE_UNVERIFIED: "The account phone is not verified.",
+  SIGNUP_USE_CODE: "WhatsApp-message signup is not enabled. Create the account with the Supabase phone code flow instead.",
+  VERIFICATION_PENDING: "The WhatsApp message has not been received yet.",
+  VERIFICATION_ENDED: "This verification can no longer be used. Start a new one (details.status).",
+  ALREADY_REGISTERED: "An account already uses this phone number. Sign in instead.",
+  SIGNUP_CONFLICT: "An account cannot be created for this number. Contact the academy.",
+  SIGNUP_COMPLETED: "This signup is already complete. Sign in with the chosen password.",
+  WEAK_PASSWORD: "Choose a stronger password (at least 8 characters).",
+  INVALID_CODE: "The code is incorrect or has expired.",
+  RECOVERY_EXPIRED: "The recovery verification expired or was already used. Request a new code.",
+  SIGN_OUT_INCOMPLETE: "The password was changed, but other sessions could not be signed out. Sign in with the new password and sign out everywhere.",
+  SAME_PHONE: "The parent number must differ from the account phone.",
+  SETUP_COMPLETE: "Student setup is already complete.",
+  PARENT_LINK_UNAVAILABLE: "WhatsApp-message parent verification is not enabled. Use parent codes instead.",
+  PROFILE_INCOMPLETE: "Verify the parent number before choosing the level.",
+  UNSUPPORTED_RECIPIENT: "Codes cannot be sent to this number.",
+  DELIVERY_FAILED: "The WhatsApp code could not be sent. Try again.",
+  INVITATION_INVALID: "This invitation is not valid. Check the link or ask the academy for a new one.",
+  ENTRY_CHANGED: "The joining state changed since it was shown. Nothing was saved; show details.state and confirm again.",
+  LEARNING_UNAVAILABLE: "Learning in this academy is not available to you right now (details.reason). Contact the academy.",
+  LESSON_ACCESS_REQUIRED: "Active access to this lesson is required. Read the lesson again for its current state.",
+  LESSON_ORDER_REQUIRED: "Finish the earlier required lesson first. Read the lesson again for its blocker.",
+  MATERIAL_UNAVAILABLE: "This material cannot be opened now.",
+  PROGRESS_UNAVAILABLE: "Playback progress cannot be saved for this video now (details.reason). Start a new progress session or play without tracking.",
+  COUPON_UNAVAILABLE: "This coupon is not available.",
+  COUPON_USED: "A coupon was already redeemed for this lesson.",
+  COUPON_TYPE_MISMATCH: "This coupon does not match this lesson's coupon type.",
+  PREREQUISITES_REQUIRED: "This lesson's unlock and submission requirements aren't met yet.",
+  EXTENSION_USED: "This academy's extension for this academic year has already been used.",
+  EXTENSION_NOT_ELIGIBLE: "This lesson cannot be extended (details.reason).",
+  ACCOUNT_CONFLICT: "The account state changed or this action is blocked (details.reason).",
+  SERVICE_UNAVAILABLE: "The service is temporarily unavailable. Retry later.",
+  DUPLICATE_STUDENT_PHONE: "Another student this year already uses this student phone number.",
+  INVALID_PLACEMENT: "The group must be active, in the student's level, and level-wide or in the student's track.",
+  STALE_RECORD: "This record changed since you loaded it. Nothing was saved; reload and review it.",
+  ARCHIVED_RECORD: "This record is archived. Restore it first.",
+  STALE_SUSPENSION: "Online access changed since you reviewed it. Nothing was changed; reload the selection and confirm again.",
+  GROUP_IN_USE: "Schedules or student records use this group, so its grade or track can't change and it can't be archived.",
+  GROUP_NAME_TAKEN: "An active group in this grade already uses this name.",
+  STUDENT_UNAVAILABLE: "This student's account or placement can't receive access to this lesson.",
+  ACCESS_CONFLICT: "Access or published content changed since you reviewed it. Nothing changed; reload and review again.",
+  CONTENT_CONFLICT: "Someone changed this lesson. Reload it before saving again.",
+  CONTENT_ARCHIVED: "Restore this lesson before editing it.",
+  CONTENT_REJECTED: "This change isn't possible for this lesson.",
+  EXAM_CONFLICT: "This exam or the student's work changed. Review the latest version and try again.",
+  EXAM_REJECTED: "This change isn't possible for this exam right now.",
+  COUPON_TYPE_EXISTS: "A coupon type with this name already exists for this year.",
+  COUPON_TYPE_IN_USE: "Lessons still use this coupon type. Change their coupon type first.",
   INTERNAL: "Something went wrong. Retry with the same Idempotency-Key.",
 };
 
@@ -219,13 +375,13 @@ export function apiJson(context: ApiContext, body: unknown, status = 200) {
 }
 
 export function apiError(
-  context: ApiContext, code: ApiErrorCode, extra?: { details?: unknown; retryAfter?: number; message?: string },
+  context: ApiContext, code: ApiErrorCode, extra?: { details?: unknown; retryAfter?: number; message?: string; status?: number },
 ) {
   const body = {
     error: { code, message: extra?.message ?? MESSAGES[code], request_id: context.requestId, ...(extra?.details === undefined ? {} : { details: extra.details }) },
   };
   return Response.json(body, {
-    status: STATUS[code],
+    status: extra?.status ?? STATUS[code],
     headers: headers(context, extra?.retryAfter ? { "Retry-After": String(extra.retryAfter) } : undefined),
   });
 }

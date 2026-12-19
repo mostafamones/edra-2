@@ -1,7 +1,8 @@
 -- Student lesson curriculum read (migration 20261212150000): caller, open/started year, grade-wide or
 -- matching-track audience and suspension are applied before search, counts, paging and ancestor projection;
 -- only branches leading to visible lessons are returned; Next lesson follows authored order across visible
--- lessons; resume and spotlight open paths only on their page; private helpers stay private. Upcoming and blocker values come from the publication and playback
+-- lessons; resume and spotlight open paths only on their page; private helpers stay private. The artwork read
+-- (migration 20261227130000) returns only visible ancestor sections' and visible published lessons' own artwork. Upcoming and blocker values come from the publication and playback
 -- streams' helpers; this suite asserts only that they never widen visibility.
 -- Disposable GitHub Actions database only; all fixtures roll back.
 begin;
@@ -48,7 +49,9 @@ do $$ begin
     or has_function_privilege('anon','public.get_my_lesson_place(uuid,uuid)','execute')
     or not has_function_privilege('authenticated','public.get_my_lesson_place(uuid,uuid)','execute')
     or has_function_privilege('authenticated','edra_private.my_curriculum_rows(uuid,uuid,boolean)','execute')
-    or has_function_privilege('anon','edra_private.my_curriculum_rows(uuid,uuid,boolean)','execute') then raise exception 'Student curriculum assertion: grants'; end if;
+    or has_function_privilege('anon','edra_private.my_curriculum_rows(uuid,uuid,boolean)','execute')
+    or has_function_privilege('anon','public.list_my_curriculum_artwork(uuid,text)','execute')
+    or not has_function_privilege('authenticated','public.list_my_curriculum_artwork(uuid,text)','execute') then raise exception 'Student curriculum assertion: grants'; end if;
 end $$;
 
 -- Fixtures: Secondary 1 with Science and Literature tracks, a Secondary 2 student and a separate academy.
@@ -99,10 +102,20 @@ select public.move_curriculum_item(pg_temp.cid('academy'),pg_temp.cid('p-lit1'),
 select public.issue_content_access(pg_temp.cid('academy'),pg_temp.cid('g1'),pg_temp.cid('record-student'),gen_random_uuid());
 select public.issue_content_access(pg_temp.cid('academy'),pg_temp.cid('lit1'),pg_temp.cid('record-lit-student'),gen_random_uuid());
 
+-- Artwork on every section and lesson, so the read's filtering is what keeps it out.
+update public.content_curriculum_sections set artwork='physics/ac-oscillator',artwork_color='#123456' where id in (pg_temp.cid('unit1'),pg_temp.cid('empty'),pg_temp.cid('lit-unit'));
+update public.content_lessons set artwork='physics/ac-oscillator' where id in (pg_temp.cid('g1'),pg_temp.cid('g2'),pg_temp.cid('sci1'),pg_temp.cid('lit1'),pg_temp.cid('draft'));
+create function pg_temp.art(scope text) returns jsonb language sql as $$ select public.list_my_curriculum_artwork(pg_temp.cid('academy'),scope) $$;
+-- Ids listed under one key of an artwork read.
+create function pg_temp.art_ids(result jsonb,key text) returns uuid[] language sql as $$
+  select coalesce(array_agg((x->>'id')::uuid order by x->>'id'),'{}') from jsonb_array_elements(result->key) x
+$$;
+
 -- Before learning starts nothing is readable.
 set local role authenticated;
 select pg_temp.act('student');
 select pg_temp.fails_with($q$select pg_temp.list('mine')$q$,'student_unavailable');
+select pg_temp.fails_with($q$select pg_temp.art('mine')$q$,'student_unavailable');
 reset role;
 select pg_temp.act('owner');
 select public.start_year_learning(pg_temp.cid('academy'),pg_temp.cid('year'));
@@ -146,6 +159,17 @@ select pg_temp.check(public.get_my_lesson_place(pg_temp.cid('academy'),pg_temp.c
 select pg_temp.fails_with(format('select public.get_my_lesson_place(%L,%L)',pg_temp.cid('academy'),pg_temp.cid('lit1')),'not_found');
 select pg_temp.fails_with(format('select public.get_my_lesson_place(%L,%L)',pg_temp.cid('academy'),pg_temp.cid('draft')),'not_found');
 
+-- Artwork follows the same visibility: held lessons and their ancestors in My lessons, eligible ones in Show all.
+select pg_temp.check(pg_temp.art_ids(pg_temp.art('mine'),'sections')=array[pg_temp.cid('unit1')]
+  and pg_temp.art_ids(pg_temp.art('mine'),'lessons')=array[pg_temp.cid('g1')],'My lessons artwork covers held lessons only');
+select pg_temp.check(pg_temp.art('mine')->'sections'->0=jsonb_build_object('id',pg_temp.cid('unit1'),'artwork','physics/ac-oscillator','color','#123456'),'section artwork carries its color');
+select pg_temp.check(pg_temp.art_ids(pg_temp.art('all'),'lessons')=(select array_agg(x order by x::text) from unnest(array[pg_temp.cid('g1'),pg_temp.cid('g2'),pg_temp.cid('sci1')]) x),
+  'Show all artwork covers eligible publications');
+select pg_temp.check(not (pg_temp.art_ids(pg_temp.art('all'),'sections') && array[pg_temp.cid('empty'),pg_temp.cid('lit-unit')])
+  and not (pg_temp.art_ids(pg_temp.art('all'),'lessons') && array[pg_temp.cid('lit1'),pg_temp.cid('draft')]),'hidden sections, other tracks and drafts keep their artwork private');
+select pg_temp.check(pg_temp.art('all')->'academy' ? 'artwork','the academy banner artwork is returned');
+select pg_temp.fails_with($q$select pg_temp.art('everything')$q$,'validation');
+
 -- Validation.
 select pg_temp.fails_with($q$select pg_temp.list('everything')$q$,'validation');
 select pg_temp.fails_with($q$select pg_temp.list('all','',0)$q$,'validation');
@@ -155,6 +179,8 @@ select pg_temp.fails_with($q$select pg_temp.list('all',repeat('x',101))$q$,'vali
 select pg_temp.act('lit-student');
 select pg_temp.check(pg_temp.titles(pg_temp.list('mine'))='Lesson lit1' and pg_temp.sections(pg_temp.list('mine'))=array[pg_temp.cid('lit-unit')],'matching track only');
 select pg_temp.check(position('sci1' in pg_temp.titles(pg_temp.list('all')))=0,'other tracks stay hidden');
+select pg_temp.check(pg_temp.art_ids(pg_temp.art('all'),'sections')=array[pg_temp.cid('lit-unit')]
+  and pg_temp.art_ids(pg_temp.art('all'),'lessons')=array[pg_temp.cid('lit1')],'artwork follows the matching track');
 select pg_temp.fails_with(format('select public.get_my_lesson_place(%L,%L)',pg_temp.cid('academy'),pg_temp.cid('sci1')),'not_found');
 
 -- Another grade sees nothing of Secondary 1.
@@ -167,12 +193,16 @@ update public.academy_student_profiles set access_suspended_at=now() where user_
 set local role authenticated;
 select pg_temp.act('paused');
 select pg_temp.fails_with($q$select pg_temp.list('all')$q$,'student_unavailable');
+select pg_temp.fails_with($q$select pg_temp.art('all')$q$,'student_unavailable');
 select pg_temp.act('student');
 select pg_temp.fails_with(format('select public.list_my_lesson_curriculum(%L)',pg_temp.cid('other-academy')),'student_unavailable');
+select pg_temp.fails_with(format('select public.list_my_curriculum_artwork(%L)',pg_temp.cid('other-academy')),'student_unavailable');
 select pg_temp.fails_with(format('select public.get_my_lesson_place(%L,%L)',pg_temp.cid('other-academy'),pg_temp.cid('g1')),'student_unavailable');
 select pg_temp.act('outsider');
 select pg_temp.fails_with($q$select pg_temp.list('all')$q$,'student_unavailable');
+select pg_temp.fails_with($q$select pg_temp.art('all')$q$,'student_unavailable');
 select pg_temp.act('');
 select pg_temp.fails_with($q$select pg_temp.list('all')$q$,'student_unavailable');
+select pg_temp.fails_with($q$select pg_temp.art('all')$q$,'student_unavailable');
 
 rollback;

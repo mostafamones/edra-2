@@ -1,0 +1,314 @@
+openapi: 3.1.0
+info:
+  title: Edra student playback and lesson access API (native)
+  version: "1.0.0"
+  description: |
+    Material authorization (video playback, documents, answer material), watch progress, coupon redemption and the
+    annual self-service extension for the native student app. Shares the response conventions of
+    `student-onboarding.openapi.yaml` (snake_case JSON, `Cache-Control: no-store`, `X-Request-Id`,
+    `{error: {code, message, request_id, details?}}`, CORS only for configured browser origins). The consumption
+    guide is [student playback for native clients](student-playback.md); lesson reads are in
+    `student-lessons.openapi.yaml`; product rules are [learning access](../product/domains/learning-access.md).
+
+    **Credentials.** `Authorization: Bearer <Supabase access token>` of an ordinary student session. Missing,
+    invalid, expired, revoked and recovery sessions answer `401 UNAUTHENTICATED`; bearer + cookie answers
+    `400 AMBIGUOUS_AUTHENTICATION`; staff accounts answer `403 STUDENT_ACCOUNT_REQUIRED`.
+
+    **Authority.** The path academy must be one of the caller's connected academies that can learn now
+    (`404 NOT_FOUND` otherwise, or `403 LEARNING_UNAVAILABLE` with `details.reason`). Every operation then runs as
+    the caller through the same database commands as the student web portal, which derive the student and annual
+    record from the token and recheck publication, audience, current access, answer qualification and the
+    required lesson order on every call.
+
+    **Secrets.** Responses never contain provider asset or playback ids, storage paths, signing keys or service
+    credentials; only signed, short-lived URLs. Provider and configuration failures answer
+    `503 SERVICE_UNAVAILABLE` with `details.reason: provider` and no provider detail.
+
+    **Retries.** Authorization is repeatable (repeat it to renew). Checkpoints are applied only for a sequence above
+    the session's last accepted one, so an identical retry is safe. Coupon redemption and the extension require an
+    `Idempotency-Key` UUID that becomes the request and grant id: the same key and request return the first receipt;
+    a different request under the key answers `409 IDEMPOTENCY_CONFLICT`.
+
+    **Deployment.** Source contract only; no migration is needed beyond the existing learning functions.
+servers:
+  - url: http://learn.edra.localhost:3000
+    description: Local development (the student origin)
+  - url: "{studentOrigin}"
+    description: Deployed student origin (the value of EDRA_LEARN_ORIGIN)
+    variables:
+      studentOrigin:
+        default: https://learn.example.invalid
+security:
+  - studentToken: []
+tags:
+  - name: Player
+  - name: Lesson access
+paths:
+  /api/v1/student/academies/{academyId}/lessons/{lessonId}/items/{itemId}/authorization:
+    parameters:
+      - $ref: "#/components/parameters/AcademyId"
+      - $ref: "#/components/parameters/LessonId"
+      - { name: itemId, in: path, required: true, description: "An `explanation`, `document` or `answer` item of the lesson detail", schema: { type: string, format: uuid } }
+    post:
+      tags: [Player]
+      summary: Authorize one lesson material item
+      description: |
+        Issues short-lived credentials after the database confirms current access (explanations and documents need
+        active explanation access; explanations also need every earlier required lesson watched; answer material
+        needs qualifying work). No request body. Repeat to renew before `expires_at`, on reopening, or after the
+        player reports an authorization failure. Any refusal means: stop playback, discard credentials and read the
+        lesson again.
+      responses:
+        "200":
+          description: Credentials
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Material" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/AccessRefused" }
+        "404": { description: NOT_FOUND (academy not connected; malformed path ID or invisible lesson), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "409": { description: "LESSON_ORDER_REQUIRED (an earlier required lesson is unwatched; read the lesson for its blocker) or MATERIAL_UNAVAILABLE (not ready, replaced, wrong kind or answer material not qualified)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/v1/student/academies/{academyId}/lessons/{lessonId}/progress-sessions:
+    parameters:
+      - $ref: "#/components/parameters/AcademyId"
+      - $ref: "#/components/parameters/LessonId"
+    post:
+      tags: [Player]
+      summary: Open a progress session for a video
+      description: |
+        Opens a new progress session for an explanation or answer video after the same checks as authorization. The
+        newest session of a video is the one whose checkpoints move the resume position. `tracked: false`
+        (YouTube without a known duration) means play without checkpoints; it earns no watch credit.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [item_id]
+              properties: { item_id: { type: string, format: uuid } }
+      responses:
+        "201":
+          description: Session opened
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [session_id, item_id, tracked, duration_seconds, position_seconds]
+                properties:
+                  session_id: { type: string, format: uuid }
+                  item_id: { type: string, format: uuid }
+                  tracked: { type: boolean }
+                  duration_seconds: { type: [number, "null"], exclusiveMinimum: 0 }
+                  position_seconds: { type: number, minimum: 0, description: Saved resume position }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/AccessRefused" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "LESSON_ORDER_REQUIRED, MATERIAL_UNAVAILABLE (not a video item, or not ready) or PROGRESS_UNAVAILABLE (`details.reason: duration`)", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+  /api/v1/student/academies/{academyId}/lessons/{lessonId}/progress-sessions/{sessionId}:
+    parameters:
+      - $ref: "#/components/parameters/AcademyId"
+      - $ref: "#/components/parameters/LessonId"
+      - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [Player]
+      summary: Save a progress checkpoint
+      description: |
+        Unions `ranges` into the student's unique watched coverage of the video and updates the resume position
+        (newest session only). Only a `sequence` greater than the session's last accepted one is applied; an
+        identical retry changes nothing and answers the current totals. Send one checkpoint at a time, increasing
+        `sequence` by one per new checkpoint; never reuse a sequence for different ranges. Access and the required
+        order are rechecked on every save.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [sequence, position_seconds, ranges]
+              properties:
+                sequence: { type: integer, minimum: 1, maximum: 2147483647 }
+                position_seconds: { type: number, minimum: 0, maximum: 43200, description: Current position; at most the video duration }
+                ranges:
+                  type: array
+                  maxItems: 100
+                  description: "`[from, to]` seconds actually played since the last acknowledged checkpoint (`from < to`, within the duration)"
+                  items: { type: array, minItems: 2, maxItems: 2, items: { type: number, minimum: 0, maximum: 43200 } }
+      responses:
+        "200":
+          description: Saved, or already saved for this sequence
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [position_seconds, watched_seconds, duration_seconds, completed]
+                properties:
+                  position_seconds: { type: number }
+                  watched_seconds: { type: number, description: Unique watched seconds }
+                  duration_seconds: { type: number }
+                  completed: { type: boolean, description: "`watched_seconds` reached 90% of the duration" }
+        "400": { description: INVALID_REQUEST (malformed body, or a position/range beyond the duration), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/AccessRefused" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409":
+          description: |
+            LESSON_ORDER_REQUIRED, or PROGRESS_UNAVAILABLE with `details.reason`: `session` (unknown, foreign, wrong lesson or unavailable material: reauthorize before opening a new session), `content_changed` (the video was replaced: open a new session) or `duration`
+            (play without tracking).
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/academies/{academyId}/lessons/{lessonId}/coupon-redemptions:
+    parameters:
+      - $ref: "#/components/parameters/AcademyId"
+      - $ref: "#/components/parameters/LessonId"
+    post:
+      tags: [Lesson access]
+      summary: Redeem a coupon on this lesson
+      description: |
+        Redeems one coupon on this lesson, issuing access for the lesson's current default duration from now. Codes
+        accept lowercase, spaces, hyphens and the batch prefix. The same key and code return the first receipt.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties: { code: { type: string, minLength: 1, maxLength: 100, examples: [REG-AB7K-9M3R] } }
+      responses:
+        "200": { $ref: "#/components/responses/Receipt" }
+        "400": { description: INVALID_REQUEST (missing or malformed Idempotency-Key or body), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/AccessRefused" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "COUPON_USED (a coupon was already redeemed for this lesson), PREREQUISITES_REQUIRED (code not consumed) or IDEMPOTENCY_CONFLICT", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "422": { description: "COUPON_UNAVAILABLE (unknown, revoked, used or malformed; `details.reason: format` when rejected before lookup) or COUPON_TYPE_MISMATCH", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { description: "THROTTLED: the database's ten-minute coupon attempt limit (`Retry-After: 600`) or the per-user API quota", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/student/academies/{academyId}/lessons/{lessonId}/extension:
+    parameters:
+      - $ref: "#/components/parameters/AcademyId"
+      - $ref: "#/components/parameters/LessonId"
+    post:
+      tags: [Lesson access]
+      summary: Activate the annual 48-hour extension on this lesson
+      description: |
+        Spends the academy's single self-service extension for this academic year on this lesson, whose earlier
+        access must have expired (not revoked). Access runs 48 hours from activation. No request body. A replay with
+        the same key returns the first receipt and never spends the allowance again.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200": { $ref: "#/components/responses/Receipt" }
+        "400": { description: INVALID_REQUEST (missing or malformed Idempotency-Key), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/AccessRefused" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { description: "EXTENSION_USED, EXTENSION_NOT_ELIGIBLE (`details.reason`: `active`, `never_granted` or `revoked`), PREREQUISITES_REQUIRED or IDEMPOTENCY_CONFLICT", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "429": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    studentToken: { type: http, scheme: bearer, bearerFormat: JWT, description: Supabase access token of an ordinary (phone + password) student session }
+  parameters:
+    AcademyId: { name: academyId, in: path, required: true, description: A connected academy, schema: { type: string, format: uuid } }
+    LessonId: { name: lessonId, in: path, required: true, description: A visible published lesson, schema: { type: string, format: uuid } }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A UUID created for one student action and reused for every retry of it. It becomes the request id and the grant id.
+      schema: { type: string, format: uuid }
+  responses:
+    Error: { description: Error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    AccessRefused:
+      description: |
+        STUDENT_ACCOUNT_REQUIRED; LEARNING_UNAVAILABLE with `details.reason` `suspended`, `not_started`,
+        `no_current_year` (academy state) or `unavailable` (refused by the database); or LESSON_ACCESS_REQUIRED (no
+        active access: never granted, expired or revoked). Stop playback and clear protected data as appropriate.
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unavailable:
+      description: "SERVICE_UNAVAILABLE; `details.reason: provider` when the video provider, document storage or playback configuration failed. Retry later."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Receipt:
+      description: The issued grant (also returned unchanged for a retry with the same key and request)
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [grant]
+            properties:
+              grant:
+                type: object
+                required: [id, issued_at, expires_at, previous_expiry]
+                properties:
+                  id: { type: string, format: uuid, description: Equals the Idempotency-Key }
+                  issued_at: { type: string, format: date-time }
+                  expires_at: { type: string, format: date-time }
+                  previous_expiry: { type: [string, "null"], format: date-time, description: Expiry of the access this grant follows, if any }
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              enum: [INVALID_REQUEST, UNAUTHENTICATED, AMBIGUOUS_AUTHENTICATION, STUDENT_ACCOUNT_REQUIRED, LEARNING_UNAVAILABLE, NOT_FOUND,
+                LESSON_ACCESS_REQUIRED, LESSON_ORDER_REQUIRED, MATERIAL_UNAVAILABLE, PROGRESS_UNAVAILABLE, COUPON_UNAVAILABLE, COUPON_USED,
+                COUPON_TYPE_MISMATCH, PREREQUISITES_REQUIRED, EXTENSION_USED, EXTENSION_NOT_ELIGIBLE, IDEMPOTENCY_CONFLICT, THROTTLED,
+                SERVICE_UNAVAILABLE, INTERNAL]
+            message: { type: string }
+            request_id: { type: string }
+            details: {}
+    Material:
+      oneOf:
+        - type: object
+          title: Streamed video
+          required: [item_id, kind, source, stream_url, thumbnail_url, storyboard_url, expires_at]
+          properties:
+            item_id: { type: string, format: uuid }
+            kind: { const: video }
+            source: { const: stream }
+            stream_url: { type: string, format: uri, description: Signed HLS playlist URL }
+            thumbnail_url: { type: string, format: uri }
+            storyboard_url: { type: string, format: uri, description: Signed WebVTT seek-preview storyboard }
+            expires_at: { type: string, format: date-time, description: At most 15 minutes and never past the access expiry }
+        - type: object
+          title: YouTube video
+          required: [item_id, kind, source, youtube_id, expires_at]
+          properties:
+            item_id: { type: string, format: uuid }
+            kind: { const: video }
+            source: { const: youtube }
+            youtube_id: { type: string, pattern: "^[A-Za-z0-9_-]{11}$" }
+            expires_at: { type: string, format: date-time }
+        - type: object
+          title: Video without provider media
+          required: [item_id, kind, source, expires_at]
+          properties:
+            item_id: { type: string, format: uuid }
+            kind: { const: video }
+            source: { const: placeholder }
+            expires_at: { type: string, format: date-time }
+        - type: object
+          title: Private document
+          required: [item_id, kind, url, expires_at]
+          properties:
+            item_id: { type: string, format: uuid }
+            kind: { const: document }
+            url: { type: string, format: uri, description: Private link; open immediately, never store or share }
+            expires_at: { type: string, format: date-time, description: At most two minutes and never past the access expiry }

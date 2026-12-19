@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import type { Database } from "@/lib/supabase/database.types";
+import type { Authority } from "@/lib/supabase/authority";
 import { academyMember } from "@/lib/supabase/membership";
 import { failure, failureFromDatabase } from "./errors";
 import { PREVIEWABLE_TYPES } from "./student/files";
@@ -20,15 +21,18 @@ import type { AssignmentFailure } from "./types";
 const FILE_URL_SECONDS = 60;
 const files = z.object({
   essays: z.record(z.string(), z.string().nullable()).default({}),
+  /** Each Written Work part's accepted response: text answers (essays) or files. */
+  modes: z.record(z.string(), z.enum(["files", "text"])).default({}),
   submittedAt: z.string().nullable(),
   files: z.array(z.object({ id: z.guid(), partId: z.guid(), name: z.string(), size: z.number(), mime: z.string() })),
 });
 export type ReceivedFiles = z.infer<typeof files>;
 
-export async function listReceivedFiles(input: { academyId: string; assignmentId: string; recordId: string }): Promise<{ ok: true; data: ReceivedFiles } | AssignmentFailure> {
+/** `authority`: the bearer API's caller; the web action passes none. */
+export async function listReceivedFiles(input: { academyId: string; assignmentId: string; recordId: string }, authority?: Authority | null): Promise<{ ok: true; data: ReceivedFiles } | AssignmentFailure> {
   const parsed = z.object({ academyId: z.guid(), assignmentId: z.guid(), recordId: z.guid() }).safeParse(input);
   if (!parsed.success) return failure("validation");
-  const caller = await academyMember(parsed.data.academyId);
+  const caller = await academyMember(parsed.data.academyId, authority);
   if (!caller) return failure("forbidden");
   try {
     const { data, error } = await caller.db.rpc("list_assignment_received_files", {
@@ -41,10 +45,10 @@ export async function listReceivedFiles(input: { academyId: string; assignmentId
   }
 }
 
-export async function openReceivedFile(input: { academyId: string; fileId: string }): Promise<{ ok: true; url: string } | AssignmentFailure> {
+export async function openReceivedFile(input: { academyId: string; fileId: string }, authority?: Authority | null): Promise<{ ok: true; url: string; name: string; mime: string; expiresIn: number } | AssignmentFailure> {
   const parsed = z.object({ academyId: z.guid(), fileId: z.guid() }).safeParse(input);
   if (!parsed.success) return failure("validation");
-  const caller = await academyMember(parsed.data.academyId);
+  const caller = await academyMember(parsed.data.academyId, authority);
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!caller) return failure("forbidden");
   if (!key) return failure("unavailable");
@@ -55,7 +59,7 @@ export async function openReceivedFile(input: { academyId: string; fileId: strin
     const admin = createClient<Database>(publicEnv.supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } });
     const signed = await admin.storage.from("assignment-work").createSignedUrl(file.path, FILE_URL_SECONDS, PREVIEWABLE_TYPES.includes(file.mime) ? undefined : { download: file.name });
     if (signed.error || !signed.data) return failure("unavailable");
-    return { ok: true, url: signed.data.signedUrl };
+    return { ok: true, url: signed.data.signedUrl, name: file.name, mime: file.mime, expiresIn: FILE_URL_SECONDS };
   } catch {
     return failure("unavailable");
   }

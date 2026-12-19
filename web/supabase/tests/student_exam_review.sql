@@ -1,7 +1,8 @@
 -- EDRA-235: finalized exam work review and released solutions. Grants, connected-account authority
 -- (second academy, suspension, unconnected, staff, anonymous and recovery callers, wrong academy,
--- guessed and attached exams), qualification (online at actual closure independently of manual
--- results; physical at closure plus announcement in both orders; never-started and draft-only never),
+-- guessed and attached exams), qualification (accepted online or physical work needs actual closure
+-- plus that student's published complete result, in either order; closure with manual marking pending
+-- and an early total alone stay locked; never-started and draft-only never),
 -- accepted-source answers (a losing online draft is never shown; paper Written Work is paper_work),
 -- exclusions, field allowlists (no maxima, marks, items, feedback or revisions), the legacy direct-RPC
 -- projection, announced versus unannounced result changes, read-only settlement without side effects,
@@ -285,28 +286,22 @@ declare doc jsonb;
   q jsonb;
 begin
   doc := pg_temp.review('s5', 'main');
-  perform pg_temp.check(doc->>'status' = 'available' and doc->>'source' = 'online', 'window_closed work qualifies at closure');
-  perform pg_temp.check(pg_temp.question(doc, 'q1')->'answer' = '{"state": "blank"}'::jsonb
-    and pg_temp.question(doc, 'q3')->'answer' = '{"state": "blank"}'::jsonb, 'unanswered online work is blank');
+  perform pg_temp.check(doc->>'status' = 'unavailable' and doc->>'reason' = 'awaiting_result' and pg_temp.no_material(doc),
+    'window_closed work waits for its result');
   perform pg_temp.check(public.get_my_exam_overview(pg_temp.id('academy'), pg_temp.id('main'))->'submission'->>'reason' = 'window_closed', 'settled by the read');
 
-  -- Online, manual marking incomplete and unannounced: qualifies independently of the result.
+  -- Online, closed, manual marking unannounced: no review, not even the automatically marked choice or its key.
   doc := pg_temp.review('s1', 'main');
-  perform pg_temp.check(doc->>'status' = 'available' and doc->>'notes' like 'SECRET-NOTES%', 'online qualifies at actual closure');
-  perform pg_temp.check(jsonb_array_length(doc->'parts') = 2 and jsonb_array_length(doc->'parts'->0->'questions') = 2
-    and doc->'parts'->0->>'title' = 'Sheet' and doc->'parts'->1->>'kind' = 'written_work', 'parts in authored order');
-  q := pg_temp.question(doc, 'q1');
-  perform pg_temp.check((q->>'number')::integer = 1 and q->'answer' = jsonb_build_object('state', 'choice', 'choice_id', pg_temp.id('q1-wrong'))
-    and q->>'correct_choice_id' = pg_temp.id('q1-right')::text and jsonb_array_length(q->'choices') = 2, 'accepted choice beside the key');
-  q := pg_temp.question(doc, 'q2');
-  perform pg_temp.check((q->>'number')::integer = 2 and q->>'excluded' = 'true' and q->'answer' = '{"state": "blank"}'::jsonb,
-    'excluded question kept with its original number');
-  q := pg_temp.question(doc, 'q3');
-  perform pg_temp.check((q->>'number')::integer = 3 and q->'answer' = '{"state": "text", "text": "MY-TEXT"}'::jsonb
-    and q->>'model_answer' like 'SECRET-MODEL%' and q->'correct_choice_id' = 'null'::jsonb, 'accepted text beside the model answer');
-  perform pg_temp.check(pg_temp.no_marks(doc), 'no maxima, marks, items, feedback or revisions');
+  perform pg_temp.check(doc->>'status' = 'unavailable' and doc->>'reason' = 'awaiting_result' and pg_temp.no_material(doc)
+    and pg_temp.no_marks(doc), 'closure with manual marking pending stays locked');
+  perform pg_temp.check(pg_temp.images('main', array['img-prompt'])->>'status' = 'unavailable', 'online images wait for the result');
+  perform pg_temp.check(public.get_my_exam(pg_temp.id('main'))->'parts' = '[]'::jsonb, 'legacy read waits for the result');
   perform pg_temp.check(public.get_my_exam_overview(pg_temp.id('academy'), pg_temp.id('main'))->'result' = 'null'::jsonb,
-    'qualification does not publish the private mark');
+    'closure does not publish the private mark');
+
+  -- Fully automatic online work: published at acceptance, so closure qualifies it.
+  doc := pg_temp.review('s1', 'auto');
+  perform pg_temp.check(doc->>'status' = 'available' and doc->>'source' = 'online', 'automatic result plus closure qualifies');
 
   -- Paper work announced first, closed second: the accepted paper answers, never the losing online draft.
   doc := pg_temp.review('s2', 'main');
@@ -334,10 +329,6 @@ begin
   perform pg_temp.expect_error(format('select public.authorize_my_exam_review_images(%L, %L, array[%L]::uuid[])',
     pg_temp.id('academy'), pg_temp.id('main'), pg_temp.id('img-prompt')), 'not_found');
 
-  -- Legacy online projection: frozen accepted answers.
-  perform pg_temp.act('s1');
-  doc := public.get_my_exam(pg_temp.id('main'));
-  perform pg_temp.check(jsonb_array_length(doc->'attempt'->'answers') = 2 and not jsonb_path_exists(doc, '$.parts[*].questions[*].max_score'), 'legacy online answers');
 end $$;
 reset role;
 
@@ -351,6 +342,47 @@ select pg_temp.check((select attempts = (select count(*) from public.exam_attemp
   from rv_counts), 'review reads change nothing');
 select pg_temp.check(not exists (select 1 from public.exam_attempts where exam_id = pg_temp.id('main') and annual_student_record_id = pg_temp.id('rec-s3')),
   'no attempt for a never-started reader');
+
+-- ---------------------------------------------------------------------------------------------
+-- Closed online work qualifies once its complete result is published (closure first, result second).
+select pg_temp.act('owner');
+select pg_temp.check(pg_temp.announce('s1')->>'outcome' = 'published', 's1 result published after closure');
+select pg_temp.mark('s5', '0');
+select pg_temp.check(pg_temp.announce('s5')->>'outcome' = 'published', 's5 result published after closure');
+set local role authenticated;
+do $$
+declare doc jsonb;
+  q jsonb;
+begin
+  doc := pg_temp.review('s1', 'main');
+  perform pg_temp.check(doc->>'status' = 'available' and doc->>'source' = 'online' and doc->>'notes' like 'SECRET-NOTES%',
+    'online qualifies at closure plus publication');
+  perform pg_temp.check(jsonb_array_length(doc->'parts') = 2 and jsonb_array_length(doc->'parts'->0->'questions') = 2
+    and doc->'parts'->0->>'title' = 'Sheet' and doc->'parts'->1->>'kind' = 'written_work', 'parts in authored order');
+  q := pg_temp.question(doc, 'q1');
+  perform pg_temp.check((q->>'number')::integer = 1 and q->'answer' = jsonb_build_object('state', 'choice', 'choice_id', pg_temp.id('q1-wrong'))
+    and q->>'correct_choice_id' = pg_temp.id('q1-right')::text and jsonb_array_length(q->'choices') = 2, 'accepted choice beside the key');
+  q := pg_temp.question(doc, 'q2');
+  perform pg_temp.check((q->>'number')::integer = 2 and q->>'excluded' = 'true' and q->'answer' = '{"state": "blank"}'::jsonb,
+    'excluded question kept with its original number');
+  q := pg_temp.question(doc, 'q3');
+  perform pg_temp.check((q->>'number')::integer = 3 and q->'answer' = '{"state": "text", "text": "MY-TEXT"}'::jsonb
+    and q->>'model_answer' like 'SECRET-MODEL%' and q->'correct_choice_id' = 'null'::jsonb, 'accepted text beside the model answer');
+  perform pg_temp.check(pg_temp.no_marks(doc), 'no maxima, marks, items, feedback or revisions');
+  perform pg_temp.check(public.get_my_exam_overview(pg_temp.id('academy'), pg_temp.id('main'))->'result'->>'total' is not null,
+    'the published total stays in the overview');
+
+  doc := pg_temp.review('s5', 'main');
+  perform pg_temp.check(doc->>'status' = 'available' and doc->>'source' = 'online', 'window_closed work qualifies after publication');
+  perform pg_temp.check(pg_temp.question(doc, 'q1')->'answer' = '{"state": "blank"}'::jsonb
+    and pg_temp.question(doc, 'q3')->'answer' = '{"state": "blank"}'::jsonb, 'unanswered online work is blank');
+
+  -- Legacy online projection: frozen accepted answers.
+  perform pg_temp.act('s1');
+  doc := public.get_my_exam(pg_temp.id('main'));
+  perform pg_temp.check(jsonb_array_length(doc->'attempt'->'answers') = 2 and not jsonb_path_exists(doc, '$.parts[*].questions[*].max_score'), 'legacy online answers');
+end $$;
+reset role;
 
 -- ---------------------------------------------------------------------------------------------
 -- Images: only ids referenced by the qualified review document; no editor token.

@@ -2,6 +2,7 @@ import "@tanstack/react-start/server-only";
 
 import { z } from "zod";
 
+import { afterResponse } from "@/lib/server/after-response";
 import { cookieAuthority, type Authority, type Db } from "@/lib/supabase/authority";
 import { createClient } from "@/lib/supabase/server";
 import { recordLinkSchema } from "@/components/shared/records/model";
@@ -108,11 +109,15 @@ export async function saveAnnouncement(value: unknown, authority?: Authority | n
   const input = saveInput.safeParse(value);
   if (!input.success) return announcementFailure("validation");
   const { academyId, id, expectedVersion, action, scheduledFor } = input.data;
-  return call(authority, (db) => rpc(db, "save_announcement", {
+  const result = await call(authority, (db) => rpc(db, "save_announcement", {
     p_academy_id: academyId, p_id: id, p_expected_version: expectedVersion,
     p_input: { title: input.data.input.title, body: input.data.input.body, ...dbInput(input.data.input) },
     p_action: action, p_scheduled_for: scheduledFor,
   }), staffAnnouncementSchema);
+  if (result.ok && action === "publish") {
+    afterResponse(() => import("@/modules/notifications/student-dispatch.server").then((m) => m.runStudentNotificationDispatch()));
+  }
+  return result;
 }
 
 export async function cancelSchedule(value: unknown, authority?: Authority | null) {
@@ -198,24 +203,25 @@ export async function setScope(value: unknown, authority?: Authority | null) {
 // Students: the signed-in student's own current record in one connected academy.
 
 const studentList = academyInput.extend({ cursor: cursorSchema.default(null), limit: z.number().int().min(1).max(50).default(20) });
-export async function listMyAnnouncements(value: unknown) {
+/** `authority`: a verified bearer caller (native API); the cookie session when omitted. */
+export async function listMyAnnouncements(value: unknown, authority?: Authority) {
   const input = studentList.safeParse(value);
   if (!input.success) return announcementFailure("validation");
-  return call(undefined, (db) => rpc(db, "list_my_announcements", {
+  return call(authority, (db) => rpc(db, "list_my_announcements", {
     p_academy_id: input.data.academyId, p_before: input.data.cursor?.before ?? null, p_before_id: input.data.cursor?.beforeId ?? null, p_limit: input.data.limit,
   }), notePageSchema);
 }
 
-export async function openMyAnnouncement(value: unknown) {
+export async function openMyAnnouncement(value: unknown, authority?: Authority) {
   const input = idInput.safeParse(value);
   if (!input.success) return { ok: true as const, data: { state: "unavailable" as const } };
-  return call(undefined, (db) => rpc(db, "open_my_announcement", { p_academy_id: input.data.academyId, p_id: input.data.id }), openedSchema);
+  return call(authority, (db) => rpc(db, "open_my_announcement", { p_academy_id: input.data.academyId, p_id: input.data.id }), openedSchema);
 }
 
-export async function setMyReaction(value: unknown) {
+export async function setMyReaction(value: unknown, authority?: Authority) {
   const input = reactInput.safeParse(value);
   if (!input.success) return announcementFailure("validation");
-  return call(undefined, (db) => rpc(db, "set_my_announcement_reaction", {
+  return call(authority, (db) => rpc(db, "set_my_announcement_reaction", {
     p_academy_id: input.data.academyId, p_id: input.data.id, p_emoji: input.data.emoji,
   }), reactionsSchema);
 }

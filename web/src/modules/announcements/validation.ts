@@ -7,8 +7,13 @@ export const ANNOUNCEMENT_TITLE_MAX = 150;
 export const ANNOUNCEMENT_BODY_MAX = 5000;
 export const ANNOUNCEMENT_TARGETS_MAX = 100;
 
-/** Common quick reactions; any single emoji is accepted. */
+/** Common quick reactions; any single emoji is accepted for web/staff. */
 export const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"] as const;
+
+/** Approved curated reaction set for the student app, in display order. */
+export const STUDENT_REACTIONS = ["👍", "❤️", "👏", "🔥", "🙏", "🎉"] as const;
+export type StudentReaction = (typeof STUDENT_REACTIONS)[number];
+export const studentEmojiSchema = z.enum(STUDENT_REACTIONS);
 
 /** One emoji (including flags and keycaps), never arbitrary text. */
 export const emojiSchema = z.string().min(1).max(16)

@@ -1,0 +1,253 @@
+openapi: 3.1.0
+info:
+  title: Edra academy coupons API (staff)
+  version: "1.0.0"
+  description: |
+    Bearer-token staff management of academy learning coupons for native clients: the web Coupons page without
+    printing. It shares authentication, response, throttling and CORS conventions with
+    `sessions-attendance.openapi.yaml`. Product rules: [coupons](../product/domains/learning-access.md#coupons).
+    Handlers: `src/modules/content/coupons/v1.ts`.
+
+    **Authority.** The same RPCs as the web run as the token's user (`get_content_coupon_options`,
+    `get_content_coupon_batches`, `get_content_coupon_batch`, `generate_content_coupons`,
+    `generate_academy_default_coupons`, `create_academy_coupon_type`, `rename_content_coupon_type`,
+    `change_content_coupon_prefix`, `change_academy_default_prefix`, `delete_content_coupon_type`,
+    `revoke_content_coupon`). Every request needs an active membership of the academy. Owners, Head Admins, Admins
+    and Instructors read types and batches and generate codes; only Owners, Head Admins and Admins create, rename,
+    re-prefix and delete types and revoke unused codes (`403 FORBIDDEN` before any database call otherwise). The
+    database also enforces both rules and the open academic year.
+
+    **Codes are credentials.** Raw codes appear only in the batch read. Generation answers the batch id and count;
+    errors never contain codes. Clients must not log or persist them. Each batch keeps its original prefix:
+    changing a type's prefix never changes issued codes. There is no student redemption, assignment or printing
+    here: printable sheets stay a browser print preview on the web.
+
+    **Retries.** Every command requires an `Idempotency-Key` UUID (one per user action, reused unchanged on
+    retry). A retry with the same key and body answers the original result and never generates a second batch;
+    the same key with a different body is `409 IDEMPOTENCY_CONFLICT`. For generation the key is the new batch id;
+    for type creation it is the new type id. An unanswered request, `429` or `5xx` may have applied: retry with
+    the same key.
+servers:
+  - url: http://app.edra.localhost:3000
+  - url: "{staffOrigin}"
+    variables:
+      staffOrigin:
+        default: https://app.example.invalid
+security:
+  - staffToken: []
+tags:
+  - name: Types
+  - name: Batches
+paths:
+  /api/v1/academies/{academyId}/coupons/types:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Types]
+      summary: The open year's academy coupon types
+      description: |
+        The newest open academic year (null when every year is closed) and its types, default first. When the year's
+        academy Regular default has not been created yet it is listed with `id: null`, name Regular and prefix REG;
+        generating from it or changing its prefix creates it.
+      operationId: listCouponTypes
+      responses:
+        "200":
+          description: Types.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [manager, year, types]
+                properties:
+                  manager: { type: boolean, description: The caller may manage types and revoke codes. Presentation hint; the server decides. }
+                  year: { type: [object, "null"], properties: { id: { type: string, format: uuid }, start_year: { type: integer } } }
+                  types: { type: array, items: { $ref: "#/components/schemas/CouponType" } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Types]
+      summary: Create a type (managers)
+      operationId: createCouponType
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [year_id, name, prefix]
+              properties:
+                year_id: { type: string, format: uuid }
+                name: { type: string, minLength: 1, maxLength: 80 }
+                prefix: { type: string, pattern: "^[A-Za-z]{2,4}$", description: Stored upper-case. }
+      responses:
+        "200": { description: Created (or replayed); the id is the Idempotency-Key., content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/coupons/types/{typeId}:
+    parameters:
+      - { $ref: "#/components/parameters/AcademyId" }
+      - { name: typeId, in: path, required: true, schema: { type: string }, description: "A type id, or `default` for a year's academy Regular listed with a null id." }
+      - { $ref: "#/components/parameters/IdempotencyKey" }
+    patch:
+      tags: [Types]
+      summary: Rename or change the prefix of a type (managers)
+      description: Exactly one change per command. `default` takes `prefix` with `year_id`; a type id takes `name` or `prefix` alone.
+      operationId: changeCouponType
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - { type: object, additionalProperties: false, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 80 } } }
+                - { type: object, additionalProperties: false, required: [prefix], properties: { prefix: { type: string, pattern: "^[A-Za-z]{2,4}$" } } }
+                - { type: object, additionalProperties: false, required: [prefix, year_id], properties: { prefix: { type: string, pattern: "^[A-Za-z]{2,4}$" }, year_id: { type: string, format: uuid } } }
+      responses:
+        "200": { description: The changed field., content: { application/json: { schema: { type: object, properties: { name: { type: string }, prefix: { type: string } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/coupons/types/{typeId}/delete:
+    parameters:
+      - { $ref: "#/components/parameters/AcademyId" }
+      - { name: typeId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { $ref: "#/components/parameters/IdempotencyKey" }
+    post:
+      tags: [Types]
+      summary: Delete a type (managers)
+      description: |
+        A command route (POST) like archive and revoke. The default cannot be deleted (`400`); a type that lessons use
+        is `409 COUPON_TYPE_IN_USE`. Issued coupons stay in history.
+      operationId: deleteCouponType
+      responses:
+        "200": { description: Deleted., content: { application/json: { schema: { type: object, properties: { deleted: { type: boolean } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/coupons/batches:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Batches]
+      summary: Academy-wide coupon batches, newest first
+      operationId: listCouponBatches
+      parameters:
+        - { name: year_id, in: query, schema: { type: string, format: uuid }, description: One academic year (the web passes the open year). }
+        - { name: q, in: query, schema: { type: string, maxLength: 100 }, description: Type name or code; spaces and hyphens are ignored. }
+        - { name: prefix, in: query, schema: { type: string, pattern: "^[A-Z]{2,3}$" }, description: First three letters of a type's current prefix. }
+        - { name: page, in: query, schema: { type: integer, minimum: 0, maximum: 4000, default: 0 } }
+      responses:
+        "200":
+          description: A page of 25.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  manager: { type: boolean }
+                  page: { type: integer }
+                  page_size: { type: integer, const: 25 }
+                  has_more: { type: boolean }
+                  batches:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        created_at: { type: string, format: date-time }
+                        prefix: { type: string, description: The prefix printed on this batch's codes. }
+                        quantity: { type: integer }
+                        type_name: { type: string }
+                        created_by_name: { type: [string, "null"] }
+                        closed: { type: boolean, description: The batch's academic year is closed. }
+                        redeemed: { type: integer }
+                        revoked: { type: integer }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Batches]
+      summary: Generate a batch
+      description: |
+        Generates `quantity` new unpredictable codes of one type (`type_id: null` is the year's academy Regular, created
+        when missing). The `Idempotency-Key` becomes the batch id; read the codes from `GET .../batches/{batchId}`.
+      operationId: generateCoupons
+      parameters: [{ $ref: "#/components/parameters/IdempotencyKey" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [year_id, type_id, quantity]
+              properties:
+                year_id: { type: string, format: uuid }
+                type_id: { type: [string, "null"], format: uuid }
+                quantity: { type: integer, minimum: 1, maximum: 1000 }
+      responses:
+        "200": { description: Generated (or replayed)., content: { application/json: { schema: { type: object, properties: { batch_id: { type: string, format: uuid }, quantity: { type: integer } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/coupons/batches/{batchId}:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { name: batchId, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [Batches]
+      summary: One batch's coupons
+      description: Every coupon ordered by code. A batch of another academy, or none, is `404 NOT_FOUND`.
+      operationId: getCouponBatch
+      responses:
+        "200":
+          description: Coupons. Codes are credentials.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  manager: { type: boolean }
+                  codes:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string, format: uuid }
+                        code: { type: string, pattern: "^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{8}$" }
+                        prefix: { type: string, description: The batch's original prefix. }
+                        display_code: { type: string, description: "Printed form, such as REG-AB7K-9M3R." }
+                        status: { type: string, enum: [unused, redeemed, revoked] }
+                        redeemed_at: { type: [string, "null"], format: date-time }
+                        student_name: { type: [string, "null"] }
+                        lesson_title: { type: [string, "null"] }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/coupons/codes/{couponId}/revoke:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { name: couponId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: "#/components/parameters/IdempotencyKey" }]
+    post:
+      tags: [Batches]
+      summary: Revoke an unused code (managers)
+      description: A redeemed or unknown code is `409 COUPON_UNAVAILABLE`. Revoking does not remove access already granted.
+      operationId: revokeCoupon
+      responses:
+        "200": { description: Revoked (or already revoked)., content: { application/json: { schema: { type: object, properties: { revoked: { type: boolean } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    staffToken: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    AcademyId: { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+    IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+  schemas:
+    CouponType:
+      type: object
+      properties:
+        id: { type: [string, "null"], format: uuid, description: Null for a year's academy Regular that has not been created yet. }
+        name: { type: string }
+        prefix: { type: string, pattern: "^[A-Z]{2,4}$" }
+        is_default: { type: boolean }
+  responses:
+    Error:
+      description: |
+        Error with a stable code and the web message: `400 INVALID_REQUEST`, `401 UNAUTHENTICATED`, `403 FORBIDDEN`,
+        `404 NOT_FOUND`, `409 YEAR_CLOSED`, `409 IDEMPOTENCY_CONFLICT`, `409 COUPON_TYPE_EXISTS`,
+        `409 COUPON_TYPE_IN_USE`, `409 COUPON_UNAVAILABLE`, `429 THROTTLED`, `500 INTERNAL` (retry with the same key).
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                required: [code, message, request_id]
+                properties:
+                  code: { type: string }
+                  message: { type: string }
+                  request_id: { type: string }
+                  details: {}

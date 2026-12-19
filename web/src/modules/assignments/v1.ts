@@ -4,9 +4,18 @@ import { z } from "zod";
 
 import type { StaffApiContext } from "@/lib/api/handler";
 import { apiError, apiJson, readJson, snakeKeys, type ApiErrorCode } from "@/lib/api/http";
+import { academyMember } from "@/lib/supabase/membership";
 import { normalizeStudentCode } from "@/modules/students/contract";
-import { assignmentAcademy, getAssignment, listAssignments, listMarks, publishResults, resolveStudent, saveMarks, studentCodesEnabled } from "./data";
-import { ASSIGNMENT_STATES, type AssignmentErrorCode, type AssignmentFailure, type StudentWork } from "./types";
+import {
+  assignmentAcademy, changeAssignmentState, correctScoring, createAssignment, getAssignment, listAssignments, listMarks, publishResults, recordWork,
+  resolveStudent, saveMarks, studentCodesEnabled, updateAssignment,
+} from "./data";
+import { assignmentPermissions } from "./permissions";
+import { listReceivedFiles, openReceivedFile } from "./received";
+import {
+  ASSIGNMENT_ACTIONS, ASSIGNMENT_AUDIENCES, ASSIGNMENT_STATES, PART_KINDS, WORK_STATUSES, type AssignmentDraft, type AssignmentErrorCode, type AssignmentFailure, type AssignmentResult,
+  type StudentWork,
+} from "./types";
 
 /**
  * The assignments part of the external `/api/v1` contract (snake_case JSON), staff only. Student
@@ -45,7 +54,7 @@ const API_CODES: Record<AssignmentErrorCode, ApiErrorCode> = {
 };
 
 const fail = (context: StaffApiContext, result: AssignmentFailure) =>
-  apiError(context, API_CODES[result.code], result.retryAfter ? { retryAfter: result.retryAfter } : undefined);
+  apiError(context, API_CODES[result.code], { message: result.message, ...(result.retryAfter ? { retryAfter: result.retryAfter } : {}) });
 
 const readFail = (context: StaffApiContext, status: 400 | 403 | 404 | 500) =>
   apiError(context, status === 400 ? "INVALID_REQUEST" : status === 403 ? "FORBIDDEN" : status === 404 ? "NOT_FOUND" : "INTERNAL");
@@ -86,10 +95,13 @@ export async function assignmentResponse(context: StaffApiContext, academyId: st
   const assignment = result.data;
   // Mirrors the database's marking checks so clients never derive permission themselves.
   const markable = assignment.ready && assignment.yearOpen && assignment.state !== "archived";
+  // Key corrections and exclusions: managers, once work has begun (the database rechecks the live role).
+  const member = await academyMember(academyId, context.authority);
+  const correct = member !== null && assignmentPermissions(member.role, assignment).correct;
   return apiJson(context, snakeKeys({
     ...assignment,
     studentCodesEnabled: await studentCodesEnabled(academyId, context.authority),
-    actions: { mark: markable, recordWork: markable && assignment.state === "active", announce: markable },
+    actions: { mark: markable, recordWork: markable && assignment.state === "active", announce: markable, correct },
   }));
 }
 
@@ -199,4 +211,146 @@ export async function publicationResponse(context: StaffApiContext, request: Req
     outcome: result.outcome, replayed: result.replayed,
     results: result.results.map((item) => ({ annual_student_record_id: item.recordId, outcome: item.outcome, revision: item.revision })),
   });
+}
+
+/**
+ * GET /api/v1/assignments/{assignmentId}/students/{recordId}/received — a student's accepted online work for
+ * review: submitted time, accepted Written Work text by part and the accepted files (id, part, name, size, type).
+ * Drafts are never listed. The database checks the live staff role and the academy.
+ */
+export async function receivedResponse(context: StaffApiContext, academyId: string, assignmentId: string, recordId: string) {
+  if (!z.guid().safeParse(recordId).success) return apiError(context, "NOT_FOUND");
+  const result = await listReceivedFiles({ academyId, assignmentId, recordId }, context.authority);
+  return result.ok ? apiJson(context, snakeKeys(result.data)) : fail(context, result);
+}
+
+/**
+ * GET /api/v1/assignments/{assignmentId}/received-files/{fileId} — a 60-second private URL for one accepted
+ * file (PDF and images open inline; other types download), signed only after the database confirms the caller is
+ * active staff and the file belongs to an accepted submission in this academy. Fetch it again when it expires;
+ * never store it.
+ */
+export async function receivedFileResponse(context: StaffApiContext, academyId: string, fileId: string) {
+  if (!z.guid().safeParse(fileId).success) return apiError(context, "NOT_FOUND");
+  const result = await openReceivedFile({ academyId, fileId }, context.authority);
+  if (!result.ok) return fail(context, result);
+  const { url, name, mime, expiresIn } = result;
+  return apiJson(context, snakeKeys({ url, name, mime, expiresIn }));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Authoring (the web assignment editor): create, edit and lifecycle, run as the token's user so the
+// database keeps the same rules (every staff role prepares; after marking starts or once closed only
+// Owner/Head Admin/Admin may save text details; close/reopen/archive are managers' actions).
+
+const draftBody = z.object({
+  title: z.string(), instructions: z.string().default(""), audience: z.enum(ASSIGNMENT_AUDIENCES),
+  level_id: z.string().nullable().default(null), track_id: z.string().nullable().default(null), group_ids: z.array(z.string()).default([]),
+  due_at: z.string().nullable().default(null),
+  parts: z.array(z.object({
+    id: z.string().optional(), title: z.string(), instructions: z.string().default(""), kind: z.enum(PART_KINDS).nullable(),
+    response_mode: z.enum(["typed", "upload"]).optional(), max_score: z.string().default(""),
+    questions: z.array(z.object({
+      id: z.string().optional(), prompt: z.string().default(""), model_answer: z.string().optional(), max_score: z.string(),
+      choices: z.array(z.object({ id: z.string().optional(), label: z.string(), is_correct: z.boolean() }).strict()).default([]),
+    }).strict()).default([]),
+  }).strict()),
+}).strict();
+
+/** The domain draft from a request draft; the domain schema (assignmentDraftSchema) validates it. */
+function toAssignmentDraft(body: z.infer<typeof draftBody>): AssignmentDraft {
+  return {
+    title: body.title, instructions: body.instructions, audience: body.audience, levelId: body.level_id, trackId: body.track_id,
+    groupIds: body.group_ids, dueAt: body.due_at,
+    parts: body.parts.map((part) => ({
+      ...(part.id ? { id: part.id } : {}), title: part.title, instructions: part.instructions, kind: part.kind,
+      ...(part.response_mode ? { responseMode: part.response_mode } : {}), maxScore: part.max_score,
+      questions: part.questions.map((question) => ({
+        ...(question.id ? { id: question.id } : {}), prompt: question.prompt, maxScore: question.max_score,
+        ...(question.model_answer !== undefined ? { modelAnswer: question.model_answer } : {}),
+        choices: question.choices.map((choice) => ({ ...(choice.id ? { id: choice.id } : {}), label: choice.label, isCorrect: choice.is_correct })),
+      })),
+    })),
+  };
+}
+
+function assignmentAnswer(context: StaffApiContext, result: AssignmentResult, status = 200) {
+  if (!result.ok) return fail(context, result);
+  return apiJson(context, snakeKeys(result.assignment), status);
+}
+
+const createBody = z.object({ assignment_id: z.guid(), academic_year_id: z.guid(), draft: draftBody }).strict();
+
+/**
+ * POST /api/v1/academies/{academyId}/assignments — create an active assignment (no content or due date needed) with
+ * the client's `assignment_id`, generated per create and reused on retry: only the create RPC can authorize a replay.
+ */
+export async function createAssignmentResponse(context: StaffApiContext, request: Request, academyId: string) {
+  const body = createBody.safeParse(await readJson(request));
+  if (!z.guid().safeParse(academyId).success || !body.success) return apiError(context, "INVALID_REQUEST", { message: "Send assignment_id, academic_year_id and a draft." });
+  const result = await createAssignment({ academyId, academicYearId: body.data.academic_year_id, assignmentId: body.data.assignment_id, draft: toAssignmentDraft(body.data.draft) }, context.authority);
+  return assignmentAnswer(context, result, 201);
+}
+
+const updateBody = z.object({ expected_version: z.number().int().min(1), draft: draftBody }).strict();
+
+/** PATCH /api/v1/assignments/{assignmentId} — save an edit against `expected_version` (ASSIGNMENT_CONFLICT when stale). */
+export async function updateAssignmentResponse(context: StaffApiContext, request: Request, academyId: string, assignmentId: string) {
+  const body = updateBody.safeParse(await readJson(request));
+  if (!body.success) return apiError(context, "INVALID_REQUEST", { message: "Send expected_version and a draft." });
+  return assignmentAnswer(context, await updateAssignment({ academyId, assignmentId, expectedVersion: body.data.expected_version, draft: toAssignmentDraft(body.data.draft) }, context.authority));
+}
+
+const stateBody = z.object({ expected_version: z.number().int().min(1), action: z.enum(ASSIGNMENT_ACTIONS) }).strict();
+
+/** POST /api/v1/assignments/{assignmentId}/state — managers close, reopen or archive against the version read. */
+export async function assignmentStateResponse(context: StaffApiContext, request: Request, academyId: string, assignmentId: string) {
+  const body = stateBody.safeParse(await readJson(request));
+  if (!body.success) return apiError(context, "INVALID_REQUEST", { message: "Send expected_version and action: close, reopen or archive." });
+  return assignmentAnswer(context, await changeAssignmentState({ academyId, assignmentId, expectedVersion: body.data.expected_version, action: body.data.action }, context.authority));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Scoring corrections (Owner/Head Admin/Admin, once work has begun) and per-student work status.
+
+const correctionBody = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("key"), question_id: z.guid(), choice_id: z.guid(), expected_scoring_revision: z.number().int().min(1) }).strict(),
+  z.object({ kind: z.literal("exclusion"), question_id: z.guid(), expected_scoring_revision: z.number().int().min(1) }).strict(),
+]);
+
+/**
+ * POST /api/v1/assignments/{assignmentId}/corrections — correct a choice question's answer key or exclude a question,
+ * against the scoring revision reviewed (ASSIGNMENT_CONFLICT when it changed). The database recalculates results
+ * privately: announced results stay official until staff announce the corrections. Never edits structure.
+ */
+export async function correctionResponse(context: StaffApiContext, request: Request, academyId: string, assignmentId: string) {
+  const key = idempotencyKey(request);
+  if (!key) return apiError(context, "INVALID_REQUEST", { message: "Send an Idempotency-Key header containing a UUID; reuse it when retrying." });
+  const body = correctionBody.safeParse(await readJson(request));
+  if (!body.success) return apiError(context, "INVALID_REQUEST", { message: "Send kind (key with choice_id, or exclusion), question_id and expected_scoring_revision." });
+  const value = body.data;
+  return assignmentAnswer(context, await correctScoring({
+    academyId, assignmentId, questionId: value.question_id, expectedScoringRevision: value.expected_scoring_revision, key,
+    ...(value.kind === "key" ? { choiceId: value.choice_id } : {}),
+  }, context.authority));
+}
+
+const workBody = z.object({
+  expected_version: z.number().int().min(1), status: z.enum(WORK_STATUSES),
+  received_at: z.iso.datetime({ offset: true }).nullable().default(null), note: z.string().max(500).default(""),
+}).strict();
+
+/**
+ * POST /api/v1/assignments/{assignmentId}/students/{recordId}/work — record one student's work status (received,
+ * late, missing, excused or not received) against the version read. A stale version answers MARKS_CONFLICT with the
+ * current row. Closed assignments accept no newly received work; missing/excused need the student's marks cleared.
+ */
+export async function workResponse(context: StaffApiContext, request: Request, academyId: string, assignmentId: string, recordId: string) {
+  const body = workBody.safeParse(await readJson(request));
+  if (!body.success || !z.guid().safeParse(recordId).success) return apiError(context, "INVALID_REQUEST", { message: "Send expected_version and status, with optional received_at and note." });
+  const { expected_version: expectedVersion, status, received_at: receivedAt, note } = body.data;
+  const result = await recordWork({ academyId, assignmentId, recordId, expectedVersion, status, receivedAt, note }, context.authority);
+  if (!result.ok) return fail(context, result);
+  if (result.outcome === "conflict") return apiError(context, "MARKS_CONFLICT", { details: { current: studentJson(result.student) } });
+  return apiJson(context, { outcome: result.outcome, student: studentJson(result.student) });
 }

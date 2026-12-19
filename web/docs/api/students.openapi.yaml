@@ -1,0 +1,418 @@
+openapi: 3.1.0
+info:
+  title: Edra student records API (staff)
+  version: "1.0.0"
+  description: |
+    Bearer-token staff student records for native clients: the open year's directory, one annual
+    record with its attendance, assessment history, learning and parent report, and the record
+    commands of the web Students page. It shares authentication, response, throttling and CORS
+    conventions with `sessions-attendance.openapi.yaml`. Product rules: [student records](../product/domains/student-records.md),
+    [parent reports](../product/domains/parent-reports.md).
+
+    **Authority.** Every operation runs as the token's user through the same server functions and
+    database commands as the web (module `src/modules/students/records`). Every staff role reads
+    records and contacts, creates records and edits name and phones; Owners, Head Admins and Admins
+    also change level, track, group and student type, archive/restore, change groups in bulk and
+    suspend/restore online access, and manage the private parent link. The database rechecks the
+    live role, academy, year and placement rules. `actions` on the record is presentation only.
+    Records are addressed by annual record id, the same id group rosters and session rosters return.
+
+    **Contacts.** The directory omits phone numbers; the record read returns them, as the web record
+    does. Do not cache them beyond the screen.
+
+    **Versions.** Edits send `expected_version` and bulk commands send each record's `version`; a
+    changed record answers `409 STALE_RECORD` and nothing is written (batches are all or nothing).
+    Suspension sends each record's profile `revision`; a newer change answers `409 STALE_SUSPENSION`,
+    so a delayed retry cannot undo it. Creation is not idempotent: the student phone is unique per
+    year, so repeating a create whose answer was lost answers `409 DUPLICATE_STUDENT_PHONE` instead of
+    creating a second record (reload the directory). The API never retries writes for you.
+
+    **Placement.** A group is optional and must be active, in the record's level, and level-wide or
+    in the record's track (`422 INVALID_PLACEMENT`). The participation type and the group are
+    independent fields here, exactly as on the web: an online-only student may keep or drop a group.
+    Group capacity is not enforced by staff placement.
+servers:
+  - url: http://app.edra.localhost:3000
+    description: Local development (the staff origin)
+  - url: "{staffOrigin}"
+    description: Deployed staff origin (EDRA_APP_ORIGIN)
+    variables:
+      staffOrigin:
+        default: https://app.example.invalid
+security:
+  - staffToken: []
+tags:
+  - name: Students
+  - name: Student history
+  - name: Parent report
+paths:
+  /api/v1/academies/{academyId}/students:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    get:
+      tags: [Students]
+      summary: The open year's student directory
+      description: |
+        The web table's query (`list_student_records`, RLS active): search over names, phones, levels,
+        tracks, groups and current codes (codes only while the academy uses them), filters, up to three
+        sorts and pages. With no open year, `academic_year_id` is null and `students` empty. `total`
+        counts the matches; `year_total` the year's records.
+      operationId: listStudents
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: status, in: query, schema: { type: string, enum: [active, archived, all], default: active } }
+        - { name: level, in: query, schema: { type: string } }
+        - { name: track, in: query, description: "Track id or `none`; requires `level`.", schema: { type: string } }
+        - { name: group, in: query, description: "Group id or `none` (unassigned).", schema: { type: string } }
+        - { name: type, in: query, schema: { type: string, enum: [in_person, online_only] } }
+        - { name: labels, in: query, description: "Comma-separated label ids (any matches) or `none`.", schema: { type: string } }
+        - { name: access, in: query, schema: { type: string, enum: [suspended, has_access] } }
+        - { name: standing, in: query, schema: { type: string } }
+        - { name: sort, in: query, description: "e.g. `name.asc,level.desc` (at most 3).", schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: size, in: query, schema: { type: integer, enum: [15, 30, 50, 100], default: 50 } }
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [academic_year_id, total, year_total, page, size, students]
+                properties:
+                  academic_year_id: { type: [string, "null"], format: uuid }
+                  total: { type: integer }
+                  year_total: { type: integer }
+                  page: { type: integer }
+                  size: { type: integer }
+                  students: { type: array, items: { $ref: "#/components/schemas/StudentRow" } }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Students]
+      summary: Create a student record
+      description: Every staff role. Inserts the profile and the annual record in the named open year (`409 YEAR_CLOSED` when it is no longer open). Not idempotent (see Versions).
+      operationId: createStudent
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/StudentInput" } } } }
+      responses:
+        "201": { description: Created., content: { application/json: { schema: { $ref: "#/components/schemas/RecordVersion" } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/students/archive:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    post:
+      tags: [Students]
+      summary: Archive or restore records (managers)
+      operationId: archiveStudents
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [academic_year_id, records, archived]
+              properties:
+                academic_year_id: { type: string, format: uuid }
+                records: { $ref: "#/components/schemas/Versions" }
+                archived: { type: boolean }
+      responses:
+        "200": { description: Done., content: { application/json: { schema: { type: object, properties: { ids: { type: array, items: { type: string, format: uuid } } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/students/group-preview:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    post:
+      tags: [Students]
+      summary: Preview adding, moving or removing records' group (managers)
+      description: Fresh current and proposed placement of each selected record and everything that blocks the change (missing, changed since selection, archived, outside the group's level or track). Omit `group_id` to read placements only; `null` previews Unassigned.
+      operationId: previewStudentGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [academic_year_id, records]
+              properties:
+                academic_year_id: { type: string, format: uuid }
+                records: { $ref: "#/components/schemas/Versions" }
+                group_id: { type: [string, "null"], format: uuid }
+      responses:
+        "200": { description: The preview (rows, destination, blockers)., content: { application/json: { schema: { type: object } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/students/group:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    post:
+      tags: [Students]
+      summary: Add or move records into a group, or remove their group (managers)
+      description: All or nothing with each record's version (`409 STALE_RECORD`, `422 INVALID_PLACEMENT`). Records already in the destination are `unchanged`; capacity is not checked.
+      operationId: setStudentGroup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [academic_year_id, records, group_id]
+              properties:
+                academic_year_id: { type: string, format: uuid }
+                records: { $ref: "#/components/schemas/Versions" }
+                group_id: { type: [string, "null"], format: uuid, description: Null removes the group. }
+      responses:
+        "200":
+          description: Applied.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  changed: { $ref: "#/components/schemas/Versions" }
+                  unchanged: { type: array, items: { type: string, format: uuid } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/students/suspension-preview:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    post:
+      tags: [Students]
+      summary: Online access state of records' profiles (managers)
+      operationId: previewStudentSuspension
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [record_ids], properties: { record_ids: { type: array, maxItems: 500, items: { type: string, format: uuid } } } } } } }
+      responses:
+        "200":
+          description: Records found (missing ones are omitted).
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  records:
+                    type: array
+                    items: { type: object, properties: { record_id: { type: string }, profile_id: { type: string }, full_name: { type: string }, archived: { type: boolean }, year_closed: { type: boolean }, connected: { type: boolean }, suspended: { type: boolean }, revision: { type: integer } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/students/suspension:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+    post:
+      tags: [Students]
+      summary: Suspend or restore online access (managers)
+      description: Desired state for the profiles of explicit records with their revisions and one optional reason (at most 500 characters). Profiles already in that state are `unchanged`. Archival and records are untouched.
+      operationId: setStudentSuspension
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [records, suspended]
+              properties:
+                records: { type: array, maxItems: 500, items: { type: object, required: [id, revision], properties: { id: { type: string, format: uuid }, revision: { type: integer, minimum: 0 } } } }
+                suspended: { type: boolean }
+                reason: { type: [string, "null"], maxLength: 500 }
+      responses:
+        "200": { description: Changed and unchanged records with their profile revision., content: { application/json: { schema: { type: object } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/students/{recordId}:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/RecordId" }]
+    get:
+      tags: [Students]
+      summary: One annual record
+      description: Any year of the academy (closed years read-only). A record of another academy is `404`.
+      operationId: getStudent
+      responses:
+        "200": { description: The record., content: { application/json: { schema: { $ref: "#/components/schemas/Student" } } } }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [Students]
+      summary: Edit a record
+      description: The full record with `expected_version`. Instructors change name and phones only (placement changes are `403`). Archived records are `409 ARCHIVED_RECORD`.
+      operationId: updateStudent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: "#/components/schemas/StudentInput"
+                - { type: object, required: [expected_version], properties: { expected_version: { type: integer, minimum: 1 } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { $ref: "#/components/schemas/RecordVersion" } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/students/{recordId}/attendance:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/RecordId" }]
+    get:
+      tags: [Student history]
+      summary: Official attendance of the record's year
+      description: Finalized, counted values (archived sessions excluded), newest first. `summary` covers the whole year with the web rule (mandatory sessions; rate is null without any present, late or absent). Rows are paged.
+      operationId: getStudentAttendance
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: Attendance.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  academic_year_id: { type: string }
+                  summary: "{ type: object, properties: { present: { type: integer }, late: { type: integer }, absent: { type: integer }, excused: { type: integer }, unknown: { type: integer }, rate: { type: [number, \"null\"] } } }"
+                  total: { type: integer }
+                  limit: { type: integer }
+                  offset: { type: integer }
+                  sessions: { type: array, items: { type: object, properties: { session_id: { type: string }, title: { type: [string, "null"] }, started_at: { type: string }, status: { type: string }, mandatory: { type: boolean }, origin: { type: [string, "null"] } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/students/{recordId}/assessments:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/RecordId" }]
+    get:
+      tags: [Student history]
+      summary: Assessment history and results
+      description: The web student page's `staff_student_assessments` page from `offset`. `score`/`maximum` are private marking; `publication` is the announced result. A pending correction keeps the announced result until announced again (`publication_state`).
+      operationId: getStudentAssessments
+      parameters: [{ name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }]
+      responses:
+        "200": { description: "One page (total, items).", content: { application/json: { schema: { type: object } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/students/{recordId}/learning:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/RecordId" }]
+    get:
+      tags: [Student history]
+      summary: Learning access and progress
+      description: "The web `staff_student_learning` page from `offset`: lessons in the record's scope with their access state and progress, plus `total`, `started` and `completed`."
+      operationId: getStudentLearning
+      parameters: [{ name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }]
+      responses:
+        "200": { description: One page., content: { application/json: { schema: { type: object } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/students/{recordId}/parent-report:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/RecordId" }]
+    get:
+      tags: [Parent report]
+      summary: Staff preview of the parent report
+      description: Every staff role (`get_staff_parent_report`); the same parent-facing projection as the public link. No delivery or messaging is part of this API.
+      operationId: getParentReportPreview
+      responses:
+        "200": { description: The report., content: { application/json: { schema: { type: object } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/students/{recordId}/parent-report/attendance:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/RecordId" }]
+    get:
+      tags: [Parent report]
+      summary: Older report attendance (20 rows, keyset)
+      operationId: getParentReportAttendance
+      parameters:
+        - { name: before, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: before_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: Items., content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { type: object } } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/students/{recordId}/parent-report/link:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/RecordId" }]
+    get:
+      tags: [Parent report]
+      summary: The private parent link (managers)
+      description: Created on first read, as on the web. `available` is false while the record is archived or its year closed. The URL is a credential.
+      operationId: getParentReportLink
+      responses:
+        "200": { $ref: "#/components/responses/Link" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      tags: [Parent report]
+      summary: Replace the private parent link (managers)
+      description: Closes the current link (it never reopens) and issues a new one. Not idempotent; read the link again after an unanswered request.
+      operationId: replaceParentReportLink
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [action], properties: { action: { type: string, enum: [replace] } } } } } }
+      responses:
+        "200": { $ref: "#/components/responses/Link" }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    staffToken: { type: http, scheme: bearer, bearerFormat: JWT, description: The Supabase Auth access token of a signed-in staff member. }
+  parameters:
+    AcademyId: { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+    RecordId: { name: recordId, in: path, required: true, description: Annual student record id., schema: { type: string, format: uuid } }
+  responses:
+    Link:
+      description: Link state.
+      content: { application/json: { schema: { type: object, properties: { available: { type: boolean }, link: { type: [object, "null"], properties: { url: { type: string }, created_at: { type: string } } } } } } }
+    Error:
+      description: Error with a stable code (shape in sessions-attendance.openapi.yaml). Command failures carry the web message; field problems are in `details.fields`.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error:
+                type: object
+                properties:
+                  code:
+                    type: string
+                    enum: [INVALID_REQUEST, AMBIGUOUS_AUTHENTICATION, UNAUTHENTICATED, FORBIDDEN, NOT_FOUND, YEAR_CLOSED, DUPLICATE_STUDENT_PHONE,
+                      INVALID_PLACEMENT, STALE_RECORD, ARCHIVED_RECORD, STALE_SUSPENSION, THROTTLED, INTERNAL]
+                  message: { type: string }
+                  request_id: { type: string }
+                  details: { type: object }
+  schemas:
+    RecordVersion: { type: object, required: [id, version], properties: { id: { type: string, format: uuid }, version: { type: integer } } }
+    Versions: { type: array, minItems: 1, maxItems: 500, items: { $ref: "#/components/schemas/RecordVersion" } }
+    StudentInput:
+      type: object
+      required: [academic_year_id, full_name, student_phone, parent_phone, level_id, participation_type]
+      properties:
+        academic_year_id: { type: string, format: uuid, description: The open year the form was opened for. }
+        full_name: { type: string, maxLength: 200 }
+        student_phone: { type: string, description: Egyptian mobile; stored as +201XXXXXXXXX; unique per year. }
+        parent_phone: { type: string }
+        level_id: { type: string }
+        track_id: { type: [string, "null"], format: uuid, description: Required when the level has tracks. }
+        primary_group_id: { type: [string, "null"], format: uuid }
+        participation_type: { type: string, enum: [in_person, online_only] }
+    StudentRow:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        full_name: { type: string }
+        level_id: { type: string }
+        level_name: { type: string }
+        track_id: { type: [string, "null"] }
+        track_name: { type: [string, "null"] }
+        primary_group_id: { type: [string, "null"] }
+        group_name: { type: [string, "null"] }
+        participation_type: { type: string, enum: [in_person, online_only] }
+        archived_at: { type: [string, "null"] }
+        version: { type: integer }
+        online_account: { type: string, enum: [not_connected, connected, suspended] }
+        manually_suspended: { type: boolean }
+        suspension_revision: { type: integer }
+        label_ids: { type: array, items: { type: string } }
+        standing: { type: [object, "null"] }
+    Student:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        academy_student_profile_id: { type: string }
+        full_name: { type: string }
+        student_phone: { type: string }
+        parent_phone: { type: string }
+        academic_year: { type: object, properties: { id: { type: string }, start_year: { type: integer }, closed: { type: boolean } } }
+        level_id: { type: string }
+        level_name: { type: string }
+        track_id: { type: [string, "null"] }
+        track_name: { type: [string, "null"] }
+        primary_group_id: { type: [string, "null"] }
+        group_name: { type: [string, "null"] }
+        participation_type: { type: string }
+        archived_at: { type: [string, "null"] }
+        version: { type: integer }
+        student_codes: { type: object, properties: { enabled: { type: boolean }, code: { type: [string, "null"], description: Null while codes are off or the record has none. } } }
+        online_account: { type: string }
+        manually_suspended: { type: boolean }
+        suspension_revision: { type: integer }
+        latest_suspension_change: { type: [object, "null"] }
+        label_ids: { type: array, items: { type: string } }
+        standing: { type: [object, "null"] }
+        actions:
+          type: object
+          description: Presentation hints; every command re-checks.
+          properties:
+            edit_contact: { type: boolean }
+            edit_placement: { type: boolean }
+            archive: { type: boolean }
+            change_group: { type: boolean }
+            suspend: { type: boolean }
+            preview_parent_report: { type: boolean }
+            manage_parent_report_link: { type: boolean }

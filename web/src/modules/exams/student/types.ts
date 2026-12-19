@@ -99,6 +99,11 @@ export type StudentExamQuestion = {
   /** Original exam-wide number; exclusions never renumber. */
   number: number;
   prompt: string;
+  /**
+   * Authored question maximum as a decimal string, or null when the database does not provide one. The answering
+   * mapper always sets it; it is optional only so staff previews that build questions locally need not supply it.
+   */
+  points?: string | null;
   excluded: boolean;
   kind: ExamPartKind;
   partId: string;
@@ -225,6 +230,8 @@ export type StudentExamErrorCode =
   | "source_conflict"
   | "unknown_question"
   | "question_excluded"
+  /** Explicit submission refused while a Written Work upload of the attempt is still pending. */
+  | "uploads_pending"
   | "idempotency_conflict"
   | "throttled"
   | "unavailable";

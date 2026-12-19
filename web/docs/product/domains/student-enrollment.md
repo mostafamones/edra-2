@@ -82,7 +82,7 @@ Archiving annual participation adds online-access suspension caused by archival.
 
 Connection is separate from entitlement to learning material. Attendance, coupons, staff grants, submissions and announced results continue to control their respective learning access.
 
-Student codes remain academy identifiers for workflows such as attendance and marking. They do not authenticate an account or replace the invite flow.
+Student codes remain academy identifiers for workflows such as attendance and marking. During confirmation of a unique eligible existing record, the student app may show its current code when the academy has codes enabled. Codes do not authenticate an account or replace the invite flow.
 
 ## Related rules
 

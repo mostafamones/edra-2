@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseStudentInviteLink } from "./link";
+import { parseStudentEntryLink, parseStudentInviteLink } from "./link";
 
 const token = "A".repeat(42) + "-";
 const origin = "http://learn.edra.localhost:3000";
@@ -16,5 +16,22 @@ describe("parseStudentInviteLink", () => {
     expect(parseStudentInviteLink(`${origin}/invite/staff/${token}`, origin)).toBeNull();
     expect(parseStudentInviteLink(`${origin}/invite/student/short`, origin)).toBeNull();
     expect(parseStudentInviteLink("", origin)).toBeNull();
+  });
+});
+
+describe("parseStudentEntryLink", () => {
+  it("names the authority of invite and booking links on the student origin", () => {
+    expect(parseStudentEntryLink(`${origin}/invite/student/${token}`, origin)).toEqual({ kind: "invite", token });
+    expect(parseStudentEntryLink(` ${origin}/invite/booking/${token}/join `, origin)).toEqual({ kind: "booking", token });
+    expect(parseStudentEntryLink(`${origin}/invite/booking/${token}`, origin)).toEqual({ kind: "booking", token });
+  });
+
+  it("rejects bare tokens, other origins, credentials, staff links and extra segments", () => {
+    expect(parseStudentEntryLink(token, origin)).toBeNull();
+    expect(parseStudentEntryLink(`https://evil.example/invite/student/${token}`, origin)).toBeNull();
+    expect(parseStudentEntryLink(`http://user:pw@learn.edra.localhost:3000/invite/student/${token}`, origin)).toBeNull();
+    expect(parseStudentEntryLink(`${origin}/invite/staff/${token}`, origin)).toBeNull();
+    expect(parseStudentEntryLink(`${origin}/invite/student/${token}/extra`, origin)).toBeNull();
+    expect(parseStudentEntryLink(`${origin}/invite/booking/short/join`, origin)).toBeNull();
   });
 });
