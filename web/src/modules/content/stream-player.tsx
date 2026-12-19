@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ComponentPropsWithoutRef, type Ref } from "react";
+import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type Ref } from "react";
 import type Hls from "hls.js";
 
 type Props = Omit<ComponentPropsWithoutRef<"video">, "src" | "poster"> & {
@@ -7,8 +7,17 @@ type Props = Omit<ComponentPropsWithoutRef<"video">, "src" | "poster"> & {
   poster?: string;
   title: string;
   startTime?: number;
+  watermark?: string;
   ref?: Ref<HTMLVideoElement>;
 };
+
+const WATERMARK_POSITIONS = [
+  { top: "14%", left: "12%" },
+  { top: "18%", left: "72%" },
+  { top: "46%", left: "38%" },
+  { top: "70%", left: "18%" },
+  { top: "74%", left: "68%" },
+] as const;
 
 /** The leading `bcdn_token=…` path segment of a signed URL, which authorizes everything below it. */
 const TOKEN = /^(https:\/\/[^/]+\/)bcdn_token=[^/]*/;
@@ -19,7 +28,8 @@ const tokenOf = (url: string) => TOKEN.exec(url)?.[0] ?? null;
  * browser's own HLS otherwise. Every media event reaches the caller unchanged so progress tracking keeps the
  * element's own semantics; `startTime` is applied once metadata is known.
  */
-export function StreamPlayer({ src, poster, title, startTime, ref, ...video }: Props) {
+export function StreamPlayer({ src, poster, title, startTime, watermark, ref, className, style, ...video }: Props) {
+  const [watermarkState, setWatermarkState] = useState({ visible: false, position: 0 });
   const element = useRef<HTMLVideoElement | null>(null);
   const latest = useRef(src);
   const initial = useRef({ src, startTime });
@@ -57,7 +67,46 @@ export function StreamPlayer({ src, poster, title, startTime, ref, ...video }: P
       hls?.destroy();
     };
   }, []);
-  return <video
-    ref={node => { element.current = node; if (typeof ref === "function") ref(node); else if (ref) ref.current = node; }}
-    controls playsInline preload="metadata" poster={poster} aria-label={title} {...video} />;
+  useEffect(() => {
+    const media = element.current;
+    if (!watermark || !media) return;
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+    let showTimer: ReturnType<typeof setTimeout> | undefined;
+    let position = 0;
+    const clearTimers = () => {
+      if (hideTimer) clearTimeout(hideTimer);
+      if (showTimer) clearTimeout(showTimer);
+      hideTimer = undefined;
+      showTimer = undefined;
+      setWatermarkState(current => ({ ...current, visible: false }));
+    };
+    const show = () => {
+      position = (position + 1) % WATERMARK_POSITIONS.length;
+      setWatermarkState({ visible: true, position });
+      hideTimer = setTimeout(() => {
+        setWatermarkState(current => ({ ...current, visible: false }));
+        showTimer = setTimeout(show, 23000);
+      }, 7000);
+    };
+    const schedule = () => {
+      clearTimers();
+      showTimer = setTimeout(show, 4000);
+    };
+    media.addEventListener("playing", schedule);
+    media.addEventListener("pause", clearTimers);
+    media.addEventListener("ended", clearTimers);
+    return () => {
+      clearTimers();
+      media.removeEventListener("playing", schedule);
+      media.removeEventListener("pause", clearTimers);
+      media.removeEventListener("ended", clearTimers);
+    };
+  }, [watermark, src]);
+  const position = WATERMARK_POSITIONS[watermarkState.position];
+  return <div className={`relative ${className ?? ""}`} style={style}>
+    <video
+      ref={node => { element.current = node; if (typeof ref === "function") ref(node); else if (ref) ref.current = node; }}
+      controls playsInline preload="metadata" poster={poster} aria-label={title} className="block h-full w-full" {...video} />
+    {watermark && watermarkState.visible && <span aria-hidden="true" className="pointer-events-none absolute z-10 rounded bg-black/45 px-2 py-1 text-[10px] font-medium tracking-wide text-white/75 select-none" style={position}>{watermark}</span>}
+  </div>;
 }

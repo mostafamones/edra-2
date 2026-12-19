@@ -11,7 +11,7 @@ import type { ProgressSession } from "./types";
 type Props = { academyId: string; lessonId: string; itemId: string; title: string } & (
   { stream: { url: string; poster: string }; youtubeId?: never }
   | { youtubeId: string; stream?: never }
-);
+) & { watermark?: string };
 
 export function LearningVideo(props: Props) {
   const [session, setSession] = useState<ProgressSession | null>(null), [error, setError] = useState("");
@@ -89,7 +89,7 @@ function TrackedVideo({ session, ...props }: Props & { session: ProgressSession 
       if (playing) hasPlayed.current = true;
       active.current = playing;
       if (hasPlayed.current) coverage.current.sample(position, performance.now(), playing, rate);
-    }} onCheckpoint={() => { if (hasPlayed.current) void flushRef.current(); }} /> : props.stream && <StreamPlayer ref={player} className="block max-h-[70dvh] w-full bg-black" style={{ height: "min(60dvh, 32rem)" }} src={props.stream.url} poster={props.stream.poster} title={props.title}
+    }} onCheckpoint={() => { if (hasPlayed.current) void flushRef.current(); }} /> : props.stream && <StreamPlayer ref={player} watermark={props.watermark} className="relative block max-h-[70dvh] w-full bg-black" style={{ height: "min(60dvh, 32rem)" }} src={props.stream.url} poster={props.stream.poster} title={props.title}
     startTime={session.positionSeconds}
     onPlaying={() => { hasPlayed.current = true; active.current = true; coverage.current.reset(); sample(); }}
     onTimeUpdate={() => sample()}

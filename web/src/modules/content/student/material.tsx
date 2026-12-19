@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { openLearningMaterial } from "../access/actions";
 import { unwrapContent } from "../types";
 import { PlaceholderVideo } from "../components/placeholder";
+import { useAuth } from "@/modules/auth";
+import { useAccountProfile } from "@/modules/account";
 
 type OpenMaterial = Extract<Awaited<ReturnType<typeof openLearningMaterial>>, { ok: true }>["value"];
 type MaterialProps = { academyId: string; lessonId: string; itemId: string; title: string; expiresAt: string | null; resumePosition?: number };
@@ -25,6 +27,9 @@ export function StudentMaterial({ title, resumePosition = 0, ...props }: Materia
 }
 
 export function StudentMaterialViewer({ academyId, lessonId, itemId, title, expiresAt }: MaterialProps) {
+  const { user } = useAuth();
+  const account = useAccountProfile();
+  const watermark = user ? `${account.name ?? "Edra account"} · ${user.id.slice(0, 8)}` : undefined;
   const [attempt, setAttempt] = useState(0), [error, setError] = useState("");
   const [material, setMaterial] = useState<OpenMaterial | null>(null);
   const load = useCallback(async () => unwrapContent(await openLearningMaterial({ academyId, lessonId, itemId })), [academyId, lessonId, itemId]);
@@ -54,6 +59,6 @@ export function StudentMaterialViewer({ academyId, lessonId, itemId, title, expi
   if (material.kind === "placeholder") return <PlaceholderVideo title={title} />;
   if (material.kind === "youtube") return <LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title={title} youtubeId={material.youtubeId} />;
   return material.kind === "video"
-    ? <LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title={title} stream={{ url: material.streamUrl, poster: material.thumbnailUrl }} />
+    ? <LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title={title} watermark={watermark} stream={{ url: material.streamUrl, poster: material.thumbnailUrl }} />
     : <Button asChild><a href={material.url} target="_blank" rel="noopener noreferrer"><HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} />Open document</a></Button>;
 }
