@@ -9,6 +9,15 @@
 -- - cross-student, cross-academy, and staff caller isolation
 begin;
 
+create function public.edra_test_start_fixture_year() returns trigger language plpgsql as $fixture$
+begin
+  new.student_learning_started_at := coalesce(new.student_learning_started_at, now());
+  new.student_learning_start_source := coalesce(new.student_learning_start_source, 'legacy');
+  return new;
+end $fixture$;
+create trigger edra_test_fixture_year_started before insert on public.academic_years
+for each row execute function public.edra_test_start_fixture_year();
+
 do $$
 declare
   u1 uuid := '00000000-0000-4000-8000-000000082001';
@@ -16,8 +25,8 @@ declare
   staff_u uuid := '00000000-0000-4000-8000-000000082003';
   ac1 uuid := '00000000-0000-4000-8000-000000082011';
   ac2 uuid := '00000000-0000-4000-8000-000000082012';
-  y1 uuid := '00000000-0000-4000-8000-000000082021';
-  y2 uuid := '00000000-0000-4000-8000-000000082022';
+  y1 uuid;
+  y2 uuid;
   asp1 uuid := '00000000-0000-4000-8000-000000082031';
   asp2 uuid := '00000000-0000-4000-8000-000000082032';
   asp1_ac2 uuid := '00000000-0000-4000-8000-000000082033';
@@ -30,6 +39,7 @@ declare
   note_staff_only uuid := '00000000-0000-4000-8000-000000082054';
   note_other_student uuid := '00000000-0000-4000-8000-000000082055';
   note_session_class uuid := '00000000-0000-4000-8000-000000082056';
+  sched1 uuid := '00000000-0000-4000-8000-000000082060';
   sess1 uuid := '00000000-0000-4000-8000-000000082061';
   ann1 uuid := '00000000-0000-4000-8000-000000082071';
   res jsonb;
@@ -48,43 +58,43 @@ begin
     (u2, '+201099082022', now(), 'secondary-2')
   on conflict (user_id) do nothing;
 
-  insert into public.academies (id, name, slug, owner_id)
+  insert into public.academies (id, name, slug, icon, subject, created_by)
   values
-    (ac1, 'Newton Notes', 'newton-notes-82011', staff_u),
-    (ac2, 'Atlas Notes', 'atlas-notes-82012', staff_u);
+    (ac1, 'Newton Notes', 'newton-notes-82011', 'school', 'Physics', staff_u),
+    (ac2, 'Atlas Notes', 'atlas-notes-82012', 'school', 'English', staff_u);
 
-  insert into public.academy_memberships (academy_id, user_id, role)
+  insert into public.academy_memberships (academy_id, user_id, role, created_by)
   values
-    (ac1, staff_u, 'owner'),
-    (ac2, staff_u, 'owner')
+    (ac1, staff_u, 'owner', staff_u),
+    (ac2, staff_u, 'owner', staff_u)
   on conflict do nothing;
 
-  insert into public.academy_levels (academy_id, level_id)
+  insert into public.academy_levels (academy_id, level_id, sort_order)
   values
-    (ac1, 'secondary-2'),
-    (ac2, 'secondary-2')
+    (ac1, 'secondary-2', 0),
+    (ac2, 'secondary-2', 0)
   on conflict do nothing;
 
-  insert into public.academic_years (id, academy_id, start_year, label, starts_on, ends_on, student_learning_started_at)
-  values
-    (y1, ac1, 2026, '2026/2027', date '2026-09-01', date '2027-06-30', now()),
-    (y2, ac2, 2026, '2026/2027', date '2026-09-01', date '2027-06-30', now());
+  select id into y1 from public.academic_years where academy_id = ac1;
+  select id into y2 from public.academic_years where academy_id = ac2;
 
-  insert into public.academy_student_profiles (id, academy_id, user_id)
+  insert into public.academy_student_profiles (id, academy_id, user_id, linked_at, created_by)
   values
-    (asp1, ac1, u1),
-    (asp2, ac1, u2),
-    (asp1_ac2, ac2, u1);
+    (asp1, ac1, u1, now(), staff_u),
+    (asp2, ac1, u2, now(), staff_u),
+    (asp1_ac2, ac2, u1, now(), staff_u);
 
-  insert into public.annual_student_records (id, academy_id, academic_year_id, academy_student_profile_id, full_name, level_id, participation_type)
+  insert into public.annual_student_records (id, academy_id, academic_year_id, academy_student_profile_id, full_name, student_phone, parent_phone, level_id, participation_type, created_by)
   values
-    (r1, ac1, y1, asp1, 'Nour One', 'secondary-2', 'in_person'),
-    (r2, ac1, y1, asp2, 'Karim Two', 'secondary-2', 'online'),
-    (r1_ac2, ac2, y2, asp1_ac2, 'Nour One', 'secondary-2', 'in_person');
+    (r1, ac1, y1, asp1, 'Nour One', '+201099082001', '+201099082011', 'secondary-2', 'in_person', staff_u),
+    (r2, ac1, y1, asp2, 'Karim Two', '+201099082002', '+201099082022', 'secondary-2', 'online_only', staff_u),
+    (r1_ac2, ac2, y2, asp1_ac2, 'Nour One', '+201099082001', '+201099082011', 'secondary-2', 'in_person', staff_u);
 
   -- Seed a session in ac1 for a whole-class session note (staff-only).
-  insert into public.sessions (id, academy_id, academic_year_id, schedule_title, started_at, created_by)
-  values (sess1, ac1, y1, 'Physics Lab', now() - interval '2 hours', staff_u);
+  insert into public.schedules (id, academy_id, academic_year_id, title, kind, audience, level_id, location, created_by)
+  values (sched1, ac1, y1, 'Physics Lab', 'one_off', 'level', 'secondary-2', 'Lab 1', staff_u);
+  insert into public.sessions (id, academy_id, academic_year_id, schedule_id, started_at, started_by, start_key, auto_end_at, schedule_title, schedule_kind, audience, level_id, mandatory)
+  values (sess1, ac1, y1, sched1, now() - interval '2 hours', staff_u, gen_random_uuid(), now() + interval '2 hours', 'Physics Lab', 'one_off', 'level', 'secondary-2', true);
 
   -- Seed academic notes:
   -- 1) Personal annual-record note shared with u1 in ac1 (no links).

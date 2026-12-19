@@ -3,6 +3,15 @@
 -- and preference-aware push delivery claiming for student notifications & announcements.
 begin;
 
+create function public.edra_test_start_fixture_year() returns trigger language plpgsql as $fixture$
+begin
+  new.student_learning_started_at := coalesce(new.student_learning_started_at, now());
+  new.student_learning_start_source := coalesce(new.student_learning_start_source, 'legacy');
+  return new;
+end $fixture$;
+create trigger edra_test_fixture_year_started before insert on public.academic_years
+for each row execute function public.edra_test_start_fixture_year();
+
 do $$
 declare
   u1 uuid := '00000000-0000-4000-8000-000000081001';
@@ -10,8 +19,8 @@ declare
   staff_u uuid := '00000000-0000-4000-8000-000000081003';
   ac1 uuid := '00000000-0000-4000-8000-000000081011';
   ac2 uuid := '00000000-0000-4000-8000-000000081012';
-  y1 uuid := '00000000-0000-4000-8000-000000081021';
-  y2 uuid := '00000000-0000-4000-8000-000000081022';
+  y1 uuid;
+  y2 uuid;
   asp1 uuid := '00000000-0000-4000-8000-000000081031';
   asp2 uuid := '00000000-0000-4000-8000-000000081032';
   asp1_ac2 uuid := '00000000-0000-4000-8000-000000081033';
@@ -29,9 +38,11 @@ declare
   asgn1 uuid := '00000000-0000-4000-8000-000000081074';
   asgn_pub1 uuid := '00000000-0000-4000-8000-000000081075';
   exam1 uuid := '00000000-0000-4000-8000-000000081076';
+  exam_part1 uuid := '00000000-0000-4000-8000-000000081080';
   exam_sub1 uuid := '00000000-0000-4000-8000-000000081077';
   exam_pub1 uuid := '00000000-0000-4000-8000-000000081078';
   exam_multi uuid := '00000000-0000-4000-8000-000000081079';
+  exam_multi_part1 uuid := '00000000-0000-4000-8000-000000081081';
   res jsonb;
   cnt integer;
 begin
@@ -58,39 +69,37 @@ begin
     (u2, '+201099081022', now(), 'secondary-2')
   on conflict (user_id) do nothing;
 
-  insert into public.academies (id, name, slug, owner_id)
+  insert into public.academies (id, name, slug, icon, subject, created_by)
   values
-    (ac1, 'Newton Test', 'newton-test-81011', staff_u),
-    (ac2, 'Atlas Test', 'atlas-test-81012', staff_u);
+    (ac1, 'Newton Test', 'newton-test-81011', 'school', 'Physics', staff_u),
+    (ac2, 'Atlas Test', 'atlas-test-81012', 'school', 'English', staff_u);
 
-  insert into public.academy_memberships (academy_id, user_id, role)
+  insert into public.academy_memberships (academy_id, user_id, role, created_by)
   values
-    (ac1, staff_u, 'owner'),
-    (ac2, staff_u, 'owner')
+    (ac1, staff_u, 'owner', staff_u),
+    (ac2, staff_u, 'owner', staff_u)
   on conflict do nothing;
 
-  insert into public.academy_levels (academy_id, level_id)
+  insert into public.academy_levels (academy_id, level_id, sort_order)
   values
-    (ac1, 'secondary-2'),
-    (ac2, 'secondary-2')
+    (ac1, 'secondary-2', 0),
+    (ac2, 'secondary-2', 0)
   on conflict do nothing;
 
-  insert into public.academic_years (id, academy_id, start_year, label, starts_on, ends_on, student_learning_started_at)
-  values
-    (y1, ac1, 2026, '2026/2027', date '2026-09-01', date '2027-06-30', now()),
-    (y2, ac2, 2026, '2026/2027', date '2026-09-01', date '2027-06-30', now());
+  select id into y1 from public.academic_years where academy_id = ac1;
+  select id into y2 from public.academic_years where academy_id = ac2;
 
-  insert into public.academy_student_profiles (id, academy_id, user_id)
+  insert into public.academy_student_profiles (id, academy_id, user_id, linked_at, created_by)
   values
-    (asp1, ac1, u1),
-    (asp2, ac1, u2),
-    (asp1_ac2, ac2, u1);
+    (asp1, ac1, u1, now(), staff_u),
+    (asp2, ac1, u2, now(), staff_u),
+    (asp1_ac2, ac2, u1, now(), staff_u);
 
-  insert into public.annual_student_records (id, academy_id, academic_year_id, academy_student_profile_id, full_name, level_id, participation_type)
+  insert into public.annual_student_records (id, academy_id, academic_year_id, academy_student_profile_id, full_name, student_phone, parent_phone, level_id, participation_type, created_by)
   values
-    (r1, ac1, y1, asp1, 'Maya One', 'secondary-2', 'in_person'),
-    (r2, ac1, y1, asp2, 'Omar Two', 'secondary-2', 'online'),
-    (r1_ac2, ac2, y2, asp1_ac2, 'Maya One', 'secondary-2', 'in_person');
+    (r1, ac1, y1, asp1, 'Maya One', '+201099081001', '+201099081011', 'secondary-2', 'in_person', staff_u),
+    (r2, ac1, y1, asp2, 'Omar Two', '+201099081002', '+201099081022', 'secondary-2', 'online_only', staff_u),
+    (r1_ac2, ac2, y2, asp1_ac2, 'Maya One', '+201099081001', '+201099081011', 'secondary-2', 'in_person', staff_u);
 
   -- 2. Academic notes kind is rejected by constraint.
   begin
@@ -113,11 +122,11 @@ begin
   if cnt <> 1 then raise exception 'expected single rotated device row, got %', cnt; end if;
 
   -- 4. Publish an announcement to r1, a withdrawn one to r1, and a parent-only one to r1.
-  insert into public.announcements (id, academy_id, academic_year_id, author_id, mode, delivery, state, title, body, published_at, published_by, student_count)
+  insert into public.announcements (id, academy_id, academic_year_id, author_id, mode, delivery, state, title, body, published_at, published_by, withdrawn_at, withdrawn_by, student_count)
   values
-    (ann1, ac1, y1, staff_u, 'students', 'students', 'published', 'Room change', 'Meet in Room 3 today.', now() - interval '10 minutes', staff_u, 1),
-    (ann_wd, ac1, y1, staff_u, 'students', 'students', 'withdrawn', 'Old notice', 'Should not show.', now() - interval '20 minutes', staff_u, 1),
-    (ann_parent, ac1, y1, staff_u, 'students', 'parents', 'published', 'Parent only', 'Parents only.', now() - interval '5 minutes', staff_u, 0);
+    (ann1, ac1, y1, staff_u, 'students', 'students', 'published', 'Room change', 'Meet in Room 3 today.', now() - interval '10 minutes', staff_u, null, null, 1),
+    (ann_wd, ac1, y1, staff_u, 'students', 'students', 'withdrawn', 'Old notice', 'Should not show.', now() - interval '20 minutes', staff_u, now() - interval '18 minutes', staff_u, 1),
+    (ann_parent, ac1, y1, staff_u, 'students', 'parents', 'published', 'Parent only', 'Parents only.', now() - interval '5 minutes', staff_u, null, null, 0);
 
   insert into public.announcement_recipients (announcement_id, academy_id, kind, recipient_key, record_id)
   values
@@ -242,7 +251,7 @@ begin
   insert into public.assignments (id, academy_id, academic_year_id, title, audience, level_id, max_score, part_count, due_at, created_by, updated_by, state)
   values (asgn1, ac1, y1, 'Worksheet 7', 'level', 'secondary-2', 10, 1, timestamp '2026-12-20 18:00:00' at time zone 'Africa/Cairo', staff_u, staff_u, 'active');
   insert into public.assignment_parts (academy_id, assignment_id, position, kind, title, max_score)
-  values (ac1, asgn1, 1, 'manual', 'Part 1', 10);
+  values (ac1, asgn1, 1, 'file_upload', 'Part 1', 10);
   insert into public.assignment_recipients (assignment_id, annual_student_record_id, academy_id, academic_year_id, work_status, received_at, published_revision)
   values (asgn1, r1, ac1, y1, 'submitted', now(), 1);
   insert into public.assignment_result_publications (id, academy_id, academic_year_id, assignment_id, annual_student_record_id, revision, total, max_score, work_status, marks, feedback, content_hash, published_by)
@@ -260,11 +269,13 @@ begin
     exam1, ac1, y1, 'Kinematics Exam', 'level', 'secondary-2', 30, 20, 1,
     timestamp '2026-12-20 10:00:00' at time zone 'Africa/Cairo',
     timestamp '2026-12-20 14:00:00' at time zone 'Africa/Cairo',
-    timestamp '2026-12-20 14:00:00' at time zone 'Africa/Cairo',
+    timestamp '2026-12-20 14:02:00' at time zone 'Africa/Cairo',
     staff_u, staff_u
   );
-  insert into public.exam_questions (academy_id, exam_id, position, prompt, kind, max_score)
-  values (ac1, exam1, 1, 'Q1', 'written', 20);
+  insert into public.exam_parts (id, academy_id, exam_id, position, title, kind)
+  values (exam_part1, ac1, exam1, 1, 'Written', 'written_work');
+  insert into public.exam_questions (academy_id, exam_id, part_id, position, prompt, max_score)
+  values (ac1, exam1, exam_part1, 1, 'Q1', 20);
   insert into public.exam_work (exam_id, annual_student_record_id, academy_id, academic_year_id)
   values (exam1, r1, ac1, y1);
   insert into public.exam_submissions (id, academy_id, academic_year_id, exam_id, annual_student_record_id, source, reason, submitted_at, processed_at, scoring_revision, confirmed_by)
@@ -282,10 +293,10 @@ begin
   if cnt <> 1 then raise exception 'expected 1 safe exam result_published notification, got %', cnt; end if;
 
   -- 6c. Scheduled Cairo-timed producers: class_reminder, assignment_due, exam_opening, exam_closing.
-  insert into public.schedules (id, academy_id, academic_year_id, title, kind, audience, level_id, location)
-  values (sched1, ac1, y1, 'Physics Lab', 'one_off', 'level', 'secondary-2', 'Lab 2');
-  insert into public.schedule_sessions (schedule_id, occurs_on, starts_at, ends_at)
-  values (sched1, date '2026-12-20', time '10:30:00', time '11:30:00');
+  insert into public.schedules (id, academy_id, academic_year_id, title, kind, audience, level_id, location, created_by)
+  values (sched1, ac1, y1, 'Physics Lab', 'one_off', 'level', 'secondary-2', 'Lab 2', staff_u);
+  insert into public.schedule_sessions (academy_id, academic_year_id, schedule_id, occurs_on, starts_at, ends_at)
+  values (ac1, y1, sched1, date '2026-12-20', time '10:30:00', time '11:30:00');
 
   -- Multi-day exam closing on 2026-12-20 Cairo time (opened 2026-12-18).
   insert into public.exams (id, academy_id, academic_year_id, title, audience, level_id, time_limit_minutes, max_score, question_count, opens_at, closes_at, actual_closes_at, created_by, updated_by)
@@ -293,11 +304,13 @@ begin
     exam_multi, ac1, y1, 'Term Review Exam', 'level', 'secondary-2', 45, 20, 1,
     timestamp '2026-12-18 10:00:00' at time zone 'Africa/Cairo',
     timestamp '2026-12-20 20:00:00' at time zone 'Africa/Cairo',
-    timestamp '2026-12-20 20:00:00' at time zone 'Africa/Cairo',
+    timestamp '2026-12-20 20:02:00' at time zone 'Africa/Cairo',
     staff_u, staff_u
   );
-  insert into public.exam_questions (academy_id, exam_id, position, prompt, kind, max_score)
-  values (ac1, exam_multi, 1, 'Q1', 'written', 20);
+  insert into public.exam_parts (id, academy_id, exam_id, position, title, kind)
+  values (exam_multi_part1, ac1, exam_multi, 1, 'Written', 'written_work');
+  insert into public.exam_questions (academy_id, exam_id, part_id, position, prompt, max_score)
+  values (ac1, exam_multi, exam_multi_part1, 1, 'Q1', 20);
 
   -- At 2026-12-20 10:05 Cairo:
   -- - sched1 starts at 10:30 Cairo (within default 30 min): r1 (in_person) gets class_reminder; r2 (online) does NOT.
