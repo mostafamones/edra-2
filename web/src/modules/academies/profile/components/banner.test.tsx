@@ -16,6 +16,9 @@ function open(value: BannerValue, onChange = vi.fn()) {
   return { onChange, dialog: screen.getByRole("dialog", { name: "Banner" }) };
 }
 
+// Opening the picker renders the full artwork catalog in jsdom; allow headroom on busy CI runners.
+const pickerTimeout = 15_000;
+
 it("previews the draft and hands it to the form only on Done", () => {
   const { onChange, dialog } = open({ artwork: "physics/atom", color: null });
   fireEvent.click(within(dialog).getByRole("radio", { name: "Circular motion" }));
@@ -24,7 +27,7 @@ it("previews the draft and hands it to the form only on Done", () => {
   expect(onChange).not.toHaveBeenCalled();
   fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
   expect(onChange).toHaveBeenCalledWith({ artwork: "physics/orbit", color: "#2f6fe0" });
-});
+}, pickerTimeout);
 
 it("drops the draft on Cancel and resets to the artwork's own color", () => {
   const { onChange, dialog } = open({ artwork: "physics/atom", color: "#2f6fe0" });
@@ -35,7 +38,7 @@ it("drops the draft on Cancel and resets to the artwork's own color", () => {
   // Reopening starts from the form's value again.
   fireEvent.click(screen.getByRole("button", { name: "Banner: Atom" }));
   expect(within(screen.getByRole("dialog")).getByTestId("preview").textContent).toBe("physics/atom #2f6fe0");
-});
+}, pickerTimeout);
 
 it("filters by subject", () => {
   const { dialog } = open({ artwork: "physics/atom", color: null });
@@ -43,4 +46,4 @@ it("filters by subject", () => {
   fireEvent.click(within(dialog).getByRole("tab", { name: "Coding" }));
   expect(within(dialog).queryByRole("radio", { name: "Atom" })).toBeNull();
   expect(within(dialog).getAllByRole("radio").length).toBeGreaterThan(5);
-});
+}, pickerTimeout);

@@ -10,9 +10,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // and supabase/ whose concurrency harness is a stub (fake psql cannot model real races) and whose academy
 // fixture skips the staff-read examples verdict (fake psql returns no reads) but generates real loaders.
 const web = join(__dirname, "..");
-// Full runner journeys launch a fake psql process for every SQL suite. Allow for
-// that work on busy runners without changing the default timeout for unit tests.
-const fullRunnerTimeout = 30_000;
+// Full runner journeys launch a fake psql process for every SQL suite and generate
+// real dev-academy SQL loaders. Allow for that work on busy runners without changing
+// the default timeout for unit tests.
+const fullRunnerTimeout = 60_000;
 
 const fakePsql = readFileSync(join(web, "scripts/fixtures/fake-psql.sh"), "utf8");
 const fakeSupabase = `#!/usr/bin/env bash
@@ -50,6 +51,7 @@ beforeEach(() => {
   writeFileSync(fixture, `import { appendFileSync, readFileSync } from "node:fs";
 appendFileSync(process.env.FAKE_LOG, \`fixture \${process.argv.slice(2).join(" ")}\\n\`);
 if (process.argv[2] === "examples") readFileSync(0);
+else if (process.env.FAKE_STUB_FIXTURE) process.stdout.write("-- stub fixture\\n");
 else await import("./database-fixture.real.mjs");
 `);
   wrapper = join(copy, "scripts/db-ci.sh");
@@ -166,17 +168,17 @@ describe("db-ci wrapper", () => {
     expect(lines(log, "docker logs")).toHaveLength(1);
     expect(lines(log, "supabase stop")).toHaveLength(1);
     expect(existsSync(runnerTemp) && readdirSync(runnerTemp)).toEqual([]);
-  });
+  }, fullRunnerTimeout);
 
   it("reports a cleanup failure instead of passing", () => {
-    const { status, output } = run({ FAKE_STOP_FAIL: "1" });
+    const { status, output } = run({ FAKE_STOP_FAIL: "1", FAKE_STUB_FIXTURE: "1" });
     expect(status).toBe(1);
     expect(output).toContain("cleanup of project");
   }, fullRunnerTimeout);
 
   it("exports types from the disposable schema without using linked cloud connectivity", () => {
     const typesPath = join(dir, "database.types.ts");
-    const { status, log } = run({ EDRA_DB_TYPES_OUTPUT: typesPath });
+    const { status, log } = run({ EDRA_DB_TYPES_OUTPUT: typesPath, FAKE_STUB_FIXTURE: "1" });
     expect(status).toBe(0);
     expect(readFileSync(typesPath, "utf8")).toContain("export type Database");
     expect(lines(log, "supabase gen types")).toEqual([

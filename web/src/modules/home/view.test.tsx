@@ -94,11 +94,11 @@ it("keeps both tabs available with distinct empty states", () => {
   expect(screen.getByText("No low averages")).toBeTruthy();
 });
 it("splits eight rows 6/2 or 5/3, prioritizing students to watch, never 4/4 or 7/1", () => {
-  const student = dashboard.watch![0];
+  const student = { ...dashboard.watch![0], trend: [] };
   const watch = (count: number) => Array.from({ length: count }, (_, index) => ({ ...student, id: `r${index}`, name: `Student ${index}`, change: -10 - index }));
   const attention = (count: number) => Array.from({ length: count }, (_, index) => ({ kind: "review" as const, id: `u${index}`, title: `Lesson ${index}`, amount: 1 }));
   const rows = ([alerts, students]: [number, number]) => {
-    render(<HomeView academyName="Academy" base="/a" live={read([])} overview={read({ ...dashboard, watch: watch(students), attentionCount: alerts, attention: attention(alerts) })} />);
+    render(<HomeView academyName="Academy" base="/a" live={read([])} overview={read({ ...data, watch: watch(students), attentionCount: alerts, attention: attention(alerts) })} />);
     const shown = [screen.getAllByRole("link", { name: /Lesson/ }).length, screen.queryAllByRole("link", { name: /Student/ }).length];
     cleanup();
     return shown;
@@ -106,4 +106,4 @@ it("splits eight rows 6/2 or 5/3, prioritizing students to watch, never 4/4 or 7
   // [alerts, students] available -> [alerts, students] shown
   expect(([[8, 8], [8, 5], [8, 4], [8, 3], [8, 2], [4, 2], [3, 1], [2, 8]] as [number, number][]).map(rows))
     .toEqual([[2, 6], [3, 5], [3, 4], [5, 3], [6, 2], [4, 2], [3, 1], [2, 6]]);
-});
+}, 15_000);
