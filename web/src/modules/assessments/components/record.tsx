@@ -1,4 +1,4 @@
-import { useNewNote, AcademicNotes } from "@/modules/notes";
+import { useNewNote } from "@/modules/notes";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { NoteAddIcon } from "@hugeicons/core-free-icons";
 import { useState, type ReactNode } from "react";
@@ -14,6 +14,7 @@ import type { AcademyEntry } from "@/modules/academies";
 import type { AssessmentDetails } from "../details";
 import { TYPE_ROUTES } from "../types";
 import { LifecycleDialog, type PendingLifecycle } from "./lifecycle";
+import { AssessmentNotes } from "./notes";
 import { AssessmentRecordFacts } from "./record-facts";
 import { AssessmentRecordLabels } from "./record-labels";
 
@@ -55,6 +56,7 @@ export function AssessmentRecord({ academy, details, permissions, badge, setup, 
       meta={onStudents => <AssessmentRecordFacts details={details} onStudents={onStudents} />}
       mark={permissions.mark} canEdit={permissions.edit} editInMenu={!permissions.editStructure}
       more={edit => <>
+        <AssessmentNotes academyId={academy.id} details={details} />
         {more(edit || note ? <>{edit}{note}</> : null, permissions.archive || closeFirst ? (
           <DropdownMenuItem variant="destructive" disabled={!permissions.archive}
             onSelect={() => setPending({ item: { type, id: value.id }, version: value.version, action: "archive", opener: null })}>
@@ -65,7 +67,7 @@ export function AssessmentRecord({ academy, details, permissions, badge, setup, 
         <LifecycleDialog academyId={academy.id} pending={pending} onClose={() => setPending(null)} />
       </>}
       yearOpen={value.yearOpen} archived={value.archivedAt !== null} ready={value.ready} setup={setup}
-      overview={layout => <>
+      overview={layout => (
         <OverviewContent layout={layout} parts={parts} ready={value.ready} loaded={loaded} retry={retry}
           topStudents={value.ready && (ranked !== undefined || loading) ? (
             <TopStudentsCard students={ranked} maxScore={max} loading={loading} onViewAll={() => layout.showStudents()} />
@@ -79,8 +81,7 @@ export function AssessmentRecord({ academy, details, permissions, badge, setup, 
                 onSelect: (kind, id) => layout.showStudents({ kind, id, outcome: "lost" }) }} />
           )}
         </OverviewContent>
-        <AcademicNotes source={{ kind: type, academyId: academy.id, id: value.id }} />
-      </>}
+      )}
     />
   );
 }

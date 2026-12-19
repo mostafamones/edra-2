@@ -1,4 +1,4 @@
-import { AddNote } from "@/modules/notes";
+import { AcademicNotes, AddNote } from "@/modules/notes";
 import Link from "@/components/shared/link";
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -119,7 +119,7 @@ export function StudentSheet({
             <QueryContent query={record} label="student" isEmpty={() => false} emptyTitle="No student" loading={<OverviewSkeleton />}>
               {student => !overviewReady ? <OverviewSkeleton /> : (
                 <>
-                  <StudentCard variant="border" className="rise-in" style={rise(1)} academy={academy} student={student} level={structure.data?.levelNames[student.levelId] ?? "Level unavailable"} recordHref={recordLink ? recordHref : undefined} />
+                  <StudentCard variant="border" className="rise-in" style={rise(1)} academy={academy} student={student} level={structure.data?.levelNames[student.levelId] ?? "Level unavailable"} recordHref={recordLink ? recordHref : undefined} actions={<AcademicNotes variant="popover" compact source={{ kind: "student", academyId: academy.id, id: recordId }} addTarget={student.archivedAt ? undefined : { studentId: recordId }} />} />
                   <StudentStats physical={physical} attendance={attendance} learning={learning} assessments={assessments} onOpen={changeTab} recordHref={recordHref} variant="border" />
                   <div className="rise-in" style={rise(6)}>
                   <StudentAttention student={student} physical={physical} attendance={attendance} learning={learning} assessments={assessments} base={base} onRestoreAccess={onRestoreAccess} full variant="border" />

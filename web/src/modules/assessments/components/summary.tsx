@@ -21,6 +21,7 @@ import { formatScore, sumScores } from "@/lib/score";
 import { cn } from "@/lib/utils";
 import { loadMarks, marksQueryKey, type MarkFocus } from "@/modules/assignments";
 import { loadExamStudents, examStudentsQueryKey } from "@/modules/exams";
+import { AssessmentNotes } from "./notes";
 import type { AssessmentDetails } from "../details";
 import { AssessmentStatus, PART_ICONS, partKindLabel } from "./facts";
 
@@ -102,7 +103,10 @@ export function AssessmentSummary({ academy, details, onViewStudents, fullPage, 
               <AssessmentRecordLabels academy={academy} type={type} id={id} compact />
             </div>
           </div>
-          <Button size="xs" variant="outline" className="shrink-0" asChild><a href={fullPage} onClick={onOpenPage}>Open page<IconExternalLink /></a></Button>
+          <div className="flex shrink-0 items-center gap-1">
+            <AssessmentNotes academyId={academy.id} details={details} compact />
+            <Button size="xs" variant="outline" asChild><a href={fullPage} onClick={onOpenPage}>Open page<IconExternalLink /></a></Button>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
           <span className="inline-flex min-w-0 items-center gap-1.5">

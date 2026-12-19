@@ -182,6 +182,7 @@ function LessonEditor({ academy, data }: { academy: AcademyEntry; data: ContentD
   const sheetButton = <Tooltip delayDuration={350}><TooltipTrigger asChild>
     <Button variant="outline" size="icon" aria-label="Open lesson sheet" disabled={dirty || saving} onClick={event => setSheet({ tab: "overview", opener: event.currentTarget })}><HugeiconsIcon icon={SidebarRight01Icon} strokeWidth={1.5} aria-hidden="true" /></Button>
   </TooltipTrigger><TooltipContent>Open lesson sheet</TooltipContent></Tooltip>;
+  const academicNotes = <AcademicNotes variant="popover" source={{ kind: "content_lesson", academyId: academy.id, id: lesson.id }} addTarget={!closed && lesson.state !== "archived" ? { record: { kind: "content_lesson", id: lesson.id, label: lesson.draft.title } } : undefined} />;
   const actions = <>
     <div className="flex items-center">
     {editable && (saving ? <span role="status" className="text-xs text-muted-foreground">Saving…</span>
@@ -207,7 +208,7 @@ function LessonEditor({ academy, data }: { academy: AcademyEntry; data: ContentD
     <HeaderActions><div className="flex items-center gap-2">{actions}</div></HeaderActions>
     {/* The card's title is a smaller heading, so the page keeps its own for assistive technology. */}
     <h1 dir="auto" className="sr-only">{document.title.trim() || lesson.draft.title}</h1>
-    <LessonDetailsCard academyId={academy.id} lesson={lesson} document={document} programLabel={data.programLabel} labelIds={data.labelIds} expandLabels className="w-full"
+    <LessonDetailsCard academyId={academy.id} lesson={lesson} document={document} programLabel={data.programLabel} labelIds={data.labelIds} expandLabels actions={academicNotes} className="w-full"
       artwork={{ layout: "tile", openOnMount: pickArtwork, inherited: data.inheritedArtwork, editable: canSetLessonArtwork(lesson, data.userId, data.manager, closed), onChange: value => void saveArtwork(lesson, value) }}
       meta={<><LessonRuntime items={document.items} assets={assets} />
         {!lesson.published_revision && <PlannedDate academyId={academy.id} lessonId={lesson.id} value={lesson.planned_publication_date} editable={editable && lesson.state !== "archived"} />}</>} />
@@ -223,7 +224,6 @@ function LessonEditor({ academy, data }: { academy: AcademyEntry; data: ContentD
       </TabsContent>
       {lesson.published_revision > 0 && <TabsContent value="students" forceMount className={panel}>{studentsSeen && <LessonAccessPanel title={!closed && lesson.state !== "archived" ? lesson.draft.title : undefined} academy={academy} lessonId={lesson.id} userId={data.userId} />}</TabsContent>}
     </Tabs>
-    <AcademicNotes source={{ kind: "content_lesson", academyId: academy.id, id: lesson.id }} />
     <AlertDialog open={archiving} onOpenChange={setArchiving}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Archive this lesson?</AlertDialogTitle><AlertDialogDescription>It leaves active student learning. Material and history are preserved, and restoring returns it as a draft.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => perform("archive")}>Archive lesson</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </main>
     {/* The sheet keeps its own draft and saves it; the editor picks the new version up from the shared lesson query. */}

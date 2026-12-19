@@ -35,9 +35,9 @@ export type LessonCardArtwork = {
 };
 
 /** A lesson in one compact card, like the student card: status, type, labels, description, course and material. `meta` ends the facts line; `onOpen` handles the Open link's click. */
-export function LessonDetailsCard({ academyId, lesson, document = lesson.draft, programLabel, labelIds, href, onOpen, expandLabels, meta: extra, artwork, variant, className, ...props }: {
+export function LessonDetailsCard({ academyId, lesson, document = lesson.draft, programLabel, labelIds, href, onOpen, expandLabels, meta: extra, actions, artwork, variant, className, ...props }: {
   academyId: string; lesson: ContentLesson; document?: ContentDocument; programLabel: string; labelIds: string[]; href?: string; onOpen?: (event: MouseEvent<HTMLAnchorElement>) => void; expandLabels?: boolean; meta?: ReactNode;
-  artwork?: LessonCardArtwork; variant?: CardVariant;
+  artwork?: LessonCardArtwork; variant?: CardVariant; actions?: ReactNode;
 } & Omit<ComponentProps<typeof Card>, "children">) {
   const summary = materialSummary(document.items);
   const prerequisites = document.prerequisites?.length ?? 0;
@@ -64,7 +64,8 @@ export function LessonDetailsCard({ academyId, lesson, document = lesson.draft, 
           <LessonLabels academyId={academyId} lessonId={lesson.id} labelIds={labelIds} expanded={expandLabels} />
         </div>
       </div>
-      {(href || (change && !shown)) && <div className="flex shrink-0 items-center gap-1">
+      {(actions || href || (change && !shown)) && <div className="flex shrink-0 items-center gap-1">
+        {actions}
         {/* Without artwork there is nothing to hover, so editors get a button, revealed with the card. */}
         {change && !shown && <span className="opacity-0 transition-opacity group-hover/card:opacity-100 group-focus-within/card:opacity-100 has-aria-expanded:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none">
           <ArtworkPicker own={own} onChange={change.onChange} openOnMount={change.openOnMount}>

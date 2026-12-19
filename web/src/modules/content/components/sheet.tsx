@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, Archive02Icon, CloudSavingDone01Icon } from "@hugeicons/core-free-icons";
+import { AcademicNotes } from "@/modules/notes";
 import { useAcademyScope } from "@/modules/auth";
 import { useCanonicalHref } from "@/modules/navigation";
 import { rise } from "@/lib/rise";
@@ -130,13 +131,14 @@ export function LessonSheet({ academyId, lessonId, tab: initialTab, opener, onCl
             : <>
               <TabbedSheetPanel value="overview" className="flex flex-col gap-4">
                 {failure}
-                <LessonDetailsCard academyId={academyId} lesson={data.lesson} document={document} programLabel={data.programLabel} labelIds={data.labelIds} href={page} onOpen={openPage} variant="border" className="rise-in" style={rise(1)}
+                <LessonDetailsCard academyId={academyId} lesson={data.lesson} document={document} programLabel={data.programLabel} labelIds={data.labelIds} href={page} onOpen={openPage} actions={<AcademicNotes variant="popover" source={{ kind: "content_lesson", academyId, id: lessonId }} addTarget={closed || data.lesson.state === "archived" ? undefined : { record: { kind: "content_lesson", id: lessonId, label: data.lesson.draft.title } }} />} variant="border" className="rise-in" style={rise(1)}
                   artwork={{ layout: "banner", inherited: data.inheritedArtwork, editable: canSetLessonArtwork(data.lesson, data.userId, data.manager, closed), onChange: value => void saveArtwork(data.lesson, value) }} />
                 {data.lesson.published_revision > 0 && <LessonStats academyId={academyId} lessonId={lessonId} variant="border" />}
                 <section aria-labelledby="lesson-material" className="flex flex-col gap-2">
                   <h4 id="lesson-material" className="text-sm font-semibold">Material</h4>
                   <MaterialReadOnly academyId={academyId} items={document.items} assets={data.assets} onRefreshed={() => cache.invalidateQueries({ queryKey: lessonKey })} onError={setError} />
                 </section>
+                <AcademicNotes source={{ kind: "content_lesson", academyId, id: lessonId }} variant="overview" />
               </TabbedSheetPanel>
               <TabbedSheetPanel value="edit" keepMounted onBlur={() => setFocusTick(focusTick + 1)} className="flex flex-col gap-4">
                 {closed && <Alert><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} /><AlertTitle>This academic year is closed. The lesson is read-only.</AlertTitle></Alert>}

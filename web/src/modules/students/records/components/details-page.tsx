@@ -147,6 +147,7 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
                       <AccountDot state={student.onlineAccount} manuallySuspended={student.manuallySuspended} />
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
+                      <AcademicNotes variant="popover" source={{ kind: "student", academyId: academy.id, id: recordId }} addTarget={student.archivedAt ? undefined : { studentId: recordId }} />
                       {codesEnabled && !student.archivedAt && (
                         <Button variant="outline" size="sm" onClick={() => setCodeOpen(true)}>
                           <HugeiconsIcon icon={IdentityCardIcon} strokeWidth={1.5} data-icon="inline-start" aria-hidden="true" />
@@ -252,7 +253,6 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
               </div>
             )}
 
-            <AcademicNotes source={{ kind: "student", academyId: academy.id, id: recordId }} />
             <div className="grid gap-4 xl:grid-cols-3">
               <div className="rise-in [--rise:6] flex min-w-0 flex-col gap-4 xl:col-span-2">
                 <StudentAssessments base={base} query={assessments} onViewAll={() => openProgress("assessments")} />
