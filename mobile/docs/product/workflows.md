@@ -48,7 +48,14 @@ Owners, Head Admins and Admins open the Answer key from an assignment or exam wo
 
 The backend must enforce the approved assessment audience, work-source, closure, completeness, scoring and history rules. An online draft blocks a separate physical submission; online takeover preserves earlier physical draft history without mixing it into online work. Review of received online work remains subject to the shared rules. Mobile must expose authoritative permitted actions and source/read-only explanations rather than inventing a second policy. Source inspection found answer reads/writes and announcement missing from the bearer API and other approved assignment rules still outstanding; these are explicit backend delivery/dependency work, not evidence of deployed support. Parent delivery and content/solution integrations remain separate and must not be claimed from an announcement receipt alone.
 
-## Later milestones
+## Academic notes — owner decision, 2026-12-19
+
+The companion's first notes release follows the [academic notes rules](../../../web/docs/product/domains/notes.md) and creates immutable notes; editing, corrections, withdrawal and deletion are not offered.
+
+- A student note belongs to one annual student record and starts staff-only. Student and Parent sharing are independent choices; neither keeps it internal. Choosing a student or attaching an activity never shares a note, and changing the student turns both choices off while keeping attached records. A session note is a whole-class, staff-only observation with no sharing choice.
+- Add note opens the composer as a full-screen sheet over the current screen: from a student profile, a student row's actions, the assignment marking sheet, an exam student's marking page, a student's lesson access page (with the activity attached) and a session's menu. The parent report preview never offers notes.
+- Staff write the note, optionally attach up to ten sessions, assignments, exams or lessons, and open Preview, which shows the subject, text, audience and records. Save note keeps the note staff-only; Save and share sends the chosen audiences. Pickers keep the draft. Closing an unsaved note asks Keep editing or Discard, and an unconfirmed save offers Retry or Close without confirming.
+- Student profiles and session screens list their notes with audience and attached records; tapping an available record opens it.
 
 Content preparation, broader student management, notes, reports and team follow-up belong to the provisional enhancements direction. Their native interactions and permissions must be reviewed against the app built by then before implementation planning.
 
