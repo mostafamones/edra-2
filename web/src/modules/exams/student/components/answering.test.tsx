@@ -115,6 +115,8 @@ it("keeps a recovered pending upload out of progress and prevents manual submiss
   const monitor = mount();
   expect(await screen.findByText("Upload incomplete")).toBeTruthy();
   expect(screen.getByText("1 of 2 answered")).toBeTruthy();
+  // Answer saves are reported independently of file transfers; the submit dialog carries the upload warning.
+  expect(screen.getByText("All answers saved")).toBeTruthy();
   fireEvent.click(screen.getAllByRole("button", { name: "Submit exam" })[0]);
   expect(await screen.findByText(/incomplete upload in Part A/)).toBeTruthy();
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Submit" }).disabled).toBe(true);

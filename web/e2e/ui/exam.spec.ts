@@ -91,6 +91,9 @@ for (const width of [360, 1440]) {
       await expect(heading(page, 5)).toBeVisible();
       await expect(page.getByRole("button", { name: /^Next/ })).toHaveCount(0);
       await expect(page.getByRole("main").getByRole("button", { name: "Submit exam" })).toBeVisible();
+      // Written work opens with its files; Write answer adds the text box.
+      await page.getByRole("button", { name: "Write answer" }).click();
+      await expect(page.getByRole("textbox", { name: "Question 5" })).toBeFocused();
       await page.getByRole("textbox", { name: "Question 5" }).fill("2/3 = 10/15 and 3/5 = 9/15, so 2/3 is larger. ٢/٣ أكبر");
       await expect.poll(() => saves(page)).toEqual([[{ questionId: "q5", text: "2/3 = 10/15 and 3/5 = 9/15, so 2/3 is larger. ٢/٣ أكبر" }]]);
       await expect(saveStatus(page)).toHaveText("All answers saved");

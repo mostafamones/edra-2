@@ -157,7 +157,7 @@ function AnsweringSession({ academyId, examId, attempt, editor, onFinished, onLi
               <QuestionsTrigger />
               <div className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate text-sm font-semibold">{state.title}</span>
-                <StudentExamSaveStatus state={state} showSaved={answered.size > 0 && !uploads.unfinished && !uploads.loading && !uploads.loadError} />
+                <StudentExamSaveStatus state={state} />
               </div>
               <StudentExamTimer remaining={remaining} className="text-base [&_svg]:size-5" />
               {state.instructions && (
