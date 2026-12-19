@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native'
-import { Notice, PrimaryButton, SecondaryButton, Text } from '../../design/components.tsx'
+import { Notice, PrimaryButton, Text } from '../../design/components.tsx'
 import { DIVIDER } from '../../design/divider.ts'
 import { useTheme } from '../../design/theme.ts'
 import { type } from '../../design/type.ts'
@@ -11,13 +11,13 @@ import {
 } from '../records/index.ts'
 import { useDebounced, useModel } from '../sessions/screens/hooks.ts'
 import type { HeaderProps, SessionsPlatform } from '../sessions/screens/platform.ts'
-import { Pending, SearchField, SectionTitle } from '../teaching/ui.tsx'
+import { Pending, SearchField } from '../teaching/ui.tsx'
 import type { HistoryItem, SearchHit, StaffMember } from './api.ts'
 import { ConversationFaces, Face } from './Faces.tsx'
 import { RECORD_LIMITS, type CommandOutcome, type ThreadModel } from './models.ts'
 import { previewText, sharedConversationRecords } from './present.ts'
 
-type Platform = Pick<SessionsPlatform, 'Header' | 'Icon' | 'present' | 'useBottomInset'>
+type Platform = Pick<SessionsPlatform, 'Header' | 'Icon' | 'Sheet' | 'present' | 'useBottomInset'>
 type Page = 'main' | 'search' | 'history' | 'rename' | 'settle' | 'reopen' | 'add' | 'records'
 
 const HISTORY: Record<string, string> = {
@@ -62,18 +62,6 @@ export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon
 
   if (page === 'search') return <SearchPage model={model} userId={userId} leading={back} platform={platform} />
   if (page === 'history') return <HistoryPage model={model} leading={back} platform={platform} onOpenRecord={onOpenRecord} />
-  if (page === 'add') return <AddPage model={model} leading={back} platform={platform} onDone={() => setPage('main')} />
-  if (page === 'records' && manage && ongoing) {
-    return (
-      <RecordsSettingsPage
-        model={model}
-        platform={platform}
-        onBack={() => { setPage('main'); setMessage(null) }}
-        onSaved={() => { setPage('main'); setMessage(null) }}
-        onOpenRecord={onOpenRecord}
-      />
-    )
-  }
   if (page === 'rename' || page === 'settle' || page === 'reopen') {
     const config = {
       rename: { title: 'Rename', label: 'Title', initial: detail.title, max: 120, action: 'Save', run: (v: string) => model.rename(v) },
@@ -95,9 +83,11 @@ export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon
             <Text variant="small" color={theme.muted}>{direct ? 'Private chat' : [academyName, detail.status === 'settled' ? 'Settled' : pinned ? 'Staff room' : 'Ongoing'].filter(Boolean).join(' · ')}</Text>
           </View>
           {manage && ongoing && (
-            <Pressable accessibilityRole="button" accessibilityLabel="Rename concern" hitSlop={8} onPress={() => setPage('rename')}>
-              <FeatureIcon name="pencil-edit-02" size={20} color={theme.accentText} />
-            </Pressable>
+            <HeaderIconButton
+              icon="pencil-edit-02"
+              label="Rename concern"
+              onPress={() => setPage('rename')}
+            />
           )}
         </View>
         {message && <Notice icon="alert-02" tone="warning" title={message} />}
@@ -127,19 +117,16 @@ export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon
         </View>
         {concern && (
           <>
-            <SectionTitle
+            <ConcernSectionHeader
               gap={14}
               title="Linked records"
-              detail={String(model.links.length)}
+              count={String(model.links.length)}
               trailing={manage && ongoing ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Manage linked records"
-                  hitSlop={8}
+                <HeaderIconButton
+                  icon="pencil-edit-02"
+                  label="Manage linked records"
                   onPress={() => setPage('records')}
-                >
-                  <FeatureIcon name="pencil-edit-02" size={20} color={theme.accentText} />
-                </Pressable>
+                />
               ) : undefined}
             />
             {model.linksState.kind === 'loading' && !model.links.length ? (
@@ -152,13 +139,26 @@ export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon
               <RecordCardList
                 records={model.links}
                 platform={platform}
+                surface="grouped"
                 onPressRecord={onOpenRecord ? (r) => onOpenRecord(r as ConcernRecord) : undefined}
               />
             )}
           </>
         )}
-        {!direct && <SectionTitle gap={14} title="Participants" detail={String(detail.participants.length)}
-          trailing={manage && ongoing ? <Pressable accessibilityRole="button" accessibilityLabel="Add participants" hitSlop={8} onPress={() => setPage('add')}><FeatureIcon name="user-add-01" size={20} color={theme.accentText} /></Pressable> : undefined} />}
+        {!direct && (
+          <ConcernSectionHeader
+            gap={14}
+            title="Participants"
+            count={String(detail.participants.length)}
+            trailing={manage && ongoing ? (
+              <HeaderIconButton
+                icon="user-add-01"
+                label="Add participants"
+                onPress={() => setPage('add')}
+              />
+            ) : undefined}
+          />
+        )}
         {!direct && <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
           {detail.participants.map((p, i) => (
             <View key={p.userId}>
@@ -184,6 +184,23 @@ export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon
           ? <PrimaryButton title="Settle concern" disabled={model.busy} onPress={() => setPage('settle')} />
           : <PrimaryButton title="Reopen concern" disabled={model.busy} onPress={() => setPage('reopen')} />)}
       </ScrollView>
+      <platform.Sheet visible={page === 'add'} onDismiss={() => { setPage('main'); setMessage(null) }}>
+        {page === 'add' && <AddPage model={model} leading={back} platform={platform} onDone={() => setPage('main')} />}
+      </platform.Sheet>
+      <platform.Sheet
+        visible={page === 'records' && manage && ongoing}
+        onDismiss={() => { setPage('main'); setMessage(null) }}
+      >
+        {page === 'records' && manage && ongoing && (
+          <RecordsSettingsPage
+            model={model}
+            platform={platform}
+            onBack={() => { setPage('main'); setMessage(null) }}
+            onSaved={() => { setPage('main'); setMessage(null) }}
+            onOpenRecord={onOpenRecord}
+          />
+        )}
+      </platform.Sheet>
     </View>
   )
 }
@@ -417,24 +434,6 @@ function RecordsSettingsPage({
     onOpenRecord(record)
   }
 
-  if (picking) {
-    return (
-      <RecordPicker
-        controller={searchController}
-        platform={platform}
-        title="Link a record"
-        selectedRefs={current}
-        omitSelected
-        bottomInset={bottom}
-        onSelect={(record) => {
-          addRecord(record)
-          setPicking(false)
-        }}
-        onBack={() => setPicking(false)}
-      />
-    )
-  }
-
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       <platform.Header
@@ -457,7 +456,10 @@ function RecordsSettingsPage({
           onPress: () => void handleSave(),
         }}
       />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: Math.max(bottom, 16) + 20 }]}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, { paddingBottom: Math.max(bottom, 16) + 20 }]}
+      >
         {error && (
           <Notice
             icon="alert-02"
@@ -468,49 +470,39 @@ function RecordsSettingsPage({
           />
         )}
 
-        <SectionTitle
+        <ConcernSectionHeader
           title="Linked records"
-          detail={`${current.length} / ${RECORD_LIMITS.perConcern}`}
-        />
-
-        <SecondaryButton
-          title="Link a record"
-          disabled={model.busy || full}
-          onPress={() => {
-            searchController.setQuery('')
-            setPicking(true)
-          }}
+          count={`${current.length} / ${RECORD_LIMITS.perConcern}`}
+          trailing={(
+            <HeaderIconButton
+              icon="add-01"
+              label="Link a record"
+              disabled={model.busy || full}
+              onPress={() => {
+                searchController.setQuery('')
+                setPicking(true)
+              }}
+            />
+          )}
         />
 
         {current.length === 0 ? (
           <Text variant="small" color={theme.muted}>No linked records</Text>
         ) : (
-          <View style={styles.recordRows}>
-            {current.map((record) => {
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            {current.map((record, i) => {
               const linkable = isLinkableRecord(record)
               return (
-                <View key={recordKey(record)} style={styles.recordActionRow}>
-                  <View style={styles.flex}>
-                    <RecordCard
-                      record={record}
-                      platform={platform}
-                      onPress={record.label !== null && onOpenRecord ? () => handleOpen(record) : undefined}
-                    />
-                  </View>
-                  {linkable && (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Remove ${record.label ?? 'unavailable record'}`}
-                      disabled={model.busy}
-                      onPress={() => removeRecord(record)}
-                      style={({ pressed }) => [
-                        styles.squareBtn,
-                        { backgroundColor: theme.card, borderColor: theme.border, opacity: model.busy ? 0.4 : pressed ? 0.65 : 1 },
-                      ]}
-                    >
-                      <FeatureIcon name="cancel-01" size={18} color={theme.danger} />
-                    </Pressable>
-                  )}
+                <View key={recordKey(record)}>
+                  {i > 0 && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}
+                  <RecordCard
+                    record={record}
+                    platform={platform}
+                    surface="grouped"
+                    onPress={record.label !== null && onOpenRecord ? () => handleOpen(record) : undefined}
+                    onRemove={linkable ? () => removeRecord(record) : undefined}
+                    actionDisabled={model.busy}
+                  />
                 </View>
               )
             })}
@@ -519,35 +511,42 @@ function RecordsSettingsPage({
 
         {shared.length > 0 && (
           <>
-            <SectionTitle gap={14} title="From this conversation" detail={String(shared.length)} />
-            <View style={styles.recordRows}>
-              {shared.map((record) => (
-                <View key={recordKey(record)} style={styles.recordActionRow}>
-                  <View style={styles.flex}>
-                    <RecordCard
-                      record={record}
-                      platform={platform}
-                      onPress={onOpenRecord ? () => handleOpen(record) : undefined}
-                    />
-                  </View>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Add ${record.label ?? 'record'}`}
-                    disabled={model.busy || full}
-                    onPress={() => addRecord(record)}
-                    style={({ pressed }) => [
-                      styles.squareBtn,
-                      { backgroundColor: theme.card, borderColor: theme.border, opacity: model.busy || full ? 0.4 : pressed ? 0.65 : 1 },
-                    ]}
-                  >
-                    <FeatureIcon name="add-01" size={18} color={theme.accentText} />
-                  </Pressable>
+            <ConcernSectionHeader gap={14} title="From this conversation" count={String(shared.length)} />
+            <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              {shared.map((record, i) => (
+                <View key={recordKey(record)}>
+                  {i > 0 && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}
+                  <RecordCard
+                    record={record}
+                    platform={platform}
+                    surface="grouped"
+                    onPress={onOpenRecord ? () => handleOpen(record) : undefined}
+                    onAdd={() => addRecord(record)}
+                    actionDisabled={model.busy || full}
+                  />
                 </View>
               ))}
             </View>
           </>
         )}
       </ScrollView>
+      <platform.Sheet visible={picking} onDismiss={() => setPicking(false)}>
+        {picking && (
+          <RecordPicker
+            controller={searchController}
+            platform={platform}
+            title="Link a record"
+            selectedRefs={current}
+            omitSelected
+            bottomInset={bottom}
+            onSelect={(record) => {
+              addRecord(record)
+              setPicking(false)
+            }}
+            onBack={() => setPicking(false)}
+          />
+        )}
+      </platform.Sheet>
     </View>
   )
 }
@@ -593,9 +592,69 @@ function AddPage({ model, leading, platform, onDone }: { model: ThreadModel; lea
   )
 }
 
+export function HeaderIconButton({
+  icon,
+  label,
+  disabled = false,
+  onPress,
+}: {
+  icon: string
+  label: string
+  disabled?: boolean
+  onPress: () => void
+}) {
+  const theme = useTheme()
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.headerIconHit, { opacity: disabled ? 0.35 : pressed ? 0.65 : 1 }]}
+    >
+      <View style={[styles.headerIconCircle, { backgroundColor: theme.fill }]}>
+        <FeatureIcon name={icon} size={17} color={theme.text} />
+      </View>
+    </Pressable>
+  )
+}
+
+export function ConcernSectionHeader({
+  title,
+  count,
+  trailing,
+  gap = 0,
+}: {
+  title: string
+  count?: string
+  trailing?: ReactNode
+  gap?: number
+}) {
+  const theme = useTheme()
+  return (
+    <View style={[styles.sectionHeader, gap ? { marginTop: Math.max(0, 22 - gap), marginBottom: 8 - gap } : null]}>
+      <View style={styles.sectionLabelRow}>
+        <Text variant="section" accessibilityRole="header" color={theme.heading} numberOfLines={1}>
+          {title}
+        </Text>
+        {!!count && (
+          <Text variant="small" color={theme.muted}>
+            {count}
+          </Text>
+        )}
+      </View>
+      {trailing}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 14 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 },
+  sectionLabelRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  headerIconHit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginEnd: 4 },
+  headerIconCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth * 2, overflow: 'hidden' },
   pad: { paddingHorizontal: 16, paddingVertical: 12, gap: 3 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12, minHeight: 52 },
@@ -603,7 +662,4 @@ const styles = StyleSheet.create({
   input: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth * 2, paddingHorizontal: 14, paddingVertical: 12, minHeight: 48 },
   area: { minHeight: 120, textAlignVertical: 'top' },
   historyRecord: { marginTop: 6 },
-  recordRows: { gap: 8 },
-  recordActionRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
-  squareBtn: { width: 44, minHeight: 44, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth * 2, alignItems: 'center', justifyContent: 'center' },
 })

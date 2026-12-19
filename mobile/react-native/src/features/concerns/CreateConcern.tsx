@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native'
-import { Notice, SecondaryButton, Text } from '../../design/components.tsx'
+import { Notice, Text } from '../../design/components.tsx'
 import { DIVIDER } from '../../design/divider.ts'
 import { useKeyboardInset } from '../../platform/chrome/useKeyboardInset.ts'
 import { useTheme } from '../../design/theme.ts'
@@ -14,8 +14,9 @@ import {
 } from '../records/index.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
-import { Pending, SearchField, SectionTitle } from '../teaching/ui.tsx'
+import { Pending, SearchField } from '../teaching/ui.tsx'
 import type { StaffMember } from './api.ts'
+import { ConcernSectionHeader, HeaderIconButton } from './DetailsSheet.tsx'
 import { Face } from './Faces.tsx'
 import { RECORD_LIMITS, type CreateModel } from './models.ts'
 import { completeMention, encodeMentions, mentionQuery, type MentionPick } from './present.ts'
@@ -88,7 +89,7 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform, re
           {model.error && <Notice icon="alert-02" tone="warning" title={model.error} />}
           <TextInput value={title} onChangeText={setTitle} placeholder="Title" accessibilityLabel="Title" maxLength={120} placeholderTextColor={theme.muted}
             style={[type.field, styles.input, { color: theme.text, backgroundColor: theme.card, borderColor: theme.border }]} />
-          <SectionTitle gap={12} title="Participants" detail={wholeTeam ? 'Whole team' : chosen.size ? String(chosen.size) : undefined} />
+          <ConcernSectionHeader gap={12} title="Participants" count={wholeTeam ? 'Whole team' : chosen.size ? String(chosen.size) : undefined} />
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <View style={styles.line}>
               <FeatureIcon name="user-group" size={20} color={theme.muted} />
@@ -121,18 +122,26 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform, re
           ))}
           {searchController && (
             <>
-              <SectionTitle gap={12} title="Linked records" detail={records.length ? `${records.length} / ${RECORD_LIMITS.perConcern}` : undefined} />
-              <SecondaryButton
-                title="Link a record"
-                disabled={model.busy || records.length >= RECORD_LIMITS.perConcern}
-                onPress={() => {
-                  searchController.setQuery('')
-                  setRecordPickerOpen(true)
-                }}
+              <ConcernSectionHeader
+                gap={12}
+                title="Linked records"
+                count={records.length ? `${records.length} / ${RECORD_LIMITS.perConcern}` : undefined}
+                trailing={(
+                  <HeaderIconButton
+                    icon="add-01"
+                    label="Link a record"
+                    disabled={model.busy || records.length >= RECORD_LIMITS.perConcern}
+                    onPress={() => {
+                      searchController.setQuery('')
+                      setRecordPickerOpen(true)
+                    }}
+                  />
+                )}
               />
               <RecordCardList
                 records={records}
                 platform={platform}
+                surface="grouped"
                 onRemoveRecord={(record) => {
                   if (model.busy) return
                   const key = recordKey(record)
