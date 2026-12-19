@@ -129,6 +129,33 @@ expect(
   manifest.includes('android:value="edra-student-default"'),
 );
 
+// Brand icons (assets/brand): iOS uses the Icon Composer file; Android an adaptive icon with a themed layer.
+expect("iOS app icon is the Edra Icon Composer file", /ASSETCATALOG_COMPILER_APPICON_NAME = "?edra"?;/.test(pbxproj));
+const res = join("android", "app", "src", "main", "res");
+const readOptional = (path) => {
+  try {
+    return readFileSync(path, "utf8");
+  } catch {
+    return "";
+  }
+};
+const adaptive = readOptional(join(res, "mipmap-anydpi-v26", "ic_launcher.xml"));
+expect(
+  "Android adaptive icon has background, foreground and monochrome layers",
+  ["@color/iconBackground", "@mipmap/ic_launcher_foreground", "@mipmap/ic_launcher_monochrome"].every((layer) => adaptive.includes(layer)),
+);
+const colors = readOptional(join(res, "values", "colors.xml"));
+expect("Android adaptive icon background is the brand green", colors.includes('<color name="iconBackground">#258960</color>'));
+const resFiles = files(res).map((path) => relative(res, path));
+for (const name of ["ic_launcher", "ic_launcher_round", "ic_launcher_foreground", "ic_launcher_monochrome"]) {
+  expect(`Android generates ${name} at every density`, ["mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"].every((d) => resFiles.includes(join(`mipmap-${d}`, `${name}.webp`))));
+}
+expect(
+  "Android notification icon is the brand mark (status bar and FCM default)",
+  resFiles.includes(join("drawable-xxxhdpi", "notification_icon.png")) &&
+    manifest.includes('android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/notification_icon"'),
+);
+
 const generated = [...files("ios"), ...files("android")].filter((p) => /\.(pbxproj|plist|gradle|xml|json|properties)$/.test(p));
 const leaks = generated.filter((p) => INSTRUCTOR_IDS.some((id) => readFileSync(p, "utf8").includes(id)));
 expect("no instructor identifiers in generated projects", leaks.length === 0);
