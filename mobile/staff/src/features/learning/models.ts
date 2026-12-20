@@ -9,11 +9,14 @@ import type { LoadState } from '../sessions/live.ts'
 import { failure, type TeachingDeps } from '../teaching/models.ts'
 import type { AssessmentOption, Catalog, Prerequisite, RequirementOptions, DraftItem, LessonAsset, LessonDetail, LessonDocument, LessonHistory, Publication } from './contract.ts'
 import { canonical, draftProblem, itemForAsset, moveBlock, removeItem } from './present.ts'
+import { videoTarget } from '../../platform/services/tus.ts'
 
 export type Outcome = { ok: true } | { ok: false; message: string; uncertain: boolean; conflict: boolean }
 
 const CONFLICT = 'CONTENT_CONFLICT'
 const NOT_ALLOWED = "You can't do this for this lesson."
+/** Content's YEAR_CLOSED message (web `contentMessage("year_closed")`). */
+const YEAR_CLOSED = 'This academic year is closed. Its content is read-only.'
 
 /** A chosen device file for a lesson document upload (bytes go straight to the signed storage URL). */
 export type LessonFile = Readonly<{ uri: string; name: string; mimeType: string | null; bytes: number }>
@@ -21,10 +24,23 @@ export type LessonFile = Readonly<{ uri: string; name: string; mimeType: string 
 export type LessonHooks = Readonly<{ onChanged?: () => void; onLost?: (lessonId: string) => void }>
 
 /**
- * Presigned Bunny Stream TUS credentials for one video: the TUS creation endpoint, the headers to send on every TUS
- * request and the asset id sent as the `title` metadata. Credentials: never logged.
+ * Presigned Bunny Stream TUS credentials for one video: the validated HTTPS creation endpoint, the four presigned
+ * headers to send on every TUS request, the asset id sent as the `title` metadata and when the headers expire (ms).
+ * Credentials: never logged.
  */
-export type VideoUpload = Readonly<{ url: string; headers: Readonly<Record<string, string>>; assetId: string }>
+export type VideoUpload = Readonly<{ url: string; headers: Readonly<Record<string, string>>; assetId: string; expiresAt: number | null }>
+/** A created TUS upload and the offset the provider acknowledged (kept in memory only, by asset id). */
+export type TusPoint = Readonly<{ location: string; offset: number }>
+/**
+ * What the lesson keeps for one video transfer: where a Retry continues (`resume`), the acknowledged progress
+ * (`onPoint`, null when the upload must start over or was refused) and fresh credentials for the same provider video
+ * (`refresh`: `complete` when the provider already has the bytes, null when none are available now).
+ */
+export type VideoTransfer = Readonly<{
+  resume: TusPoint | null
+  onPoint(point: TusPoint | null): void
+  refresh(): Promise<VideoUpload | 'complete' | null>
+}>
 
 /** `POST .../uploads` upload target: a signed storage PUT for documents, TUS credentials for videos. */
 type UploadTarget =
@@ -34,8 +50,8 @@ type UploadTarget =
 /** Device side of lesson uploads: the byte transfers and deletion of the picker's temporary copy. */
 export type LessonMedia = Readonly<{
   upload(url: string, file: LessonFile, signal: AbortSignal): Promise<void>
-  /** Sends a video's bytes to the provider over TUS; absent where videos can't be picked. */
-  uploadVideo?(target: VideoUpload, file: LessonFile, signal: AbortSignal): Promise<void>
+  /** Sends a video's bytes to the provider over resumable TUS; absent where videos can't be picked. */
+  uploadVideo?(target: VideoUpload, file: LessonFile, signal: AbortSignal, transfer: VideoTransfer): Promise<void>
   release(file: LessonFile): void
 }>
 
@@ -56,6 +72,8 @@ async function commandFailure(deps: TeachingDeps, error: APIError): Promise<Outc
     void deps.owner.onForbidden()
     return { ok: false, message: NOT_ALLOWED, uncertain: false, conflict: false }
   }
+  // The shared message for this code is about attendance; content answers with its own.
+  if (error.kind === 'rejected' && error.failure.code === 'YEAR_CLOSED') return { ok: false, message: YEAR_CLOSED, uncertain: false, conflict: false }
   return { ok: false, message: (await failure(deps.owner, error)) ?? '', uncertain: false, conflict: false }
 }
 
@@ -198,6 +216,8 @@ export class LessonModel extends Model {
   private disposed = false
   private readonly transfers = new Map<string, AbortController>()
   private readonly retryFiles = new Map<string, { file: LessonFile; kind: 'document' | 'video' }>()
+  /** Created TUS uploads by asset id, so a Retry continues from the provider's offset (memory only). */
+  private readonly resumes = new Map<string, TusPoint>()
   private saving: Promise<boolean> | null = null
   /** Per-read tokens: only the newest history/options/publication/asset read commits. */
   private readonly reads = new Map<string, number>()
@@ -583,9 +603,15 @@ export class LessonModel extends Model {
   /** Rereads one upload's state (videos are synchronized with their provider by the server). */
   async refreshAsset(assetId: string): Promise<void> {
     const current = this.read(`asset:${assetId}`)
-    const result = await this.deps.api.get<{ id: string; status: string }>(`api/v1/academies/${this.context.academyId}/assets/${assetId}`)
+    const result = await this.deps.api.get<{ id: string; status: string; duration_seconds?: number | null }>(`api/v1/academies/${this.context.academyId}/assets/${assetId}`)
     if (!current() || !result.ok || !this.detail) return
-    this.detail = { ...this.detail, assets: this.detail.assets.map((a) => (a.id === assetId ? { ...a, status: result.value.status } : a)) }
+    const { status, duration_seconds: duration } = result.value
+    if (typeof status !== 'string') return
+    // The asset read carries no duration today: keep the one the lesson already has.
+    this.detail = {
+      ...this.detail,
+      assets: this.detail.assets.map((a) => (a.id === assetId ? { ...a, status, duration_seconds: typeof duration === 'number' ? duration : a.duration_seconds } : a)),
+    }
     this.changed()
   }
 
@@ -617,9 +643,12 @@ export class LessonModel extends Model {
     }
     const mime = file.mimeType ?? (kind === 'video' ? 'video/mp4' : 'application/octet-stream')
     const invalidSize = !Number.isSafeInteger(file.bytes) || file.bytes <= 0
-    if (invalidSize || (kind === 'video' && (!mime.startsWith('video/') || file.bytes > MAX_VIDEO_BYTES))) {
+    // An empty or non-video type is invalid video metadata; the provider needs a real `filetype`.
+    const notVideo = kind === 'video' && (!mime.trim() || !mime.startsWith('video/'))
+    if (invalidSize || notVideo || (kind === 'video' && file.bytes > MAX_VIDEO_BYTES)) {
       media.release(file)
-      this.setUpload({ assetId, name: file.name, state: 'failed', message: invalidSize ? 'Choose a readable, non-empty file.' : 'Choose a video up to 2 GB.' })
+      const message = invalidSize ? 'Choose a readable, non-empty file.' : notVideo ? 'Choose a video file.' : 'Choose a video up to 2 GB.'
+      this.setUpload({ assetId, name: file.name, state: 'failed', message })
       return
     }
     const generation = this.generation
@@ -627,32 +656,57 @@ export class LessonModel extends Model {
     this.transfers.set(assetId, controller)
     this.retryFiles.set(assetId, { file, kind })
     this.setUpload({ assetId, name: file.name, state: 'uploading', message: null })
-    const fail = async (error: APIError | null, message: string) => {
+    const fail = async (error: APIError | null, message: string, final = false) => {
       if (!this.live(generation)) return
       const outcome = error ? await commandFailure(this.deps, error) : null
       if (!this.live(generation) || controller.signal.aborted) return
-      // A refused file or unavailable provider needs a new pick after the cause is resolved.
+      // A refused file, unavailable provider or unusable upload target needs a new pick after the cause is resolved.
       // Keep the original bytes and asset id only for errors a retry might recover from.
-      if (error && !outcome?.uncertain && (error.kind === 'forbidden' || error.kind === 'rejected')) {
+      if (final || (error && !outcome?.uncertain && (error.kind === 'forbidden' || error.kind === 'rejected'))) {
         this.retryFiles.delete(assetId)
+        this.resumes.delete(assetId)
         media.release(file)
       }
       this.setUpload({ assetId, name: file.name, state: 'failed', message: outcome?.message || message })
     }
+    const body = { asset_id: assetId, kind, name: file.name.slice(0, 250), mime, size: file.bytes }
+    const begin = () => this.deps.api.post<{ upload: UploadTarget | null }>(`${this.path}/uploads`, body, { structuredErrors: true })
+    const active = () => this.live(generation) && !controller.signal.aborted
+    // Fresh credentials for the same provider video (the server answers the same video for the same asset id).
+    const refresh = async (): Promise<VideoUpload | 'complete' | null> => {
+      if (!active()) return null
+      const again = await begin()
+      if (!active() || !again.ok) return null
+      const next = again.value.upload
+      if (!next) return 'complete'
+      return next.method === 'TUS' ? videoTarget(next, assetId) : null
+    }
     try {
-      const started = await this.deps.api.post<{ upload: UploadTarget | null }>(`${this.path}/uploads`, {
-        asset_id: assetId, kind, name: file.name.slice(0, 250), mime, size: file.bytes,
-      }, { structuredErrors: true })
-      if (!this.live(generation) || controller.signal.aborted) return
+      const started = await begin()
+      if (!active()) return
       if (!started.ok) return void (await fail(started.error, "Couldn't start the upload."))
       const target = started.value.upload
       if (target) {
         // Videos go to the provider over TUS; documents PUT to signed storage. Any other answer is not this contract.
         if (target.method !== (kind === 'video' ? 'TUS' : 'PUT')) return void (await fail(null, "Couldn't start the upload."))
+        // A TUS answer without an HTTPS endpoint and all four presigned headers is never sent anywhere.
+        const video = target.method === 'TUS' ? videoTarget(target, assetId) : null
+        if (target.method === 'TUS' && !video) return void (await fail(null, "Couldn't start the upload.", true))
         const sendable = { ...file, mimeType: mime }
         try {
-          if (target.method === 'TUS') await sendVideo!({ url: target.url, headers: target.headers ?? {}, assetId }, sendable, controller.signal)
-          else await media.upload(target.url, sendable, controller.signal)
+          if (video) {
+            await sendVideo!(video, sendable, controller.signal, {
+              resume: this.resumes.get(assetId) ?? null,
+              onPoint: (point) => {
+                if (!active()) return
+                if (point) this.resumes.set(assetId, point)
+                else this.resumes.delete(assetId)
+              },
+              refresh,
+            })
+          } else {
+            await media.upload(target.url, sendable, controller.signal)
+          }
         } catch {
           if (controller.signal.aborted) return
           return void (await fail(null, "The upload didn't finish. Retry it."))
@@ -666,12 +720,17 @@ export class LessonModel extends Model {
       }
       this.uploads = this.uploads.filter((u) => u.assetId !== assetId)
       this.retryFiles.delete(assetId)
+      this.resumes.delete(assetId)
       media.release(file)
+      const known = this.detail?.assets.find((a) => a.id === assetId)
       const asset: LessonAsset = {
-        id: assetId, kind, name: file.name, mime, status: kind === 'document' ? 'ready' : 'processing', duration_seconds: null, attached: true, lesson_id: this.lessonId,
+        id: assetId, kind, name: file.name, mime, status: kind === 'document' ? 'ready' : 'processing',
+        duration_seconds: known?.duration_seconds ?? null, attached: true, lesson_id: this.lessonId,
       }
       if (this.detail) this.detail = { ...this.detail, assets: [...this.detail.assets.filter((a) => a.id !== assetId), asset] }
       this.reattach(asset)
+      // The provider already had the bytes (no credentials answered): read its real state rather than assume processing.
+      if (kind === 'video' && !target) void this.refreshAsset(assetId)
     } finally {
       if (this.transfers.get(assetId) === controller) this.transfers.delete(assetId)
     }
@@ -692,6 +751,7 @@ export class LessonModel extends Model {
     const pending = this.retryFiles.get(assetId)
     if (pending) this.media?.release(pending.file)
     this.retryFiles.delete(assetId)
+    this.resumes.delete(assetId)
     this.uploads = this.uploads.filter((u) => u.assetId !== assetId)
     this.changed()
   }
@@ -714,6 +774,7 @@ export class LessonModel extends Model {
     this.transfers.clear()
     for (const pending of this.retryFiles.values()) this.media?.release(pending.file)
     this.retryFiles.clear()
+    this.resumes.clear()
   }
 }
 

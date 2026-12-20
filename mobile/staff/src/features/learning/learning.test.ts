@@ -283,21 +283,28 @@ test('videos upload over TUS with the presigned credentials by the client asset 
 })
 
 test('a video the provider already has is not sent again; non-videos and oversized files are refused before any request', async () => {
-  const { deps, calls } = port((method) => {
+  const { deps, calls } = port((method, path) => {
+    if (method === 'GET' && path.includes('/assets/')) return { ok: true, value: { id: path.split('/').at(-1), status: 'ready' } }
     if (method === 'GET') return { ok: true, value: detail() }
     return { ok: true, value: { asset_id: 'x', kind: 'video', upload: null } }
   })
   let sends = 0
   const model = new LessonModel(context, 'l1', deps, { upload: async () => {}, uploadVideo: async () => { sends++ }, release: () => {} })
   await model.load()
-  await model.uploadVideo({ uri: 'file:///cache/a.mp4', name: 'A.mp4', mimeType: 'video/mp4', bytes: 5 })
+  await model.uploadVideo({ uri: 'file:///cache/a.mp4', name: 'A.mp4', mimeType: 'video/mp4', bytes: 5 }, 'a')
   assert.equal(sends, 0)
   assert.equal(model.uploads.length, 0)
+  // No credentials means the provider already has the bytes: its real state is read instead of assuming processing.
+  await tick()
+  assert.ok(calls.some((c) => c.method === 'GET' && c.path.endsWith('/assets/a')))
+  assert.equal(model.detail!.assets.find((a) => a.id === 'a')!.status, 'ready')
   const before = calls.length
   await model.uploadVideo({ uri: 'file:///cache/b.pdf', name: 'B.pdf', mimeType: 'application/pdf', bytes: 5 })
   await model.uploadVideo({ uri: 'file:///cache/c.mp4', name: 'C.mp4', mimeType: 'video/mp4', bytes: 3 * 1024 ** 3 })
   assert.equal(calls.length, before)
-  assert.deepEqual(model.uploads.map((u) => u.message), ['Choose a video up to 2 GB.', 'Choose a video up to 2 GB.'])
+  await model.uploadVideo({ uri: 'file:///cache/d.mp4', name: 'D.mp4', mimeType: '', bytes: 5 })
+  assert.equal(calls.length, before)
+  assert.deepEqual(model.uploads.map((u) => u.message), ['Choose a video file.', 'Choose a video up to 2 GB.', 'Choose a video file.'])
   // Without a video transport (no library picker) the editor offers no video upload.
   const plain = new LessonModel(context, 'l1', deps, { upload: async () => {}, release: () => {} })
   await plain.load()
@@ -487,7 +494,8 @@ test('invalid video picks release immediately and cannot be retried', async () =
 })
 
 test('reloading cancels an active video and ignores late completion', async () => {
-  const { deps } = port((method) => ({ ok: true, value: method === 'GET' ? detail() : { upload: { method: 'TUS', url: 'fixture', headers: {} } } }))
+  const headers = { AuthorizationSignature: 'sig', AuthorizationExpire: '1798761600', VideoId: 'vid', LibraryId: 'lib' }
+  const { deps } = port((method) => ({ ok: true, value: method === 'GET' ? detail() : { upload: { method: 'TUS', url: 'https://video.bunnycdn.com/tusupload', headers } } }))
   const released: string[] = []
   let finish!: () => void
   let signal!: AbortSignal
@@ -618,4 +626,122 @@ test('lesson upload refusals release the picker copy while transient failures ke
     model.dispose()
     assert.equal(released.length, 1)
   }
+})
+
+const tusHeaders = { AuthorizationSignature: 'sig', AuthorizationExpire: '1798761600', VideoId: 'vid', LibraryId: 'lib' }
+
+test('a malformed TUS target is refused before any transfer and cannot be retried', async () => {
+  const targets: unknown[] = [
+    { method: 'TUS', url: 'http://video.bunnycdn.com/tusupload', headers: tusHeaders },
+    { method: 'TUS', url: '//video.bunnycdn.com/tusupload', headers: tusHeaders },
+    { method: 'TUS', url: 'tusupload', headers: tusHeaders },
+    { method: 'TUS', url: 'https://video.bunnycdn.com/tusupload', headers: { ...tusHeaders, VideoId: '' } },
+    { method: 'TUS', url: 'https://video.bunnycdn.com/tusupload', headers: { ...tusHeaders, LibraryId: undefined } },
+    { method: 'TUS', url: 'https://video.bunnycdn.com/tusupload', headers: { ...tusHeaders, AuthorizationSignature: '  ' } },
+    { method: 'TUS', url: 'https://video.bunnycdn.com/tusupload', headers: { ...tusHeaders, AuthorizationExpire: 'x\r\nInjected: 1' } },
+    { method: 'TUS', url: 'https://video.bunnycdn.com/tusupload' },
+  ]
+  for (const upload of targets) {
+    const { deps } = port((method) => ({ ok: true, value: method === 'GET' ? detail() : { upload } }))
+    let sends = 0
+    const released: string[] = []
+    const model = new LessonModel(context, 'l1', deps, { upload: async () => { sends++ }, uploadVideo: async () => { sends++ }, release: (f) => void released.push(f.uri) })
+    await model.load()
+    await model.uploadVideo({ uri: 'file:///cache/a.mp4', name: 'A.mp4', mimeType: 'video/mp4', bytes: 5 }, 'a')
+    assert.equal(sends, 0)
+    assert.deepEqual(model.uploads.map((u) => [u.state, u.message]), [['failed', "Couldn't start the upload."]])
+    assert.equal(model.canRetryUpload('a'), false)
+    assert.deepEqual(released, ['file:///cache/a.mp4'])
+    model.dispose()
+  }
+})
+
+test('a retried video continues from the acknowledged TUS offset; success, dismissal and refusal forget it', async () => {
+  const { deps } = port((method) => ({ ok: true, value: method === 'GET' ? detail() : { upload: { method: 'TUS', url: 'https://video.bunnycdn.com/tusupload', headers: tusHeaders, expires_at: '2027-01-01T00:00:00Z' } } }))
+  const seen: unknown[] = []
+  let outcome: 'fail' | 'refuse' | 'ok' = 'fail'
+  const model = new LessonModel(context, 'l1', deps, {
+    upload: async () => {}, release: () => {},
+    uploadVideo: async (target, _file, _signal, transfer) => {
+      seen.push(transfer.resume)
+      assert.equal(target.expiresAt, Date.parse('2027-01-01T00:00:00Z'))
+      if (outcome === 'ok') return
+      if (outcome === 'refuse') { transfer.onPoint(null); throw new Error('refused') }
+      transfer.onPoint({ location: 'https://video.bunnycdn.com/tusupload/u1', offset: 52_428_800 })
+      throw new Error('offline')
+    },
+  })
+  await model.load()
+  const file = { uri: 'file:///cache/big.mp4', name: 'Big.mp4', mimeType: 'video/mp4', bytes: 100_000_000 }
+  await model.uploadVideo(file, 'big')
+  model.retryUpload('big')
+  await tick(); await tick()
+  assert.deepEqual(seen, [null, { location: 'https://video.bunnycdn.com/tusupload/u1', offset: 52_428_800 }])
+  outcome = 'refuse'
+  model.retryUpload('big')
+  await tick(); await tick()
+  outcome = 'ok'
+  model.retryUpload('big')
+  await tick(); await tick()
+  assert.equal(seen.at(-1), null, 'a refusal forgets the upload')
+  assert.equal(model.uploads.length, 0)
+  // A later upload with the same id starts without a remembered location after success.
+  outcome = 'fail'
+  await model.uploadVideo(file, 'big')
+  assert.equal(seen.at(-1), null)
+  // Dismissing forgets it too.
+  model.dismissUpload('big')
+  outcome = 'ok'
+  await model.uploadVideo(file, 'big')
+  assert.equal(seen.at(-1), null)
+  model.dispose()
+})
+
+test('a TUS credential refresh asks the server again for the same asset id; late progress after cancel is ignored', async () => {
+  let answer: unknown = { method: 'TUS', url: 'https://video.bunnycdn.com/tusupload', headers: tusHeaders, expires_at: '2027-01-01T00:00:00Z' }
+  const { deps, calls } = port((method) => ({ ok: true, value: method === 'GET' ? detail() : { upload: answer } }))
+  let transfer!: Parameters<NonNullable<import('./models.ts').LessonMedia['uploadVideo']>>[3]
+  let finish!: () => void
+  const model = new LessonModel(context, 'l1', deps, {
+    upload: async () => {}, release: () => {},
+    uploadVideo: async (_target, _file, _signal, active) => {
+      transfer = active
+      await new Promise<void>((resolve) => { finish = resolve })
+    },
+  })
+  await model.load()
+  const pending = model.uploadVideo({ uri: 'file:///cache/v.mp4', name: 'V.mp4', mimeType: 'video/mp4', bytes: 10 }, 'v')
+  await tick()
+  answer = { ...(answer as object), headers: { ...tusHeaders, AuthorizationSignature: 'sig2' } }
+  const fresh = await transfer.refresh()
+  assert.ok(fresh && fresh !== 'complete')
+  assert.equal(fresh.headers.AuthorizationSignature, 'sig2')
+  answer = null
+  assert.equal(await transfer.refresh(), 'complete')
+  const starts = calls.filter((c) => c.path.endsWith('/uploads'))
+  assert.equal(starts.length, 3)
+  assert.ok(starts.every((c) => (c.body as { asset_id: string }).asset_id === 'v'))
+  model.dismissUpload('v')
+  transfer.onPoint({ location: 'https://video.bunnycdn.com/tusupload/late', offset: 5 })
+  assert.equal(await transfer.refresh(), null)
+  assert.equal(calls.filter((c) => c.path.endsWith('/uploads')).length, 3)
+  finish()
+  await pending
+  model.dispose()
+})
+
+test('a closed academic year shows the content message, and an asset reread keeps the known duration', async () => {
+  const { deps } = port((method, path) => {
+    if (method === 'GET' && path.includes('/assets/')) return { ok: true, value: { id: 'as1', status: 'processing' } }
+    if (method === 'GET') return { ok: true, value: detail() }
+    return { ok: false, error: { kind: 'rejected', failure: { status: 409, code: 'YEAR_CLOSED', message: 'This academic year is closed. Attendance is read-only.' } } }
+  })
+  const model = new LessonModel(context, 'l1', deps, { upload: async () => {}, uploadVideo: async () => {}, release: () => {} })
+  await model.load()
+  await model.uploadVideo({ uri: 'file:///cache/v.mp4', name: 'V.mp4', mimeType: 'video/mp4', bytes: 10 }, 'v')
+  assert.equal(model.uploads[0]?.message, 'This academic year is closed. Its content is read-only.')
+  await model.refreshAsset('as1')
+  const asset = model.detail!.assets.find((a) => a.id === 'as1')!
+  assert.deepEqual([asset.status, asset.duration_seconds], ['processing', 120])
+  model.dispose()
 })

@@ -9,8 +9,8 @@ import { deferredPlayer, type VoicePlayer } from './deferredPlayer.ts'
 import type { ApiClient } from '../../core/api.ts'
 import type { Attachment } from '../../features/concerns/api.ts'
 import type { ConcernMedia, LocalFile } from '../../features/concerns/models.ts'
-import type { VideoUpload } from '../../features/learning/models.ts'
-import { tusLocation, tusMetadata } from './tus.ts'
+import type { VideoTransfer, VideoUpload } from '../../features/learning/models.ts'
+import { documentStored, sendVideo, TusRefused, type TusIO, type TusResponse } from './tus.ts'
 
 const has = (name: string) => !!requireOptionalNativeModule(name)
 
@@ -213,34 +213,108 @@ export function uploadFile(url: string, file: Pick<LocalFile, 'uri' | 'mimeType'
 }
 
 /**
- * Sends a video to Bunny Stream over TUS 1.0 with the server's presigned headers (credentials, never logged):
- * creates the upload (`filetype` and `title` metadata), then streams the whole file in one PATCH from offset 0.
- * A retry asks the server again for credentials for the same provider video and starts the bytes over.
+ * Sends a video to Bunny Stream over resumable TUS 1.0 in 50 MB chunks (see tus.ts) with the server's presigned
+ * headers (credentials, never logged). Creation and offset requests omit cookies and don't follow redirects. Each
+ * chunk is streamed from disk by the native upload task; the video is never read into JS memory.
  */
-export async function uploadVideo(target: VideoUpload, file: Pick<LocalFile, 'uri' | 'mimeType' | 'bytes'>, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) throw new Error('cancelled')
-  const tus = { ...target.headers, 'Tus-Resumable': '1.0.0' }
-  const created = await fetch(target.url, {
-    method: 'POST', signal,
-    headers: { ...tus, 'Upload-Length': String(file.bytes), 'Upload-Metadata': tusMetadata({ filetype: file.mimeType ?? 'video/mp4', title: target.assetId }) },
-  })
-  if (signal.aborted) throw new Error('cancelled')
-  const url = created.status === 201 ? tusLocation(target.url, created.headers.get('Location')) : null
-  if (!url) throw new Error(`upload ${created.status}`)
-  await putFile(url, file, signal, { ...tus, 'Upload-Offset': '0', 'Content-Type': 'application/offset+octet-stream' }, 'PATCH')
+export function uploadVideo(target: VideoUpload, file: Pick<LocalFile, 'uri' | 'mimeType' | 'bytes'>, signal: AbortSignal, transfer: VideoTransfer): Promise<void> {
+  return sendVideo(target, file, signal, transfer, tusIO)
 }
 
-async function putFile(url: string, file: Pick<LocalFile, 'uri'>, signal: AbortSignal, headers: Record<string, string>, httpMethod: 'PUT' | 'PATCH' = 'PUT'): Promise<void> {
+const headerReader = (headers: Record<string, string>) => {
+  const lower = new Map(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]))
+  return (name: string) => lower.get(name.toLowerCase()) ?? null
+}
+
+/** Copies are made in 1 MB steps, so at most that much of the video is in JS memory at once. */
+const COPY_STEP = 1024 * 1024
+const chunkFolder = () => {
+  const { Directory, Paths } = require('expo-file-system') as typeof import('expo-file-system')
+  return new Directory(Paths.cache, 'tus-chunks')
+}
+
+/**
+ * Writes bytes `[start, start + length)` of `uri` to a private cache file (expo-file-system can only upload whole
+ * files). Deleted by the caller after the PATCH; a crash leaves it for the next launch's cleanup.
+ */
+async function copyRange(uri: string, start: number, length: number, signal: AbortSignal) {
+  const { File, FileMode } = require('expo-file-system') as typeof import('expo-file-system')
+  const folder = chunkFolder()
+  folder.create({ idempotent: true, intermediates: true })
+  const chunk = new File(folder, `${random()}${random()}.part`)
+  chunk.create({ overwrite: true })
+  let source: ReturnType<typeof chunk.open> | null = null
+  let target: ReturnType<typeof chunk.open> | null = null
+  try {
+    source = new File(uri).open(FileMode.ReadOnly)
+    target = chunk.open(FileMode.WriteOnly)
+    source.offset = start
+    let left = length
+    while (left > 0) {
+      if (signal.aborted) throw new Error('cancelled')
+      const bytes = await source.readBytes(Math.min(COPY_STEP, left))
+      // The file is shorter than when it was chosen: the provider would get a different video.
+      if (bytes.length === 0) throw new TusRefused('file')
+      await target.writeBytes(bytes)
+      left -= bytes.length
+    }
+    return chunk
+  } catch (error) {
+    try { chunk.delete() } catch {}
+    throw error
+  } finally {
+    source?.close()
+    target?.close()
+  }
+}
+
+const tusIO: TusIO = {
+  async request(url, { method, headers, signal }) {
+    const { fetch } = require('expo/fetch') as typeof import('expo/fetch')
+    const response = await fetch(url, { method, headers, signal, credentials: 'omit', redirect: 'manual' })
+    return { status: response.status, header: (name) => response.headers.get(name), url: response.url }
+  },
+  async sendChunk(url, file, start, length, headers, signal) {
+    const { File, UploadType } = require('expo-file-system') as typeof import('expo-file-system')
+    if (signal.aborted) throw new Error('cancelled')
+    // A video that fits in one chunk is sent as it is; otherwise its range is copied first.
+    const chunk = start === 0 && length === file.bytes ? null : await copyRange(file.uri, start, length, signal)
+    const task = (chunk ?? new File(file.uri)).createUploadTask(url, { httpMethod: 'PATCH', uploadType: UploadType.BINARY_CONTENT, headers, signal })
+    try {
+      const result = await task.uploadAsync()
+      if (signal.aborted) throw new Error('cancelled')
+      return { status: result.status, header: headerReader(result.headers ?? {}) } satisfies TusResponse
+    } finally {
+      try { task.release() } catch {}
+      if (chunk) try { chunk.delete() } catch {}
+    }
+  },
+  wait: (ms, signal) => new Promise<void>((resolve, reject) => {
+    if (signal.aborted) return reject(new Error('cancelled'))
+    const done = () => {
+      signal.removeEventListener('abort', stop)
+      resolve()
+    }
+    const stop = () => {
+      clearTimeout(timer)
+      reject(new Error('cancelled'))
+    }
+    const timer = setTimeout(done, ms)
+    signal.addEventListener('abort', stop, { once: true })
+  }),
+  now: () => Date.now(),
+}
+
+async function putFile(url: string, file: Pick<LocalFile, 'uri'>, signal: AbortSignal, headers: Record<string, string>): Promise<void> {
   const { createUploadTask, FileSystemUploadType } = fs()
   if (signal.aborted) throw new Error('cancelled')
-  const task = createUploadTask(url, file.uri, { httpMethod, uploadType: FileSystemUploadType.BINARY_CONTENT, headers })
+  const task = createUploadTask(url, file.uri, { httpMethod: 'PUT', uploadType: FileSystemUploadType.BINARY_CONTENT, headers })
   const cancel = () => void task.cancelAsync().catch(() => {})
   signal.addEventListener('abort', cancel)
   try {
     const result = await task.uploadAsync()
     if (signal.aborted || !result) throw new Error('cancelled')
-    // Signed storage answers 409 when an earlier attempt already stored the bytes; a TUS 409 is an offset conflict.
-    if ((httpMethod === 'PUT' && result.status === 409) || (result.status >= 200 && result.status < 300)) return
+    if (documentStored(result.status)) return
     throw new Error(`upload ${result.status}`)
   } finally {
     signal.removeEventListener('abort', cancel)
@@ -251,8 +325,15 @@ async function putFile(url: string, file: Pick<LocalFile, 'uri'>, signal: AbortS
  * Lesson uploads: documents to signed storage, videos to the provider (where the library picker exists), and
  * deletion of the picker's temporary copy once it is no longer needed (files outside the app cache are left alone).
  */
+let chunksCleaned = false
+
 export function lessonMedia() {
   if (!has('FileSystem')) return null
+  // Once per app process, before any upload: chunk copies a crash or kill left behind.
+  if (!chunksCleaned) {
+    chunksCleaned = true
+    try { chunkFolder().delete() } catch {}
+  }
   return {
     upload: uploadFile,
     ...(mediaAvailable.photos() ? { uploadVideo } : {}),

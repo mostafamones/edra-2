@@ -41,6 +41,13 @@ export function LessonEditor({ model, onDone, platform }: { model: LessonModel; 
   useEffect(() => {
     if (model.state.kind === 'idle') void model.load()
   }, [model])
+  // Uploads still uploading or processing are rechecked while the editor is open (no background guarantee).
+  const pendingAssets = (model.detail?.assets ?? []).filter((a) => a.status === 'uploading' || a.status === 'processing').map((a) => a.id).join()
+  useEffect(() => {
+    if (!pendingAssets) return
+    const timer = setInterval(() => { for (const id of pendingAssets.split(',')) void model.refreshAsset(id) }, 15_000)
+    return () => clearInterval(timer)
+  }, [model, pendingAssets])
   const bottom = platform.useBottomInset()
   const { fontScale } = useWindowDimensions()
   const detail = model.detail
