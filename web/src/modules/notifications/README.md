@@ -56,7 +56,13 @@ is sent; in-app notifications are unaffected.
 - `NotificationCenter` (public, mounted inside `ConcernPanelProvider` in the academy layout, keyed by
   academy/account/browser scope) renders only the activation handler and keeps the push-subscription
   ownership check running. The header bell popover and its push switch were removed at the owner's request
-  (2026-11-05); `queries.ts`/`push.ts` remain for the next surface. Query keys live under `concernKeys.scope(scope)` + `notifications`, so concern live activity
+  (2026-11-05). `NotificationBell` (public) brings the list back on the staff sidebar footer bell: server
+  unread badge, list loaded only while open, Show older, Mark all read; activation marks the item read and
+  calls `openConcern`. The push switch is not restored; `push.ts` remains for it.
+  Since `20261225181000_concern_notification_threads.sql` the inbox returns one entry per concern (its latest
+  notification), the unread total counts concerns, and marking an entry reads every earlier notification of its
+  concern. Direct messages never notify "added you"; their first message notifies, `direct` is set and the title
+  is the other participant's name, so the bell and push show just the message text. Query keys live under `concernKeys.scope(scope)` + `notifications`, so concern live activity
   refreshes them and `forgetConcernScope` removes them on academy/account/preview switches.
 - Popover (shadcn Popover/Tooltip/Badge/Empty/Switch): server unread total on the bell (also a 2 min
   fallback refresh), list loaded only while open (20 per page, Load more), loading/empty/error

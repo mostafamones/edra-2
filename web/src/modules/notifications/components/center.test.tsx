@@ -24,7 +24,7 @@ const { advanceBrowserScope } = await import("@/lib/browser-scope");
 
 const stamp = "2026-11-05T06:00:00.000Z";
 const item = (extra: Partial<NotificationItem> = {}): NotificationItem => ({
-  id: ids.n1, kind: "concern_message", academyId: ids.academy, concernId: ids.concern, concernTitle: "Late fees", messageId: ids.message,
+  id: ids.n1, kind: "concern_message", academyId: ids.academy, concernId: ids.concern, concernTitle: "Late fees", direct: false, messageId: ids.message,
   actorName: "Mona", createdAt: stamp, readAt: null, body: "Please check", media: null, deleted: false, ...extra,
 });
 let items: NotificationItem[];
