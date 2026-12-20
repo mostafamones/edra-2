@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { IconFileUpload, IconRefresh, IconTrash } from "@/components/shared/icons";
+import { IconRefresh, IconTrash } from "@/components/shared/icons";
+import { FileAction, FileCard, FileGrid } from "@/components/shared/assessment/files";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { WORK_FILE_ACCEPT, WORK_FILE_MAX_COUNT } from "@/modules/assignments/browser";
 
 import { exemptFileInput } from "../../uploads/picker";
@@ -13,6 +13,12 @@ import { exemptFileInput } from "../../uploads/picker";
 export type UploadRow = {
   id: string;
   name: string;
+  mime?: string;
+  size?: number;
+  /** A file still on this device (previewed locally while it uploads). */
+  local?: File;
+  /** Signed preview URLs for an attached photo. */
+  previews?: string[];
   status: "accepted" | "pending" | "uploading" | "failed" | "removing";
   progress?: number;
   problem?: string;
@@ -30,6 +36,8 @@ type Props = {
   onReload?: () => void;
 };
 
+const formatSize = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+
 /** Files belong to the whole part, including when moving between its prompts. */
 export function ExamUploads({ rows, children, disabled, loading, error, onChoose, onRetry, onRemove, onReload }: Props) {
   const [removing, setRemoving] = useState<string | null>(null);
@@ -44,48 +52,44 @@ export function ExamUploads({ rows, children, disabled, loading, error, onChoose
   const cannotChoose = disabled || loading || !!(error && onReload) || rows.length >= WORK_FILE_MAX_COUNT;
   return (
     <section aria-label="Files for this part" className="flex min-w-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <input hidden ref={input} type="file" multiple accept={WORK_FILE_ACCEPT} aria-label="Files for this part"
-          disabled={cannotChoose}
-          onChange={(event) => {
-            endPicker();
-            const files = Array.from(event.target.files ?? []);
-            event.target.value = "";
-            if (files.length) onChoose(files);
-          }} />
-        <Button type="button" variant="outline" disabled={cannotChoose} onClick={() => {
+      <input hidden ref={input} type="file" multiple accept={WORK_FILE_ACCEPT} aria-label="Files for this part"
+        disabled={cannotChoose}
+        onChange={(event) => {
           endPicker();
-          if (!input.current) return;
-          picker.current = exemptFileInput(input.current);
-          try { input.current.click(); } catch { endPicker(); }
-        }}>
-          <IconFileUpload aria-hidden="true" />Add files
-        </Button>
-        {children}
-        <span className="text-sm text-muted-foreground" role="status">{loading ? "Loading files…" : `${rows.length} of ${WORK_FILE_MAX_COUNT} files for this part`}</span>
-      </div>
+          const files = Array.from(event.target.files ?? []);
+          event.target.value = "";
+          if (files.length) onChoose(files);
+        }} />
+      {children && <div className="flex flex-wrap items-center gap-3">{children}</div>}
       {error && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">{error}
         {onReload && <Button type="button" size="sm" variant="outline" disabled={disabled || loading} onClick={onReload}>Refresh files</Button>}
       </div>}
-      {rows.length > 0 && <ul className="flex flex-col gap-2">
-        {rows.map(({ id, name, status, progress = 0, problem }) => (
-          <li key={id} className="grid min-w-0 gap-2 rounded-md border p-3 text-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="min-w-0 flex-1 truncate" title={name}>{name}</span>
-              <span role="status" className="text-muted-foreground">{status === "accepted" ? "Attached" : status === "pending" ? "Upload incomplete" :
-                status === "removing" ? "Removing…" : status === "uploading" ? progress === 1 ? "Checking file…" : `Uploading ${Math.round(progress * 100)}%` : null}</span>
-              {(status === "pending" || status === "failed") && <Button type="button" variant="outline" size="sm" disabled={disabled} aria-label={`${status === "pending" ? "Finish" : "Retry"} ${name}`} onClick={() => onRetry(id)}>
-                <IconRefresh aria-hidden="true" />{status === "pending" ? "Finish" : "Retry"}
-              </Button>}
-              {status !== "uploading" && status !== "removing" && <Button type="button" variant="ghost" size="sm" disabled={disabled} aria-label={`Remove ${name}`} onClick={() => status === "accepted" ? setRemoving(id) : onRemove(id)}>
-                <IconTrash aria-hidden="true" />Remove
-              </Button>}
-            </div>
-            {status === "uploading" && <Progress value={progress * 100} aria-label={`Uploading ${name}`} />}
-            {problem && <p role="alert" className="text-destructive">{problem}</p>}
-          </li>
+      {loading && <p role="status" className="text-sm text-muted-foreground">Loading files…</p>}
+      <FileGrid label="Files for this part" addDisabled={cannotChoose} onAdd={() => {
+        endPicker();
+        if (!input.current) return;
+        picker.current = exemptFileInput(input.current);
+        try { input.current.click(); } catch { endPicker(); }
+      }}>
+        {rows.map(({ id, name, mime, size, local, previews, status, progress = 0, problem }) => (
+          <FileCard key={id} name={name} mime={mime ?? ""} file={local} previews={previews}
+            progress={status === "uploading" ? progress : undefined}
+            detail={<span role={problem ? "alert" : "status"} className={problem ? "text-destructive" : undefined}>
+              {problem ?? (status === "accepted" ? size !== undefined && formatSize(size) : status === "pending" ? "Upload incomplete" : status === "removing" ? "Removing…"
+                : status === "uploading" ? progress === 1 ? "Checking file…" : `Uploading ${Math.round(progress * 100)}%` : null)}
+            </span>}
+            actions={<>
+              {(status === "pending" || status === "failed") && (
+                <FileAction label={`${status === "pending" ? "Finish" : "Retry"} ${name}`} tooltip={status === "pending" ? "Finish" : "Retry"} disabled={disabled} onClick={() => onRetry(id)}>
+                  <IconRefresh />
+                </FileAction>
+              )}
+              {status !== "uploading" && status !== "removing" && (
+                <FileAction label={`Remove ${name}`} tooltip="Remove" disabled={disabled} onClick={() => status === "accepted" ? setRemoving(id) : onRemove(id)}><IconTrash /></FileAction>
+              )}
+            </>} />
         ))}
-      </ul>}
+      </FileGrid>
       <AlertDialog open={!!selected && !disabled} onOpenChange={(open) => { if (!open) setRemoving(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>

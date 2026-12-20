@@ -7,6 +7,8 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { IMAGE_BUCKET, imagePath } from "@/components/shared/assessment/images/tokens";
+import type { FileThumbnail } from "@/components/shared/assessment/files";
+import { signThumbnails } from "@/lib/storage-thumbnails";
 import { cookieAuthority, type Authority, type Db } from "@/lib/supabase/authority";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { detectWorkFile } from "./content";
@@ -231,4 +233,30 @@ export async function signWorkImages(value: unknown, authority?: Authority): Pro
 }
 
 export const STUDENT_IMAGE_URL_SECONDS = IMAGE_URL_SECONDS;
+const filesInput = editor.extend({ fileIds: z.array(z.guid()).min(1).max(20) }).strict();
+
+/**
+ * Short-lived preview URLs for the caller's own accepted photos in the current draft. The editor read
+ * reauthorizes the account, record and claim before anything is signed.
+ */
+export async function signWorkFiles(value: unknown): Promise<StudentAssignmentResult<Record<string, FileThumbnail>>> {
+  const parsed = filesInput.safeParse(value);
+  if (!parsed.success) return studentAssignmentFailure("validation");
+  const { academyId, assignmentId, token, fileIds } = parsed.data;
+  const caller = await cookieAuthority();
+  if (!caller) return studentAssignmentFailure("forbidden");
+  try {
+    const read = await rpcCommand(caller.db, { academyId, assignmentId, token, operation: "read" });
+    if (read.error) return studentAssignmentFailureFromDatabase(read.error);
+    const wanted = new Set(fileIds);
+    const files = editorSchema.parse(read.data).files.filter((file) => wanted.has(file.id) && file.state === "complete");
+    if (files.length === 0) return { ok: true, data: {} };
+    const admin = storageAdmin();
+    if (!admin) return studentAssignmentFailure("unavailable");
+    return { ok: true, data: await signThumbnails(admin, WORK_BUCKET, files, FILE_URL_SECONDS) };
+  } catch {
+    return studentAssignmentFailure("unavailable");
+  }
+}
+
 export const RECEIVED_FILE_URL_SECONDS = FILE_URL_SECONDS;

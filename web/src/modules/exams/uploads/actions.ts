@@ -1,9 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
+import type { FileThumbnail } from "@/components/shared/assessment/files";
+
 import {
   finishExamUpload as finishServer, listExamReceivedFiles as listReceivedServer, listExamUploads as listServer, removeExamUpload as removeServer,
-  signExamReceivedFile as signReceivedServer, startExamUpload as startServer,
+  signExamReceivedFile as signReceivedServer, signExamThumbnails as thumbnailsServer, startExamUpload as startServer,
 } from "./data";
 import type {
   ExamReceivedFile, ExamUploadEditor, ExamUploadFile, ExamUploadRegister, ExamUploadResult, ExamUploadTarget,
@@ -21,6 +23,7 @@ const startFn = createServerFn({ method: "POST", strict: false }).validator(inpu
 const finishFn = createServerFn({ method: "POST", strict: false }).validator(input).handler(({ data }) => finishServer(data.value));
 const removeFn = createServerFn({ method: "POST", strict: false }).validator(input).handler(({ data }) => removeServer(data.value));
 const receivedFn = createServerFn({ method: "POST", strict: false }).validator(input).handler(({ data }) => listReceivedServer(data.value));
+const thumbnailsFn = createServerFn({ method: "POST", strict: false }).validator(input).handler(({ data }) => thumbnailsServer(data.value));
 const signFn = createServerFn({ method: "POST", strict: false }).validator(input).handler(({ data }) => signReceivedServer(data.value));
 
 /** Every live file (pending or attached) of the caller's active attempt, all parts, oldest first. */
@@ -41,6 +44,11 @@ export async function finishExamUpload(value: ExamUploadTarget): Promise<ExamUpl
 /** Removes a pending or attached file that is not yet submitted. Idempotent. */
 export async function removeExamUpload(value: ExamUploadTarget): Promise<ExamUploadResult<{ fileId: string }>> {
   return removeFn({ data: { value } }) as Promise<ExamUploadResult<{ fileId: string }>>;
+}
+
+/** Student: preview URLs for the caller's own attached photos (at most 20 ids). */
+export async function signExamThumbnails(value: ExamUploadEditor & { fileIds: string[] }): Promise<ExamUploadResult<Record<string, FileThumbnail>>> {
+  return thumbnailsFn({ data: { value } }) as Promise<ExamUploadResult<Record<string, FileThumbnail>>>;
 }
 
 /** Staff: files frozen into a student's accepted online submission. */

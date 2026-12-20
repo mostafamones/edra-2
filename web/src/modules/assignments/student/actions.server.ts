@@ -1,6 +1,6 @@
 import "@tanstack/react-start/server-only";
 
-import { cleanupWorkFiles, finishWorkUpload, runAssignmentCommand, signWorkImages, startWorkUpload } from "./data";
+import { cleanupWorkFiles, finishWorkUpload, runAssignmentCommand, signWorkFiles, signWorkImages, startWorkUpload } from "./data";
 import type { ClaimOutcome, EditorDocument, StudentAssignment, StudentAssignmentResult } from "./types";
 
 /**
@@ -62,4 +62,8 @@ export async function removeAssignmentFile(value: unknown) {
 
 export async function signAssignmentImages(value: unknown) {
   return signWorkImages(value);
+}
+
+export async function signAssignmentFiles(value: unknown) {
+  return signWorkFiles(value);
 }
