@@ -1,5 +1,6 @@
 import { IconAlertTriangle } from "@/components/shared/icons";
 
+import { InstructionsTip } from "@/components/shared/instructions-tip";
 import { RichText } from "@/components/shared/assessment/images/text";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Textarea } from "@/components/ui/textarea";
@@ -27,14 +28,17 @@ type Props = {
   onResolve: (questionId: string, keep: "saved" | "mine") => void;
   /** The assignment's status, beside the question number. */
   badge?: React.ReactNode;
+  /** The assignment's instructions, shown with the part's in a tooltip beside the question number. */
+  instructions?: string | null;
+  /** Off where the part title already carries the instructions tooltip. */
+  showInstructions?: boolean;
 };
 
-export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onResolve, badge }: Props) {
+export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onResolve, badge, instructions, showInstructions = true }: Props) {
   const essay = part.kind === "file_upload";
   const sheet = part.kind === "answer_sheet";
   return (
     <section aria-label={part.title} className="flex flex-col gap-6">
-      {part.instructions && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{part.instructions}</p>}
       <ol className="flex flex-col gap-6">
         {part.questions.map((question) => {
           const heading = `question-${question.id}`;
@@ -43,7 +47,10 @@ export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onRe
             <li key={question.id} className="flex flex-col gap-4">
               <div className="flex items-center justify-between gap-3">
                 <h3 id={heading} className="text-sm font-medium text-muted-foreground">Question {question.number}</h3>
-                {badge}
+                <div className="flex shrink-0 items-center gap-2">
+                  {badge}
+                  {showInstructions && <AssignmentInstructions part={part} instructions={instructions} />}
+                </div>
               </div>
               {question.prompt && <div className="whitespace-pre-wrap text-lg leading-8 font-medium break-words"><RichText value={question.prompt} images="full" /></div>}
               {question.id in conflicts && (
@@ -104,6 +111,11 @@ export function StudentAssignmentPart({ part, answers, conflicts, onChoose, onRe
       </ol>
     </section>
   );
+}
+
+/** The assignment's and the part's instructions behind one info button. */
+export function AssignmentInstructions({ part, instructions }: { part: EditorPart; instructions?: string | null }) {
+  return <InstructionsTip sections={[{ title: "Assignment", text: instructions ?? "" }, { title: part.title || "Part", text: part.instructions ?? "" }]} />;
 }
 
 /** Authored prompts above a files response; separately supplied work has none. */

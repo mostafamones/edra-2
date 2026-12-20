@@ -6,7 +6,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 import { writtenModeOf, type Answers, type EditorDocument, type EditorPart, type StudentAssignmentFailure, type WrittenMode } from "../types";
-import { StudentAssignmentPart, UploadPrompts } from "./part";
+import { AssignmentInstructions, StudentAssignmentPart, UploadPrompts } from "./part";
 import { StudentAssignmentUploads } from "./uploads";
 
 type Editor = () => { academyId: string; assignmentId: string; token: string };
@@ -16,6 +16,8 @@ type Props = {
   /** Saves, uploads or a switch are in flight: the response cannot change yet. */
   busy: boolean;
   badge?: React.ReactNode;
+  /** The assignment's instructions, shown with the part's in a tooltip beside the part title. */
+  instructions?: string | null;
   onDocument: (doc: EditorDocument) => void; onUploading: (delta: 1 | -1) => void; onFailure: (failure: StudentAssignmentFailure) => void;
   onChoose: (questionId: string, value: string | null) => void;
   onResolve: (questionId: string, keep: "saved" | "mine") => void;
@@ -29,7 +31,7 @@ const MODES = [{ value: "files" as const, label: "Upload files" }, { value: "tex
  * One Written Work part. Files mode shows uploads only; text mode adds plain text beside the
  * uploads. Switching to text keeps every file; leaving text asks before removing written text.
  */
-export function StudentAssignmentWrittenWork({ part, doc, editor, answers, conflicts, inOrder, alive, busy, badge, onDocument, onUploading, onFailure, onChoose, onResolve, onMode }: Props) {
+export function StudentAssignmentWrittenWork({ part, doc, editor, answers, conflicts, inOrder, alive, busy, badge, instructions, onDocument, onUploading, onFailure, onChoose, onResolve, onMode }: Props) {
   const mode = writtenModeOf(part) ?? "files";
   const [confirming, setConfirming] = useState<WrittenMode | null>(null);
   const [switching, setSwitching] = useState(false);
@@ -54,12 +56,10 @@ export function StudentAssignmentWrittenWork({ part, doc, editor, answers, confl
 
   return (
     <section aria-labelledby={`part-${part.id}`} className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 id={`part-${part.id}`} className="text-lg font-semibold">{part.title}</h2>
-          {part.instructions && <p className="whitespace-pre-wrap text-sm">{part.instructions}</p>}
-        </div>
-        {badge}
+      {/* The instructions live in the tooltip beside the title. */}
+      <div className="flex items-center justify-between gap-3">
+        <h2 id={`part-${part.id}`} className="min-w-0 text-lg font-semibold break-words">{part.title}</h2>
+        <div className="flex shrink-0 items-center gap-2">{badge}<AssignmentInstructions part={part} instructions={instructions} /></div>
       </div>
       {(mode === "text" || part.questions.some((question) => !question.excluded)) && (
         <Segmented label="Answer with" value={mode} options={MODES} disabled={busy || switching} onChange={choose} />
@@ -67,7 +67,7 @@ export function StudentAssignmentWrittenWork({ part, doc, editor, answers, confl
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {mode === "files"
         ? <UploadPrompts part={part} />
-        : <StudentAssignmentPart part={part} answers={answers} conflicts={conflicts} onChoose={onChoose} onResolve={onResolve} />}
+        : <StudentAssignmentPart part={part} answers={answers} conflicts={conflicts} onChoose={onChoose} onResolve={onResolve} showInstructions={false} />}
       <StudentAssignmentUploads part={part} doc={doc} editor={editor} inOrder={inOrder} alive={alive} onDocument={onDocument} onUploading={onUploading} onFailure={onFailure} />
       <AlertDialog open={confirming !== null} onOpenChange={(open) => { if (!open && !switching) setConfirming(null); }}>
         <AlertDialogContent>

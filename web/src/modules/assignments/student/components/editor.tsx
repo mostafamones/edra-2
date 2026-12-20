@@ -23,7 +23,9 @@ import { StudentAssignmentWrittenWork } from "./written";
 
 type Props = { academyId: string; assignmentId: string; userId: string; dueAt: string | null;
   /** The assignment title (shown in the question map), its status badge (shown on the question card) and the rest of the page header. */
-  heading?: React.ReactNode; badge?: React.ReactNode; intro?: React.ReactNode };
+  heading?: React.ReactNode; badge?: React.ReactNode; intro?: React.ReactNode;
+  /** Shown in a tooltip beside each question rather than on the page. */
+  instructions?: string | null };
 type Phase = "claiming" | "busy" | "editing" | "stale" | "blocked" | "failed";
 type SaveState = "idle" | "saving" | "retrying" | "failed";
 
@@ -52,7 +54,7 @@ function withoutExcluded(doc: EditorDocument): EditorDocument {
  * autosaves choices (kept on this device until acknowledged), uploads Written Work and submits once.
  * Another tab or device stays read-blocked until the student explicitly moves editing to it.
  */
-export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt, heading, badge, intro }: Props) {
+export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt, heading, badge, intro, instructions }: Props) {
   const router = useRouter();
   const [phase, setPhase] = useState<Phase>("claiming");
   const [doc, setDoc] = useState<EditorDocument | null>(null);
@@ -281,7 +283,14 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
   }, [base, fail, forget, inOrder, persist, reload, router]);
 
   // Before the question map exists, the header sits on the page as usual.
-  const header = <><div className="flex flex-wrap items-start justify-between gap-3">{heading}{badge}</div>{intro}</>;
+  // Without a question card (claiming elsewhere or blocked), the instructions stay on the page.
+  const header = (
+    <>
+      <div className="flex flex-wrap items-start justify-between gap-3">{heading}{badge}</div>
+      {instructions && <p className="max-w-prose whitespace-pre-wrap text-sm leading-6 break-words">{instructions}</p>}
+      {intro}
+    </>
+  );
   if (phase === "claiming") return <StudentAssignmentSkeleton />;
   if (phase === "busy" || phase === "stale") {
     return (
@@ -345,10 +354,10 @@ export function StudentAssignmentEditor({ academyId, assignmentId, userId, dueAt
           <Card key={question?.id ?? part.id} className={cn(cardVariant("border"), "px-5 duration-200 ease-out animate-in fade-in-0 motion-reduce:animate-none", forward ? "slide-in-from-end-4" : "slide-in-from-start-4")}>
             {part.kind === "file_upload" ? (
               <StudentAssignmentWrittenWork part={part} doc={doc} editor={base} answers={answers} conflicts={conflicts} inOrder={inOrder} alive={alive}
-                busy={unsaved || saveState === "saving" || uploading > 0} badge={badge} onDocument={applyDoc}
+                busy={unsaved || saveState === "saving" || uploading > 0} badge={badge} instructions={instructions} onDocument={applyDoc}
                 onUploading={(delta) => setUploading((count) => count + delta)} onFailure={fail} onChoose={choose} onResolve={resolve} onMode={changeMode} />
             ) : (
-              <StudentAssignmentPart part={{ ...part, questions: question ? [question] : [] }} answers={answers} conflicts={conflicts} onChoose={choose} onResolve={resolve} badge={badge} />
+              <StudentAssignmentPart part={{ ...part, questions: question ? [question] : [] }} answers={answers} conflicts={conflicts} onChoose={choose} onResolve={resolve} badge={badge} instructions={instructions} />
             )}
           </Card>
           <div className="flex items-center justify-between gap-2">
