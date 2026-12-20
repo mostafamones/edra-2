@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { TusPoint, VideoTransfer, VideoUpload } from '../../features/learning/models.ts'
-import { documentStored, sendVideo, TUS_CHUNK_BYTES, TUS_REFRESH_MS, TUS_RETRY_DELAYS, TusRefused, tusLocation, tusMetadata, videoTarget, type TusIO, type TusResponse } from './tus.ts'
+import { documentStored, pickedBytes, sendVideo, TUS_CHUNK_BYTES, TUS_REFRESH_MS, TUS_RETRY_DELAYS, TusRefused, tusLocation, tusMetadata, videoTarget, type TusIO, type TusResponse } from './tus.ts'
 
 const ENDPOINT = 'https://video.bunnycdn.com/tusupload'
 const HEADERS = { AuthorizationSignature: 'sig', AuthorizationExpire: '1798761600', VideoId: 'vid', LibraryId: 'lib' }
@@ -88,6 +88,7 @@ function server(bytes: number, options: { location?: string; now?: number } = {}
       if (signal.aborted) throw new Error('cancelled')
     },
     now: () => clock.now,
+    size: async () => bytes,
   }
   return {
     io, sent, script, waits, clock,
@@ -134,6 +135,67 @@ test('large videos go in 50 MB chunks in order, each acknowledged at its end off
   ])
   assert.deepEqual(t.points.map((p) => p?.offset), [0, TUS_CHUNK_BYTES, 2 * TUS_CHUNK_BYTES, bytes])
   assert.equal(s.offset, bytes)
+})
+
+test('a large video whose picker size is wrong is sent by its size on disk, in the same 50 MB chunks', async () => {
+  for (const reported of [2 * TUS_CHUNK_BYTES, 2 * TUS_CHUNK_BYTES + 10 * MB, 3 * TUS_CHUNK_BYTES + 1]) {
+    const actual = 2 * TUS_CHUNK_BYTES + 7
+    const s = server(actual)
+    const t = transfer()
+    await sendVideo(target(), file(reported), new AbortController().signal, t.value, s.io)
+    assert.equal(s.sent[0]!.headers['Upload-Length'], String(actual), String(reported))
+    const patches = s.sent.filter((r) => r.kind === 'PATCH')
+    assert.deepEqual(patches.map((p) => [p.start, p.length]), [[0, TUS_CHUNK_BYTES], [TUS_CHUNK_BYTES, TUS_CHUNK_BYTES], [2 * TUS_CHUNK_BYTES, 7]])
+    assert.equal(patches.reduce((sum, p) => sum + p.length!, 0), actual)
+    assert.equal(s.offset, actual)
+    assert.equal(t.points.at(-1)?.offset, actual)
+  }
+})
+
+test('a small video whose picker size is wrong declares and sends its size on disk as one whole-file PATCH', async () => {
+  for (const reported of [8 * MB, 12 * MB]) {
+    const actual = 10 * MB + 3
+    const s = server(actual)
+    await sendVideo(target(), file(reported), new AbortController().signal, transfer().value, s.io)
+    assert.deepEqual(s.sent.map((r) => [r.kind, r.headers['Upload-Length'] ?? null, r.start ?? null, r.length ?? null]), [
+      ['POST', String(actual), null, null], ['PATCH', null, 0, actual],
+    ], String(reported))
+  }
+})
+
+test('a matching picker size is unchanged; resuming compares the upload length with the size on disk', async () => {
+  const bytes = 2 * TUS_CHUNK_BYTES
+  const s = server(bytes)
+  const measured: string[] = []
+  await sendVideo(target(), file(bytes), new AbortController().signal, transfer().value, { ...s.io, size: async (uri) => { measured.push(uri); return bytes } })
+  assert.deepEqual(measured, ['file:///cache/clip.mp4'])
+  assert.equal(s.sent[0]!.headers['Upload-Length'], String(bytes))
+
+  // The remembered upload was created with the real length: it continues even though the picker reported another.
+  const r = server(bytes)
+  r.created = true
+  r.offset = TUS_CHUNK_BYTES
+  await sendVideo(target(), file(bytes + 5), new AbortController().signal, transfer(at('https://video.bunnycdn.com/tusupload/u1', TUS_CHUNK_BYTES)).value, r.io)
+  assert.deepEqual(r.sent.map((x) => [x.kind, x.start]), [['HEAD', undefined], ['PATCH', TUS_CHUNK_BYTES]])
+})
+
+test('an unreadable or empty file on disk is a file refusal before any request', async () => {
+  for (const size of [async () => 0, async () => -1, async () => 1.5, async () => { throw new Error('gone') }]) {
+    const s = server(10)
+    const t = transfer()
+    await assert.rejects(sendVideo(target(), file(10), new AbortController().signal, t.value, { ...s.io, size }), (e) => e instanceof TusRefused && e.message === 'file')
+    assert.equal(s.sent.length, 0)
+  }
+})
+
+test('the picked size is measured on disk; picker metadata is only a fallback', () => {
+  assert.equal(pickedBytes(10_485_763, 8_388_608), 10_485_763)
+  assert.equal(pickedBytes(10_485_763, 10_485_763), 10_485_763)
+  assert.equal(pickedBytes(10_485_763, null), 10_485_763)
+  assert.equal(pickedBytes(0, 4096), 4096)
+  assert.equal(pickedBytes(null, 4096), 4096)
+  assert.equal(pickedBytes(null, undefined), 0)
+  assert.equal(pickedBytes(0, -5), 0)
 })
 
 test('a failed chunk asks the server for its offset (HEAD) and resumes from there with the web retry delays', async () => {

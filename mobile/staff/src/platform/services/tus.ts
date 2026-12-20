@@ -28,6 +28,11 @@ export type TusIO = Readonly<{
   request(url: string, init: { method: 'POST' | 'HEAD'; headers: Record<string, string>; signal: AbortSignal }): Promise<TusResponse>
   /** PATCHes bytes `[start, start + length)` of the device file, streamed from disk. */
   sendChunk(url: string, file: Readonly<{ uri: string; bytes: number }>, start: number, length: number, headers: Record<string, string>, signal: AbortSignal): Promise<TusResponse>
+  /**
+   * The device file's actual size in bytes, read from disk. Picker metadata can differ from the cached copy that is
+   * sent (Android reports the original asset's size), so `Upload-Length` and every chunk use this size instead.
+   */
+  size(uri: string): Promise<number>
   /** Resolves after `ms`; rejects when `signal` aborts. */
   wait(ms: number, signal: AbortSignal): Promise<void>
   now(): number
@@ -37,6 +42,16 @@ export type TusIO = Readonly<{
 export class TusRefused extends Error {}
 /** The picked file can't be sent as it was chosen (unreadable, empty, or shorter than its size): it must be picked again. */
 export const tusFileRefused = (error: unknown) => error instanceof TusRefused && error.message === 'file'
+/**
+ * The picked file's size: the measured size of the file on disk when it can be read, otherwise the picker's reported
+ * size. Picker metadata is never trusted over the file itself (Android reports the original asset's size for the
+ * cached copy that is actually sent).
+ */
+export function pickedBytes(measured: number | null | undefined, reported: number | null | undefined): number {
+  if (typeof measured === 'number' && Number.isSafeInteger(measured) && measured > 0) return measured
+  return typeof reported === 'number' && Number.isSafeInteger(reported) && reported > 0 ? reported : 0
+}
+
 /** A provider answer that may succeed on another attempt. */
 class TusRetry extends Error {
   readonly status: number
@@ -117,7 +132,7 @@ const transient = (status: number) => status === 0 || status === 409 || status =
  */
 export async function sendVideo(
   target: VideoUpload,
-  file: Readonly<{ uri: string; mimeType: string | null; bytes: number }>,
+  picked: Readonly<{ uri: string; mimeType: string | null; bytes: number }>,
   signal: AbortSignal,
   transfer: VideoTransfer,
   io: TusIO,
@@ -125,7 +140,14 @@ export async function sendVideo(
   const cancelled = () => new Error('cancelled')
   const checked = videoTarget({ url: target.url, headers: target.headers, expires_at: null }, target.assetId)
   if (!checked) throw new TusRefused('target')
-  if (!Number.isSafeInteger(file.bytes) || file.bytes <= 0 || !file.mimeType) throw new TusRefused('file')
+  if (!Number.isSafeInteger(picked.bytes) || picked.bytes <= 0 || !picked.mimeType) throw new TusRefused('file')
+  if (signal.aborted) throw cancelled()
+  // `Upload-Length` and the bytes sent must agree: both come from the file on disk, not the size it was picked with.
+  let measured: number
+  try { measured = await io.size(picked.uri) } catch { throw new TusRefused('file') }
+  if (signal.aborted) throw cancelled()
+  if (!Number.isSafeInteger(measured) || measured <= 0) throw new TusRefused('file')
+  const file = { uri: picked.uri, mimeType: picked.mimeType, bytes: measured }
   const endpoint = checked.url
   const videoId = checked.headers.VideoId
   const libraryId = checked.headers.LibraryId

@@ -10,7 +10,7 @@ import type { ApiClient } from '../../core/api.ts'
 import type { Attachment } from '../../features/concerns/api.ts'
 import type { ConcernMedia, LocalFile } from '../../features/concerns/models.ts'
 import type { VideoTransfer, VideoUpload } from '../../features/learning/models.ts'
-import { documentStored, sendVideo, type TusIO } from './tus.ts'
+import { documentStored, pickedBytes, sendVideo, type TusIO } from './tus.ts'
 import { sendChunk, type ChunkFile, type ChunkFiles } from './tusChunks.ts'
 
 const has = (name: string) => !!requireOptionalNativeModule(name)
@@ -44,7 +44,8 @@ export async function pickPhoto(): Promise<LocalFile | null> {
   return { uri: asset.uri, name, mimeType: asset.mimeType ?? null, bytes, kind: 'file', durationSeconds: null, temporary: temporary(asset.uri) }
 }
 
-/** One video from the library for a lesson explanation (the original file, not re-encoded; the provider transcodes). */
+/** One video from the library for a lesson explanation (the original file, not re-encoded; the provider transcodes). Its
+ * size is measured on disk: the picker's `fileSize` can describe the original rather than the cached copy (Android). */
 export async function pickVideo(): Promise<LocalFile | null> {
   const picker = require('expo-image-picker') as typeof import('expo-image-picker')
   const result = await picker.launchImageLibraryAsync({
@@ -53,7 +54,7 @@ export async function pickVideo(): Promise<LocalFile | null> {
   })
   const asset = result.canceled ? null : result.assets[0]
   if (!asset) return null
-  const bytes = asset.fileSize ?? (await size(asset.uri))
+  const bytes = pickedBytes(await size(asset.uri).catch(() => null), asset.fileSize)
   const mimeType = asset.mimeType ?? 'video/mp4'
   const name = asset.fileName ?? `Video.${mimeType.split('/')[1] ?? 'mp4'}`
   return { uri: asset.uri, name, mimeType, bytes, kind: 'file', durationSeconds: asset.duration ? asset.duration / 1000 : null, temporary: temporary(asset.uri) }
@@ -261,6 +262,7 @@ const tusIO: TusIO = {
     return { status: response.status, header: (name) => response.headers.get(name), url: response.url }
   },
   sendChunk: (url, file, start, length, headers, signal) => sendChunk(chunkFiles, url, file, start, length, headers, signal),
+  size,
   wait: (ms, signal) => new Promise<void>((resolve, reject) => {
     if (signal.aborted) return reject(new Error('cancelled'))
     const done = () => {
