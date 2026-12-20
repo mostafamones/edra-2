@@ -26,5 +26,6 @@ export function getQueryClient() {
 /** Call after sign-out so another account cannot see the previous account's cached data. */
 export function clearBrowserQueryCache() {
   advanceBrowserScope();
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("edra-session-reset"));
   browserQueryClient?.clear();
 }
