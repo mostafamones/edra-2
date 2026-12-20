@@ -325,6 +325,8 @@ select pg_temp.check(not exists (select 1 from public.notifications where concer
 
 -- Direct messages: no "added you"; the first message notifies, titled with the other person's name.
 -- Uses admin and owner, who are still active members here (member was removed and mutee suspended above).
+-- Fixture users have no profile name, so give the sender one to title the entry with.
+update public.profiles set full_name = 'Amira Admin' where id = pg_temp.id('admin');
 select pg_temp.act('admin');
 set local role authenticated;
 select public.start_direct_concern(pg_temp.id('academy'),pg_temp.id('dm'),pg_temp.id('dm1'),pg_temp.id('owner'),'Hello there');
@@ -333,7 +335,7 @@ select pg_temp.check(not exists (select 1 from public.notifications where concer
 select pg_temp.check(exists (select 1 from public.notifications
   where concern_id = pg_temp.id('dm') and recipient_id = pg_temp.id('owner') and message_id = pg_temp.id('dm1') and kind = 'concern_message'), 'first direct message notifies');
 select pg_temp.act('owner');
-select pg_temp.check((select (x->>'direct')::boolean and x->>'concernTitle' = (select full_name from public.profiles where id = pg_temp.id('admin')) and x->>'body' = 'Hello there'
+select pg_temp.check((select (x->>'direct')::boolean and x->>'concernTitle' = 'Amira Admin' and x->>'body' = 'Hello there'
   from jsonb_array_elements(public.notification_inbox(pg_temp.id('academy'))->'items') x where x->>'concernId' = pg_temp.id('dm')::text), 'direct entry names the other person');
 
 select edra_private.prune_notification_state();
