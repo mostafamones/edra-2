@@ -248,7 +248,9 @@ function deviceFile(file: import('expo-file-system').File): ChunkFile {
   return {
     open: (mode) => file.open(mode === 'read' ? FileMode.ReadOnly : FileMode.WriteOnly),
     delete: () => file.delete(),
-    createUploadTask: (url, { headers, signal }) => file.createUploadTask(url, { httpMethod: 'PATCH', uploadType: UploadType.BINARY_CONTENT, headers, signal }),
+    // The native task exposes no redirect or cookie options and no final URL (see mobile/staff/README.md, Lesson video
+    // uploads); the PATCH URL itself is always the validated same-origin location.
+    createUploadTask: (url, { headers, signal, sessionType }) => file.createUploadTask(url, { httpMethod: 'PATCH', uploadType: UploadType.BINARY_CONTENT, headers, signal, sessionType }),
   }
 }
 

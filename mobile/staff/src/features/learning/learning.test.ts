@@ -4,12 +4,14 @@ import { test } from 'node:test'
 import type { APIError, RequestPort, Result } from '../sessions/port.ts'
 import type { Catalog, LessonDetail, LessonRow } from './contract.ts'
 import { CatalogModel, CreateLessonModel, LessonModel } from './models.ts'
+import { TusRefused } from '../../platform/services/tus.ts'
 import { LearningNavigator, LessonModels } from './navigation.ts'
 import { catalogSections, draftProblem, draftStatus, isRevision, liveRevision, materialBlocks, materialCounts, materialSummary, prerequisiteGroups, suggestCoupon, togglePrerequisite, matchesFilter, moveBlock, publishBlockers, removeItem, rowStatus, scheduleInput } from './present.ts'
 
 const context = { academyId: 'a', epoch: 1 }
 const owner = { onUnauthenticated: () => {}, onForbidden: () => {} }
 const tick = () => new Promise((r) => setTimeout(r, 0))
+const tusHeaders = { AuthorizationSignature: 'sig', AuthorizationExpire: '1798761600', VideoId: 'vid', LibraryId: 'lib' }
 
 function port(answer: (method: string, path: string, body?: unknown) => Result<unknown>) {
   const calls: { method: string; path: string; body?: unknown; key?: string }[] = []
@@ -458,19 +460,56 @@ test('a refused document is released before dismissal and cannot retry', async (
   model.dispose()
 })
 
-test('a video answered with a non-TUS target fails without sending and stays retryable', async () => {
+test('an upload answered with the other kind of target fails without sending and needs a new pick', async () => {
   const { deps } = port((method) => {
     if (method === 'GET') return { ok: true, value: detail() }
     return { ok: true, value: { asset_id: 'x', kind: 'video', upload: { method: 'PUT', url: 'https://direct-uploads.example/v' } } }
   })
   let sends = 0
-  const model = new LessonModel(context, 'l1', deps, { upload: async () => { sends++ }, uploadVideo: async () => { sends++ }, release: () => {} })
+  const released: string[] = []
+  const model = new LessonModel(context, 'l1', deps, { upload: async () => { sends++ }, uploadVideo: async () => { sends++ }, release: (f) => void released.push(f.uri) })
   await model.load()
   await model.uploadVideo({ uri: 'file:///cache/a.mp4', name: 'A.mp4', mimeType: 'video/mp4', bytes: 5 }, 'a')
   assert.equal(sends, 0)
   assert.deepEqual(model.uploads.map((u) => [u.state, u.message]), [['failed', "Couldn't start the upload."]])
-  assert.equal(model.canRetryUpload('a'), true)
+  assert.equal(model.canRetryUpload('a'), false)
+  assert.deepEqual(released, ['file:///cache/a.mp4'])
   model.dispose()
+
+  // A document answered with TUS credentials is just as unusable.
+  const tus = port((method) => ({ ok: true, value: method === 'GET' ? detail() : { upload: { method: 'TUS', url: 'https://video.bunnycdn.com/tusupload', headers: tusHeaders } } }))
+  const docs: string[] = []
+  const doc = new LessonModel(context, 'l1', tus.deps, { upload: async () => { sends++ }, release: (f) => void docs.push(f.uri) })
+  await doc.load()
+  await doc.uploadDocument({ uri: 'file:///cache/n.pdf', name: 'n.pdf', mimeType: 'application/pdf', bytes: 5 }, 'n')
+  assert.equal(sends, 0)
+  assert.equal(doc.canRetryUpload('n'), false)
+  assert.deepEqual(docs, ['file:///cache/n.pdf'])
+  doc.dispose()
+})
+
+test('a picked video that can no longer be read as chosen is released and must be chosen again', async () => {
+  const { deps } = port((method) => ({ ok: true, value: method === 'GET' ? detail() : { upload: { method: 'TUS', url: 'https://video.bunnycdn.com/tusupload', headers: tusHeaders } } }))
+  const released: string[] = []
+  let sends = 0
+  const model = new LessonModel(context, 'l1', deps, {
+    upload: async () => {}, release: (f) => void released.push(f.uri),
+    uploadVideo: async (_t, _f, _s, transfer) => {
+      sends++
+      transfer.onPoint({ location: 'https://video.bunnycdn.com/tusupload/u1', offset: 0, videoId: 'vid', libraryId: 'lib' })
+      throw new TusRefused('file')
+    },
+  })
+  await model.load()
+  await model.uploadVideo({ uri: 'file:///cache/clip.mp4', name: 'Clip.mp4', mimeType: 'video/mp4', bytes: 100 }, 'clip')
+  assert.deepEqual(model.uploads.map((u) => [u.state, u.message]), [['failed', 'Choose the video again.']])
+  assert.equal(model.canRetryUpload('clip'), false)
+  model.retryUpload('clip')
+  await tick()
+  assert.equal(sends, 1)
+  assert.deepEqual(released, ['file:///cache/clip.mp4'])
+  model.dispose()
+  assert.equal(released.length, 1)
 })
 
 test('invalid video picks release immediately and cannot be retried', async () => {
@@ -628,7 +667,6 @@ test('lesson upload refusals release the picker copy while transient failures ke
   }
 })
 
-const tusHeaders = { AuthorizationSignature: 'sig', AuthorizationExpire: '1798761600', VideoId: 'vid', LibraryId: 'lib' }
 
 test('a malformed TUS target is refused before any transfer and cannot be retried', async () => {
   const targets: unknown[] = [
@@ -667,7 +705,7 @@ test('a retried video continues from the acknowledged TUS offset; success, dismi
       assert.equal(target.expiresAt, Date.parse('2027-01-01T00:00:00Z'))
       if (outcome === 'ok') return
       if (outcome === 'refuse') { transfer.onPoint(null); throw new Error('refused') }
-      transfer.onPoint({ location: 'https://video.bunnycdn.com/tusupload/u1', offset: 52_428_800 })
+      transfer.onPoint({ location: 'https://video.bunnycdn.com/tusupload/u1', offset: 52_428_800, videoId: 'vid', libraryId: 'lib' })
       throw new Error('offline')
     },
   })
@@ -676,7 +714,7 @@ test('a retried video continues from the acknowledged TUS offset; success, dismi
   await model.uploadVideo(file, 'big')
   model.retryUpload('big')
   await tick(); await tick()
-  assert.deepEqual(seen, [null, { location: 'https://video.bunnycdn.com/tusupload/u1', offset: 52_428_800 }])
+  assert.deepEqual(seen, [null, { location: 'https://video.bunnycdn.com/tusupload/u1', offset: 52_428_800, videoId: 'vid', libraryId: 'lib' }])
   outcome = 'refuse'
   model.retryUpload('big')
   await tick(); await tick()
@@ -722,7 +760,7 @@ test('a TUS credential refresh asks the server again for the same asset id; late
   assert.equal(starts.length, 3)
   assert.ok(starts.every((c) => (c.body as { asset_id: string }).asset_id === 'v'))
   model.dismissUpload('v')
-  transfer.onPoint({ location: 'https://video.bunnycdn.com/tusupload/late', offset: 5 })
+  transfer.onPoint({ location: 'https://video.bunnycdn.com/tusupload/late', offset: 5, videoId: 'vid', libraryId: 'lib' })
   assert.equal(await transfer.refresh(), null)
   assert.equal(calls.filter((c) => c.path.endsWith('/uploads')).length, 3)
   finish()

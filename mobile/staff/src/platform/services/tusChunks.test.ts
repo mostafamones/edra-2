@@ -12,6 +12,7 @@ type Faults = Partial<{
 function device(size: number, faults: Faults = {}) {
   const log: string[] = []
   const reads: number[] = []
+  const sessions: string[] = []
   let written = 0
   const fail = (step: string) => { log.push(`${step}!`); throw new Error(step) }
   const handle = (name: 'source' | 'chunk', mode: 'read' | 'write'): ChunkHandle => {
@@ -43,9 +44,10 @@ function device(size: number, faults: Faults = {}) {
       return handle(name, mode)
     },
     delete() { log.push(`delete ${name}`) },
-    createUploadTask(url, { headers }): ChunkUploadTask {
+    createUploadTask(url, { headers, sessionType }): ChunkUploadTask {
       if (faults.createTask) fail('create task')
       log.push(`task ${name} ${url} ${headers['Upload-Offset']}`)
+      sessions.push(sessionType)
       return {
         async uploadAsync() {
           if (faults.upload) fail('upload')
@@ -59,7 +61,7 @@ function device(size: number, faults: Faults = {}) {
     },
   })
   const files: ChunkFiles = { source: () => file('source'), chunk: () => { log.push('create chunk'); return file('chunk') } }
-  return { files, log, reads, get written() { return written } }
+  return { files, log, reads, sessions, get written() { return written } }
 }
 
 const signal = () => new AbortController().signal
@@ -107,6 +109,13 @@ test('a chunk is PATCHed from its copy, then the task is released and the copy d
   const whole = device(5)
   await sendChunk(whole.files, 'https://video.bunnycdn.com/tusupload/u1', video(5), 0, 5, { 'Upload-Offset': '0' }, signal())
   assert.deepEqual(whole.log, ['task source https://video.bunnycdn.com/tusupload/u1 0', 'release'])
+})
+
+test('every chunk PATCH runs in a foreground session (the next chunk is started by JavaScript)', async () => {
+  const d = device(20)
+  await sendChunk(d.files, 'https://video.bunnycdn.com/tusupload/u1', video(20), 0, 5, {}, signal())
+  await sendChunk(d.files, 'https://video.bunnycdn.com/tusupload/u1', video(20), 0, 20, {}, signal())
+  assert.deepEqual(d.sessions, ['foreground', 'foreground'])
 })
 
 test('a task that throws while being created, uploading or releasing still deletes the copy', async () => {

@@ -35,6 +35,8 @@ export type TusIO = Readonly<{
 
 /** A refusal no automatic retry can fix (malformed target, redirect, foreign location, rejected credentials, changed file). */
 export class TusRefused extends Error {}
+/** The picked file can't be sent as it was chosen (unreadable, empty, or shorter than its size): it must be picked again. */
+export const tusFileRefused = (error: unknown) => error instanceof TusRefused && error.message === 'file'
 /** A provider answer that may succeed on another attempt. */
 class TusRetry extends Error {
   readonly status: number
@@ -129,8 +131,13 @@ export async function sendVideo(
   const libraryId = checked.headers.LibraryId
   let credentials = { ...checked.headers }
   let expiresAt = target.expiresAt
-  // A remembered upload is only continued on the same provider origin.
-  let point: TusPoint | null = transfer.resume && tusLocation(endpoint, transfer.resume.location) === transfer.resume.location ? transfer.resume : null
+  // A remembered upload is only continued on the same provider origin and for the same provider video. After the
+  // server replaced the video (another VideoId or LibraryId), the old upload is forgotten before any request and a new
+  // one is created.
+  const resume = transfer.resume
+  let point: TusPoint | null = resume && tusLocation(endpoint, resume.location) === resume.location
+    && resume.videoId === videoId && resume.libraryId === libraryId ? resume : null
+  if (resume && !point) transfer.onPoint(null)
   let verified = false
   let failures = 0
   // Credentials were renewed after a 401/403 and no chunk has been acknowledged since: another rejection is final.
@@ -138,9 +145,9 @@ export async function sendVideo(
   // The provider rejected the current credentials: they are never sent again, only fresh ones.
   let rejected = false
 
-  const remember = (next: TusPoint | null) => {
-    point = next
-    transfer.onPoint(next)
+  const remember = (next: Readonly<{ location: string; offset: number }> | null) => {
+    point = next && { location: next.location, offset: next.offset, videoId, libraryId }
+    transfer.onPoint(point)
   }
   const tus = () => ({ ...credentials, 'Tus-Resumable': '1.0.0' })
   /**

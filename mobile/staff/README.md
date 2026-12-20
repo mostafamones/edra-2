@@ -96,6 +96,12 @@ Compare the React Native build with the SwiftUI reference on the same iPhone, OS
 
 Known iPhone differences include toolbar search on iOS 26.0, and a Sessions sheet search drawer that uses SwiftUI's automatic display mode without an immediate search submit (SDK 58 limits; see `src/platform/chrome/README.md`). iOS 26.1 and later use the native detached search-role tab. Native compilation, Keychain upgrade continuity and device parity require separate verification.
 
+## Lesson video uploads
+
+Lesson videos go to Bunny Stream over resumable TUS (`src/platform/services/tus.ts`). Creation (POST) and offset (HEAD) requests use `expo/fetch` without cookies and refuse redirects. The URLs they contact must be the validated HTTPS endpoint or a same-origin `Location`. Each chunk PATCH uses the expo-file-system upload task in an iOS foreground session, because JavaScript starts each next chunk. The upload stops while the app is suspended and resumes from the server offset on Retry.
+
+Runtime limitation: the native upload task (expo-file-system 58) has no option to disable redirects or cookies and does not report the final URL. On iOS it uses `URLSessionConfiguration.default`, with shared cookie storage and default redirect handling. On Android it uses React Native's OkHttp client, with its cookie jar and redirects followed. A PATCH is only ever sent to the validated same-origin upload location, and its response must acknowledge the exact offset, but a provider redirect on PATCH can't be detected or blocked from app code. Real iPhone and Android uploads to Bunny still need device verification, including suspension mid-upload, Retry after a replaced provider video and a file removed after picking.
+
 ## App structure
 
 - `src/App.tsx` mounts the navigation and safe-area containers and passes platform bindings into `src/app/EdraApp.tsx`.

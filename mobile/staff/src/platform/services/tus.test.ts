@@ -103,6 +103,8 @@ function transfer(resume: TusPoint | null = null, refresh: VideoTransfer['refres
 }
 
 const target = (extra: Partial<VideoUpload> = {}): VideoUpload => ({ url: ENDPOINT, headers: HEADERS, assetId: ASSET, expiresAt: null, ...extra })
+/** A TUS point for the test target's provider video. */
+const at = (location: string, offset: number): TusPoint => ({ location, offset, videoId: 'vid', libraryId: 'lib' })
 const file = (bytes: number) => ({ uri: 'file:///cache/clip.mp4', mimeType: 'video/mp4', bytes })
 
 test('creation sends the presigned headers, length and metadata; a small video is one PATCH from offset 0', async () => {
@@ -118,7 +120,7 @@ test('creation sends the presigned headers, length and metadata; a small video i
     kind: 'PATCH', url: 'https://video.bunnycdn.com/tusupload/u1', start: 0, length: 10 * MB,
     headers: { ...HEADERS, 'Tus-Resumable': '1.0.0', 'Upload-Offset': '0', 'Content-Type': 'application/offset+octet-stream' },
   })
-  assert.deepEqual(t.points, [{ location: 'https://video.bunnycdn.com/tusupload/u1', offset: 0 }, { location: 'https://video.bunnycdn.com/tusupload/u1', offset: 10 * MB }])
+  assert.deepEqual(t.points, [at('https://video.bunnycdn.com/tusupload/u1', 0), at('https://video.bunnycdn.com/tusupload/u1', 10 * MB)])
 })
 
 test('large videos go in 50 MB chunks in order, each acknowledged at its end offset', async () => {
@@ -165,7 +167,7 @@ test('a remembered upload continues after HEAD without creating a new one; a for
   const s = server(bytes)
   s.created = true
   s.offset = TUS_CHUNK_BYTES
-  const resume = { location: 'https://video.bunnycdn.com/tusupload/u1', offset: TUS_CHUNK_BYTES }
+  const resume = at('https://video.bunnycdn.com/tusupload/u1', TUS_CHUNK_BYTES)
   await sendVideo(target(), file(bytes), new AbortController().signal, transfer(resume).value, s.io)
   assert.deepEqual(s.sent.map((r) => [r.kind, r.start]), [['HEAD', undefined], ['PATCH', TUS_CHUNK_BYTES]])
 
@@ -177,15 +179,39 @@ test('a remembered upload continues after HEAD without creating a new one; a for
 
   // A remembered location on another origin is never contacted.
   const other = server(10)
-  await sendVideo(target(), file(10), new AbortController().signal, transfer({ location: 'https://evil.example/u1', offset: 5 }).value, other.io)
+  await sendVideo(target(), file(10), new AbortController().signal, transfer(at('https://evil.example/u1', 5)).value, other.io)
   assert.deepEqual(other.sent.map((r) => [r.kind, r.url]), [['POST', ENDPOINT], ['PATCH', 'https://video.bunnycdn.com/tusupload/u1']])
+})
+
+test('a remembered upload for another provider video is forgotten at once and a new upload created without a HEAD', async () => {
+  for (const changed of [{ videoId: 'vid2' }, { libraryId: 'lib2' }]) {
+    const s = server(10)
+    s.created = true
+    const headers = { ...HEADERS, ...(changed.videoId ? { VideoId: changed.videoId } : {}), ...(changed.libraryId ? { LibraryId: changed.libraryId } : {}) }
+    const t = transfer(at('https://video.bunnycdn.com/tusupload/u1', 5))
+    await sendVideo(target({ headers }), file(10), new AbortController().signal, t.value, s.io)
+    assert.deepEqual(s.sent.map((r) => r.kind), ['POST', 'PATCH'], JSON.stringify(changed))
+    assert.deepEqual(s.waits, [])
+    assert.equal(t.points[0], null)
+    // New points carry the new provider video.
+    assert.deepEqual(t.points.at(-1), { location: 'https://video.bunnycdn.com/tusupload/u1', offset: 10, videoId: headers.VideoId, libraryId: headers.LibraryId })
+  }
+})
+
+test('a picked file that turns out shorter is a file refusal: no retries and the point is forgotten', async () => {
+  const s = server(10)
+  const t = transfer()
+  const io: TusIO = { ...s.io, sendChunk: async () => { throw new TusRefused('file') } }
+  await assert.rejects(sendVideo(target(), file(10), new AbortController().signal, t.value, io), (e) => e instanceof TusRefused && e.message === 'file')
+  assert.deepEqual(s.waits, [])
+  assert.equal(t.points.at(-1), null)
 })
 
 test('a HEAD offset beyond the file or a different upload length starts a new upload', async () => {
   for (const headers of [{ 'Upload-Offset': '11', 'Upload-Length': '10' }, { 'Upload-Offset': '0', 'Upload-Length': '99' }]) {
     const s = server(10)
     s.script.HEAD.push({ status: 200, headers })
-    await sendVideo(target(), file(10), new AbortController().signal, transfer({ location: 'https://video.bunnycdn.com/tusupload/u1', offset: 0 }).value, s.io)
+    await sendVideo(target(), file(10), new AbortController().signal, transfer(at('https://video.bunnycdn.com/tusupload/u1', 0)).value, s.io)
     assert.deepEqual(s.sent.map((r) => r.kind), ['HEAD', 'POST', 'PATCH'])
   }
 })
@@ -214,7 +240,7 @@ test('persistent failures stop after the web retry delays and keep the acknowled
   const t = transfer()
   await assert.rejects(sendVideo(target(), file(10), new AbortController().signal, t.value, s.io), (e) => !(e instanceof TusRefused))
   assert.deepEqual(s.waits, [...TUS_RETRY_DELAYS])
-  assert.deepEqual(t.points.at(-1), { location: 'https://video.bunnycdn.com/tusupload/u1', offset: 0 })
+  assert.deepEqual(t.points.at(-1), at('https://video.bunnycdn.com/tusupload/u1', 0))
 })
 
 test('malformed targets and files are refused before any request', async () => {

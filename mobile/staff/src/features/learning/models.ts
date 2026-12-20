@@ -9,7 +9,7 @@ import type { LoadState } from '../sessions/live.ts'
 import { failure, type TeachingDeps } from '../teaching/models.ts'
 import type { AssessmentOption, Catalog, Prerequisite, RequirementOptions, DraftItem, LessonAsset, LessonDetail, LessonDocument, LessonHistory, Publication } from './contract.ts'
 import { canonical, draftProblem, itemForAsset, moveBlock, removeItem } from './present.ts'
-import { videoTarget } from '../../platform/services/tus.ts'
+import { tusFileRefused, videoTarget } from '../../platform/services/tus.ts'
 
 export type Outcome = { ok: true } | { ok: false; message: string; uncertain: boolean; conflict: boolean }
 
@@ -29,8 +29,11 @@ export type LessonHooks = Readonly<{ onChanged?: () => void; onLost?: (lessonId:
  * Credentials: never logged.
  */
 export type VideoUpload = Readonly<{ url: string; headers: Readonly<Record<string, string>>; assetId: string; expiresAt: number | null }>
-/** A created TUS upload and the offset the provider acknowledged (kept in memory only, by asset id). */
-export type TusPoint = Readonly<{ location: string; offset: number }>
+/**
+ * A created TUS upload, the offset the provider acknowledged and the provider video it belongs to (kept in memory
+ * only, by asset id). A Retry continues it only while the server answers the same VideoId and LibraryId.
+ */
+export type TusPoint = Readonly<{ location: string; offset: number; videoId: string; libraryId: string }>
 /**
  * What the lesson keeps for one video transfer: where a Retry continues (`resume`), the acknowledged progress
  * (`onPoint`, null when the upload must start over or was refused) and fresh credentials for the same provider video
@@ -702,8 +705,9 @@ export class LessonModel extends Model {
       if (!started.ok) return void (await fail(started.error, "Couldn't start the upload."))
       const target = started.value.upload
       if (target) {
-        // Videos go to the provider over TUS; documents PUT to signed storage. Any other answer is not this contract.
-        if (target.method !== (kind === 'video' ? 'TUS' : 'PUT')) return void (await fail(null, "Couldn't start the upload."))
+        // Videos go to the provider over TUS; documents PUT to signed storage. Any other answer is not this contract and,
+        // like an unusable target on a refresh, needs a new pick.
+        if (target.method !== (kind === 'video' ? 'TUS' : 'PUT')) return void (await fail(null, "Couldn't start the upload.", true))
         // A TUS answer without an HTTPS endpoint and all four presigned headers is never sent anywhere.
         const video = target.method === 'TUS' ? videoTarget(target, assetId) : null
         if (target.method === 'TUS' && !video) return void (await fail(null, "Couldn't start the upload.", true))
@@ -722,8 +726,10 @@ export class LessonModel extends Model {
           } else {
             await media.upload(target.url, sendable, controller.signal)
           }
-        } catch {
+        } catch (error) {
           if (controller.signal.aborted) return
+          // The picked file can't be read as it was chosen (shorter, unreadable): no retry can send it.
+          if (tusFileRefused(error)) return void (await fail(null, 'Choose the video again.', true))
           // A malformed target needs a new pick, as at the start; an API refusal follows the usual rules.
           const { refusal } = outcome
           if (refusal) return void (await fail(refusal.error, "Couldn't start the upload.", refusal.error === null))

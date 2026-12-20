@@ -22,8 +22,14 @@ export type ChunkUploadTask = {
 export type ChunkFile = {
   open(mode: 'read' | 'write'): ChunkHandle
   delete(): void
-  createUploadTask(url: string, options: { headers: Record<string, string>; signal: AbortSignal }): ChunkUploadTask
+  createUploadTask(url: string, options: ChunkUploadOptions): ChunkUploadTask
 }
+
+/**
+ * Options for one chunk PATCH. iOS runs it in a foreground URL session: the next chunk is started by JavaScript, which
+ * doesn't run while the app is suspended, so a background session couldn't continue the upload anyway.
+ */
+export type ChunkUploadOptions = Readonly<{ headers: Record<string, string>; signal: AbortSignal; sessionType: 'foreground' }>
 
 export type ChunkFiles = Readonly<{
   /** The picked video. */
@@ -83,7 +89,7 @@ export async function sendChunk(
   const chunk = start === 0 && length === file.bytes ? null : await copyRange(files, file.uri, start, length, signal)
   let task: ChunkUploadTask | null = null
   try {
-    task = (chunk ?? files.source(file.uri)).createUploadTask(url, { headers, signal })
+    task = (chunk ?? files.source(file.uri)).createUploadTask(url, { headers, signal, sessionType: 'foreground' })
     const result = await task.uploadAsync()
     if (signal.aborted || !result) throw new Error('cancelled')
     return { status: result.status, header: headerReader(result.headers ?? {}) }
