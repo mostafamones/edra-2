@@ -20,7 +20,7 @@ function rasterise(matrix: QrMatrix, scale: number) {
   return { pixels, side };
 }
 
-/** Mirrors `normalizeCode` in mobile/react-native/src/features/sessions/scanner.ts (the instructor scanner). */
+/** Mirrors `normalizeCode` in mobile/staff/src/features/sessions/scanner.ts (the instructor scanner). */
 const scannerCode = (text: string) => {
   const code = text.trim().toUpperCase();
   return /^[A-Z0-9-]{1,20}$/.test(code) ? code : null;

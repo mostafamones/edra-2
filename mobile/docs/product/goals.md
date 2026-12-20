@@ -61,9 +61,9 @@ The mobile MVP is complete when these experiences work together:
 
 ## Scope boundaries
 
-This milestone delivers the native iPhone instructor companion. Assignment creation and lesson preparation and release remain web workflows in this milestone.
+This milestone delivers the native iPhone instructor companion. Assignment creation and lesson preparation and release remain web workflows in this milestone. Assignment and exam authoring stays on the web in later companion milestones too (owner decision, 2026-12-19); the companion changes assessment content only through managers' answer-key corrections and question exclusions.
 
-Broader staff tools, including academy overviews, student directories, notes, notifications and concern threads, belong to the instructor companion enhancements milestone. Native Android support and the mobile student portal have their own milestones.
+Broader staff tools, including academy overviews, student directories, notes, notifications and concern threads, belong to the instructor companion enhancements milestone. The first academic notes release (immutable student and session notes) is described in [workflows](workflows.md#academic-notes--owner-decision-2026-12-19). Native Android support and the mobile student portal have their own milestones.
 
 ## Delivery tracking
 
