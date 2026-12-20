@@ -64,8 +64,8 @@ function mount() {
 it("keeps authored numbers, counts only answerable questions and focuses a question picked from the map", async () => {
   mount();
   expect(await screen.findByRole("heading", { name: "Question 1" })).toBeTruthy();
-  expect(screen.getByText("1 of 2 answered")).toBeTruthy();
   const map = screen.getByRole("navigation", { name: "Questions" });
+  expect(map.parentElement?.textContent).toContain("Answered 1 / 2");
   expect(within(map).getAllByRole("button").map((button) => button.textContent)).toEqual(["1", "3"]);
   fireEvent.click(within(map).getByRole("button", { name: "Question 3, unanswered" }));
   const heading = await screen.findByRole("heading", { name: "Question 3" });
@@ -97,7 +97,7 @@ it("keeps accepted part files alongside written answers across question navigati
   ] } });
   const monitor = mount();
   expect(await screen.findByText("My proof.pdf")).toBeTruthy();
-  expect(screen.getByText("2 of 2 answered")).toBeTruthy();
+  expect(screen.getByRole("navigation", { name: "Questions" }).parentElement?.textContent).toContain("Answered 2 / 2");
   expect(screen.getByDisplayValue("x = 2")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Question 3, answered" }));
   fireEvent.click(await screen.findByRole("button", { name: "Write answer" }));
@@ -114,7 +114,7 @@ it("keeps a recovered pending upload out of progress and prevents manual submiss
   uploadActions.removeExamUpload.mockResolvedValueOnce({ ok: true, data: { fileId: "file" } });
   const monitor = mount();
   expect(await screen.findByText("Upload incomplete")).toBeTruthy();
-  expect(screen.getByText("1 of 2 answered")).toBeTruthy();
+  expect(screen.getByRole("navigation", { name: "Questions" }).parentElement?.textContent).toContain("Answered 1 / 2");
   // Answer saves are reported independently of file transfers; the submit dialog carries the upload warning.
   expect(screen.getByText("All answers saved")).toBeTruthy();
   fireEvent.click(screen.getAllByRole("button", { name: "Submit exam" })[0]);

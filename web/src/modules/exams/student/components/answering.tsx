@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { IconAlertCircle, IconChevronLeft, IconChevronRight, IconFlag, IconFlagFilled, IconInfoCircle, IconListNumbers, IconLoader2, IconSend } from "@/components/shared/icons";
+import { IconAlertCircle, IconChevronLeft, IconChevronRight, IconFlag, IconFlagFilled, IconLoader2, IconSend } from "@/components/shared/icons";
 
+import { cardVariant } from "@/components/shared/card-variant";
 import { ImageSourceProvider } from "@/components/shared/assessment/images/context";
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toggle } from "@/components/ui/toggle";
+import { cn } from "@/lib/utils";
 import { newUuid } from "@/lib/uuid";
 
 import type { ExamAnsweringLifecycle, ExamAnsweringProps } from "../integration";
@@ -22,13 +23,11 @@ import { clearRecoveryToken, storeRecoveryToken } from "../answering/ownership";
 import { ExamUploads } from "./uploads";
 import { useExamFiles } from "./use-exam-files";
 import { StudentExamQuestionView } from "./question";
-import { StudentExamSaveStatus } from "./save-status";
-import { StudentExamSidebar } from "./sidebar";
+import { StudentExamMap } from "./map";
 import { StudentExamSubmitDialog } from "./submission";
-import { StudentExamTimer } from "./timer";
 
 /** EDRA-233 surface. Entry holds the browser lock; EDRA-234 supplies departure detection. */
-/** `sidebarAction` renders above Submit, such as the development warnings toggle. */
+/** `sidebarAction` renders above the map's Submit, such as the development warnings toggle. */
 type Props = ExamAnsweringProps & { sidebarAction?: React.ReactNode };
 
 export function StudentExamAnswering(props: Props) {
@@ -50,6 +49,7 @@ function AnsweringSession({ academyId, examId, attempt, editor, onFinished, onLi
   const handedBack = useRef(false);
   const remaining = useCallback(() => controller.remaining(), [controller]);
   const [confirming, setConfirming] = useState(false);
+  const [forward, setForward] = useState(true);
   const [flags, setFlags] = useState(() => readFlags(attempt.id));
   const finished = useEffectEvent(onFinished);
   // A question picked from the map takes focus, so keyboard and screen-reader users land on it.
@@ -147,67 +147,49 @@ function AnsweringSession({ academyId, examId, attempt, editor, onFinished, onLi
   return (
     <QueryClientProvider client={queryClient}>
       <ImageSourceProvider source={source}>
-        {/* h-auto!: the dev preview frame sizes every sidebar wrapper around its bar, which the exam covers. */}
-        <SidebarProvider className="h-auto! min-h-0 flex-1 overflow-hidden">
-          <StudentExamSidebar state={state} questions={eligible} unanswered={unanswered} flagged={flags} conflicts={conflicts}
-            answered={(id) => answered.has(id)} disabled={!controller.editable} submitting={state.phase === "submitting"}
-            onSelect={(id) => { focusQuestion.current = true; controller.goTo(id); }} onSubmit={() => setConfirming(true)} action={sidebarAction} />
-          <SidebarInset className="min-h-0 overflow-y-auto">
-            <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
-              <QuestionsTrigger />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-semibold">{state.title}</span>
-                <StudentExamSaveStatus state={state} />
-              </div>
-              <StudentExamTimer remaining={remaining} className="text-base [&_svg]:size-5" />
-              {state.instructions && (
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" size="sm" aria-label="Instructions"><IconInfoCircle aria-hidden="true" /><span className="hidden sm:inline">Instructions</span></Button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="max-h-[60svh] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto text-sm break-words whitespace-pre-wrap">{state.instructions}</PopoverContent>
-                </Popover>
-              )}
-            </header>
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-5 py-8 md:px-10">
+        {/* The map sits beside the question as in the assignment editor; on narrow screens it stacks above and the page scrolls. */}
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-y-auto p-4 md:grid md:grid-cols-[16rem_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:overflow-hidden md:p-6">
+          <aside className="md:min-h-0">
+            <StudentExamMap state={state} questions={eligible} unanswered={unanswered} flagged={flags} conflicts={conflicts}
+              answered={(id) => answered.has(id)} remaining={remaining} disabled={!controller.editable} submitting={state.phase === "submitting"}
+              onSelect={(id) => { setForward(eligible.findIndex((item) => item.id === id) >= index); focusQuestion.current = true; controller.goTo(id); }} onSubmit={() => setConfirming(true)} action={sidebarAction} />
+          </aside>
+          <div className="md:-my-6 md:min-h-0 md:overflow-y-auto md:py-6">
+            <div className="flex w-full flex-col gap-6">
               {(state.notice || state.editBlock || state.journal === "unavailable") && <Alert role="status"><IconAlertCircle /><AlertTitle>
                 {state.editBlock ?? state.notice ?? "Pending answers can’t be kept on this device. Keep this page open until they are saved."}
               </AlertTitle></Alert>}
-              <div inert={state.editBlock !== null} className="flex flex-col gap-8">
-                {question ? <StudentExamQuestionView key={`${question.id}:${state.editBlock !== null}`} question={question} part={state.partInstructions[question.partId]}
-                  value={current(state.drafts, question.id)} conflict={state.drafts.conflicts[question.id]} editable={controller.editable}
-                  uploads={question.kind === "written_work" ? (write) => <ExamUploads {...uploads.forPart(question.partId)}>{write}</ExamUploads> : undefined}
-                  progress={`${eligible.length - unanswered} of ${eligible.length} answered`}
-                  flag={(
-                    <Toggle variant="outline" size="sm" pressed={flags.has(question.id)} onPressedChange={() => toggleFlag(question.id)}
-                      aria-label={`Flag question ${question.number}`} className="shrink-0 aria-pressed:text-amber-600 dark:aria-pressed:text-amber-400">
-                      {flags.has(question.id) ? <IconFlagFilled /> : <IconFlag />}{flags.has(question.id) ? "Flagged" : "Flag"}
-                    </Toggle>
-                  )}
-                  onChange={(value) => controller.setAnswer(question.id, value)} onResolve={(choice) => controller.resolveConflict(question.id, choice)} />
-                  : <p role="status">Choose a question or submit your exam.</p>}
+              <div inert={state.editBlock !== null}>
+                {/* Keyed per question so each move replays the slide from the side being navigated toward. */}
+                <Card key={question?.id ?? "none"} className={cn(cardVariant("border"), "px-5 duration-200 ease-out animate-in fade-in-0 motion-reduce:animate-none", forward ? "slide-in-from-end-4" : "slide-in-from-start-4")}>
+                  {question ? <StudentExamQuestionView key={`${question.id}:${state.editBlock !== null}`} question={question} part={state.partInstructions[question.partId]}
+                    value={current(state.drafts, question.id)} conflict={state.drafts.conflicts[question.id]} editable={controller.editable}
+                    uploads={question.kind === "written_work" ? (write) => <ExamUploads {...uploads.forPart(question.partId)}>{write}</ExamUploads> : undefined}
+                    flag={(
+                      <Toggle variant="outline" size="sm" pressed={flags.has(question.id)} onPressedChange={() => toggleFlag(question.id)}
+                        aria-label={`Flag question ${question.number}`} className="shrink-0 aria-pressed:text-amber-600 dark:aria-pressed:text-amber-400">
+                        {flags.has(question.id) ? <IconFlagFilled /> : <IconFlag />}{flags.has(question.id) ? "Flagged" : "Flag"}
+                      </Toggle>
+                    )}
+                    onChange={(value) => controller.setAnswer(question.id, value)} onResolve={(choice) => controller.resolveConflict(question.id, choice)} />
+                    : <p role="status">Choose a question or submit your exam.</p>}
+                </Card>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <Button variant="outline" disabled={!controller.editable || (index <= 0 && state.currentId !== null) || eligible.length === 0}
+                  onClick={() => { setForward(false); if (state.currentId === null) controller.goTo(eligible[eligible.length - 1].id); else controller.step(-1); }}><IconChevronLeft />Previous</Button>
+                {last
+                  ? <Button disabled={!controller.editable} onClick={() => setConfirming(true)}>{submitIcon}Submit exam</Button>
+                  : <Button variant="outline" disabled={!controller.editable || index < 0} onClick={() => { setForward(true); controller.step(1); }}>Next<IconChevronRight /></Button>}
               </div>
             </div>
-            <footer className="sticky bottom-0 z-20 mt-auto flex shrink-0 items-center justify-between gap-2 border-t bg-background px-4 py-3">
-              <Button variant="outline" disabled={!controller.editable || (index <= 0 && state.currentId !== null) || eligible.length === 0} onClick={() => state.currentId === null ? controller.goTo(eligible[eligible.length - 1].id) : controller.step(-1)}><IconChevronLeft />Previous</Button>
-              {!last && <Button variant="secondary" className="md:hidden" disabled={!controller.editable} onClick={() => setConfirming(true)}>{submitIcon}Submit exam</Button>}
-              {last
-                ? <Button disabled={!controller.editable} onClick={() => setConfirming(true)}>{submitIcon}Submit exam</Button>
-                : <Button variant="outline" disabled={!controller.editable || index < 0} onClick={() => controller.step(1)}>Next<IconChevronRight /></Button>}
-            </footer>
-          </SidebarInset>
-          <StudentExamSubmitDialog open={confirming && controller.editable} onOpenChange={setConfirming} unanswered={unanswered} flagged={flaggedCount} conflicts={conflicts.size} uploadWarning={uploadWarning} refreshFiles={uploads.loadError ? uploads.reload : undefined}
-            onSubmit={() => { setConfirming(false); controller.confirmSubmit(); }} />
-        </SidebarProvider>
+          </div>
+        </div>
+        <StudentExamSubmitDialog open={confirming && controller.editable} onOpenChange={setConfirming} unanswered={unanswered} flagged={flaggedCount} conflicts={conflicts.size} uploadWarning={uploadWarning} refreshFiles={uploads.loadError ? uploads.reload : undefined}
+          onSubmit={() => { setConfirming(false); controller.confirmSubmit(); }} />
       </ImageSourceProvider>
     </QueryClientProvider>
   );
-}
-
-/** Narrow screens: opens the same question map in a sheet. */
-function QuestionsTrigger() {
-  const { toggleSidebar } = useSidebar();
-  return <Button variant="outline" size="sm" className="md:hidden" onClick={toggleSidebar}><IconListNumbers aria-hidden="true" />Questions</Button>;
 }
 
 function Centered({ children }: { children: React.ReactNode }) {
