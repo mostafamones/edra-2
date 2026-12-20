@@ -13,13 +13,16 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
 
+import { Badge } from "@/components/ui/badge";
 import { STUDENT_GROUPS } from "../manifest";
 import { STUDENT_SIDEBAR_ICONS } from "../sidebar-icons";
 import { PortalFooter } from "./portal-footer";
@@ -55,19 +58,30 @@ export function StudentSidebar({ academies = [] }: { academies?: StudentSidebarA
           <SearchMenu platform="student" academies={academies} />
         </div>}
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="gap-0">
         {STUDENT_GROUPS.map((group) => (
-          <SidebarGroup key={group.label}>
+          <SidebarGroup key={group.label} className="py-0.5">
+            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {group.items.map((item) => (
                   <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton asChild tooltip={item.label} className="text-sidebar-foreground/75" isActive={isActive(item.href)}>
-                      <Link href={filtered(item.href)} onClick={closeMobile} aria-current={isActive(item.href) ? "page" : undefined}>
-                        <HugeiconsIcon icon={STUDENT_SIDEBAR_ICONS[item.href]} strokeWidth={1.5} aria-hidden="true" />
-                        <span>{item.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
+                    {item.soon ? (
+                      <>
+                        <SidebarMenuButton tooltip={`${item.label} · Soon`} disabled aria-disabled="true" className="text-sidebar-foreground/75">
+                          <HugeiconsIcon icon={STUDENT_SIDEBAR_ICONS[item.href]} strokeWidth={1.5} aria-hidden="true" />
+                          <span>{item.label}</span>
+                        </SidebarMenuButton>
+                        <SidebarMenuBadge><Badge variant="secondary" className="h-4 px-1.5 text-[10px]">Soon</Badge></SidebarMenuBadge>
+                      </>
+                    ) : (
+                      <SidebarMenuButton asChild tooltip={item.label} className="text-sidebar-foreground/75" isActive={isActive(item.href)}>
+                        <Link href={filtered(item.href)} onClick={closeMobile} aria-current={isActive(item.href) ? "page" : undefined}>
+                          <HugeiconsIcon icon={STUDENT_SIDEBAR_ICONS[item.href]} strokeWidth={1.5} aria-hidden="true" />
+                          <span>{item.label}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    )}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>
