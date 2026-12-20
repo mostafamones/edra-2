@@ -8,6 +8,7 @@ const session = { id: "c0000000-0000-4000-8000-000000000001", title: "Group A", 
 
 export const noteStudents = async () => [student];
 export const listNotes = async () => [];
+export const deleteNote = async () => true;
 export const createNote = async ({ data }: { data: unknown }) => {
   const saved = saveInput.parse(data);
   window.dispatchEvent(new CustomEvent("preview-note", { detail: saved.note }));

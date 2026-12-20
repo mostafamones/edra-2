@@ -77,17 +77,19 @@ test("an attached unpublished lesson can hold the announcement until it publishe
   await composer.screenshot({ path: "/tmp/wa-shots/records.png" });
 });
 
-test("published announcements fill two bento columns", async ({ page }) => {
+test("published announcements fill three bento columns on a wide screen", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page, `/${alpha.slug}/announcements`);
   await page.getByRole("searchbox", { name: "Search announcements" }).fill("bento");
-  const first = page.getByRole("heading", { name: "Room change" });
-  const second = page.getByRole("heading", { name: "Exam week" });
-  await expect(first).toBeVisible();
-  // Side by side, and the third card starts right under the shorter first card rather than on a shared row.
-  const [a, b, c] = await Promise.all([first, second, page.getByRole("heading", { name: "Parent meeting" })].map((heading) => heading.boundingBox()));
+  const headings = ["Room change", "Exam week", "Parent meeting", "Library hours"].map((name) => page.getByRole("heading", { name }));
+  await expect(headings[0]).toBeVisible();
+  const [a, b, c, d] = await Promise.all(headings.map((heading) => heading.boundingBox()));
+  // The first three sit side by side in three lanes on the same top line.
   expect(a!.x).toBeLessThan(b!.x);
-  expect(c!.x).toEqual(a!.x);
-  expect(c!.y).toBeLessThan(b!.y + 200);
+  expect(b!.x).toBeLessThan(c!.x);
+  expect(Math.abs(c!.y - a!.y)).toBeLessThan(4);
+  // The fourth stacks into one of those lanes rather than starting a shared row.
+  expect([a!.x, b!.x, c!.x]).toContain(d!.x);
+  expect(d!.y).toBeGreaterThan(a!.y);
   await page.screenshot({ path: "/tmp/wa-shots/bento.png" });
 });

@@ -20,14 +20,13 @@ const fitsWidth = (page: Page) => page.evaluate(() => document.documentElement.s
 const saves = (page: Page) => page.evaluate(() => (window as unknown as { examSaves?: unknown[] }).examSaves ?? []);
 const heading = (page: Page, number: number) => page.getByRole("heading", { level: 2, name: `Question ${number}` });
 const map = (page: Page) => page.getByRole("navigation", { name: "Questions" });
-const saveStatus = (page: Page) => page.getByRole("main").getByRole("status").first();
+const saveStatus = (page: Page) => page.getByRole("complementary").getByRole("status").first();
 async function openExam(page: Page, width: number, state = "ready", theme = "dark") {
   await page.setViewportSize({ width, height: 900 });
   await page.goto(`/?view=exam&state=${state}&theme=${theme}`);
 }
-/** On a phone the question map lives in a sheet opened from the header. */
-async function questionMap(page: Page, width: number) {
-  if (width < 768) await page.getByRole("button", { name: "Questions", exact: true }).click();
+/** The map sits beside the question, stacking above it on narrow screens, as in the assignment editor. */
+async function questionMap(page: Page) {
   await expect(map(page)).toBeVisible();
   return map(page);
 }
@@ -36,12 +35,12 @@ for (const width of [360, 1440]) for (const theme of ["light", "dark"]) {
   test(`exam ${width} ${theme}: answering is responsive and accessible`, async ({ page }, info) => {
     await openExam(page, width, "ready", theme);
     await expect(heading(page, 1)).toBeVisible();
-    await expect(page.getByText("1 of 4 answered")).toBeVisible();
+    await expect(page.getByText("Answered 1 / 4")).toBeVisible();
     await expect(page.getByRole("radio", { name: "B 0.75" })).toHaveAttribute("aria-checked", "true");
     await expect(page.getByRole("timer", { name: "Time left" })).toBeVisible();
-    // The map is beside the question on a desktop and behind Questions on a phone.
-    await expect(map(page)).toBeVisible({ visible: width >= 768 });
-    await expect(page.getByRole("button", { name: "Questions", exact: true })).toBeVisible({ visible: width < 768 });
+    // The map is beside the question on a desktop and stacks above it on a phone; there is no Questions sheet.
+    await expect(map(page)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Questions", exact: true })).toHaveCount(0);
     expect(await fitsWidth(page)).toBe(true);
     expect((await accessibility(page)).violations).toEqual([]);
     await page.screenshot({ path: info.outputPath(`exam-${width}-${theme}.png`), fullPage: true });
@@ -52,13 +51,13 @@ for (const width of [360, 1440]) {
   test.describe(`exam ${width}`, () => {
     test("the map keeps authored numbers and focuses the question it opens", async ({ page }) => {
       await openExam(page, width);
-      const questions = await questionMap(page, width);
+      const questions = await questionMap(page);
       // Question 3 was excluded: nothing is renumbered.
       await expect(questions.getByRole("button")).toHaveText(["1", "2", "4", "5"]);
       await expect(questions.getByRole("button", { name: "Question 1, answered" })).toHaveAttribute("aria-current", "step");
       await questions.getByRole("button", { name: "Question 4, unanswered" }).click();
       await expect(heading(page, 4)).toBeFocused();
-      await expect(map(page)).toBeVisible({ visible: width >= 768 });
+      await expect(map(page)).toBeVisible();
       expect(await fitsWidth(page)).toBe(true);
     });
 
@@ -72,25 +71,26 @@ for (const width of [360, 1440]) {
       await page.keyboard.press("b");
       await expect(page.getByRole("radio", { name: "B 1/2" })).toHaveAttribute("aria-checked", "true");
       await expect(page.getByRole("radio", { name: "B 1/2" })).toBeFocused();
-      await expect(page.getByText("2 of 4 answered")).toBeVisible();
+      await expect(page.getByText("Answered 2 / 4")).toBeVisible();
       await expect.poll(() => saves(page)).toEqual([[{ questionId: "q2", choiceId: "q2-1" }]]);
       await expect(saveStatus(page)).toHaveText("All answers saved");
-      const questions = await questionMap(page, width);
+      const questions = await questionMap(page);
       await expect(questions.getByRole("button", { name: "Question 2, answered" })).toBeVisible();
       if (width < 768) await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "Clear answer" }).click();
       await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
-      await expect(page.getByText("1 of 4 answered")).toBeVisible();
+      await expect(page.getByText("Answered 1 / 4")).toBeVisible();
       await expect.poll(() => saves(page)).toEqual([[{ questionId: "q2", choiceId: "q2-1" }], [{ questionId: "q2", choiceId: null }]]);
     });
 
     test("written work saves after typing; the last question offers Submit instead of Next", async ({ page }) => {
       await openExam(page, width);
-      const questions = await questionMap(page, width);
+      const questions = await questionMap(page);
       await questions.getByRole("button", { name: "Question 5, unanswered" }).click();
       await expect(heading(page, 5)).toBeVisible();
       await expect(page.getByRole("button", { name: /^Next/ })).toHaveCount(0);
-      await expect(page.getByRole("main").getByRole("button", { name: "Submit exam" })).toBeVisible();
+      // The sidebar keeps Submit; the last question also offers it in place of Next.
+      await expect(page.getByRole("button", { name: "Submit exam" })).toHaveCount(2);
       // Written work opens with its files; Write answer adds the text box.
       await page.getByRole("button", { name: "Write answer" }).click();
       await expect(page.getByRole("textbox", { name: "Question 5" })).toBeFocused();
@@ -106,7 +106,7 @@ for (const width of [360, 1440]) {
       await openExam(page, width);
       await page.getByRole("button", { name: "Flag question 1" }).click();
       await expect(page.getByRole("button", { name: "Flag question 1" })).toHaveAttribute("aria-pressed", "true");
-      const questions = await questionMap(page, width);
+      const questions = await questionMap(page);
       await expect(questions.getByRole("button", { name: "Question 1, answered, flagged" })).toBeVisible();
       if (width < 768) await page.keyboard.press("Escape");
       // The map's Submit on a desktop; the footer's, beside Next, on a phone.

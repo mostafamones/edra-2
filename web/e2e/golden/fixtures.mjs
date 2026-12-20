@@ -174,12 +174,14 @@ export const fixtures = {
   "rpc:was_removed_from_academy": () => false,
   "rpc:concern_unread": guarded(() => ({ concerns: 0, messages: 0, mentions: 0 })),
   "rpc:announcement_unread": guarded(() => 0),
+  // The staff sidebar bell reads its unread total on every page; the list loads only when it opens.
+  "rpc:notification_unread": guarded(() => ({ count: 0 })),
   "rpc:announcement_staff_context": guarded(({ user, args }) => {
     const role = MEMBERSHIPS.find((row) => row.user_id === user?.id && row.academy_id === args.p_academy_id)?.role ?? "instructor";
     const manager = ["owner", "head_admin", "admin"].includes(role);
     return { role, yearId: YEARS.find((year) => year.academy_id === args.p_academy_id)?.id ?? null, manager, canPublish: manager, scope: [] };
   }),
-  // A search for "bento" returns published cards of varied length (the two-column layout check); otherwise empty.
+  // A search for "bento" returns published cards of varied length (the three-lane layout check); otherwise empty.
   "rpc:list_announcements": guarded(({ args }) => ({ items: args.p_query === "bento" ? BENTO_ANNOUNCEMENTS : [] })),
   "rpc:announcement_class_prefill": guarded(({ args }) => args.p_session_id ? {
     target: { kind: "group", id: "20000000-0000-4000-8000-000000000001", label: "Physics B" },

@@ -11,3 +11,5 @@ export async function finishExamUpload(): Promise<ExamUploadResult<{ file: ExamU
 export async function removeExamUpload(): Promise<ExamUploadResult<{ fileId: string }>> { return refused; }
 export async function listExamReceivedFiles(): Promise<ExamUploadResult<{ files: ExamReceivedFile[] }>> { return refused; }
 export async function signExamReceivedFile(): Promise<ExamUploadResult<{ url: string; name: string; mime: string; expiresAt: string }>> { return refused; }
+/** No uploaded files in the preview, so there are no thumbnails to sign. */
+export async function signExamThumbnails(): Promise<ExamUploadResult<Record<string, never>>> { return { ok: true, data: {} }; }
