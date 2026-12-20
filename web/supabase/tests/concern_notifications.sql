@@ -170,6 +170,8 @@ set local role authenticated;
 select public.mark_notifications_read(pg_temp.id('academy'), array[(select (public.notification_inbox(pg_temp.id('academy'))->'items'->0->>'id')::uuid)]);
 reset role;
 select pg_temp.check((select count(*) from public.notifications where recipient_id = pg_temp.id('member') and concern_id = pg_temp.id('thread') and read_at is null) = 0, 'marking the entry reads its whole conversation');
+-- Fixture: reopen member's opening mention so the push claim below still has unread mention work to judge.
+update public.notifications set read_at = null where recipient_id = pg_temp.id('member') and message_id = pg_temp.id('m1');
 select pg_temp.check((select count(*) from public.notifications where recipient_id = pg_temp.id('mutee') and read_at is not null) = 0, 'marking is per recipient');
 select pg_temp.act('mutee');
 set local role authenticated;
