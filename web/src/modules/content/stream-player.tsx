@@ -19,9 +19,16 @@ const WATERMARK_POSITIONS = [
   { top: "74%", left: "68%" },
 ] as const;
 
-/** The leading `bcdn_token=…` path segment of a signed URL, which authorizes everything below it. */
-const TOKEN = /^(https:\/\/[^/]+\/)bcdn_token=[^/]*/;
-const tokenOf = (url: string) => TOKEN.exec(url)?.[0] ?? null;
+/** The signed query carried by Bunny playlist URLs and required on relative HLS segment requests. */
+const tokenOf = (url: string) => {
+  try {
+    const parsed = new URL(url);
+    const token = parsed.searchParams.get("token");
+    const path = parsed.searchParams.get("token_path");
+    const expires = parsed.searchParams.get("expires");
+    return token && path && expires ? { host: parsed.origin, token, path, expires } : null;
+  } catch { return null; }
+};
 
 /**
  * Signed HLS playback in a native `<video>` element. Uses hls.js where Media Source Extensions exist and the
@@ -47,8 +54,16 @@ export function StreamPlayer({ src, poster, title, startTime, watermark, ref, cl
       hls = new Player({
         // Segment URLs inherit the playlist's path token; renewals replace it so long sittings keep playing.
         xhrSetup: (xhr, url) => {
-          const current = tokenOf(latest.current), used = tokenOf(url);
-          if (current && used && current !== used && url.startsWith(TOKEN.exec(latest.current)![1])) xhr.open("GET", url.replace(used, current), true);
+          const current = tokenOf(latest.current);
+          if (!current) return;
+          try {
+            const target = new URL(url, first);
+            if (target.origin !== current.host) return;
+            target.searchParams.set("token", current.token);
+            target.searchParams.set("token_path", current.path);
+            target.searchParams.set("expires", current.expires);
+            xhr.open("GET", target.toString(), true);
+          } catch { /* Leave an invalid provider URL unchanged for hls.js to report. */ }
         },
       });
       hls.on(Player.Events.FRAG_LOADED, () => { recoveries = 0; });

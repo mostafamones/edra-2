@@ -109,17 +109,17 @@ describe("presigned TUS uploads", () => {
 });
 
 describe("signed playback", () => {
-  // Generated with Bunny's reference signer (BunnyWay/BunnyCDN.TokenAuthentication, nodejs/token.js):
-  // signUrl(url, "test-token-key", 0, "", true, `/${GUID}/`, "", "", false, 1800000900)
-  const reference = `https://vz-test.b-cdn.net/bcdn_token=HS256-XVQKKk8PYtcsYBMOV7o-uRq6xhabBLV5L3t5oGX5uYo&token_path=%2F${GUID}%2F&expires=1800000900/${GUID}`;
+  // Generated with Bunny's reference signer using the query-token form accepted by this Stream library CDN.
+  const reference = `https://vz-test.b-cdn.net/${GUID}`;
+  const query = "?token=HS256-XVQKKk8PYtcsYBMOV7o-uRq6xhabBLV5L3t5oGX5uYo&token_path=%2F" + GUID + "%2F&expires=1800000900";
   it("matches Bunny's reference directory token for the playlist and poster", () => {
-    expect(playbackUrls(GUID, undefined, NOW)).toEqual({ streamUrl: `${reference}/playlist.m3u8`, thumbnailUrl: `${reference}/thumbnail.jpg`, expires: 1800000900 });
+    expect(playbackUrls(GUID, undefined, NOW)).toEqual({ streamUrl: `${reference}/playlist.m3u8${query}`, thumbnailUrl: `${reference}/thumbnail.jpg${query}`, expires: 1800000900 });
   });
   it("caps expiry at the access deadline and refuses an expired one", () => {
     const capped = playbackUrls(GUID, NOW / 1000 + 60, NOW);
     expect(capped.expires).toBe(NOW / 1000 + 60);
     const token = createHmac("sha256", "test-token-key").update(`/${GUID}/${NOW / 1000 + 60}token_path=/${GUID}/`).digest("base64url");
-    expect(capped.streamUrl).toContain(`bcdn_token=HS256-${token}&`);
+    expect(capped.streamUrl).toContain(`token=HS256-${token}&`);
     expect(() => playbackUrls(GUID, NOW / 1000, NOW)).toThrow("expired");
     expect(() => playbackUrls(GUID, NaN, NOW)).toThrow("expired");
   });
