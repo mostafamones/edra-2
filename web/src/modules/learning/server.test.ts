@@ -61,8 +61,11 @@ it("projects assignment and exam lists, keeping the course title for a filtered 
   mocks.exams.mockResolvedValue([{ academy, hasMore: false, items: [exam("e", "no_new_starts"), exam("r", "resume")] }]);
   const scoped = await loadLearningAssignments({ scope: { slug: "academy", page: 1 }, lesson: "u" });
   expect(scoped.course).toBe("Course");
-  expect(scoped.groups[0].items).toEqual([{ id: "w", title: "Work w", dueAt: "2030-01-01T00:00:00Z", required: true, lessonTitle: null, status: { label: "Result announced", tone: "default" } }]);
-  expect((await loadLearningAssignments({})).groups[0].items![0]).toMatchObject({ lessonTitle: "Course" });
+  expect(scoped.groups[0].items).toEqual([{
+    id: "w", title: "Work w", dueAt: "2030-01-01T00:00:00Z", required: true, lesson: null,
+    status: { label: "Result announced", tone: "default" }, started: false, submitted: null, score: { total: "1", maxScore: "2" },
+  }]);
+  expect((await loadLearningAssignments({})).groups[0].items![0]).toMatchObject({ lesson: { id: "u", title: "Course" } });
   const exams = (await loadLearningExams({})).groups[0].items!;
   expect(exams).toEqual([
     { examId: "e", title: "Exam e", action: "no_new_starts", timeLimitMinutes: 30, opensAt: null, closesAt: null },

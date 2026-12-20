@@ -29,6 +29,7 @@ export function ResultsCard({ items, total, href, onViewAll, fallback, note, sam
   note?: ReactNode;
   sampled?: boolean;
   footer?: ReactNode;
+  className?: string;
 }) {
   const [selectedKind, setSelectedKind] = useState<AssessmentKind | null>(null);
   const list = items ?? [];

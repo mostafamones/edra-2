@@ -1,8 +1,8 @@
 import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-start/server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ academies: vi.fn(), curriculum: vi.fn() }));
+const mocks = vi.hoisted(() => ({ academies: vi.fn(), curriculum: vi.fn(), artwork: vi.fn(async () => ({ academy: null })) }));
 vi.mock("@/modules/students/server", () => ({ listMyStudentAcademies: mocks.academies }));
-vi.mock("@/modules/content/server", () => ({ readLessonCurriculum: mocks.curriculum }));
+vi.mock("@/modules/content/server", () => ({ readLessonCurriculum: mocks.curriculum, readCurriculumArtwork: mocks.artwork }));
 vi.mock("@/modules/assignments/server", () => ({}));
 vi.mock("@/modules/exams/server", () => ({}));
 import { readMyCurriculum, readMyLessons } from "./data";
