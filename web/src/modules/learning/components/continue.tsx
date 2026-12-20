@@ -12,9 +12,9 @@ import type { LearningHomeData } from "../server";
 /** Started, unfinished courses with their progress, in the staff record's learning snapshot frame. */
 export function ContinueCard({ courses, href }: { courses: LearningHomeData["courses"]; href: string }) {
   return (
-    <Card aria-labelledby="continue-heading" className="min-h-0 min-w-0 flex-1 gap-0 rounded-xl py-0">
+    <Card aria-labelledby="continue-heading" className="h-full min-h-0 min-w-0 flex-1 gap-0 rounded-xl py-0">
       <div className="flex items-center justify-between gap-2 border-b px-5 py-4">
-        <h2 id="continue-heading" className="font-heading text-base font-semibold">Continue learning</h2>
+        <h2 id="continue-heading" className="font-heading text-base font-semibold">Your courses</h2>
         <Button variant="outline" size="sm" asChild>
           <Link href={href}>
             View all

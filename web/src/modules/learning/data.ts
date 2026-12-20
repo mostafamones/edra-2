@@ -1,7 +1,7 @@
 import "@tanstack/react-start/server-only";
 
 import { listMyAssignments } from "@/modules/assignments/server";
-import { readLessonCurriculum, type Curriculum } from "@/modules/content/server";
+import { readCurriculumArtwork, readLessonCurriculum, type Curriculum } from "@/modules/content/server";
 import { listMyExams, STUDENT_EXAM_PAGE_SIZE } from "@/modules/exams/server";
 import { listMyStudentAcademies, type StudentAcademyLink } from "@/modules/students/server";
 import type { Scope } from "./params";
@@ -35,7 +35,9 @@ export function readMyLessons(scope: Scope) {
       lessons.push(...result.lessons);
       hasMore = result.hasMore;
     }
-    return { items: lessons.filter(lesson => lesson.upcoming === null), hasMore };
+    const artwork = await readCurriculumArtwork({ academyId, scope: "mine" }).catch(() => null);
+    const academyArtwork = artwork?.academy ?? null;
+    return { items: lessons.filter(lesson => lesson.upcoming === null).map(lesson => ({ ...lesson, academyArtwork })), hasMore };
   });
 }
 
