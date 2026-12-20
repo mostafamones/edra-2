@@ -34,12 +34,13 @@ export type TusPoint = Readonly<{ location: string; offset: number }>
 /**
  * What the lesson keeps for one video transfer: where a Retry continues (`resume`), the acknowledged progress
  * (`onPoint`, null when the upload must start over or was refused) and fresh credentials for the same provider video
- * (`refresh`: `complete` when the provider already has the bytes, null when none are available now).
+ * (`refresh`: `complete` when the provider already has the bytes, `refused` when the server definitively refuses,
+ * null when none are available now).
  */
 export type VideoTransfer = Readonly<{
   resume: TusPoint | null
   onPoint(point: TusPoint | null): void
-  refresh(): Promise<VideoUpload | 'complete' | null>
+  refresh(): Promise<VideoUpload | 'complete' | 'refused' | null>
 }>
 
 /** `POST .../uploads` upload target: a signed storage PUT for documents, TUS credentials for videos. */
@@ -673,13 +674,27 @@ export class LessonModel extends Model {
     const begin = () => this.deps.api.post<{ upload: UploadTarget | null }>(`${this.path}/uploads`, body, { structuredErrors: true })
     const active = () => this.live(generation) && !controller.signal.aborted
     // Fresh credentials for the same provider video (the server answers the same video for the same asset id).
-    const refresh = async (): Promise<VideoUpload | 'complete' | null> => {
+    // Uncertain failures answer null (the transport retries with backoff); a definitive refusal or an unusable target
+    // stops the upload at once. No credentials means the provider already has the bytes.
+    const outcome: { refusal: { error: APIError | null } | null; providerHadBytes: boolean } = { refusal: null, providerHadBytes: false }
+    const refresh = async (): Promise<VideoUpload | 'complete' | 'refused' | null> => {
       if (!active()) return null
       const again = await begin()
-      if (!active() || !again.ok) return null
+      if (!active()) return null
+      if (!again.ok) {
+        if (uncertain(again.error)) return null
+        outcome.refusal = { error: again.error }
+        return 'refused'
+      }
       const next = again.value.upload
-      if (!next) return 'complete'
-      return next.method === 'TUS' ? videoTarget(next, assetId) : null
+      if (!next) {
+        outcome.providerHadBytes = true
+        return 'complete'
+      }
+      const fresh = next.method === 'TUS' ? videoTarget(next, assetId) : null
+      if (fresh) return fresh
+      outcome.refusal = { error: null }
+      return 'refused'
     }
     try {
       const started = await begin()
@@ -709,6 +724,9 @@ export class LessonModel extends Model {
           }
         } catch {
           if (controller.signal.aborted) return
+          // A malformed target needs a new pick, as at the start; an API refusal follows the usual rules.
+          const { refusal } = outcome
+          if (refusal) return void (await fail(refusal.error, "Couldn't start the upload.", refusal.error === null))
           return void (await fail(null, "The upload didn't finish. Retry it."))
         }
       }
@@ -729,8 +747,9 @@ export class LessonModel extends Model {
       }
       if (this.detail) this.detail = { ...this.detail, assets: [...this.detail.assets.filter((a) => a.id !== assetId), asset] }
       this.reattach(asset)
-      // The provider already had the bytes (no credentials answered): read its real state rather than assume processing.
-      if (kind === 'video' && !target) void this.refreshAsset(assetId)
+      // The provider already had the bytes (no credentials answered, at the start or on a refresh mid-upload): read its
+      // real state now rather than assume processing until the next poll.
+      if (kind === 'video' && (!target || outcome.providerHadBytes)) void this.refreshAsset(assetId)
     } finally {
       if (this.transfers.get(assetId) === controller) this.transfers.delete(assetId)
     }

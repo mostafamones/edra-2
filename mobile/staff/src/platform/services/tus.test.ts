@@ -332,3 +332,119 @@ test('creation and offset requests get an abort signal tied to the upload', asyn
   await assert.rejects(pending, /cancelled/)
   assert.equal(seen.aborted, true)
 })
+
+const signed = (sig: string) => target({ headers: { ...HEADERS, AuthorizationSignature: sig } })
+
+/** The server answers `status` once to the PATCH of each listed chunk start, without storing anything. */
+function rejectOnce(s: ReturnType<typeof server>, starts: number[], status = 403): TusIO {
+  const pending = new Set(starts)
+  return {
+    ...s.io,
+    async sendChunk(url, f, start, length, headers, signal) {
+      if (!pending.delete(start)) return s.io.sendChunk(url, f, start, length, headers, signal)
+      s.sent.push({ kind: 'PATCH', url, headers: { ...headers }, start, length })
+      return { status, header: () => null }
+    },
+  }
+}
+
+test('credentials rejected again after an acknowledged chunk are renewed again', async () => {
+  const bytes = 3 * TUS_CHUNK_BYTES
+  const s = server(bytes)
+  const sigs = ['sig2', 'sig3']
+  let refreshes = 0
+  const t = transfer(null, async () => signed(sigs[refreshes++]!))
+  await sendVideo(target(), file(bytes), new AbortController().signal, t.value, rejectOnce(s, [TUS_CHUNK_BYTES, 2 * TUS_CHUNK_BYTES]))
+  assert.equal(refreshes, 2)
+  assert.deepEqual(s.sent.map((r) => [r.kind, r.headers.AuthorizationSignature, r.start]), [
+    ['POST', 'sig', undefined], ['PATCH', 'sig', 0], ['PATCH', 'sig', TUS_CHUNK_BYTES],
+    ['HEAD', 'sig2', undefined], ['PATCH', 'sig2', TUS_CHUNK_BYTES], ['PATCH', 'sig2', 2 * TUS_CHUNK_BYTES],
+    ['HEAD', 'sig3', undefined], ['PATCH', 'sig3', 2 * TUS_CHUNK_BYTES],
+  ])
+  assert.deepEqual(s.waits, [])
+  assert.ok(t.points.every((p) => p !== null))
+  assert.equal(s.offset, bytes)
+})
+
+test('a transient refresh failure after a rejection is retried with backoff; stale credentials are never resent', async () => {
+  const bytes = 2 * TUS_CHUNK_BYTES
+  const s = server(bytes)
+  const answers: (() => Promise<VideoUpload | null>)[] = [async () => null, async () => { throw new Error('offline') }, async () => signed('sig2')]
+  let refreshes = 0
+  const t = transfer(null, () => answers[refreshes++]!())
+  await sendVideo(target(), file(bytes), new AbortController().signal, t.value, rejectOnce(s, [TUS_CHUNK_BYTES]))
+  assert.equal(refreshes, 3)
+  assert.deepEqual(s.waits, [TUS_RETRY_DELAYS[0], TUS_RETRY_DELAYS[1]])
+  assert.deepEqual(s.sent.map((r) => [r.kind, r.headers.AuthorizationSignature, r.start]), [
+    ['POST', 'sig', undefined], ['PATCH', 'sig', 0], ['PATCH', 'sig', TUS_CHUNK_BYTES], ['HEAD', 'sig2', undefined], ['PATCH', 'sig2', TUS_CHUNK_BYTES],
+  ])
+  // The acknowledged point survives the failed refreshes and the upload continues from it.
+  assert.ok(t.points.every((p) => p !== null))
+  assert.equal(s.offset, bytes)
+})
+
+test('refreshes that keep failing stop after the retry delays and keep the point; a renewed credential rejected again is final', async () => {
+  const s = server(10)
+  s.script.POST.push({ status: 401 })
+  let refreshes = 0
+  const t = transfer(null, async () => { refreshes++; return null })
+  await assert.rejects(sendVideo(target(), file(10), new AbortController().signal, t.value, s.io), (e) => !(e instanceof TusRefused))
+  assert.equal(refreshes, TUS_RETRY_DELAYS.length + 1)
+  assert.deepEqual(s.waits, [...TUS_RETRY_DELAYS])
+  assert.deepEqual(s.sent.map((r) => r.kind), ['POST'], 'the rejected credentials are not reused')
+
+  // A transient failure doesn't count as the one renewal: after it succeeds, a second rejection is final.
+  const again = server(10)
+  again.script.POST.push({ status: 403 }, { status: 403 })
+  let calls = 0
+  const flaky = transfer(null, async () => (calls++ === 0 ? null : signed('sig2')))
+  await assert.rejects(sendVideo(target(), file(10), new AbortController().signal, flaky.value, again.io), TusRefused)
+  assert.equal(calls, 2)
+  assert.deepEqual(again.sent.map((r) => [r.kind, r.headers.AuthorizationSignature]), [['POST', 'sig'], ['POST', 'sig2']])
+  assert.equal(flaky.points.at(-1), null)
+})
+
+test('a definitive refresh refusal stops at once without retry delays', async () => {
+  const bytes = 2 * TUS_CHUNK_BYTES
+  const s = server(bytes)
+  const t = transfer(null, async () => 'refused')
+  await assert.rejects(sendVideo(target(), file(bytes), new AbortController().signal, t.value, rejectOnce(s, [TUS_CHUNK_BYTES])), TusRefused)
+  assert.deepEqual(s.waits, [])
+  assert.deepEqual(s.sent.map((r) => r.kind), ['POST', 'PATCH', 'PATCH'])
+  assert.equal(t.points.at(-1), null)
+
+  // Near expiry too: no request goes out with credentials the server won't renew.
+  const near = server(10)
+  await assert.rejects(sendVideo(target({ expiresAt: near.clock.now + 1000 }), file(10), new AbortController().signal, transfer(null, async () => 'refused').value, near.io), TusRefused)
+  assert.equal(near.sent.length, 0)
+  assert.deepEqual(near.waits, [])
+})
+
+test('a refresh must keep the endpoint, VideoId and LibraryId', async () => {
+  const changed: VideoUpload[] = [
+    target({ headers: { ...HEADERS, LibraryId: 'other' } }),
+    target({ headers: { ...HEADERS, VideoId: 'other' } }),
+    target({ url: 'https://video.bunnycdn.com/other' }),
+    target({ headers: { ...HEADERS, LibraryId: '' } }),
+  ]
+  for (const fresh of changed) {
+    // Before expiry.
+    const s = server(10)
+    await assert.rejects(sendVideo(target({ expiresAt: s.clock.now }), file(10), new AbortController().signal, transfer(null, async () => fresh).value, s.io), TusRefused, JSON.stringify(fresh))
+    assert.equal(s.sent.length, 0)
+    // After a rejection.
+    const r = server(10)
+    r.script.POST.push({ status: 403 })
+    const t = transfer(null, async () => fresh)
+    await assert.rejects(sendVideo(target(), file(10), new AbortController().signal, t.value, r.io), TusRefused)
+    assert.deepEqual(r.sent.map((x) => [x.kind, x.headers.LibraryId]), [['POST', 'lib']])
+    assert.deepEqual(r.waits, [])
+    assert.equal(t.points.at(-1), null)
+  }
+})
+
+test('a refresh after a rejection that says "complete" finishes without sending more', async () => {
+  const s = server(2 * TUS_CHUNK_BYTES)
+  await sendVideo(target(), file(2 * TUS_CHUNK_BYTES), new AbortController().signal, transfer(null, async () => 'complete').value, rejectOnce(s, [TUS_CHUNK_BYTES], 401))
+  assert.deepEqual(s.sent.map((r) => r.kind), ['POST', 'PATCH', 'PATCH'])
+})

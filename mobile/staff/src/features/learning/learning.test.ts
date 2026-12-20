@@ -714,7 +714,7 @@ test('a TUS credential refresh asks the server again for the same asset id; late
   await tick()
   answer = { ...(answer as object), headers: { ...tusHeaders, AuthorizationSignature: 'sig2' } }
   const fresh = await transfer.refresh()
-  assert.ok(fresh && fresh !== 'complete')
+  assert.ok(fresh && fresh !== 'complete' && fresh !== 'refused')
   assert.equal(fresh.headers.AuthorizationSignature, 'sig2')
   answer = null
   assert.equal(await transfer.refresh(), 'complete')
@@ -744,4 +744,58 @@ test('a closed academic year shows the content message, and an asset reread keep
   const asset = model.detail!.assets.find((a) => a.id === 'as1')!
   assert.deepEqual([asset.status, asset.duration_seconds], ['processing', 120])
   model.dispose()
+})
+
+test('a refresh answered with no credentials mid-upload rereads the asset at once', async () => {
+  const tus = { method: 'TUS', url: 'https://video.bunnycdn.com/tusupload', headers: tusHeaders, expires_at: '2027-01-01T00:00:00Z' }
+  let starts = 0
+  const { deps, calls } = port((method, path) => {
+    if (method === 'GET' && path.includes('/assets/')) return { ok: true, value: { id: 'v', status: 'ready' } }
+    if (method === 'GET') return { ok: true, value: detail() }
+    return { ok: true, value: { upload: starts++ === 0 ? tus : null } }
+  })
+  const model = new LessonModel(context, 'l1', deps, {
+    upload: async () => {}, release: () => {},
+    uploadVideo: async (_target, _file, _signal, transfer) => { assert.equal(await transfer.refresh(), 'complete') },
+  })
+  await model.load()
+  await model.uploadVideo({ uri: 'file:///cache/v.mp4', name: 'V.mp4', mimeType: 'video/mp4', bytes: 10 }, 'v')
+  await tick()
+  assert.ok(calls.some((c) => c.method === 'GET' && c.path.endsWith('/assets/v')), 'asset reread without waiting for the poll')
+  assert.equal(model.detail!.assets.find((a) => a.id === 'v')?.status, 'ready')
+  model.dispose()
+})
+
+test('a definitive refresh refusal fails the upload with its message; an uncertain one lets the transport retry', async () => {
+  const tus = { method: 'TUS', url: 'https://video.bunnycdn.com/tusupload', headers: tusHeaders, expires_at: '2027-01-01T00:00:00Z' }
+  const cases: [Result<unknown>, 'refused' | null, boolean][] = [
+    [{ ok: false, error: { kind: 'rejected', failure: { status: 409, code: 'CONTENT_ARCHIVED', message: 'This lesson is archived.' } } }, 'refused', false],
+    [{ ok: false, error: { kind: 'forbidden' } }, 'refused', false],
+    [{ ok: true, value: { upload: { method: 'PUT', url: 'https://storage.example/x' } } }, 'refused', false],
+    [{ ok: true, value: { upload: { ...tus, url: 'http://video.bunnycdn.com/tusupload' } } }, 'refused', false],
+    [{ ok: false, error: { kind: 'network' } }, null, true],
+    [{ ok: false, error: { kind: 'rejected', failure: { status: 503, code: 'UNAVAILABLE', message: 'Later' } } }, null, true],
+  ]
+  for (const [again, expected, retryable] of cases) {
+    let starts = 0
+    const { deps } = port((method) => method === 'GET' ? { ok: true, value: detail() } : starts++ === 0 ? { ok: true, value: { upload: tus } } : again)
+    const released: string[] = []
+    const model = new LessonModel(context, 'l1', deps, {
+      upload: async () => {}, release: (f) => void released.push(f.uri),
+      uploadVideo: async (_target, _file, _signal, transfer) => {
+        const answer = await transfer.refresh()
+        assert.equal(answer, expected, JSON.stringify(again))
+        throw new Error('stopped')
+      },
+    })
+    await model.load()
+    await model.uploadVideo({ uri: 'file:///cache/v.mp4', name: 'V.mp4', mimeType: 'video/mp4', bytes: 10 }, 'v')
+    assert.equal(model.uploads[0]?.state, 'failed')
+    assert.equal(model.canRetryUpload('v'), retryable, JSON.stringify(again))
+    assert.equal(released.length, retryable ? 0 : 1, JSON.stringify(again))
+    if (!again.ok && again.error.kind === 'rejected' && again.error.failure.status === 409) assert.equal(model.uploads[0]?.message, 'This lesson is archived.')
+    if (again.ok) assert.equal(model.uploads[0]?.message, "Couldn't start the upload.")
+    if (retryable) assert.equal(model.uploads[0]?.message, "The upload didn't finish. Retry it.")
+    model.dispose()
+  }
 })

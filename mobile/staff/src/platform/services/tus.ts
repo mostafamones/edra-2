@@ -126,27 +126,35 @@ export async function sendVideo(
   if (!Number.isSafeInteger(file.bytes) || file.bytes <= 0 || !file.mimeType) throw new TusRefused('file')
   const endpoint = checked.url
   const videoId = checked.headers.VideoId
+  const libraryId = checked.headers.LibraryId
   let credentials = { ...checked.headers }
   let expiresAt = target.expiresAt
   // A remembered upload is only continued on the same provider origin.
   let point: TusPoint | null = transfer.resume && tusLocation(endpoint, transfer.resume.location) === transfer.resume.location ? transfer.resume : null
   let verified = false
   let failures = 0
+  // Credentials were renewed after a 401/403 and no chunk has been acknowledged since: another rejection is final.
   let authRefreshed = false
+  // The provider rejected the current credentials: they are never sent again, only fresh ones.
+  let rejected = false
 
   const remember = (next: TusPoint | null) => {
     point = next
     transfer.onPoint(next)
   }
   const tus = () => ({ ...credentials, 'Tus-Resumable': '1.0.0' })
-  /** Fresh credentials for the same provider video; true when the provider already has every byte. */
+  /**
+   * Fresh credentials for the same provider video (endpoint, VideoId and LibraryId); true when the provider already
+   * has every byte. A definitive refusal is final; no answer right now is retried.
+   */
   const refresh = async (): Promise<boolean> => {
     const fresh = await transfer.refresh()
     if (signal.aborted) throw cancelled()
     if (fresh === 'complete') return true
-    const next = fresh && videoTarget({ url: fresh.url, headers: fresh.headers, expires_at: null }, target.assetId)
-    if (!fresh || !next) throw new TusRetry(0)
-    if (next.headers.VideoId !== videoId || next.url !== endpoint) throw new TusRefused('target')
+    if (fresh === 'refused') throw new TusRefused('refresh')
+    if (!fresh) throw new TusRetry(0)
+    const next = videoTarget({ url: fresh.url, headers: fresh.headers, expires_at: null }, target.assetId)
+    if (!next || next.headers.VideoId !== videoId || next.headers.LibraryId !== libraryId || next.url !== endpoint) throw new TusRefused('target')
     credentials = { ...next.headers }
     expiresAt = fresh.expiresAt
     return false
@@ -181,7 +189,12 @@ export async function sendVideo(
   while (true) {
     if (signal.aborted) throw cancelled()
     try {
-      if (expiresAt !== null && expiresAt - io.now() < TUS_REFRESH_MS) {
+      if (rejected) {
+        // A failed refresh throws here and is retried after the next delay; the acknowledged point is kept.
+        if (await refresh()) return
+        rejected = false
+        authRefreshed = true
+      } else if (expiresAt !== null && expiresAt - io.now() < TUS_REFRESH_MS) {
         try {
           if (await refresh()) return
         } catch (error) {
@@ -232,6 +245,8 @@ export async function sendVideo(
       if (offsetOf(sent) !== current.offset + length) throw new TusRetry(sent.status)
       remember({ location: current.location, offset: current.offset + length })
       failures = 0
+      // Credentials that expire later in a long upload can be renewed again.
+      authRefreshed = false
       if (current.offset + length === file.bytes) return
     } catch (error) {
       if (signal.aborted) throw cancelled()
@@ -241,21 +256,13 @@ export async function sendVideo(
       }
       verified = false
       if (error instanceof TusRetry && (error.status === 401 || error.status === 403)) {
-        // Credentials can be renewed once for the same video; a second refusal is final.
+        // Renewed credentials rejected again before any progress: final.
         if (authRefreshed) {
           remember(null)
           throw new TusRefused(`status ${error.status}`)
         }
-        authRefreshed = true
-        try {
-          if (await refresh()) return
-        } catch (refreshError) {
-          if (signal.aborted) throw cancelled()
-          if (refreshError instanceof TusRefused) {
-            remember(null)
-            throw refreshError
-          }
-        }
+        // The next attempt starts with a refresh, right away; a failed refresh waits like any other failure.
+        rejected = true
         continue
       }
       if (failures >= TUS_RETRY_DELAYS.length) throw error

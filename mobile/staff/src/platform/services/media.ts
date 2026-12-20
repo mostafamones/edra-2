@@ -10,7 +10,8 @@ import type { ApiClient } from '../../core/api.ts'
 import type { Attachment } from '../../features/concerns/api.ts'
 import type { ConcernMedia, LocalFile } from '../../features/concerns/models.ts'
 import type { VideoTransfer, VideoUpload } from '../../features/learning/models.ts'
-import { documentStored, sendVideo, TusRefused, type TusIO, type TusResponse } from './tus.ts'
+import { documentStored, sendVideo, type TusIO } from './tus.ts'
+import { sendChunk, type ChunkFile, type ChunkFiles } from './tusChunks.ts'
 
 const has = (name: string) => !!requireOptionalNativeModule(name)
 
@@ -221,50 +222,33 @@ export function uploadVideo(target: VideoUpload, file: Pick<LocalFile, 'uri' | '
   return sendVideo(target, file, signal, transfer, tusIO)
 }
 
-const headerReader = (headers: Record<string, string>) => {
-  const lower = new Map(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]))
-  return (name: string) => lower.get(name.toLowerCase()) ?? null
-}
-
-/** Copies are made in 1 MB steps, so at most that much of the video is in JS memory at once. */
-const COPY_STEP = 1024 * 1024
 const chunkFolder = () => {
   const { Directory, Paths } = require('expo-file-system') as typeof import('expo-file-system')
   return new Directory(Paths.cache, 'tus-chunks')
 }
 
-/**
- * Writes bytes `[start, start + length)` of `uri` to a private cache file (expo-file-system can only upload whole
- * files). Deleted by the caller after the PATCH; a crash leaves it for the next launch's cleanup.
- */
-async function copyRange(uri: string, start: number, length: number, signal: AbortSignal) {
-  const { File, FileMode } = require('expo-file-system') as typeof import('expo-file-system')
-  const folder = chunkFolder()
-  folder.create({ idempotent: true, intermediates: true })
-  const chunk = new File(folder, `${random()}${random()}.part`)
-  chunk.create({ overwrite: true })
-  let source: ReturnType<typeof chunk.open> | null = null
-  let target: ReturnType<typeof chunk.open> | null = null
-  try {
-    source = new File(uri).open(FileMode.ReadOnly)
-    target = chunk.open(FileMode.WriteOnly)
-    source.offset = start
-    let left = length
-    while (left > 0) {
-      if (signal.aborted) throw new Error('cancelled')
-      const bytes = await source.readBytes(Math.min(COPY_STEP, left))
-      // The file is shorter than when it was chosen: the provider would get a different video.
-      if (bytes.length === 0) throw new TusRefused('file')
-      await target.writeBytes(bytes)
-      left -= bytes.length
-    }
-    return chunk
-  } catch (error) {
-    try { chunk.delete() } catch {}
-    throw error
-  } finally {
-    source?.close()
-    target?.close()
+/** expo-file-system behind the chunk helpers (tusChunks.ts); each chunk copy is a private cache file. */
+const chunkFiles: ChunkFiles = {
+  source(uri) {
+    const { File } = require('expo-file-system') as typeof import('expo-file-system')
+    return deviceFile(new File(uri))
+  },
+  chunk() {
+    const { File } = require('expo-file-system') as typeof import('expo-file-system')
+    const folder = chunkFolder()
+    folder.create({ idempotent: true, intermediates: true })
+    const chunk = new File(folder, `${random()}${random()}.part`)
+    chunk.create({ overwrite: true })
+    return deviceFile(chunk)
+  },
+}
+
+function deviceFile(file: import('expo-file-system').File): ChunkFile {
+  const { FileMode, UploadType } = require('expo-file-system') as typeof import('expo-file-system')
+  return {
+    open: (mode) => file.open(mode === 'read' ? FileMode.ReadOnly : FileMode.WriteOnly),
+    delete: () => file.delete(),
+    createUploadTask: (url, { headers, signal }) => file.createUploadTask(url, { httpMethod: 'PATCH', uploadType: UploadType.BINARY_CONTENT, headers, signal }),
   }
 }
 
@@ -274,21 +258,7 @@ const tusIO: TusIO = {
     const response = await fetch(url, { method, headers, signal, credentials: 'omit', redirect: 'manual' })
     return { status: response.status, header: (name) => response.headers.get(name), url: response.url }
   },
-  async sendChunk(url, file, start, length, headers, signal) {
-    const { File, UploadType } = require('expo-file-system') as typeof import('expo-file-system')
-    if (signal.aborted) throw new Error('cancelled')
-    // A video that fits in one chunk is sent as it is; otherwise its range is copied first.
-    const chunk = start === 0 && length === file.bytes ? null : await copyRange(file.uri, start, length, signal)
-    const task = (chunk ?? new File(file.uri)).createUploadTask(url, { httpMethod: 'PATCH', uploadType: UploadType.BINARY_CONTENT, headers, signal })
-    try {
-      const result = await task.uploadAsync()
-      if (signal.aborted) throw new Error('cancelled')
-      return { status: result.status, header: headerReader(result.headers ?? {}) } satisfies TusResponse
-    } finally {
-      try { task.release() } catch {}
-      if (chunk) try { chunk.delete() } catch {}
-    }
-  },
+  sendChunk: (url, file, start, length, headers, signal) => sendChunk(chunkFiles, url, file, start, length, headers, signal),
   wait: (ms, signal) => new Promise<void>((resolve, reject) => {
     if (signal.aborted) return reject(new Error('cancelled'))
     const done = () => {
