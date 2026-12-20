@@ -51,9 +51,9 @@ export function StudentSidebar({ academies = [] }: { academies?: StudentSidebarA
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-        <div className="mt-2 flex group-data-[collapsible=icon]:hidden">
+        {studentPath !== "/learn" && <div className="mt-2 flex group-data-[collapsible=icon]:hidden">
           <SearchMenu platform="student" academies={academies} />
-        </div>
+        </div>}
       </SidebarHeader>
       <SidebarContent>
         {STUDENT_GROUPS.map((group) => (

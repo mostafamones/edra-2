@@ -50,8 +50,8 @@ export function PortalHeader({ portal, academies = [] }: { portal: "staff" | "st
         className="h-6 rounded-full mr-2"
         style={{ alignSelf: "center" }}
       />
-      {/* Staff Home has no trail, so search takes its place; the sidebar hides its copy there to keep one shortcut owner. */}
-      {portal === "staff" && pathname === homeHref ? <div className="flex min-w-0 flex-1 md:max-w-lg"><SearchMenu platform="staff" className="h-9 px-3" /></div> : <Breadcrumb className="min-w-0 font-heading">
+      {/* Home has no trail, so search takes its place; the sidebar hides its copy there to keep one shortcut owner. */}
+      {pathname === homeHref ? <div className="flex min-w-0 flex-1 md:max-w-lg">{portal === "staff" ? <SearchMenu platform="staff" className="h-9 px-3" /> : <SearchMenu platform="student" academies={academies} className="h-9 px-3" />}</div> : <Breadcrumb className="min-w-0 font-heading">
         <BreadcrumbList className="flex-nowrap overflow-hidden">
           {portal === "student" ? studentCrumbs.map((crumb, index) => (
             <Fragment key={`${index}-${crumb.label}`}>
