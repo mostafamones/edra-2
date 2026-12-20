@@ -7,7 +7,7 @@ import { ControlledFetch, ScriptedAuth } from '../../core/testing.ts'
 import type { LiveSession } from '../sessions/contract.ts'
 import { decodeInbox, decodeStaffHome, type Chat, type StaffHome } from './api.ts'
 import { ConversationModel } from './conversation.ts'
-import { attentionFooter, chatLabel, chatName, chatPeople, homeStats, initials, monotonePath, sparkPoints, upcoming, wallTime, watchRows } from './present.ts'
+import { attentionFooter, chatLabel, chatName, chatPeople, homeChats, homeStats, initials, monotonePath, sparkPoints, upcoming, wallTime, watchRows } from './present.ts'
 import { AcademyRead } from './read.ts'
 
 const week = (sessions: number, attended: number, counted: number, added = 0) => ({ week: '2026-01-04', sessions, attended, counted, added })
@@ -61,7 +61,7 @@ test('sparkline curves are monotone like recharts: smooth, never past a week bet
 })
 
 const person = (userId: string, name: string | null) => ({ userId, name, avatarUrl: null })
-const chat = (extra: Partial<Chat>): Chat => ({ id: 'c', title: 'Exam week', direct: false, pinned: false, unread: 0, unreadMentions: 0, participants: [], ...extra })
+const chat = (extra: Partial<Chat>): Chat => ({ id: 'c', academyId: 'a', title: 'Exam week', direct: false, pinned: false, unread: 0, unreadMentions: 0, updatedAt: '', participants: [], ...extra })
 
 test('chat avatars match the web inbox: the other person of a private chat, else the first two', () => {
   const group = chat({ participants: [person('me', 'Me'), person('a', 'Mona Adel'), person('b', 'Omar')] })
@@ -73,6 +73,19 @@ test('chat avatars match the web inbox: the other person of a private chat, else
   assert.equal(chatLabel({ ...direct, unread: 3, unreadMentions: 1 }, 'me'), 'Mona Adel, 3 unread messages, mentioned')
   assert.equal(initials('mona  adel kamal'), 'MA')
   assert.equal(initials(null), 'S')
+  assert.equal(chatName(chat({ pinned: true, title: 'Coding School' }), 'me'), 'Staff')
+})
+
+test('Home chats: the staff room first, then the selected academy and private chats from others by activity', () => {
+  const room = chat({ id: 'room', pinned: true, updatedAt: '2026-01-01' })
+  const group = chat({ id: 'g', updatedAt: '2026-01-03' })
+  const mine = chat({ id: 'd1', direct: true, updatedAt: '2026-01-02' })
+  const away = chat({ id: 'd2', academyId: 'b', direct: true, updatedAt: '2026-01-04' })
+  const awayGroup = chat({ id: 'g2', academyId: 'b', updatedAt: '2026-01-05' })
+  const duplicate = chat({ id: 'd1', academyId: 'b', direct: true, updatedAt: '2026-01-06' })
+  const merged = homeChats([room, group, mine], [away, awayGroup, duplicate])
+  assert.deepEqual(merged.map((c) => c.id), ['room', 'd2', 'g', 'd1'])
+  assert.equal(merged.find((c) => c.id === 'd1')?.academyId, 'a')
 })
 
 test('happening now keeps live sessions and the planned schedules that have not finished or started', () => {
@@ -105,7 +118,9 @@ test('decoders read the snake_case contracts and keep omitted sections unknown',
   assert.deepEqual(data.attention.map((a) => a.id), ['a'])
   assert.equal(attentionFooter(data), 'Showing 1 of 9')
   assert.throws(() => decodeStaffHome({ attention_count: 'x' }))
-  const [entry] = decodeInbox({ has_more: false, concerns: [{ id: 'c', title: 't', direct: true, unread: 1, unread_mentions: 0, participants: [{ user_id: 'u', name: null, avatar_url: 'https://x' }], last: { body: 'secret' } }] })
+  const [entry] = decodeInbox({ has_more: false, concerns: [{ id: 'c', title: 't', direct: true, unread: 1, unread_mentions: 0, updated_at: '2026-01-01T00:00:00Z', participants: [{ user_id: 'u', name: null, avatar_url: 'https://x' }], last: { body: 'secret' } }] }, 'a')
+  assert.equal(entry.academyId, 'a')
+  assert.equal(entry.updatedAt, '2026-01-01T00:00:00Z')
   assert.deepEqual(entry.participants, [{ userId: 'u', name: null, avatarUrl: 'https://x' }])
   assert.equal('last' in entry, false)
 })

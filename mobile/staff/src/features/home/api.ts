@@ -92,6 +92,8 @@ export type Person = Readonly<{ userId: string; name: string | null; avatarUrl: 
 /** One inbox entry: no message previews are kept. */
 export type Chat = Readonly<{
   id: string
+  /** The academy whose inbox listed it; its messages are read under that academy. */
+  academyId: string
   title: string
   /** A private chat between two staff members. */
   direct: boolean
@@ -99,18 +101,20 @@ export type Chat = Readonly<{
   pinned: boolean
   unread: number
   unreadMentions: number
+  /** Latest activity, for ordering chats from several academies. */
+  updatedAt: string
   participants: readonly Person[]
 }>
 
 const person = (row: Json): Person => ({ userId: string(row, 'user_id'), name: nullableString(row, 'name'), avatarUrl: nullableString(row, 'avatar_url') })
 
-export function decodeInbox(value: unknown): readonly Chat[] {
+export function decodeInbox(value: unknown, academyId: string): readonly Chat[] {
   const json = object(value, 'inbox')
   return Object.freeze(array(json.concerns, 'concerns').map((row) => {
     const item = object(row, 'concern')
     return {
-      id: string(item, 'id'), title: string(item, 'title'), direct: item.direct === true, pinned: item.pinned === true,
-      unread: number(item, 'unread'), unreadMentions: nullableNumber(item, 'unread_mentions') ?? 0,
+      id: string(item, 'id'), academyId, title: string(item, 'title'), direct: item.direct === true, pinned: item.pinned === true,
+      unread: number(item, 'unread'), unreadMentions: nullableNumber(item, 'unread_mentions') ?? 0, updatedAt: nullableString(item, 'updated_at') ?? '',
       participants: (item.participants === undefined ? [] : array(item.participants, 'participants')).map((p) => person(object(p, 'participant'))),
     }
   }))

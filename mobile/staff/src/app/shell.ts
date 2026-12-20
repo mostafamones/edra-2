@@ -11,6 +11,7 @@ import { SessionDetailModel, type SessionRouteTarget } from '../features/session
 import { LiveSessionsModel } from '../features/sessions/live.ts'
 import { decodeInbox, decodeStaffHome, type Chat, type StaffHome } from '../features/home/api.ts'
 import { ConversationModel } from '../features/home/conversation.ts'
+import { OtherChats } from '../features/home/otherChats.ts'
 import { ProfileModel } from '../features/home/profile.ts'
 import { AcademyRead } from '../features/home/read.ts'
 import { TimetableModel } from '../features/teaching/timetable.ts'
@@ -50,7 +51,7 @@ export type SessionRoute = Readonly<{ key: string; session: SessionRouteTarget; 
 /** Home's history: Settings (account-level) and conversations opened from the chats (academy-scoped). */
 export type HomeRoute = Readonly<{ key: string; kind: 'settings' } | { key: string; kind: 'conversation'; chat: Chat }>
 
-/** Recent chats on Home: the newest ongoing concerns and private chats of the selected academy. */
+/** Recent chats on Home: the newest ongoing concerns of each academy (private chats only from the others). */
 export const HOME_CHATS = 20
 
 /**
@@ -87,6 +88,8 @@ export class Shell extends Model {
   readonly home: AcademyRead<StaffHome>
   /** Recent chats for the selected academy. */
   readonly chats: AcademyRead<readonly Chat[]>
+  /** Private chats from the account's other academies, shown with the selected academy's chats. */
+  readonly otherChats: OtherChats
 
   private readonly deps: ShellDeps
   private readonly api: ReturnType<typeof bindRequestPort>
@@ -134,11 +137,9 @@ export class Shell extends Model {
     this.activeAssignments = new AssignmentsModel(assignmentsEnv)
     const read = { api: client, scope, isCurrent, onUnauthenticated, onForbidden: owner.onForbidden }
     this.home = new AcademyRead({ ...read, path: (id) => `api/v1/academies/${encodeURIComponent(id)}/home`, decode: decodeStaffHome })
-    this.chats = new AcademyRead({
-      ...read,
-      path: (id) => `api/v1/academies/${encodeURIComponent(id)}/concerns?status=ongoing&limit=${HOME_CHATS}`,
-      decode: decodeInbox,
-    })
+    const inbox = (id: string) => `api/v1/academies/${encodeURIComponent(id)}/concerns?status=ongoing&limit=${HOME_CHATS}`
+    this.chats = new AcademyRead({ ...read, path: inbox, decode: decodeInbox })
+    this.otherChats = new OtherChats({ api: client, scope, path: inbox, onUnauthenticated })
     // A started (or opened) session: its identity comes from the server acknowledgment.
     this.start.subscribe(() => {
       const destination = this.start.destination
@@ -209,19 +210,30 @@ export class Shell extends Model {
     this.homePath = this.homePath.slice(0, Math.max(0, length))
     this.changed()
     // Back on Home: unread counts may have changed.
-    if (!this.homePath.length) void this.chats.load(this.academies.context)
+    if (!this.homePath.length) this.loadChats(this.academies.context)
   }
 
-  /** A conversation belongs to the account scope and academy selection it was opened in. */
+  /** Home's chats: the selected academy's, and private chats from the others. */
+  private loadChats(context: AcademyContext | null) {
+    void this.chats.load(context)
+    void this.otherChats.load(context, this.academies.academies.map((academy) => academy.id))
+  }
+
+  /**
+   * A conversation belongs to the account scope and academy selection it was opened in, and is read under the
+   * chat's own academy: a private chat from another academy stays open only while that academy is still listed.
+   */
   makeConversation = (chat: Chat) => {
-    const context = this.academies.context
-    if (!context) return null
+    const selected = this.academies.context
+    if (!selected) return null
+    const own = chat.academyId === selected.academyId
     return new ConversationModel({
       api: this.deps.client,
       scope: this.deps.scope,
-      context,
+      context: own ? selected : Object.freeze({ academyId: chat.academyId, epoch: selected.epoch }),
       concernId: chat.id,
-      isCurrent: this.academies.isCurrent,
+      isCurrent: own ? this.academies.isCurrent
+        : (context) => this.academies.isCurrent(selected) && this.academies.academies.some((academy) => academy.id === context.academyId),
       onUnauthenticated: () => this.deps.auth.signOutFrom(this.deps.scope),
       onForbidden: this.academies.ownership.onForbidden,
       newId: this.deps.services.newId,
@@ -283,7 +295,8 @@ export class Shell extends Model {
     void this.profile.load()
     if (!(await this.academies.revalidate())) return
     const context = this.academies.context
-    await Promise.all([this.sessions.load(context), this.timetable.load(context), this.home.load(context), this.chats.load(context)])
+    await Promise.all([this.sessions.load(context), this.timetable.load(context), this.home.load(context), this.chats.load(context),
+      this.otherChats.load(context, this.academies.academies.map((academy) => academy.id))])
   }
 
   /** The session screen belongs to the account scope and academy selection it was opened in. */
@@ -317,7 +330,7 @@ export class Shell extends Model {
     void this.assignments.load(context)
     void this.activeAssignments.load(context)
     void this.home.load(context)
-    void this.chats.load(context)
+    this.loadChats(context)
     this.changed()
   }
 

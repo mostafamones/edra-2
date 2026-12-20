@@ -15,6 +15,17 @@ import { SheetBarContext, type FeatureSheetProps } from './sheetTypes.ts'
 
 function Action({ item }: { item: BarItem }) {
   if (item.busy) return <ProgressView modifiers={[accessibilityLabel('In progress')]} />
+  if (item.icon === 'chevron-left' || item.icon === 'hugeicons-chevron-left') {
+    // Back is the system glyph (owner-approved, standard system UI); using systemImage avoids a nested RNHostView in ToolbarItem that breaks sheet body touch dispatch on iOS.
+    return (
+      <Button
+        label={item.title}
+        systemImage="chevron.backward"
+        onPress={item.onPress}
+        modifiers={[accessibilityLabel(item.title), disabled(!!item.disabled)]}
+      />
+    )
+  }
   if (item.icon) {
     return (
       <Button onPress={item.onPress} modifiers={[accessibilityLabel(item.title), disabled(!!item.disabled)]}>

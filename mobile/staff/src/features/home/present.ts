@@ -103,9 +103,22 @@ export function chatPeople(chat: Chat, userId: string): readonly Person[] {
   return chat.direct ? chat.participants.filter((person) => person.userId !== userId).slice(0, 1) : chat.participants.slice(0, 2)
 }
 
-/** The concern title, or the other person's name for a private chat (web `concernName`). */
+/** "Staff" for the staff room, the other person's name for a private chat (web `concernName`), else the title. */
 export function chatName(chat: Chat, userId: string): string {
+  if (chat.pinned) return 'Staff'
   return chat.direct ? chat.participants.find((person) => person.userId !== userId)?.name ?? 'Staff' : chat.title
+}
+
+/**
+ * Home's chat row: the selected academy's chats (its staff room first, as the server lists it) with private chats
+ * from the account's other academies merged in by latest activity. A chat listed twice keeps the selected
+ * academy's entry.
+ */
+export function homeChats(current: readonly Chat[], others: readonly Chat[]): readonly Chat[] {
+  const seen = new Set(current.map((chat) => chat.id))
+  const pinned = current.filter((chat) => chat.pinned)
+  const rest = [...current.filter((chat) => !chat.pinned), ...others.filter((chat) => chat.direct && !seen.has(chat.id))]
+  return [...pinned, ...rest.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0))]
 }
 
 export const initials = (name: string | null) =>

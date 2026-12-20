@@ -8,6 +8,9 @@ import { useBrandFonts } from "./design/fonts";
 import { useTheme } from "./design/theme";
 import { appChrome, featureChrome } from "./navigation";
 import { appServices } from "./platform/services";
+import { restoreAppearance } from "./platform/services/appearance";
+
+restoreAppearance();
 
 export default function App() {
   const theme = useTheme();

@@ -17,7 +17,7 @@ import { ConversationScreen } from '../features/home/ConversationScreen.tsx'
 import { HomeHeader } from '../features/home/HomeScreen.tsx'
 import { HomeView } from '../features/home/HomeView.tsx'
 import { NotificationsModel } from '../features/home/notifications.tsx'
-import { chatName } from '../features/home/present.ts'
+import { chatName, homeChats } from '../features/home/present.ts'
 import { SettingsScreen } from '../features/home/SettingsScreen.tsx'
 import { Loading, Unavailable } from '../features/sessions/screens/parts.tsx'
 import type { SessionsPlatform } from '../features/sessions/screens/platform.ts'
@@ -338,6 +338,8 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
       onRetryProfile={() => void profile.load()}
       home={shell.home}
       chats={shell.chats}
+      otherChats={shell.otherChats}
+      mergeChats={homeChats}
       notifications={notifications}
       sessions={shell.sessions}
       assignments={shell.activeAssignments}
@@ -377,7 +379,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
 
   const homeRoutes = shell.homePath.map((route) => {
     if (route.kind === 'settings') {
-      return { key: route.key, element: <SettingsScreen platform={sessionsPlatform} name={profile.name} avatarUrl={profile.avatarUrl} onSignOut={shell.signOut} /> }
+      return { key: route.key, element: <SettingsScreen platform={sessionsPlatform} name={profile.name} avatarUrl={profile.avatarUrl} appearance={services.appearance} onSignOut={shell.signOut} /> }
     }
     const userId = profile.userId ?? ''
     // Chats of the selected academy open the full conversation; another academy's private chat keeps the simple view.
@@ -408,7 +410,7 @@ function SignedInShell({ auth, scope, client, selection, services, chrome, sessi
           {
             key: 'home',
             title: 'Home',
-            icon: 'hugeicons-home-01',
+            icon: 'hugeicons-home-07',
             content: <chrome.Stack root={home} routes={homeRoutes} onPop={shell.popHome} />,
           },
           {

@@ -5,9 +5,9 @@ import type { Chat, Person } from './api.ts'
 import { useHomePalette } from './palette.ts'
 import { chatPeople, initials } from './present.ts'
 
-// The web inbox proportions (48 pt with 32 pt faces) scaled to Home's larger chat cells.
-const SIZE = 62
-const SMALL = 41
+// The web inbox proportions (48 pt with 32 pt faces) scaled to Home's chat cells.
+const SIZE = 50
+const SMALL = 33
 const RING = 2
 
 /**
@@ -21,7 +21,7 @@ export function ChatAvatar({ chat, userId, ring, academyIcon }: { chat: Chat; us
   if (chat.pinned) {
     return (
       <View style={[styles.box, styles.circle, styles.center, { backgroundColor: palette.brand }]}>
-        <FeatureIcon name={academyIcon} size={30} color="#FFFFFF" />
+        <FeatureIcon name={academyIcon} size={24} color="#FFFFFF" />
       </View>
     )
   }
@@ -29,7 +29,7 @@ export function ChatAvatar({ chat, userId, ring, academyIcon }: { chat: Chat; us
   if (!people.length) {
     return (
       <View style={[styles.box, styles.circle, styles.center, { width: SIZE, height: SIZE, backgroundColor: palette.avatar }]}>
-        <FeatureIcon name="bubble-chat" size={30} color={palette.avatarText} />
+        <FeatureIcon name="bubble-chat" size={24} color={palette.avatarText} />
       </View>
     )
   }
@@ -73,5 +73,5 @@ const styles = StyleSheet.create({
   ringed: { position: 'absolute', padding: RING, borderRadius: SMALL / 2 + RING },
   topStart: { top: -RING, start: -RING },
   bottomEnd: { bottom: -RING, end: -RING },
-  initials: { fontSize: 15, lineHeight: 20, fontWeight: '500' },
+  initials: { fontSize: 13, lineHeight: 17, fontWeight: '500' },
 })

@@ -2,6 +2,7 @@ import { fetch } from 'expo/fetch'
 import { randomUUID } from 'expo-crypto'
 import { impactAsync, ImpactFeedbackStyle, notificationAsync, NotificationFeedbackType } from 'expo-haptics'
 import type { AppServices } from '../../app/contract.ts'
+import { appearance } from './appearance'
 import { lateDeadlines } from './lateDeadlines'
 
 const notifications = {
@@ -14,6 +15,7 @@ export const appServices: AppServices = {
   fetch: (url, init) => fetch(url, { ...init, credentials: 'omit', redirect: 'error' }),
   newId: randomUUID,
   lateDeadlines,
+  appearance,
   feedback(kind) {
     const effect = kind === 'recognized'
       ? impactAsync(ImpactFeedbackStyle.Medium)

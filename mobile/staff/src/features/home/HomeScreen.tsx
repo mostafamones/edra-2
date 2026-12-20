@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ColorValue } from 'react-native'
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ColorValue, type StyleProp, type TextStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import type { Academy } from '../access/academies.ts'
@@ -17,7 +17,8 @@ import type { AttentionItem, Chat, StaffHome } from './api.ts'
 import { Avatar } from './Avatar.tsx'
 import { ChatAvatar } from './ChatAvatar.tsx'
 import { useHomePalette } from './palette.ts'
-import { ATTENTION_LABELS, attentionFooter, chatLabel, chatName, clock, homeStats, initials, upcoming, wallTime, watchRows } from './present.ts'
+import type { OtherChats } from './otherChats.ts'
+import { ATTENTION_LABELS, attentionFooter, chatLabel, chatName, clock, homeChats, homeStats, initials, upcoming, wallTime, watchRows } from './present.ts'
 import type { AcademyRead } from './read.ts'
 import type { ProfileStatus } from './profile.ts'
 import { CARD_WIDTH, StatCard } from './StatCard.tsx'
@@ -48,7 +49,7 @@ export function HomeHeader({ academies, selectedId, icon, onChoose, avatarUrl, o
       <Pressable accessibilityRole="button" accessibilityLabel="Settings" hitSlop={8} onPress={onOpenSettings} style={({ pressed }) => pressed && styles.pressed}>
         <Avatar uri={avatarUrl} size={40} />
       </Pressable>
-      <View style={styles.pill}>
+      <View style={styles.end}>
         {current && (
           <PillMenu
             title={current.name}
@@ -79,6 +80,8 @@ export type HomeProps = Readonly<{
   onRetryProfile: () => void
   home: AcademyRead<StaffHome>
   chats: AcademyRead<readonly Chat[]>
+  /** Private chats from the account's other academies, merged into the row. */
+  otherChats: OtherChats
   sessions: LiveSessionsModel
   assignments: AssignmentsModel
   onOpenChat: (chat: Chat) => void
@@ -126,10 +129,12 @@ export function HomeScreen(props: HomeProps) {
   )
 }
 
-function Chats({ chats: model, userId, profileStatus, onRetryProfile, onOpenChat, academyIcon }: HomeProps) {
+function Chats({ chats: model, otherChats, userId, profileStatus, onRetryProfile, onOpenChat, academyIcon }: HomeProps) {
   const colors = useColors()
   const palette = useHomePalette()
-  const { value: chats, status } = useModel(model)
+  const { value: current, status } = useModel(model)
+  const { value: others } = useModel(otherChats)
+  const chats = current && homeChats(current, others)
   // Without the caller's id a private chat can't name the other person.
   if (status === 'unsupported' || profileStatus === 'unsupported' || (chats && !chats.length)) return null
   if (!chats || !userId) {
@@ -148,11 +153,33 @@ function Chats({ chats: model, userId, profileStatus, onRetryProfile, onOpenChat
             <View style={[styles.face, unread && { borderColor: palette.green }]}>
               <ChatAvatar chat={chat} userId={userId} ring={colors.grouped} academyIcon={academyIcon} />
             </View>
-            <Text numberOfLines={2} style={[styles.chatName, { color: unread ? colors.label : colors.secondary }, unread && styles.semibold]}>{chatName(chat, userId)}</Text>
+            <ChatName text={chatName(chat, userId)} person={chat.direct} style={[styles.chatName, { color: unread ? colors.label : colors.secondary }, unread && styles.semibold]} />
           </Pressable>
         )
       })}
     </ScrollView>
+  )
+}
+
+/**
+ * A chat's name on one line. A person's full name shows when it fits, else their first name; a title, or a single
+ * word that is still too long, is truncated. A hidden copy measures the full name at the same width and size.
+ */
+function ChatName({ text, person, style }: { text: string; person: boolean; style: StyleProp<TextStyle> }) {
+  const first = text.trim().split(/\s+/)[0] || text
+  const [fit, setFit] = useState<{ text: string; fits: boolean } | null>(null)
+  const shown = person && fit?.text === text && !fit.fits ? first : text
+  return (
+    <View style={styles.nameBox}>
+      {person && first !== text && (
+        <Text accessible={false} importantForAccessibility="no-hide-descendants" style={[style, styles.measure]}
+          onTextLayout={(event) => {
+            const fits = event.nativeEvent.lines.length <= 1
+            setFit((current) => (current?.text === text && current.fits === fits ? current : { text, fits }))
+          }}>{text}</Text>
+      )}
+      <Text numberOfLines={1} style={style}>{shown}</Text>
+    </View>
   )
 }
 
@@ -421,20 +448,23 @@ function Pending({ label, bare }: { label: string; bare?: boolean }) {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 12 },
-  pill: { flex: 1, alignItems: 'flex-end' },
+  // The pill aligns itself to the start of its box, so the box shrinks to it and is pushed to the end.
+  end: { flexShrink: 1, marginStart: 'auto' },
   content: { paddingHorizontal: 16, paddingTop: 4 },
   bleed: { marginHorizontal: -16 },
   chats: { paddingHorizontal: 12, gap: 4 },
-  chat: { width: 84, alignItems: 'center', gap: 6 },
-  // 62 pt avatar, 2 pt gap, 2 pt unread ring.
-  face: { width: 70, height: 70, borderRadius: 35, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
+  chat: { width: 70, alignItems: 'center', gap: 5 },
+  // 50 pt avatar, 2 pt gap, 2 pt unread ring.
+  face: { width: 58, height: 58, borderRadius: 29, borderWidth: 2, borderColor: 'transparent', alignItems: 'center', justifyContent: 'center' },
   chatName: { fontSize: 12, lineHeight: 15, textAlign: 'center', alignSelf: 'stretch' },
+  nameBox: { alignSelf: 'stretch' },
+  measure: { position: 'absolute', top: 0, start: 0, end: 0, opacity: 0 },
   pair: { flexDirection: 'row', gap: 12, marginTop: 20 },
   shortcut: { flex: 1, minWidth: 0, padding: 16, borderRadius: 20, gap: 2 },
   shortcutTitle: { fontSize: 17, lineHeight: 22, fontWeight: '600', marginTop: 16 },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  // Inset to the tiles' row content; 20 pt semibold at 85% so the tiles lead.
-  heading: { fontSize: 20, lineHeight: 25, fontWeight: '600', opacity: 0.85 },
+  // Inset to the tiles' row content; 18 pt semibold at 85% so the tiles lead.
+  heading: { fontSize: 18, lineHeight: 23, fontWeight: '600', opacity: 0.85 },
   headingRow: { marginTop: 28, marginBottom: 10, marginHorizontal: 16 },
   steps: { flexDirection: 'row', gap: 4 },
   step: { padding: 6, minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' },

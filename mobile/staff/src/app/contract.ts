@@ -47,6 +47,9 @@ export type AppChrome = Readonly<{
   modalRoutes: boolean
 }>
 
+/** Settings' Appearance: `system` follows the device. */
+export type AppearanceChoice = 'system' | 'light' | 'dark'
+
 export type AppServices = Readonly<{
   /** Web `fetch` (global in React Native). */
   fetch: Fetch
@@ -59,6 +62,8 @@ export type AppServices = Readonly<{
   lateDeadlines: (academyId: string) => LateAfterStore
   /** Haptics for marking and scanning. */
   feedback?: (kind: Feedback) => void
+  /** The stored light/dark choice; applying it changes the whole app at once. */
+  appearance?: Readonly<{ read: () => AppearanceChoice; choose: (choice: AppearanceChoice) => void }>
 }>
 
 export type EdraAppProps = Readonly<{

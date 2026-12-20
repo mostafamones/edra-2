@@ -9,7 +9,8 @@ export type AcademyReadDeps<T> = Readonly<{
   api: Pick<ApiClient, 'get'>
   scope: AccountScope
   path: (academyId: string) => string
-  decode: (json: unknown) => T
+  /** Decodes one response for the academy it was read from. */
+  decode: (json: unknown, academyId: string) => T
   isCurrent: (context: AcademyContext) => boolean
   /** Scope-bound sign-out. */
   onUnauthenticated: () => void | Promise<void>
@@ -47,7 +48,7 @@ export class AcademyRead<T> extends Model {
     this.changed()
     const stale = () => generation !== this.generation || this.context !== next || !isCurrent(next) || !scope.isActive
     try {
-      const value = await this.deps.api.get(this.deps.path(next.academyId), { signal: scope.signal, structuredErrors: true, decode: this.deps.decode })
+      const value = await this.deps.api.get(this.deps.path(next.academyId), { signal: scope.signal, structuredErrors: true, decode: (json) => this.deps.decode(json, next.academyId) })
       if (stale()) return
       this.value = value
       this.status = 'loaded'

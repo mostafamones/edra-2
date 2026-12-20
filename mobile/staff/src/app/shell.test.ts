@@ -29,6 +29,8 @@ function setup(options: { remembered?: string | null } = {}) {
     status: new Map<string, number>(),
     started: null as LiveSession | null,
     chats: [] as unknown[],
+    /** Per-academy inboxes; others answer with `chats`. */
+    inbox: {} as Record<string, unknown[]>,
   }
   const fetch = async (url: string, init: RequestInit) => {
     const path = new URL(url).pathname.replace(/^\//, '')
@@ -42,7 +44,7 @@ function setup(options: { remembered?: string | null } = {}) {
     if (path.includes('/schedules')) return json({ schedules: [], next_offset: null, academic_year: null, time_zone: 'Africa/Cairo' })
     if (path.includes('/assignments')) return json({ total: 0, assignments: [] })
     if (/\/home$/.test(path)) return json({ year: 2026, as_of: 'x', attention_count: 0, students: { total: 3, online: 0, levels: [] }, attention: [], today: [] })
-    if (/\/concerns$/.test(path)) return json({ has_more: false, concerns: server.chats })
+    if (/\/concerns$/.test(path)) return json({ has_more: false, concerns: server.inbox[path.split('/')[3]] ?? server.chats })
     return new Response('{}', { status: 404 })
   }
   let id = 0
@@ -397,6 +399,25 @@ test('a conversation from another academy selection cannot commit', async () => 
   await load
   assert.deepEqual(model.messages, [])
   assert.equal(model.state.kind, 'loading')
+})
+
+test('Home adds private chats from other academies and reads them under their own academy', async () => {
+  const { shell, server, requests } = setup()
+  const direct = (id: string) => ({ id, title: 'Direct message', direct: true, pinned: false, unread: 0, unread_mentions: 0, updated_at: '2026-01-01', participants: [] })
+  server.inbox = { a: [direct('mine')], b: [direct('away'), { ...direct('group'), direct: false }] }
+  await shell.academies.load()
+  await tick()
+  assert.deepEqual(shell.otherChats.value.map((c) => [c.id, c.academyId]), [['away', 'b']])
+
+  const model = shell.makeConversation(shell.otherChats.value[0])!
+  await model.load()
+  assert.ok(requests.includes('GET api/v1/academies/b/concerns/away/messages'))
+  // It still belongs to the selection it was opened in.
+  const again = shell.makeConversation(shell.otherChats.value[0])!
+  const load = again.load()
+  shell.academies.select('b')
+  await load
+  assert.equal(again.state.kind, 'loading')
 })
 
 test('a 403 on Home reads revalidates academies without signing out', async () => {
