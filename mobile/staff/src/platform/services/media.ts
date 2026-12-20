@@ -9,6 +9,8 @@ import { deferredPlayer, type VoicePlayer } from './deferredPlayer.ts'
 import type { ApiClient } from '../../core/api.ts'
 import type { Attachment } from '../../features/concerns/api.ts'
 import type { ConcernMedia, LocalFile } from '../../features/concerns/models.ts'
+import type { VideoUpload } from '../../features/learning/models.ts'
+import { tusLocation, tusMetadata } from './tus.ts'
 
 const has = (name: string) => !!requireOptionalNativeModule(name)
 
@@ -210,21 +212,35 @@ export function uploadFile(url: string, file: Pick<LocalFile, 'uri' | 'mimeType'
   return putFile(url, file, signal, { 'x-upsert': 'false', 'Content-Type': file.mimeType ?? 'application/octet-stream' })
 }
 
-/** PUTs a video's bytes to the provider's one-time direct-upload URL (a credential, never logged). */
-export function uploadVideo(url: string, file: Pick<LocalFile, 'uri' | 'mimeType'>, signal: AbortSignal): Promise<void> {
-  return putFile(url, file, signal, { 'Content-Type': file.mimeType ?? 'video/mp4' })
+/**
+ * Sends a video to Bunny Stream over TUS 1.0 with the server's presigned headers (credentials, never logged):
+ * creates the upload (`filetype` and `title` metadata), then streams the whole file in one PATCH from offset 0.
+ * A retry asks the server again for credentials for the same provider video and starts the bytes over.
+ */
+export async function uploadVideo(target: VideoUpload, file: Pick<LocalFile, 'uri' | 'mimeType' | 'bytes'>, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) throw new Error('cancelled')
+  const tus = { ...target.headers, 'Tus-Resumable': '1.0.0' }
+  const created = await fetch(target.url, {
+    method: 'POST', signal,
+    headers: { ...tus, 'Upload-Length': String(file.bytes), 'Upload-Metadata': tusMetadata({ filetype: file.mimeType ?? 'video/mp4', title: target.assetId }) },
+  })
+  if (signal.aborted) throw new Error('cancelled')
+  const url = created.status === 201 ? tusLocation(target.url, created.headers.get('Location')) : null
+  if (!url) throw new Error(`upload ${created.status}`)
+  await putFile(url, file, signal, { ...tus, 'Upload-Offset': '0', 'Content-Type': 'application/offset+octet-stream' }, 'PATCH')
 }
 
-async function putFile(url: string, file: Pick<LocalFile, 'uri'>, signal: AbortSignal, headers: Record<string, string>): Promise<void> {
+async function putFile(url: string, file: Pick<LocalFile, 'uri'>, signal: AbortSignal, headers: Record<string, string>, httpMethod: 'PUT' | 'PATCH' = 'PUT'): Promise<void> {
   const { createUploadTask, FileSystemUploadType } = fs()
   if (signal.aborted) throw new Error('cancelled')
-  const task = createUploadTask(url, file.uri, { httpMethod: 'PUT', uploadType: FileSystemUploadType.BINARY_CONTENT, headers })
+  const task = createUploadTask(url, file.uri, { httpMethod, uploadType: FileSystemUploadType.BINARY_CONTENT, headers })
   const cancel = () => void task.cancelAsync().catch(() => {})
   signal.addEventListener('abort', cancel)
   try {
     const result = await task.uploadAsync()
     if (signal.aborted || !result) throw new Error('cancelled')
-    if (result.status === 409 || (result.status >= 200 && result.status < 300)) return
+    // Signed storage answers 409 when an earlier attempt already stored the bytes; a TUS 409 is an offset conflict.
+    if ((httpMethod === 'PUT' && result.status === 409) || (result.status >= 200 && result.status < 300)) return
     throw new Error(`upload ${result.status}`)
   } finally {
     signal.removeEventListener('abort', cancel)

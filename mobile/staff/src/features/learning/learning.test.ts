@@ -244,19 +244,20 @@ test('documents upload by the client asset id, then join the draft; a failed tra
   model.dispose()
 })
 
-test('videos upload to the provider URL by the client asset id, skip completion and join the draft as processing', async () => {
+test('videos upload over TUS with the presigned credentials by the client asset id, skip completion and join the draft as processing', async () => {
   let failTransfer = true
-  const sent: { url: string; mime: string | null }[] = []
+  const headers = { AuthorizationSignature: 'sig', AuthorizationExpire: '1798761600', VideoId: 'vid', LibraryId: 'lib' }
+  const sent: { url: string; headers: Record<string, string>; assetId: string; mime: string | null }[] = []
   const released: string[] = []
   const { deps, calls } = port((method) => {
     if (method === 'GET') return { ok: true, value: detail() }
     if (method === 'PATCH') return { ok: true, value: { id: 'l1', version: 4 } }
-    return { ok: true, value: { asset_id: 'x', kind: 'video', upload: { method: 'PUT', url: 'https://direct-uploads.example/v' } } }
+    return { ok: true, value: { asset_id: 'x', kind: 'video', upload: { method: 'TUS', url: 'https://video.example/tusupload', headers, expires_at: '2027-01-01T00:00:00Z' } } }
   })
   const media = {
     upload: async () => { throw new Error('documents only') },
-    uploadVideo: async (url: string, file: { mimeType: string | null }) => {
-      sent.push({ url, mime: file.mimeType })
+    uploadVideo: async (target: { url: string; headers: Readonly<Record<string, string>>; assetId: string }, file: { mimeType: string | null }) => {
+      sent.push({ url: target.url, headers: { ...target.headers }, assetId: target.assetId, mime: file.mimeType })
       if (failTransfer) { failTransfer = false; throw new Error('offline') }
     },
     release: (f: { uri: string }) => void released.push(f.uri),
@@ -272,7 +273,7 @@ test('videos upload to the provider URL by the client asset id, skip completion 
   assert.equal(model.uploads.length, 0)
   const starts = calls.filter((c) => c.path.endsWith('/uploads'))
   assert.deepEqual(starts.map((c) => c.body), [0, 1].map(() => ({ asset_id: assetId, kind: 'video', name: 'Intro.mov', mime: 'video/mp4', size: 10_000 })))
-  assert.deepEqual(sent, [{ url: 'https://direct-uploads.example/v', mime: 'video/mp4' }, { url: 'https://direct-uploads.example/v', mime: 'video/mp4' }])
+  assert.deepEqual(sent, [0, 1].map(() => ({ url: 'https://video.example/tusupload', headers, assetId, mime: 'video/mp4' })))
   // No document completion for videos: the server synchronizes processing.
   assert.ok(!calls.some((c) => c.method === 'POST' && c.path.endsWith(`/assets/${assetId}`)))
   assert.equal(model.detail!.assets.find((a) => a.id === assetId)!.status, 'processing')
@@ -450,6 +451,21 @@ test('a refused document is released before dismissal and cannot retry', async (
   model.dispose()
 })
 
+test('a video answered with a non-TUS target fails without sending and stays retryable', async () => {
+  const { deps } = port((method) => {
+    if (method === 'GET') return { ok: true, value: detail() }
+    return { ok: true, value: { asset_id: 'x', kind: 'video', upload: { method: 'PUT', url: 'https://direct-uploads.example/v' } } }
+  })
+  let sends = 0
+  const model = new LessonModel(context, 'l1', deps, { upload: async () => { sends++ }, uploadVideo: async () => { sends++ }, release: () => {} })
+  await model.load()
+  await model.uploadVideo({ uri: 'file:///cache/a.mp4', name: 'A.mp4', mimeType: 'video/mp4', bytes: 5 }, 'a')
+  assert.equal(sends, 0)
+  assert.deepEqual(model.uploads.map((u) => [u.state, u.message]), [['failed', "Couldn't start the upload."]])
+  assert.equal(model.canRetryUpload('a'), true)
+  model.dispose()
+})
+
 test('invalid video picks release immediately and cannot be retried', async () => {
   const { deps, calls } = port(() => ({ ok: true, value: detail() }))
   const released: string[] = []
@@ -471,7 +487,7 @@ test('invalid video picks release immediately and cannot be retried', async () =
 })
 
 test('reloading cancels an active video and ignores late completion', async () => {
-  const { deps } = port((method) => ({ ok: true, value: method === 'GET' ? detail() : { upload: { url: 'fixture' } } }))
+  const { deps } = port((method) => ({ ok: true, value: method === 'GET' ? detail() : { upload: { method: 'TUS', url: 'fixture', headers: {} } } }))
   const released: string[] = []
   let finish!: () => void
   let signal!: AbortSignal

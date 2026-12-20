@@ -20,11 +20,22 @@ export type LessonFile = Readonly<{ uri: string; name: string; mimeType: string 
 /** Notices to the tab: a lesson changed (the catalog rereads later) or its access ended (it leaves the catalog). */
 export type LessonHooks = Readonly<{ onChanged?: () => void; onLost?: (lessonId: string) => void }>
 
-/** Device side of document uploads: the byte transfer and deletion of the picker's temporary copy. */
+/**
+ * Presigned Bunny Stream TUS credentials for one video: the TUS creation endpoint, the headers to send on every TUS
+ * request and the asset id sent as the `title` metadata. Credentials: never logged.
+ */
+export type VideoUpload = Readonly<{ url: string; headers: Readonly<Record<string, string>>; assetId: string }>
+
+/** `POST .../uploads` upload target: a signed storage PUT for documents, TUS credentials for videos. */
+type UploadTarget =
+  | { method: 'PUT'; url: string }
+  | { method: 'TUS'; url: string; headers?: Record<string, string>; expires_at?: string }
+
+/** Device side of lesson uploads: the byte transfers and deletion of the picker's temporary copy. */
 export type LessonMedia = Readonly<{
   upload(url: string, file: LessonFile, signal: AbortSignal): Promise<void>
-  /** Sends a video's bytes to the provider's direct-upload URL; absent where videos can't be picked. */
-  uploadVideo?(url: string, file: LessonFile, signal: AbortSignal): Promise<void>
+  /** Sends a video's bytes to the provider over TUS; absent where videos can't be picked. */
+  uploadVideo?(target: VideoUpload, file: LessonFile, signal: AbortSignal): Promise<void>
   release(file: LessonFile): void
 }>
 
@@ -588,9 +599,10 @@ export class LessonModel extends Model {
   }
 
   /**
-   * Uploads an explanation video: registers it by the client's asset id, PUTs the bytes to the provider's
-   * direct-upload URL (none when the provider already has them), then adds it to the draft as a processing video.
-   * The server synchronizes processing; the lesson rereads its state. Retry reuses the asset id.
+   * Uploads an explanation video: registers it by the client's asset id, sends the bytes to Bunny Stream over TUS
+   * with the presigned credentials (none when the provider already has them), then adds it to the draft as a
+   * processing video. The server synchronizes processing; the lesson rereads its state. Retry reuses the asset id,
+   * so the server answers fresh credentials for the same provider video.
    */
   uploadVideo(file: LessonFile, assetId = newKey()): Promise<void> {
     return this.uploadAsset('video', file, assetId)
@@ -598,8 +610,8 @@ export class LessonModel extends Model {
 
   private async uploadAsset(kind: 'document' | 'video', file: LessonFile, assetId: string): Promise<void> {
     const media = this.media
-    const send = kind === 'video' ? media?.uploadVideo : media?.upload
-    if (!media || !send || !this.editable || !this.live()) {
+    const sendVideo = media?.uploadVideo
+    if (!media || (kind === 'video' && !sendVideo) || !this.editable || !this.live()) {
       media?.release(file)
       return
     }
@@ -628,14 +640,19 @@ export class LessonModel extends Model {
       this.setUpload({ assetId, name: file.name, state: 'failed', message: outcome?.message || message })
     }
     try {
-      const started = await this.deps.api.post<{ upload: { method: 'PUT'; url: string } | null }>(`${this.path}/uploads`, {
+      const started = await this.deps.api.post<{ upload: UploadTarget | null }>(`${this.path}/uploads`, {
         asset_id: assetId, kind, name: file.name.slice(0, 250), mime, size: file.bytes,
       }, { structuredErrors: true })
       if (!this.live(generation) || controller.signal.aborted) return
       if (!started.ok) return void (await fail(started.error, "Couldn't start the upload."))
-      if (started.value.upload) {
+      const target = started.value.upload
+      if (target) {
+        // Videos go to the provider over TUS; documents PUT to signed storage. Any other answer is not this contract.
+        if (target.method !== (kind === 'video' ? 'TUS' : 'PUT')) return void (await fail(null, "Couldn't start the upload."))
+        const sendable = { ...file, mimeType: mime }
         try {
-          await send(started.value.upload.url, { ...file, mimeType: mime }, controller.signal)
+          if (target.method === 'TUS') await sendVideo!({ url: target.url, headers: target.headers ?? {}, assetId }, sendable, controller.signal)
+          else await media.upload(target.url, sendable, controller.signal)
         } catch {
           if (controller.signal.aborted) return
           return void (await fail(null, "The upload didn't finish. Retry it."))
