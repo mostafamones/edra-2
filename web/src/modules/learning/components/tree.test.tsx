@@ -15,7 +15,7 @@ import { LessonTree } from "./tree";
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const unit = { id: id(100), name: "Unit 1" }, closed = { id: id(101), name: "Unit 2" };
 const access = { status: "active" as const, expiresAt: null, grantId: id(900) };
-const published = (n: number, title: string, path = [unit], extra = {}) => ({ id: id(n), title, path, publishedAt: "2026-12-01T10:00:00Z", access, progress: { items: [], completed: 1, total: 3 }, blocker: null, upcoming: null, ...extra });
+const published = (n: number, title: string, path = [unit], extra = {}) => ({ id: id(n), title, path, artworks: [], publishedAt: "2026-12-01T10:00:00Z", access, progress: { items: [], completed: 1, total: 3 }, blocker: null, upcoming: null, ...extra });
 const academy = (n: number, name: string) => ({ id: id(n), slug: name.toLowerCase(), name });
 
 function data(overrides: Partial<LearningLessonsData> = {}): LearningLessonsData {
@@ -26,7 +26,7 @@ function data(overrides: Partial<LearningLessonsData> = {}): LearningLessonsData
         published(1, "Fractions"),
         published(2, "Decimals", [unit], { blocker: { lessonId: id(1), title: "Fractions" } }),
         published(3, "Ratios", [closed], { blocker: {} }),
-        { id: id(4), title: "Geometry", path: [closed], upcoming: { scheduledFor: "2026-12-08T10:00:00Z" } },
+        { id: id(4), title: "Geometry", path: [closed], artworks: [], upcoming: { scheduledFor: "2026-12-08T10:00:00Z" } },
       ] } },
       { academy: academy(2, "South"), failed: true, curriculum: null },
     ],

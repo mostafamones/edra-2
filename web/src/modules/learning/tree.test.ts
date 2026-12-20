@@ -5,7 +5,7 @@ import { buildTree, readTreeMemory, treeKey, writeTreeMemory, type TreeNode } fr
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const unit = { id: id(100), name: "Unit 1" }, part = { id: id(101), name: "Part A" }, later = { id: id(102), name: "Unit 2" };
-const lesson = (n: number, path: { id: string; name: string }[]): CurriculumLesson => ({ id: id(n), title: `L${n}`, path, upcoming: { scheduledFor: "2026-12-08T10:00:00Z" } });
+const lesson = (n: number, path: { id: string; name: string }[]): CurriculumLesson => ({ id: id(n), title: `L${n}`, path, artworks: [], upcoming: { scheduledFor: "2026-12-08T10:00:00Z" } });
 const shape = (nodes: TreeNode[]): string => nodes.map((node) => node.kind === "lesson" ? node.lesson.title : `${node.name}(${node.lessons})[${shape(node.children)}]`).join(",");
 
 describe("buildTree", () => {
