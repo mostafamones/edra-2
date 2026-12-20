@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon, Call02Icon, Mortarboard01Icon } from "@hugeicons/core-free-icons";
@@ -18,10 +18,11 @@ export function StudentCard({
   student,
   level,
   recordHref,
+  actions,
   variant,
   className,
   ...props
-}: { academy: AcademyEntry; student: StudentRecord; level: string; recordHref?: string; variant?: CardVariant } & Omit<ComponentProps<typeof Card>, "children">) {
+}: { academy: AcademyEntry; student: StudentRecord; level: string; recordHref?: string; actions?: ReactNode; variant?: CardVariant } & Omit<ComponentProps<typeof Card>, "children">) {
   return (
     <Card className={cn("gap-2.5 rounded-xl p-4", cardVariant(variant), className)} {...props}>
       <div className="flex items-center justify-between gap-3">
@@ -33,14 +34,17 @@ export function StudentCard({
             <StudentRecordLabels academy={academy} recordId={student.id} labelIds={student.labelIds} compact />
           </div>
         </div>
-        {recordHref && (
+        {(actions || recordHref) && <div className="flex shrink-0 items-center gap-1">
+          {actions}
+          {recordHref && (
           <Button asChild variant="outline" size="xs" className="shrink-0">
             <Link href={recordHref}>
               Record
               <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} data-icon="inline-end" aria-hidden="true" />
             </Link>
           </Button>
-        )}
+          )}
+        </div>}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <a dir="ltr" href={`tel:${student.studentPhone}`} className="inline-flex items-center gap-1.5 rounded tabular-nums hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Call student: ${formatPhone(student.studentPhone)}`}>

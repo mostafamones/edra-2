@@ -17,6 +17,8 @@ import { usePathname, useRouter } from "@/lib/navigation";
 import { studentAcademyPath } from "@/lib/routing";
 import { cn } from "@/lib/utils";
 import type { CurriculumLesson } from "@/modules/content/server";
+import { ArtworkArt } from "@/components/shared/artwork/art";
+import { findArtwork } from "@/lib/artwork";
 
 import type { LearningLessonsData } from "../server";
 import { buildTree, readTreeMemory, treeKey, writeTreeMemory, type TreeNode } from "../tree";
@@ -173,7 +175,7 @@ function LessonRow({ lesson, slug, resume }: { lesson: CurriculumLesson; slug: s
     // Upcoming: title and Cairo publication time only; nothing to open, redeem or track yet.
     return (
       <div className={cn(row, "text-muted-foreground")}>
-        <HugeiconsIcon icon={Calendar03Icon} strokeWidth={1.5} className="size-4 shrink-0" aria-hidden="true" />
+        <LessonMark lesson={lesson} icon={Calendar03Icon} />
         <span dir="auto" className="min-w-0 flex-1 break-words text-sm">{lesson.title}</span>
         <Badge variant="outline">Upcoming · {formatAcademyDateTime(lesson.upcoming.scheduledFor)}</Badge>
       </div>
@@ -185,7 +187,7 @@ function LessonRow({ lesson, slug, resume }: { lesson: CurriculumLesson; slug: s
   return (
     <div className={cn(row, "hover:bg-muted/60", resume && "bg-muted")}>
       <Link href={href} crumb={lesson.title} className="flex min-h-6 min-w-0 flex-1 items-center gap-3 text-sm font-medium outline-none focus-visible:underline">
-        <HugeiconsIcon icon={held ? BookOpen01Icon : SquareLock01Icon} strokeWidth={1.5} className={cn("size-4 shrink-0", held ? "text-primary" : "text-muted-foreground")} aria-hidden="true" />
+        <LessonMark lesson={lesson} icon={held ? BookOpen01Icon : SquareLock01Icon} locked={!held} />
         <span dir="auto" className="min-w-0 break-words">{lesson.title}</span>
       </Link>
       <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
@@ -196,12 +198,28 @@ function LessonRow({ lesson, slug, resume }: { lesson: CurriculumLesson; slug: s
           : lesson.blocker ? "Locked" : ACCESS_LABELS[lesson.access.status]}</span>
       </span>
       {lesson.blocker && (
-        <p className="basis-full ps-7 text-xs text-muted-foreground">
+        <p className="basis-full ps-11 text-xs text-muted-foreground">
           {"lessonId" in lesson.blocker
             ? <>Finish <Link className="inline-flex min-h-6 items-center underline underline-offset-4" href={studentAcademyPath(slug, `lessons/${lesson.blocker.lessonId}`)}>{lesson.blocker.title}</Link> first</>
             : "Finish the earlier lessons first"}
         </p>
       )}
     </div>
+  );
+}
+/** The lesson's artwork as a small tile (its own, else its nearest section's), or its state icon on a muted tile; locked lessons keep the lock visible. */
+function LessonMark({ lesson, icon, locked = false }: { lesson: CurriculumLesson; icon: typeof BookOpen01Icon; locked?: boolean }) {
+  const shown = lesson.artworks?.find((entry) => findArtwork(entry.artwork));
+  if (!shown) {
+    return (
+      <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-md bg-muted", locked || lesson.upcoming ? "text-muted-foreground" : "text-primary")}>
+        <HugeiconsIcon icon={icon} strokeWidth={1.5} className="size-4" />
+      </span>
+    );
+  }
+  return (
+    <ArtworkArt artwork={shown.artwork} color={shown.color} variant="tile" aria-hidden="true" className={cn("size-8 shrink-0 rounded-md", (locked || lesson.upcoming) && "opacity-60 grayscale")}>
+      {locked && <span className="absolute inset-0 grid place-items-center bg-background/40"><HugeiconsIcon icon={SquareLock01Icon} strokeWidth={1.5} className="size-4" /></span>}
+    </ArtworkArt>
   );
 }

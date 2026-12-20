@@ -6,7 +6,7 @@ import { z } from "zod";
 import { publicEnv } from "@/lib/env/public";
 import { staffAcademyPath } from "@/lib/routing";
 import type { Database } from "@/lib/supabase/database.types";
-import { notificationText } from "./text";
+import { notificationLine } from "./text";
 import { notificationItemSchema, type PushMessage } from "./validation";
 import { sendWebPush, vapidValid, type VapidConfig } from "./webpush";
 
@@ -33,10 +33,9 @@ const clip = (value: string, max: number) => value.length > max ? `${value.slice
 
 /** Display text and a same-origin activation path; the click rechecks access before showing anything. */
 export function pushMessage({ academySlug, notification: item }: Pick<Claimed, "academySlug" | "notification">): PushMessage {
-  const { action, preview } = notificationText(item);
   const search = new URLSearchParams({ concern: item.concernId, ...(item.messageId && { message: item.messageId }), notification: item.id });
   return {
-    v: 1, id: item.id, title: clip(item.concernTitle, 120), body: clip(preview ? `${action}: ${preview}` : action, 240),
+    v: 1, id: item.id, title: clip(item.concernTitle, 120), body: clip(notificationLine(item), 240),
     tag: `concern:${item.concernId}`, url: `${staffAcademyPath(academySlug)}?${search}`,
   };
 }

@@ -64,8 +64,8 @@ function mount() {
 it("keeps authored numbers, counts only answerable questions and focuses a question picked from the map", async () => {
   mount();
   expect(await screen.findByRole("heading", { name: "Question 1" })).toBeTruthy();
-  expect(screen.getByText("1 of 2 answered")).toBeTruthy();
   const map = screen.getByRole("navigation", { name: "Questions" });
+  expect(map.parentElement?.textContent).toContain("Answered 1 / 2");
   expect(within(map).getAllByRole("button").map((button) => button.textContent)).toEqual(["1", "3"]);
   fireEvent.click(within(map).getByRole("button", { name: "Question 3, unanswered" }));
   const heading = await screen.findByRole("heading", { name: "Question 3" });
@@ -97,7 +97,7 @@ it("keeps accepted part files alongside written answers across question navigati
   ] } });
   const monitor = mount();
   expect(await screen.findByText("My proof.pdf")).toBeTruthy();
-  expect(screen.getByText("2 of 2 answered")).toBeTruthy();
+  expect(screen.getByRole("navigation", { name: "Questions" }).parentElement?.textContent).toContain("Answered 2 / 2");
   expect(screen.getByDisplayValue("x = 2")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Question 3, answered" }));
   fireEvent.click(await screen.findByRole("button", { name: "Write answer" }));
@@ -114,7 +114,7 @@ it("keeps a recovered pending upload out of progress and prevents manual submiss
   uploadActions.removeExamUpload.mockResolvedValueOnce({ ok: true, data: { fileId: "file" } });
   const monitor = mount();
   expect(await screen.findByText("Upload incomplete")).toBeTruthy();
-  expect(screen.getByText("1 of 2 answered")).toBeTruthy();
+  expect(screen.getByRole("navigation", { name: "Questions" }).parentElement?.textContent).toContain("Answered 1 / 2");
   // Answer saves are reported independently of file transfers; the submit dialog carries the upload warning.
   expect(screen.getByText("All answers saved")).toBeTruthy();
   fireEvent.click(screen.getAllByRole("button", { name: "Submit exam" })[0]);
@@ -140,13 +140,13 @@ it("retries confirmation of the same file without registering or uploading it tw
   });
   uploadActions.startExamUpload.mockResolvedValueOnce({ ok: true, data: { fileId: "upload-1", url: "https://example.test/put" } });
   uploadActions.finishExamUpload.mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce({ ok: true, data: {
-    file: { id: "upload-1", partId: "part", name: file.name, state: "complete" },
+    file: { id: "upload-1", partId: "part", name: file.name, size: 2048, state: "complete" },
   } });
   const monitor = mount();
-  await screen.findByText("0 of 20 files for this part");
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add files" }).disabled).toBe(false));
   fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
   fireEvent.click(await screen.findByRole("button", { name: "Retry proof.pdf" }));
-  expect(await screen.findByText("Attached")).toBeTruthy();
+  expect(await screen.findByText("2 KB")).toBeTruthy();
   expect(uploadActions.startExamUpload).toHaveBeenCalledOnce();
   expect(put).toHaveBeenCalledOnce();
   expect(uploadActions.finishExamUpload).toHaveBeenCalledTimes(2);
@@ -155,12 +155,12 @@ it("retries confirmation of the same file without registering or uploading it tw
 });
 
 it("finishes an upload recovered after refresh without needing to pick the file again", async () => {
-  const file = { id: "pending", partId: "part", name: "recovered.pdf", state: "pending" };
+  const file = { id: "pending", partId: "part", name: "recovered.pdf", size: 2048, state: "pending" };
   uploadActions.listExamUploads.mockResolvedValueOnce({ ok: true, data: { files: [file] } });
   uploadActions.finishExamUpload.mockResolvedValueOnce({ ok: true, data: { file: { ...file, state: "complete" } } });
   const monitor = mount();
   fireEvent.click(await screen.findByRole("button", { name: "Finish recovered.pdf" }));
-  expect(await screen.findByText("Attached")).toBeTruthy();
+  expect(await screen.findByText("2 KB")).toBeTruthy();
   expect(uploadActions.finishExamUpload).toHaveBeenLastCalledWith({ academyId: "academy", examId: "exam", token: "token", generation: 1, fileId: file.id });
   monitor.finish();
 });
@@ -173,7 +173,7 @@ it("blocks submission after a file list failure and lets the student refresh fro
   const dialog = within(await screen.findByRole("alertdialog"));
   expect(dialog.getByRole<HTMLButtonElement>("button", { name: "Submit" }).disabled).toBe(true);
   fireEvent.click(dialog.getByRole("button", { name: "Refresh files" }));
-  await screen.findByText("0 of 20 files for this part");
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add files" }).disabled).toBe(false));
   fireEvent.click(screen.getAllByRole("button", { name: "Submit exam" })[0]);
   expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Submit" })).disabled).toBe(false);
   monitor.finish();

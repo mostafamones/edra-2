@@ -84,7 +84,6 @@ function DetailsContent({ academy, sessionId, attendance, content }: { academy: 
       {query.data && <Details academy={academy} session={query.data} />}
       {query.data && content}
       {query.data && attendance}
-      {query.data && <AcademicNotes source={{ kind: "session", academyId: academy.id, id: query.data.id }} />}
     </main>
   );
 }
@@ -142,6 +141,8 @@ function Details({ academy, session }: { academy: AcademyEntry; session: Session
               {endAndArchive ? <><IconArchive />End and archive</> : <><IconPlayerStop />End session</>}
             </Button>
           )}
+          <AcademicNotes variant="popover" outline source={{ kind: "session", academyId, id: session.id }}
+            addTarget={!archived && session.yearOpen ? { session: { id: session.id, title: session.scheduleTitle, startedAt: session.startedAt } } : undefined} />
           {(canNote || announce || (!live && canArchive) || session.permittedActions.restore) && (
             <DropdownMenu>
               <Tooltip delayDuration={500}>

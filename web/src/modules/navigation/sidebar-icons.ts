@@ -24,6 +24,7 @@ import {
   UserAdd01Icon,
   UserCircleIcon,
   UserGroupIcon,
+  AiChat02Icon,
 } from "@hugeicons/core-free-icons";
 
 export type SidebarIcon = ComponentProps<typeof HugeiconsIcon>["icon"];
@@ -58,9 +59,9 @@ export const STAFF_SIDEBAR_ICONS: Record<string, SidebarIcon> = {
 export const STUDENT_SIDEBAR_ICONS: Record<string, SidebarIcon> = {
   "/learn": Home07Icon,
   "/learn/calendar": Calendar03Icon,
-  "/learn/notifications": Notification01Icon,
   "/learn/lessons": Book02Icon,
   "/learn/assignments": AssignmentsIcon,
   "/learn/exams": Note01Icon,
+  "/learn/study-buddy": AiChat02Icon,
   "/learn/profile": UserCircleIcon,
 };

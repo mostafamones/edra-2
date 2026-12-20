@@ -62,6 +62,8 @@ export type NavItem = {
   placeholder?: PagePlaceholder;
   roles?: readonly StaffRole[];
   children?: readonly NavItem[];
+  /** Announced but not built: shown disabled with a Soon badge, never linked or searched. */
+  soon?: boolean;
 };
 
 export type NavGroup = {
@@ -357,18 +359,26 @@ export const STAFF_CREATE_ITEMS: readonly NavItem[] = [
   { label: "Exam", href: "/app/exams/new", icon: "exams" },
 ];
 
-/** One flat student list shared by the sidebar, the phone menu and Search. */
+/** Student groups shared by the sidebar, the phone menu and Search. */
 export const STUDENT_GROUPS: readonly NavGroup[] = [
   {
-    label: "",
+    label: "Learning",
     items: [
       { label: "Home", href: "/learn", icon: "overview" },
       { label: "Calendar", href: "/learn/calendar", icon: "calendar" },
-      { label: "Notifications", href: "/learn/notifications", icon: "notifications" },
       { label: "My lessons", href: "/learn/lessons", icon: "learning" },
+    ],
+  },
+  {
+    label: "Work",
+    items: [
       { label: "Assignments", href: "/learn/assignments", icon: "assignments" },
       { label: "Exams", href: "/learn/exams", icon: "exams" },
     ],
+  },
+  {
+    label: "Tools",
+    items: [{ label: "Study buddy", href: "/learn/study-buddy", icon: "learning", soon: true }],
   },
 ];
 
@@ -400,7 +410,7 @@ export function allStaffItems(): NavItem[] {
 }
 
 export function allStudentItems(): NavItem[] {
-  return [...STUDENT_GROUPS.flatMap((group) => group.items), STUDENT_PROFILE];
+  return [...STUDENT_GROUPS.flatMap((group) => group.items.filter((item) => !item.soon)), STUDENT_PROFILE];
 }
 
 export function findStaffItem(href: string): NavItem | undefined {

@@ -9,12 +9,12 @@ afterEach(cleanup);
 it("distinguishes an upload awaiting verification from an accepted file and a retryable failure", () => {
   const actions = handlers();
   const rows: UploadRow[] = [
-    { id: "first", name: "page.pdf", status: "accepted" },
+    { id: "first", name: "page.pdf", status: "accepted", size: 2048 },
     { id: "second", name: "graph.jpg", status: "uploading", progress: 1 },
     { id: "third", name: "essay.pdf", status: "failed", problem: "Upload failed" },
   ];
   render(<ExamUploads rows={rows} loading={false} disabled={false} {...actions} />);
-  expect(screen.getAllByText("Attached")).toHaveLength(1);
+  expect(screen.getAllByText("2 KB")).toHaveLength(1);
   expect(screen.getByText("Checking file…")).toBeTruthy();
   expect(screen.getByRole("alert").textContent).toBe("Upload failed");
   fireEvent.click(screen.getByRole("button", { name: "Retry essay.pdf" }));

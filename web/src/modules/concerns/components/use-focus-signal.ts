@@ -4,8 +4,12 @@ import { useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { ConcernScope } from "../queries";
 
-/** Separates this tab's heartbeat from the account's other tabs; the account comes from the session. */
-const TAB_ID = typeof crypto !== "undefined" ? newUuid() : null;
+/**
+ * Separates this tab's heartbeat from the account's other tabs; the account comes from the session. Created on first
+ * use, never at module load: Cloudflare Workers forbid generating random values in global scope.
+ */
+let tabId: string | null | undefined;
+const currentTabId = () => tabId === undefined ? (tabId = typeof crypto !== "undefined" ? newUuid() : null) : tabId;
 export const FOCUS_HEARTBEAT_MS = 20_000;
 
 /**
@@ -17,6 +21,7 @@ export const FOCUS_HEARTBEAT_MS = 20_000;
 export function useConcernFocusSignal(scope: ConcernScope, concernId: string, active: boolean) {
   const { academyId } = scope;
   useEffect(() => {
+    const TAB_ID = currentTabId();
     if (!active || !TAB_ID) return;
     const db = createClient();
     let reported = false;

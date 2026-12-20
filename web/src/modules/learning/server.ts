@@ -1,5 +1,6 @@
 import "@tanstack/react-start/server-only";
 
+import { listMyAssignments } from "@/modules/assignments/server";
 import { studentAssignmentStatus } from "@/modules/assignments/student/components/status";
 import { listMyStudentAcademies, type StudentAcademyLink } from "@/modules/students/server";
 import { academyDateTime, academyInstant } from "@/lib/academy-time";
@@ -38,9 +39,13 @@ export async function loadLearningHome() {
     .map(({ item, academy }) => ({ id: item.id, title: item.title, academy, submittedAt: item.receipt!.submittedAt }));
   const upcoming = flatten(exams).filter(({ item }) => ["start", "resume", "not_yet_open"].includes(item.action))
     .map(({ item, academy }) => ({ examId: item.examId, title: item.title, academy, action: item.action, opensAt: item.action === "not_yet_open" ? item.opensAt : null }));
-  const courses = flatten(lessons).map(({ item, academy }) => ({
-    id: item.id, title: item.title, academy, completed: item.progress?.completed ?? 0, total: item.progress?.total ?? 0, started: lessonStarted(item),
-  }));
+  const courses = flatten(lessons).map(({ item, academy }) => {
+    const artwork = item.artworks?.[0] ?? item.academyArtwork;
+    return {
+      id: item.id, title: item.title, academy, completed: item.progress?.completed ?? 0, total: item.progress?.total ?? 0, started: lessonStarted(item),
+      ...(artwork ? { artwork } : {}),
+    };
+  });
   const failed = [
     ...[lessons, assignments, exams].flat().filter((group) => group.items === null).map((group) => group.academy),
     ...[...results, ...attendance].filter((read) => read.failed).map((read) => read.academy),
@@ -59,10 +64,24 @@ export async function loadLearningHome() {
 }
 export type LearningHomeData = Awaited<ReturnType<typeof loadLearningHome>>;
 
+/** Announced results for this student in one academy, keyed by assessment id. */
+export async function loadMyAcademyResults(academyId: string): Promise<Record<string, { total: string; maxScore: string; publishedAt: string }>> {
+  const items = await readMyResults(academyId);
+  return Object.fromEntries(items.map((item) => [item.id, { total: item.total, maxScore: item.maxScore, publishedAt: item.publishedAt }]));
+}
+
+/** Assignment IDs attached to a lesson that the student has already started (draft or submission). */
+export async function loadMyLessonStartedAssignments(academyId: string, lessonId: string): Promise<string[]> {
+  const result = await listMyAssignments({ academyId, page: 1, search: "", lessonId });
+  if (!result.ok) return [];
+  return result.data.items.filter((item) => item.started).map((item) => item.id);
+}
+
 /** My lessons as a curriculum tree per academy; Show all adds eligible and upcoming lessons. Search runs in the database after authorization. */
-export async function loadLearningLessons(args: { userId: string; all: boolean; search: string; scope?: Scope }) {
+export async function loadLearningLessons(args: { userId: string; all: boolean; active?: boolean; search: string; scope?: Scope }) {
+  const active = Boolean(args.active);
   const [groups, academies] = await Promise.all([readMyCurriculum(args.scope, args.search, args.all), listMyStudentAcademies()]);
-  return { ...args, academies: slim(academies),
+  return { ...args, active, academies: slim(academies),
     groups: groups.map(({ academy, curriculum, failed }) => ({ academy: { id: academy.id, slug: academy.slug, name: academy.name }, curriculum, failed })) };
 }
 export type LearningLessonsData = Awaited<ReturnType<typeof loadLearningLessons>>;
@@ -74,7 +93,12 @@ export async function loadLearningAssignments(args: { scope?: Scope; lesson?: st
   return {
     ...args, academies, course,
     groups: groups.map((group) => ({ ...group, items: group.items?.map((item) => ({
-      id: item.id, title: item.title, dueAt: item.dueAt, required: item.required, lessonTitle: lessonId ? null : item.lesson?.title ?? null, status: studentAssignmentStatus(item),
+      id: item.id, title: item.title, dueAt: item.dueAt, required: item.required,
+      lesson: lessonId ? null : item.lesson,
+      status: studentAssignmentStatus(item),
+      started: item.started,
+      submitted: item.receipt ? { submittedAt: item.receipt.submittedAt, late: item.receipt.late } : null,
+      score: item.result ? { total: item.result.total, maxScore: item.result.maxScore } : null,
     })) ?? null })),
   };
 }

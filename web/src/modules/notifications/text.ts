@@ -16,3 +16,10 @@ export function notificationText(item: Pick<NotificationItem, "kind" | "actorNam
     default: return { action: actor, preview };
   }
 }
+
+/** The one-line summary: a direct message is just its text (the title already names the sender); otherwise `action: preview`. */
+export function notificationLine(item: Pick<NotificationItem, "kind" | "actorName" | "body" | "media" | "deleted" | "direct">) {
+  const { action, preview } = notificationText(item);
+  if (item.direct && preview !== null && (item.kind === "concern_message" || item.kind === "concern_mention")) return preview || action;
+  return preview ? `${action}: ${preview}` : action;
+}

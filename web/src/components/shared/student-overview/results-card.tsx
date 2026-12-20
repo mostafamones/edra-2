@@ -19,7 +19,7 @@ type AssessmentKind = (typeof TYPE_OPTIONS)[number]["value"] | "all";
  * Home-matched assessment trend card with a type selector. `items` undefined shows `fallback` (loading or error);
  * `footer` sits under the chart, such as work still waiting for a result.
  */
-export function ResultsCard({ items, total, href, onViewAll, fallback, note, sampled = false, footer }: {
+export function ResultsCard({ items, total, href, onViewAll, fallback, note, sampled = false, footer, className }: {
   items: StudentResult[] | undefined;
   /** Every record behind `items`, which may be a sample of them. */
   total: number;
@@ -29,6 +29,7 @@ export function ResultsCard({ items, total, href, onViewAll, fallback, note, sam
   note?: ReactNode;
   sampled?: boolean;
   footer?: ReactNode;
+  className?: string;
 }) {
   const [selectedKind, setSelectedKind] = useState<AssessmentKind | null>(null);
   const list = items ?? [];
@@ -42,7 +43,7 @@ export function ResultsCard({ items, total, href, onViewAll, fallback, note, sam
   // "All" averages every announced type together; offered only when there is more than one type.
 
   return (
-    <Card id="student-assessments" className="scroll-mt-24 flex-1 gap-4 rounded-xl py-5" aria-labelledby="student-assessments-title">
+    <Card id="student-assessments" className={`scroll-mt-24 gap-4 rounded-xl py-5 ${className ?? "flex-1"}`} aria-labelledby="student-assessments-title">
       <div className="flex flex-wrap items-start justify-between gap-4 px-5 sm:px-6">
         <div className="space-y-1">
           <h2 id="student-assessments-title" className="text-sm text-muted-foreground">Assessments</h2>

@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { newUuid } from "@/lib/uuid";
 import { WORK_FILE_MAX_COUNT, uploadToSignedUrl, workFileMime, workFileProblem } from "@/modules/assignments/browser";
-import { finishExamUpload, listExamUploads, removeExamUpload, startExamUpload, type ExamUploadFile } from "../../uploads";
+import { useFileThumbnails } from "@/components/shared/assessment/files";
+import { finishExamUpload, listExamUploads, removeExamUpload, signExamThumbnails, startExamUpload, type ExamUploadFile } from "../../uploads";
 import type { AnsweringController } from "../answering/controller";
 import type { UploadRow } from "./uploads";
 
-type Entry = UploadRow & { partId: string; local?: File; fileId?: string; sent?: boolean };
+type Entry = UploadRow & { partId: string; fileId?: string; sent?: boolean };
 function fromServer(file: ExamUploadFile): Entry {
-  return { id: file.id, fileId: file.id, partId: file.partId, name: file.name, status: file.state === "complete" ? "accepted" : "pending" };
+  return { id: file.id, fileId: file.id, partId: file.partId, name: file.name, mime: file.mime, size: file.size, status: file.state === "complete" ? "accepted" : "pending" };
 }
 
 /** Owned by the attempt, not the current question. A claim change invalidates every outstanding callback. */
@@ -34,6 +35,9 @@ export function useExamFiles(controller: AnsweringController, academyId: string,
     setErrors({});
   }
   const claim = { academyId, examId, token, generation };
+  // Attached photos get short-lived signed previews through the fenced list command.
+  const thumbnails = useFileThumbnails(files.filter((file) => file.status === "accepted" && file.fileId && file.mime?.startsWith("image/")).map((file) => file.fileId!),
+    async (fileIds) => { const result = await signExamThumbnails({ academyId, examId, token, generation, fileIds }); return result.ok ? result.data : null; });
   const reload = useCallback(() => setRevision((n) => n + 1), []);
   useEffect(() => {
     const request = ++epoch.current;
@@ -131,7 +135,7 @@ export function useExamFiles(controller: AnsweringController, academyId: string,
   function forPart(partId: string) {
     const rows = files.filter((file) => file.partId === partId);
     return {
-      rows: loading || loadError ? [] : rows, loading, error: loadError ?? errors[partId], disabled: !controller.editable,
+      rows: loading || loadError ? [] : rows.map((row) => ({ ...row, previews: row.fileId ? thumbnails[row.fileId] : undefined })), loading, error: loadError ?? errors[partId], disabled: !controller.editable,
       onReload: loadError ? reload : undefined,
       onChoose(chosen: File[]) {
         if (!controller.editable || loading || loadError) return;
@@ -141,7 +145,7 @@ export function useExamFiles(controller: AnsweringController, academyId: string,
           if (problem) { setPartError(partId, `${file.name}: ${problem}`); return; }
         }
         setPartError(partId);
-        const entries: Entry[] = chosen.map((file) => ({ id: newUuid(), partId, name: file.name.slice(0, 250) || "Upload", local: file, status: "uploading" }));
+        const entries: Entry[] = chosen.map((file) => ({ id: newUuid(), partId, name: file.name.slice(0, 250) || "Upload", mime: workFileMime(file) ?? file.type, size: file.size, local: file, status: "uploading" }));
         setFiles((prev) => [...prev, ...entries]);
         for (const entry of entries) void send(entry);
       },

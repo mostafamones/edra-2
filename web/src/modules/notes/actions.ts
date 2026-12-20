@@ -10,3 +10,5 @@ export const noteStudents = createServerFn({ method: "POST" })
   .handler(async ({ data }) => (await import("./server")).findStudents(data));
 export const listNotes = createServerFn({ method: "POST" }).validator(z.object({ source, offset }))
   .handler(async ({ data }) => (await import("./server")).readNotes(data.source, data.offset));
+export const deleteNote = createServerFn({ method: "POST" }).validator(z.object({ academyId: z.guid(), id: z.guid() }))
+  .handler(async ({ data }) => (await import("./server")).deleteNote(data));

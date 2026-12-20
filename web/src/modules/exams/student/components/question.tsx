@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 import { IconAlertTriangle, IconFileUpload, IconPencil, IconX } from "@/components/shared/icons";
 
+import { InstructionsTip } from "@/components/shared/instructions-tip";
 import { RichText } from "@/components/shared/assessment/images/text";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
@@ -40,22 +40,19 @@ export function StudentExamQuestionView({ question, part, value, conflict, edita
   );
   const heading = `question-${question.id}`;
   return (
-    <section aria-labelledby={heading} className="flex flex-col gap-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
+    <section aria-labelledby={heading} className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
           {/* The authored number: excluded questions are skipped, never renumbered. Focused when picked from the map. */}
-          <h2 id={heading} tabIndex={-1} className="text-xl font-semibold tracking-tight outline-none">Question {question.number}</h2>
-          <p className="text-sm text-muted-foreground">
-            {part?.title && <span className="break-words">{part.title}</span>}
-            {part?.title && progress && <span aria-hidden="true"> · </span>}
-            {progress && <span className="tabular-nums">{progress}</span>}
-          </p>
+          <h2 id={heading} tabIndex={-1} className="font-medium outline-none">Question {question.number}</h2>
+          {progress && <span className="tabular-nums">{progress}</span>}
         </div>
-        {flag}
+        <div className="flex shrink-0 items-center gap-2">
+          <InstructionsTip sections={[{ text: part?.instructions ?? "" }]} label={part?.title ? `${part.title} instructions` : "Part instructions"} />
+          {flag}
+        </div>
       </div>
-      {part?.instructions && <p className="whitespace-pre-wrap text-sm break-words text-muted-foreground">{part.instructions}</p>}
-      {question.prompt && <div className="whitespace-pre-wrap leading-7 break-words"><RichText value={question.prompt} images="full" /></div>}
-      <Separator />
+      {question.prompt && <div className="whitespace-pre-wrap text-lg leading-8 font-medium break-words"><RichText value={question.prompt} images="full" /></div>}
       {conflict && <Conflict question={question} saved={conflict} disabled={!editable} onResolve={onResolve} />}
       {question.kind === "question_sheet" ? (
         <div className="flex flex-col gap-2">
@@ -72,18 +69,16 @@ export function StudentExamQuestionView({ question, part, value, conflict, edita
               const selected = value.choiceId === choice.id;
               const pick = () => { if (editable) onChange({ choiceId: choice.id, text: null }); };
               return (
-                <div key={choice.id} className="flex items-start gap-2">
+                // As in the assignment editor: the letter is the keyboard control; the whole card is a larger pointer target.
+                <div key={choice.id} onClick={(event) => { if (!(event.target as HTMLElement).closest("[data-image-id], button")) pick(); }}
+                  className={cn("flex items-center gap-3 rounded-lg border p-2 transition-colors", editable && "cursor-pointer hover:bg-muted/50",
+                    selected && "border-primary/60 bg-primary/5 hover:bg-primary/5")}>
                   <Button type="button" role="radio" aria-checked={selected} id={`choice-key-${choice.id}`}
                     aria-labelledby={`choice-key-${choice.id} choice-text-${choice.id}`} disabled={!editable}
-                    variant={selected ? "default" : "outline"} size="icon" className="shrink-0 font-semibold disabled:opacity-100" onClick={pick}>
+                    variant={selected ? "default" : "outline"} className={cn("size-8 shrink-0 font-semibold disabled:opacity-100", !selected && "bg-transparent")} onClick={pick}>
                     {letter(index)}
                   </Button>
-                  {/* The letter is the keyboard control; the text is a larger pointer target for the same choice. */}
-                  <div id={`choice-text-${choice.id}`} onClick={(event) => { if (!(event.target as HTMLElement).closest("[data-image-id]")) pick(); }}
-                    className={cn("min-h-9 flex-1 rounded-md border px-3 py-1.5 text-sm leading-6 whitespace-pre-wrap transition-colors",
-                      editable && "cursor-pointer hover:bg-muted/50", selected && "border-primary/60 bg-primary/5")}>
-                    <RichText value={choice.label} images="full" />
-                  </div>
+                  <span id={`choice-text-${choice.id}`} className="min-w-0 flex-1 whitespace-pre-wrap"><RichText value={choice.label} images="full" /></span>
                 </div>
               );
             })}

@@ -11,7 +11,7 @@ const { base64url } = await import("./webpush");
 
 const ids = { academy: "11111111-1111-4111-8111-111111111111", concern: "22222222-2222-4222-8222-222222222222", message: "33333333-3333-4333-8333-333333333333", notification: "44444444-4444-4444-8444-444444444444" };
 const item = (extra: Partial<NotificationItem> = {}): NotificationItem => ({
-  id: ids.notification, kind: "concern_message", academyId: ids.academy, concernId: ids.concern, concernTitle: "Late fees", messageId: ids.message,
+  id: ids.notification, kind: "concern_message", academyId: ids.academy, concernId: ids.concern, concernTitle: "Late fees", direct: false, messageId: ids.message,
   actorName: "Mona", createdAt: "2026-11-05T06:00:00Z", readAt: null, body: "Please check the invoice", media: null, deleted: false, ...extra,
 });
 // RFC 8291 receiver keys: a valid synthetic subscription; nothing is sent to a real person.
@@ -38,6 +38,8 @@ describe("push message", () => {
     // Records-only messages are described by count, never by record names.
     expect(pushMessage(claimed({ body: null, media: { count: 0, voice: false, records: 1 } })).body).toBe("Mona: Record");
     expect(pushMessage(claimed({ body: null, media: { count: 0, voice: false, records: 3 } })).body).toBe("Mona: 3 records");
+    expect(pushMessage(claimed({ direct: true, concernTitle: "Mona Adel" }))).toMatchObject({ title: "Mona Adel", body: "Please check the invoice" });
+    expect(pushMessage(claimed({ direct: true, kind: "concern_settled", messageId: null, body: null })).body).toBe("Mona settled this concern");
     expect(pushMessage(claimed({ body: null, media: { count: 1, voice: false, records: 2 } })).body).toBe("Mona: Attachment");
     expect(pushMessage(claimed({ kind: "concern_settled", messageId: null, body: null })).body).toBe("Mona settled this concern");
     expect(pushMessage(claimed({ kind: "concern_added", messageId: null, body: null, actorName: null })).url).toBe(`/north?concern=${ids.concern}&notification=${ids.notification}`);

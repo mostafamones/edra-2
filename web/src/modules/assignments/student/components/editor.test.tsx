@@ -6,7 +6,7 @@ const api = vi.hoisted(() => ({ claim: vi.fn(), renew: vi.fn(), read: vi.fn(), s
 vi.mock("../actions", () => ({ claimAssignmentEditor: api.claim, renewAssignmentEditor: api.renew, readAssignmentEditor: api.read, saveAssignmentAnswers: api.save, submitAssignment: api.submit, startAssignmentUpload: api.start, finishAssignmentUpload: api.finish, removeAssignmentFile: api.remove, signAssignmentImages: vi.fn() }));
 vi.mock("../upload", () => ({ uploadToSignedUrl: api.upload }));
 vi.mock("@/lib/navigation", () => ({ useRouter: () => ({ refresh: api.refresh }) }));
-vi.mock("./part", () => ({ UploadPrompts: () => null, StudentAssignmentPart: ({ onChoose }: { onChoose: (q: string, a: string) => void }) => <button onClick={() => onChoose("q", "answer")}>Choose</button> }));
+vi.mock("./part", () => ({ UploadPrompts: () => null, AssignmentInstructions: () => null, StudentAssignmentPart: ({ onChoose }: { onChoose: (q: string, a: string) => void }) => <button onClick={() => onChoose("q", "answer")}>Choose</button> }));
 vi.mock("./submit", () => ({ StudentAssignmentSubmit: ({ onSubmit }: { onSubmit: () => Promise<string | null> }) => <button onClick={() => void onSubmit()}>Submit</button> }));
 import { StudentAssignmentEditor } from "./editor";
 import type { EditorDocument } from "../types";

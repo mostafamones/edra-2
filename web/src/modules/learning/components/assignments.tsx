@@ -30,7 +30,7 @@ export function LearningAssignments({ data: { scope, lesson, course, groups, aca
       {(item, slug) => (
         <ItemRow key={item.id} href={studentAcademyPath(slug, `assignments/${item.id}`)} title={item.title} badge={<Badge variant={item.status.tone}>{item.status.label}</Badge>}
           meta={<>
-            {item.lessonTitle && <span>{item.lessonTitle}</span>}
+            {item.lesson && <span>{item.lesson.title}</span>}
             {item.dueAt && <span>Due <time dateTime={item.dueAt}>{formatAcademyDateTime(item.dueAt)}</time></span>}
             {!item.required && <span>Optional</span>}
           </>} />

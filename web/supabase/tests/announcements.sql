@@ -107,7 +107,7 @@ update public.academy_student_profiles set user_id = pg_temp.id('student3'), lin
 -- Academic notes share these annual records and report links, independently of announcement scope.
 select pg_temp.check(not has_table_privilege('authenticated','edra_private.academic_notes','select')
   and not has_function_privilege('anon','public.save_academic_note(uuid,uuid,jsonb)','execute'), 'private notes locked down');
-insert into ids(name) values ('student-note'),('staff-note'),('parent-note'),('both-note');
+insert into ids(name) values ('student-note'),('staff-note'),('parent-note'),('both-note'),('deleted-note');
 create function pg_temp.note_input(rec text, st boolean, pa boolean) returns jsonb language sql as $$
   select jsonb_build_object('studentId',pg_temp.id(rec),'body','Observation','student',st,'parent',pa,'records','[]'::jsonb)
 $$;
@@ -130,6 +130,26 @@ select pg_temp.expect_error($s$ select public.staff_academic_notes(pg_temp.id('a
 select pg_temp.act('student3');
 select pg_temp.check(public.my_academic_notes(pg_temp.id('academy'),0)='[]','other student cannot see notes');
 reset role;
+-- Authors delete only their own notes; a deleted note leaves staff, student and parent reads but stays retained.
+select pg_temp.act('inst');
+set local role authenticated;
+select public.save_academic_note(pg_temp.id('academy'),pg_temp.id('deleted-note'),pg_temp.note_input('r1',true,true));
+reset role;
+select pg_temp.act('admin');
+set local role authenticated;
+select pg_temp.check(not public.delete_academic_note(pg_temp.id('academy'),pg_temp.id('deleted-note')),'only the author deletes a note');
+reset role;
+select pg_temp.act('inst');
+set local role authenticated;
+select pg_temp.check(public.delete_academic_note(pg_temp.id('academy'),pg_temp.id('deleted-note')),'author deletes own note');
+select pg_temp.check(not public.staff_academic_notes(pg_temp.id('academy'),'student',pg_temp.id('r1'),0) @> jsonb_build_array(jsonb_build_object('id',pg_temp.id('deleted-note'))),'deleted note leaves staff history');
+reset role;
+select pg_temp.act('student1');
+set local role authenticated;
+select pg_temp.check(not public.my_academic_notes(pg_temp.id('academy'),0) @> jsonb_build_array(jsonb_build_object('id',pg_temp.id('deleted-note'))),'deleted note leaves the student portal');
+reset role;
+select pg_temp.check((select deleted_at is not null and student_retracted_at is not null from edra_private.academic_notes where id = pg_temp.id('deleted-note')),'deleted note is retained and retracted from students');
+select pg_temp.check(not edra_private.shared_notes(pg_temp.id('r1'),true,0) @> jsonb_build_array(jsonb_build_object('id',pg_temp.id('deleted-note'))),'deleted note leaves parent reports');
 
 -- Instructor scope: management only; group B for inst, nothing for inst2.
 select pg_temp.act('inst');

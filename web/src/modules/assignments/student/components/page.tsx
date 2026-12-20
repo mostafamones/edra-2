@@ -36,14 +36,15 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
           </div>
         );
         const badge = assignment.status.label !== "Not started" ? <Badge variant={assignment.status.tone} className="shrink-0">{assignment.status.label}</Badge> : null;
+        // Without the editor there is no question card, so the instructions stay on the page.
+        const instructions = assignment.instructions && (
+          <section aria-labelledby="assignment-instructions" className="flex flex-col gap-2">
+            <h2 id="assignment-instructions" className="font-heading text-lg font-medium">Instructions</h2>
+            <p className="max-w-prose whitespace-pre-wrap text-sm leading-6 break-words">{assignment.instructions}</p>
+          </section>
+        );
         const intro = (
           <>
-            {assignment.instructions && (
-              <section aria-labelledby="assignment-instructions" className="flex flex-col gap-2">
-                <h2 id="assignment-instructions" className="font-heading text-lg font-medium">Instructions</h2>
-                <p className="max-w-prose whitespace-pre-wrap text-sm leading-6 break-words">{assignment.instructions}</p>
-              </section>
-            )}
             {assignment.receipt && (
               <Card className={cardVariant("border")}>
                 <CardHeader><CardTitle>Submission</CardTitle></CardHeader>
@@ -89,10 +90,11 @@ export function StudentAssignmentPage({ academy, data }: { academy: StudentAssig
           <>
             <BreadcrumbTitle title={assignment.title} />
             {data.userId ? (
-              <StudentAssignmentEditor key={JSON.stringify([academy.id, assignment.id, data.userId])} academyId={academy.id} assignmentId={assignment.id} userId={data.userId} dueAt={assignment.dueAt} heading={heading} badge={badge} intro={intro} />
+              <StudentAssignmentEditor key={JSON.stringify([academy.id, assignment.id, data.userId])} academyId={academy.id} assignmentId={assignment.id} userId={data.userId} dueAt={assignment.dueAt} heading={heading} badge={badge} intro={intro} instructions={assignment.instructions} />
             ) : (
               <>
                 <div className="flex flex-wrap items-start justify-between gap-3">{heading}{badge}</div>
+                {instructions}
                 {intro}
                 {assignment.blockedReason && <Alert><IconAlertCircle aria-hidden="true" /><AlertTitle>{blockedMessage(assignment.blockedReason)}</AlertTitle></Alert>}
               </>

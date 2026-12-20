@@ -21,6 +21,7 @@ import { studentAttendanceSummary } from "@/modules/attendance";
 import type { LearningHomeData } from "../server";
 import { AcademyFilter } from "./academy-filter";
 import { ContinueCard } from "./continue";
+import { ContinueHero } from "./continue-hero";
 import { RecordsSheet, type RecordsTab } from "./records";
 import { TodoCard } from "./todo";
 
@@ -71,7 +72,7 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
   }
 
   return (
-    <main className="page-shell max-w-none flex-1 py-[var(--page-padding-x)]" aria-label="Home">
+    <main className="page-shell max-w-none flex-1 py-[var(--page-padding-x)] pb-[calc(var(--page-padding-x)-2px)] flex flex-col gap-4" aria-label="Home">
       <HeaderActions><AcademyFilter academies={data.academies} value={slug} onChange={choose} /></HeaderActions>
       <header className="rise-in flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
@@ -93,15 +94,20 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
         </nav>
       </header>
       {view.failed.length > 0 && <Alert><AlertTitle>Could not load {view.failed.join(", ")}.</AlertTitle></Alert>}
+      <div className="grid gap-4 xl:grid-cols-[3fr_2fr]">
+        <div className="rise-in [--rise:5]"><ContinueHero course={view.inProgress[0]} artwork={view.courses[0]?.artwork} href={studentListPath("lessons", slug)} /></div>
+        <div className="rise-in [--rise:6]"><TodoCard due={view.due} upcoming={view.upcoming} onOpen={() => open("todo")} /></div>
+      </div>
       <TrendCards row stats={trendStats(view, open, studentListPath("lessons", slug))} />
-      <div className="grid gap-4 xl:flex-1 xl:grid-cols-3">
-        <div className="rise-in [--rise:6] flex min-w-0 flex-col gap-4 xl:col-span-2">
+      <div className="grid gap-4 xl:flex-1 xl:grid-cols-[4fr_1fr]">
+        <div className="rise-in [--rise:6] flex min-w-0 flex-col gap-4">
           {view.inPerson && <AttendanceCard rows={view.attendanceRows} onViewAll={() => open("attendance")} />}
           <ResultsCard
             items={view.resultItems}
             total={view.resultItems.length}
             href={(_, id) => view.resultHref.get(id) ?? null}
             onViewAll={() => open("results")}
+            className="xl:max-h-[38rem]"
             footer={view.awaiting.length > 0 && (
               <ul className="mt-4 divide-y border-t">
                 {view.awaiting.map((item) => (
@@ -124,8 +130,7 @@ export function LearningHome({ data }: { data: LearningHomeData }) {
           />
         </div>
         {/* A size container like the staff record: the rail takes the left column's height, and To do scrolls inside it. */}
-        <div className="rise-in [--rise:7] flex min-w-0 flex-col gap-4 xl:min-h-[34rem] xl:[container-type:size]">
-          <TodoCard due={view.due} upcoming={view.upcoming} onOpen={() => open("todo")} />
+        <div className="rise-in [--rise:7] flex min-w-0 flex-col gap-4">
           <ContinueCard courses={view.inProgress} href={studentListPath("lessons", slug)} />
         </div>
       </div>

@@ -6,6 +6,9 @@ import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
+import type { FileThumbnail } from "@/components/shared/assessment/files";
+import { signThumbnails } from "@/lib/storage-thumbnails";
+
 import { cookieAuthority, type Authority, type Db } from "@/lib/supabase/authority";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { academyMember } from "@/lib/supabase/membership";
@@ -86,6 +89,29 @@ async function run<T>(authority: Authority | undefined, work: (caller: Authority
   } catch {
     return examUploadFailure("unavailable");
   }
+}
+
+const thumbnailsInput = editor.extend({ fileIds: z.array(guid).min(1).max(20) }).strict();
+const storedRow = z.object({ id: guid, mime: z.string(), state: z.enum(["pending", "complete"]), path: z.string() });
+
+/**
+ * Student: short-lived preview URLs for the caller's own attached photos. The fenced list command
+ * reauthorizes the attempt and editor claim; paths never leave the server.
+ */
+export async function signExamThumbnails(value: unknown, authority?: Authority): Promise<ExamUploadResult<Record<string, FileThumbnail>>> {
+  const parsed = thumbnailsInput.safeParse(value);
+  if (!parsed.success) return examUploadFailure("validation");
+  const { fileIds, ...claim } = parsed.data;
+  return run(authority, async (caller) => {
+    const result = await command(caller.db, { operation: "list", ...claim });
+    if (!result.ok) return result;
+    const wanted = new Set(fileIds);
+    const files = z.array(storedRow).parse(result.data.files).filter((file) => wanted.has(file.id) && file.state === "complete");
+    if (files.length === 0) return { ok: true, data: {} };
+    const admin = examUploadStorage();
+    if (!admin) return examUploadFailure("unavailable");
+    return { ok: true, data: await signThumbnails(admin, EXAM_WORK_BUCKET, files, EXAM_RECEIVED_FILE_URL_SECONDS) };
+  });
 }
 
 /** Every live file of the caller's active attempt, ordered by creation. */

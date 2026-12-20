@@ -16,7 +16,7 @@ exception when sqlstate 'XX001' then raise;
 end $$;
 create temporary table nt_ids(name text primary key, id uuid not null default gen_random_uuid());
 insert into nt_ids(name) values ('owner'),('admin'),('member'),('mutee'),('spare'),('outsider'),('academy'),('other'),
-  ('thread'),('foreign'),('m1'),('m2'),('m3'),('m4'),('m5'),('m6'),('m7'),('m8'),('f1'),('tab'),('tab2');
+  ('thread'),('foreign'),('m1'),('m2'),('m3'),('m4'),('m5'),('m6'),('m7'),('m8'),('f1'),('tab'),('tab2'),('dm'),('dm1');
 grant select on pg_temp.nt_ids to authenticated, service_role;
 create function pg_temp.id(label text) returns uuid language sql as $$ select id from pg_temp.nt_ids where name=label $$;
 create function pg_temp.act(label text) returns void language sql as $$
@@ -143,16 +143,19 @@ select public.delete_concern_message(pg_temp.id('academy'),pg_temp.id('thread'),
 reset role;
 select pg_temp.act('member');
 set local role authenticated;
-select pg_temp.check((public.notification_unread(pg_temp.id('academy'))->>'count')::int = 5, 'member unread total');
-select pg_temp.check(jsonb_array_length(public.notification_inbox(pg_temp.id('academy'))->'items') = 5, 'member inbox count');
-select pg_temp.check((select bool_and((x->>'concernTitle') = 'Late fees') from jsonb_array_elements(public.notification_inbox(pg_temp.id('academy'))->'items') x), 'titles');
-select pg_temp.check((select x->>'body' from jsonb_array_elements(public.notification_inbox(pg_temp.id('academy'))->'items') x where x->>'messageId' = pg_temp.id('m2')::text) = 'Second, edited', 'preview is the current text');
-select pg_temp.check((select (x->>'deleted')::boolean and x->'body' = 'null'::jsonb and x->'media' = 'null'::jsonb
-  from jsonb_array_elements(public.notification_inbox(pg_temp.id('academy'))->'items') x where x->>'messageId' = pg_temp.id('m3')::text), 'deleted preview is cleared');
-select pg_temp.check((public.notification_inbox(pg_temp.id('academy'), null, null, 2)->>'hasMore')::boolean, 'paging reports more');
-select pg_temp.check(jsonb_array_length(public.notification_inbox(pg_temp.id('academy'),
-  (public.notification_inbox(pg_temp.id('academy'), null, null, 2)->'items'->1->>'createdAt')::timestamptz,
-  (public.notification_inbox(pg_temp.id('academy'), null, null, 2)->'items'->1->>'id')::uuid)->'items') = 3, 'keyset next page');
+-- One entry per concern: the latest notification stands for the conversation and the badge counts conversations.
+select pg_temp.check((public.notification_unread(pg_temp.id('academy'))->>'count')::int = 1, 'member unread counts conversations');
+select pg_temp.check(jsonb_array_length(public.notification_inbox(pg_temp.id('academy'))->'items') = 1, 'member inbox has one entry per concern');
+select pg_temp.check((select bool_and((x->>'concernTitle') = 'Late fees' and not (x->>'direct')::boolean) from jsonb_array_elements(public.notification_inbox(pg_temp.id('academy'))->'items') x), 'titles');
+select pg_temp.check(not (public.notification_inbox(pg_temp.id('academy'), null, null, 1)->>'hasMore')::boolean, 'one conversation has no more pages');
+reset role;
+select pg_temp.check((public.notification_inbox(pg_temp.id('academy'))->'items'->0->>'id')::uuid = (select id from public.notifications
+  where recipient_id = pg_temp.id('member') order by created_at desc, id desc limit 1), 'entry is the latest notification');
+select pg_temp.check((select edra_private.notification_json(n)->>'body' from public.notifications n where n.recipient_id = pg_temp.id('member') and n.message_id = pg_temp.id('m2')) = 'Second, edited', 'preview is the current text');
+select pg_temp.check((select (j->>'deleted')::boolean and j->'body' = 'null'::jsonb and j->'media' = 'null'::jsonb
+  from (select edra_private.notification_json(n) j from public.notifications n where n.recipient_id = pg_temp.id('member') and n.message_id = pg_temp.id('m3')) x), 'deleted preview is cleared');
+select pg_temp.act('member');
+set local role authenticated;
 reset role;
 -- Marking another person's notification ids changes nothing.
 create temporary table others as select id from public.notifications where recipient_id = pg_temp.id('mutee');
@@ -166,6 +169,9 @@ select pg_temp.act('member');
 set local role authenticated;
 select public.mark_notifications_read(pg_temp.id('academy'), array[(select (public.notification_inbox(pg_temp.id('academy'))->'items'->0->>'id')::uuid)]);
 reset role;
+select pg_temp.check((select count(*) from public.notifications where recipient_id = pg_temp.id('member') and concern_id = pg_temp.id('thread') and read_at is null) = 0, 'marking the entry reads its whole conversation');
+-- Fixture: reopen member's opening mention so the push claim below still has unread mention work to judge.
+update public.notifications set read_at = null where recipient_id = pg_temp.id('member') and message_id = pg_temp.id('m1');
 select pg_temp.check((select count(*) from public.notifications where recipient_id = pg_temp.id('mutee') and read_at is not null) = 0, 'marking is per recipient');
 select pg_temp.act('mutee');
 set local role authenticated;
@@ -316,6 +322,21 @@ select public.create_concern(pg_temp.id('other'),pg_temp.id('foreign'),pg_temp.i
 select pg_temp.check(jsonb_array_length(public.notification_inbox(pg_temp.id('other'))->'items') = 0, 'creator has no self alerts');
 reset role;
 select pg_temp.check(not exists (select 1 from public.notifications where concern_id = pg_temp.id('foreign')), 'no cross-academy recipients');
+
+-- Direct messages: no "added you"; the first message notifies, titled with the other person's name.
+-- Uses admin and owner, who are still active members here (member was removed and mutee suspended above).
+-- Fixture users have no profile name, so give the sender one to title the entry with.
+update public.profiles set full_name = 'Amira Admin' where id = pg_temp.id('admin');
+select pg_temp.act('admin');
+set local role authenticated;
+select public.start_direct_concern(pg_temp.id('academy'),pg_temp.id('dm'),pg_temp.id('dm1'),pg_temp.id('owner'),'Hello there');
+reset role;
+select pg_temp.check(not exists (select 1 from public.notifications where concern_id = pg_temp.id('dm') and kind = 'concern_added'), 'direct messages never notify added');
+select pg_temp.check(exists (select 1 from public.notifications
+  where concern_id = pg_temp.id('dm') and recipient_id = pg_temp.id('owner') and message_id = pg_temp.id('dm1') and kind = 'concern_message'), 'first direct message notifies');
+select pg_temp.act('owner');
+select pg_temp.check((select (x->>'direct')::boolean and x->>'concernTitle' = 'Amira Admin' and x->>'body' = 'Hello there'
+  from jsonb_array_elements(public.notification_inbox(pg_temp.id('academy'))->'items') x where x->>'concernId' = pg_temp.id('dm')::text), 'direct entry names the other person');
 
 select edra_private.prune_notification_state();
 rollback;

@@ -58,3 +58,8 @@ export async function readNotes(input: NoteSource, offset: number, authority?: A
   return ["report", "portal", "preview"].includes(input.kind)
     ? sharedNotes.parse(result.data) : staffNotes.parse(result.data);
 }
+
+export async function deleteNote({ academyId, id }: { academyId: string; id: string }) {
+  const { data, error } = await (await caller()).rpc("delete_academic_note", { p_academy_id: academyId, p_id: id });
+  return !error && data === true;
+}

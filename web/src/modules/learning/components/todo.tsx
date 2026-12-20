@@ -15,7 +15,7 @@ import type { LearningHomeData } from "../server";
 export function TodoCard({ due, upcoming, onOpen }: { due: LearningHomeData["due"]; upcoming: LearningHomeData["upcoming"]; onOpen: () => void }) {
   const count = due.length + upcoming.length;
   return (
-    <Card aria-labelledby="todo-heading" className="min-w-0 shrink-0 gap-0 rounded-xl py-0 xl:max-h-[22rem]">
+    <Card aria-labelledby="todo-heading" className="h-full min-w-0 shrink-0 gap-0 rounded-xl py-0 xl:max-h-[22rem]">
       <div className="group relative flex items-center justify-between gap-2 border-b px-5 py-4 transition-colors hover:bg-muted/40">
         <h2 id="todo-heading" className="font-heading text-base font-semibold">
           {/* As in Needs attention: the button's overlay makes the whole header open the sheet while the heading keeps its role. */}

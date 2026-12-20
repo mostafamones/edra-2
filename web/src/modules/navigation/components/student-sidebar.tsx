@@ -13,6 +13,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
@@ -21,10 +22,10 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 
+import { Badge } from "@/components/ui/badge";
 import { STUDENT_GROUPS } from "../manifest";
 import { STUDENT_SIDEBAR_ICONS } from "../sidebar-icons";
 import { PortalFooter } from "./portal-footer";
-import { useStudentAnnouncementUnread } from "@/modules/announcements";
 
 /** Academies the student is connected to, for Search. */
 export type StudentSidebarAcademy = { name: string; slug: string; participationType?: string | null };
@@ -35,7 +36,6 @@ export function StudentSidebar({ academies = [] }: { academies?: StudentSidebarA
   const studentPath = usePortalPath("student");
   const academy = useSearchParams().get("academy");
   const { setOpenMobile } = useSidebar();
-  const unread = useStudentAnnouncementUnread();
   const closeMobile = () => setOpenMobile(false);
   const isActive = (item: string) => studentPath === item || (item !== "/learn" && studentPath.startsWith(`${item}/`));
   const filtered = (item: string) => academy && academies.some((entry) => entry.slug === academy) ? `${href(item)}?${new URLSearchParams({ academy })}` : href(item);
@@ -54,24 +54,34 @@ export function StudentSidebar({ academies = [] }: { academies?: StudentSidebarA
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-        <div className="mt-2 flex group-data-[collapsible=icon]:hidden">
+        {studentPath !== "/learn" && <div className="mt-2 flex group-data-[collapsible=icon]:hidden">
           <SearchMenu platform="student" academies={academies} />
-        </div>
+        </div>}
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="gap-0">
         {STUDENT_GROUPS.map((group) => (
-          <SidebarGroup key={group.label}>
+          <SidebarGroup key={group.label} className="py-0.5">
+            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {group.items.map((item) => (
                   <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton asChild tooltip={item.label} className="text-sidebar-foreground/75" isActive={isActive(item.href)}>
-                      <Link href={filtered(item.href)} onClick={closeMobile} aria-current={isActive(item.href) ? "page" : undefined}>
-                        <HugeiconsIcon icon={STUDENT_SIDEBAR_ICONS[item.href]} strokeWidth={1.5} aria-hidden="true" />
-                        <span>{item.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                    {item.href === "/learn/notifications" && unread > 0 && <SidebarMenuBadge aria-label={`${unread} unread`}>{unread}</SidebarMenuBadge>}
+                    {item.soon ? (
+                      <>
+                        <SidebarMenuButton tooltip={`${item.label} · Soon`} disabled aria-disabled="true" className="text-sidebar-foreground/75">
+                          <HugeiconsIcon icon={STUDENT_SIDEBAR_ICONS[item.href]} strokeWidth={1.5} aria-hidden="true" />
+                          <span>{item.label}</span>
+                        </SidebarMenuButton>
+                        <SidebarMenuBadge><Badge variant="secondary" className="h-4 px-1.5 text-[10px]">Soon</Badge></SidebarMenuBadge>
+                      </>
+                    ) : (
+                      <SidebarMenuButton asChild tooltip={item.label} className="text-sidebar-foreground/75" isActive={isActive(item.href)}>
+                        <Link href={filtered(item.href)} onClick={closeMobile} aria-current={isActive(item.href) ? "page" : undefined}>
+                          <HugeiconsIcon icon={STUDENT_SIDEBAR_ICONS[item.href]} strokeWidth={1.5} aria-hidden="true" />
+                          <span>{item.label}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    )}
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>

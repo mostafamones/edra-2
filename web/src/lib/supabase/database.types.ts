@@ -9425,6 +9425,10 @@ export type Database = {
         }
         Returns: Json
       }
+      delete_academic_note: {
+        Args: { p_academy_id: string; p_id: string }
+        Returns: boolean
+      }
       my_academic_notes: {
         Args: { p_academy_id: string; p_offset: number }
         Returns: Json

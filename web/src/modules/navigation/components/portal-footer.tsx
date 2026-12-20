@@ -1,18 +1,19 @@
 import { useRef } from "react";
 import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { BellIcon, Logout01Icon, Settings01Icon } from "@hugeicons/core-free-icons";
+import { Logout01Icon, Settings01Icon } from "@hugeicons/core-free-icons";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useAccountProfile } from "@/modules/account";
 import { useAuth } from "@/modules/auth";
 import { DeveloperModeButton } from "@/modules/development";
+import { StudentNotifications } from "@/modules/announcements";
+import { NotificationBell } from "@/modules/notifications";
 
 import { useCanonicalHref } from "../use-routing";
 
@@ -28,17 +29,7 @@ export function PortalFooter({ portal = "staff" }: { portal?: "staff" | "student
           <HugeiconsIcon icon={Settings01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
         </Link>
       </Button>}
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Notifications" className="text-sidebar-foreground/75 group-data-[collapsible=icon]:hidden">
-            <HugeiconsIcon icon={BellIcon} size={20} strokeWidth={1.5} aria-hidden="true" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent side="top" align="start" sideOffset={12} aria-label="Notifications" className="w-80 max-w-[calc(100vw-2rem)] gap-0 p-0">
-          <PopoverTitle className="border-b px-4 py-3">Notifications</PopoverTitle>
-          <p className="px-4 py-10 text-center text-sm text-muted-foreground">No notifications yet</p>
-        </PopoverContent>
-      </Popover>
+      {portal === "student" ? <StudentNotifications className="group-data-[collapsible=icon]:hidden" /> : <NotificationBell className="group-data-[collapsible=icon]:hidden" />}
       <DeveloperModeButton className="group-data-[collapsible=icon]:hidden" />
       <div className="flex-1 group-data-[collapsible=icon]:hidden" />
       <ProfileMenu portal={portal} />

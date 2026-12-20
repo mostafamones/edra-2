@@ -29,10 +29,12 @@ const pathSchema = z.array(z.object({ id: z.guid(), name: z.string() }));
 /** The required-order blocker: an earlier lesson the caller can see, or {} when it is not theirs to see. */
 const blockerSchema = z.union([z.object({ lessonId: z.guid(), title: z.string() }), z.object({}).strict()]).nullable().default(null);
 export type LessonBlocker = z.infer<typeof blockerSchema>;
+/** Artwork candidates, the lesson's own first, then its sections nearest first; the first known one is shown. */
+const artworksSchema = z.array(z.object({ artwork: z.string(), color: z.string().nullable() })).optional();
 const curriculumLessonSchema = z.union([
-  z.object({ id: z.guid(), title: z.string(), path: pathSchema, publishedAt: z.string(), access: accessSchema, progress: lessonProgressSchema.optional(), blocker: blockerSchema, upcoming: z.null() }),
+  z.object({ id: z.guid(), title: z.string(), path: pathSchema, artworks: artworksSchema, publishedAt: z.string(), access: accessSchema, progress: lessonProgressSchema.optional(), blocker: blockerSchema, upcoming: z.null() }),
   // Upcoming first publications carry public metadata only.
-  z.object({ id: z.guid(), title: z.string(), path: pathSchema, upcoming: z.object({ scheduledFor: z.string() }) }),
+  z.object({ id: z.guid(), title: z.string(), path: pathSchema, artworks: artworksSchema, upcoming: z.object({ scheduledFor: z.string() }) }),
 ]);
 /** A lesson to open the tree at; `expand` is its ancestor path, empty when the lesson is on another page. */
 const anchorSchema = { at: z.string(), expand: z.array(z.guid()) };

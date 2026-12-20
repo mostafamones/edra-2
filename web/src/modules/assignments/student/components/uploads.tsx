@@ -1,11 +1,11 @@
 import { useRef, useState } from "react";
-import { IconFileUpload, IconRefresh, IconTrash } from "@/components/shared/icons";
+import { IconRefresh, IconTrash } from "@/components/shared/icons";
 
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { FileAction, FileCard, FileGrid, useFileThumbnails } from "@/components/shared/assessment/files";
+
 import { newUuid } from "@/lib/uuid";
 
-import { finishAssignmentUpload, readAssignmentEditor, removeAssignmentFile, startAssignmentUpload } from "../actions";
+import { finishAssignmentUpload, readAssignmentEditor, removeAssignmentFile, signAssignmentFiles, startAssignmentUpload } from "../actions";
 import { WORK_FILE_ACCEPT, WORK_FILE_MAX_COUNT, workFileMime, workFileProblem, type WorkFileType } from "../files";
 import type { EditorDocument, EditorPart, StudentAssignmentFailure } from "../types";
 import { uploadToSignedUrl } from "../upload";
@@ -31,6 +31,8 @@ export function StudentAssignmentUploads({ part, doc, editor, inOrder, alive, on
   const input = useRef<HTMLInputElement>(null);
   const files = doc.files.filter((file) => file.partId === part.id);
   const used = files.length + locals.filter((entry) => !entry.error).length;
+  const thumbnails = useFileThumbnails(files.filter((file) => file.state === "complete" && file.mime.startsWith("image/")).map((file) => file.id),
+    async (fileIds) => { const result = await signAssignmentFiles({ ...editor(), fileIds }); return result.ok ? result.data : null; });
 
   const update = (id: string, change: Partial<Local>) => setLocals((current) => current.map((entry) => entry.id === id ? { ...entry, ...change } : entry));
 
@@ -96,42 +98,27 @@ export function StudentAssignmentUploads({ part, doc, editor, inOrder, alive, on
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <input ref={input} type="file" multiple accept={WORK_FILE_ACCEPT} className="sr-only" id={`upload-${part.id}`} onChange={(event) => choose(event.target.files)} />
-        <Button type="button" variant="outline" disabled={used >= WORK_FILE_MAX_COUNT} onClick={() => input.current?.click()}>
-          <IconFileUpload aria-hidden="true" />Add files
-        </Button>
-        <span className="text-sm text-muted-foreground">{used} of {WORK_FILE_MAX_COUNT} · PDF, JPEG, PNG, WebP or HEIC · up to 8 MB each</span>
-      </div>
+    <div className="flex flex-col gap-3">
+      <input ref={input} type="file" multiple accept={WORK_FILE_ACCEPT} className="sr-only" id={`upload-${part.id}`} tabIndex={-1} onChange={(event) => choose(event.target.files)} />
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <ul className="flex flex-col gap-2">
+      <FileGrid label={`Files for ${part.title || "this part"}`} addDisabled={used >= WORK_FILE_MAX_COUNT} onAdd={() => input.current?.click()}>
         {files.map((file) => (
-          <li key={file.id} className="flex flex-wrap items-center gap-3 rounded-md border p-3">
-            <span className="min-w-0 flex-1 truncate">{file.name}</span>
-            <span className="text-sm text-muted-foreground">{file.state === "complete" ? size(file.size) : "Upload didn’t finish"}</span>
-            <Button type="button" variant="ghost" size="sm" disabled={removing === file.id} onClick={() => void remove(file.id)}>
-              <IconTrash aria-hidden="true" />Remove
-            </Button>
-          </li>
+          <FileCard key={file.id} name={file.name} mime={file.mime} previews={thumbnails[file.id]}
+            detail={file.state === "complete" ? size(file.size) : "Upload didn’t finish"}
+            actions={<FileAction label={`Remove ${file.name}`} tooltip="Remove" disabled={removing === file.id} onClick={() => void remove(file.id)}><IconTrash /></FileAction>} />
         ))}
         {locals.map((entry) => (
-          <li key={entry.id} className="flex flex-col gap-2 rounded-md border p-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="min-w-0 flex-1 truncate">{entry.file.name}</span>
-              {entry.error ? (
-                <>
-                  <Button type="button" variant="outline" size="sm" onClick={() => void upload(entry)}><IconRefresh aria-hidden="true" />Retry</Button>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setLocals((current) => current.filter((item) => item.id !== entry.id))}>
-                    <IconTrash aria-hidden="true" />Remove
-                  </Button>
-                </>
-              ) : <span className="text-sm text-muted-foreground" role="status">Uploading {Math.round(entry.progress * 100)}%</span>}
-            </div>
-            {entry.error ? <p role="alert" className="text-sm text-destructive">{entry.error}</p> : <Progress value={entry.progress * 100} aria-label={`Uploading ${entry.file.name}`} />}
-          </li>
+          <FileCard key={entry.id} name={entry.file.name} mime={entry.mime} file={entry.file}
+            detail={entry.error ? <span role="alert" className="text-destructive">{entry.error}</span> : <span role="status">Uploading {Math.round(entry.progress * 100)}%</span>}
+            progress={entry.error ? undefined : entry.progress}
+            actions={entry.error && (
+              <>
+                <FileAction label={`Retry ${entry.file.name}`} tooltip="Retry" onClick={() => void upload(entry)}><IconRefresh /></FileAction>
+                <FileAction label={`Remove ${entry.file.name}`} tooltip="Remove" onClick={() => setLocals((current) => current.filter((item) => item.id !== entry.id))}><IconTrash /></FileAction>
+              </>
+            )} />
         ))}
-      </ul>
+      </FileGrid>
     </div>
   );
 }
