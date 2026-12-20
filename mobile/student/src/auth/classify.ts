@@ -3,7 +3,7 @@ import type { AuthFailureKind, SignInFailureKind } from "./authority.ts";
 /**
  * supabase-js error classification by error type and auth-server status/code, never by message text.
  * Reads the same `__isAuthError`/`name` fields as the SDK's own guards so this file stays dependency-free.
- * Mirrors the instructor companion (`mobile/react-native/src/features/access/classify.ts`).
+ * Mirrors the instructor companion (`mobile/staff/src/features/access/classify.ts`).
  */
 const REJECTED_CODES = new Set([
   "session_not_found", "session_expired", "refresh_token_not_found", "refresh_token_already_used",

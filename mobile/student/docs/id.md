@@ -66,7 +66,7 @@ Failures map by status and stable code, never by message: `STUDENT_ACCOUNT_REQUI
 
 `qrMatrix` (`src/features/id/qr.ts`) encodes the bare code with `qrcode-generator` 2.0.4 (MIT, pure JavaScript, no native code), in alphanumeric mode with error correction M. That produces a version 1 or 2 symbol. It refuses anything the scanner would not accept. `QrCode.tsx` draws each row's dark runs as rectangles snapped to whole device pixels, forces left-to-right layout so the QR is never mirrored, and keeps black on white in both appearances.
 
-The instructor companion reads the scanned text through `normalizeCode` (`mobile/react-native/src/features/sessions/scanner.ts`: trim, uppercase, `^[A-Z0-9-]{1,20}$`). Its server then checks the session roster and confirms attendance itself. The payload carries no credential, URL or personal data. A scan identifies the student and never authenticates or enrolls anyone.
+The instructor companion reads the scanned text through `normalizeCode` (`mobile/staff/src/features/sessions/scanner.ts`: trim, uppercase, `^[A-Z0-9-]{1,20}$`). Its server then checks the session roster and confirms attendance itself. The payload carries no credential, URL or personal data. A scan identifies the student and never authenticates or enrolls anyone.
 
 ## Development preview
 
