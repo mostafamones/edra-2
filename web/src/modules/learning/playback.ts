@@ -4,7 +4,6 @@ import { z } from "zod";
 
 import { withStudentApi, type StaffApiContext } from "@/lib/api/handler";
 import { apiError, apiJson, preflight, readJson, snakeKeys, type ApiErrorCode } from "@/lib/api/http";
-import { playbackUrls } from "@/lib/video/mux";
 import {
   authorizeLearningMaterial, extendLearningAccess, learningErrorCode, redeemLearningCoupon, saveLearningProgress, startLearningProgress,
   type LearningMaterial,
@@ -92,10 +91,8 @@ const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 /** The external shape of issued material credentials: URLs and expiry only, never provider or storage ids. */
 function materialBody(itemId: string, material: LearningMaterial) {
   switch (material.kind) {
-    case "video": {
-      const urls = playbackUrls(material.playbackId, { playback: material.token, thumbnail: material.thumbnailToken, storyboard: material.storyboardToken });
-      return { itemId, kind: "video", source: "stream", streamUrl: urls.stream, thumbnailUrl: urls.thumbnail, storyboardUrl: urls.storyboard, expiresAt: iso(material.expires) };
-    }
+    // The provider publishes seek sprites, not a WebVTT storyboard, so `storyboardUrl` is null.
+    case "video": return { itemId, kind: "video", source: "stream", streamUrl: material.streamUrl, thumbnailUrl: material.thumbnailUrl, storyboardUrl: null, expiresAt: iso(material.expires) };
     case "youtube": return { itemId, kind: "video", source: "youtube", youtubeId: material.youtubeId, expiresAt: iso(material.expires) };
     case "placeholder": return { itemId, kind: "video", source: "placeholder", expiresAt: iso(material.expires) };
     case "document": return { itemId, kind: "document", url: material.url, expiresAt: iso(material.expires) };

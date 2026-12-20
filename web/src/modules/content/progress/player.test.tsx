@@ -6,14 +6,14 @@ import { StrictMode } from "react";
 const mocks = vi.hoisted(() => ({ start: vi.fn(), save: vi.fn(), clock: 0, startTime: 0,
   media: { currentTime: 0, playbackRate: 1 } }));
 vi.mock("./actions", () => ({ startVideoProgress: mocks.start, saveVideoProgress: mocks.save }));
-vi.mock("@mux/mux-player-react", async () => {
-  const { forwardRef, useImperativeHandle } = await import("react");
-  return { default: forwardRef(function FakePlayer(props: Record<string, unknown>, ref) {
+vi.mock("../stream-player", async () => {
+  const { useImperativeHandle } = await import("react");
+  return { StreamPlayer: function FakePlayer({ ref, ...props }: Record<string, unknown> & { ref?: import("react").Ref<unknown> }) {
     useImperativeHandle(ref, () => mocks.media);
     mocks.startTime = props.startTime as number;
     return <div>{["onPlaying", "onTimeUpdate", "onSeeking", "onSeeked", "onPause"].map(name =>
       <button key={name} onClick={() => (props[name] as () => void)()}>{name}</button>)}</div>;
-  }) };
+  } };
 });
 vi.mock("../youtube-player", () => ({ YoutubePlayer: ({ start, onSample, onCheckpoint }: {
   start?: number; onSample?: (sample: { position: number; rate: number; playing: boolean }) => void; onCheckpoint?: () => void;
@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 async function open(strict = false) {
-  const content = <QueryClientProvider client={new QueryClient()}><LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title="Lesson" playbackId="mux" tokens={{ playback: "p", thumbnail: "t", storyboard: "s" }} /></QueryClientProvider>;
+  const content = <QueryClientProvider client={new QueryClient()}><LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title="Lesson" stream={{ url: "https://cdn.invalid/video/playlist.m3u8", poster: "https://cdn.invalid/video/thumbnail.jpg" }} /></QueryClientProvider>;
   await act(async () => { render(strict ? <StrictMode>{content}</StrictMode> : content); });
   await screen.findByRole("button", { name: "onPlaying" });
 }
@@ -78,7 +78,7 @@ it("shows failed saves and retries with the unacknowledged coverage", async () =
 });
 it("does not render a player when progress initialization loses access", async () => {
   mocks.start.mockResolvedValue({ ok: false, message: "Active lesson access is required." });
-  render(<QueryClientProvider client={new QueryClient()}><LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title="Lesson" playbackId="mux" tokens={{ playback: "p", thumbnail: "t", storyboard: "s" }} /></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient()}><LearningVideo academyId={academyId} lessonId={lessonId} itemId={itemId} title="Lesson" stream={{ url: "https://cdn.invalid/video/playlist.m3u8", poster: "https://cdn.invalid/video/thumbnail.jpg" }} /></QueryClientProvider>);
   await screen.findByText("Active lesson access is required.");
   expect(screen.queryByText("onPlaying")).toBeNull();
 });

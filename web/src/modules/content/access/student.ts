@@ -1,7 +1,7 @@
 import "@tanstack/react-start/server-only";
 import { z } from "zod";
 import type { Authority } from "@/lib/supabase/authority";
-import { playbackToken } from "@/lib/video/mux";
+import { playbackUrls } from "@/lib/video/bunny";
 import { mediaAdmin } from "../media";
 import { grantReceiptSchema, learningError, lessonInput, materialSchema, redeemInput, requestInput } from "./types";
 
@@ -22,13 +22,13 @@ const failure = (message: string, code: string) => Object.assign(new Error(messa
 
 export type LearningMaterial =
   | { kind: "youtube"; youtubeId: string; expires: number }
-  | { kind: "video"; playbackId: string; token: string; expires: number; thumbnailToken: string; storyboardToken: string }
+  | { kind: "video"; streamUrl: string; thumbnailUrl: string; expires: number }
   | { kind: "placeholder"; expires: number }
   | { kind: "document"; url: string; expires: number };
 
 /**
  * Short-lived credentials for one explanation, document or answer item, issued only after
- * `authorize_content_material` confirmed current access for this caller. Video tokens end at the earlier of fifteen
+ * `authorize_content_material` confirmed current access for this caller. Signed video URLs end at the earlier of fifteen
  * minutes and the access expiry; private document links at the earlier of two minutes and the access expiry.
  */
 export async function authorizeLearningMaterial(value: unknown, caller: Authority): Promise<LearningMaterial> {
@@ -42,9 +42,7 @@ export async function authorizeLearningMaterial(value: unknown, caller: Authorit
   if (material.kind === "video" && material.youtubeId) return { kind: "youtube", youtubeId: material.youtubeId, expires: deadline };
   if (material.kind === "video" && material.playbackId) {
     try {
-      const playback = playbackToken(material.playbackId, "v", deadline);
-      return { kind: "video", playbackId: material.playbackId, token: playback.token, expires: playback.expires,
-        thumbnailToken: playbackToken(material.playbackId, "t", deadline).token, storyboardToken: playbackToken(material.playbackId, "s", deadline).token };
+      return { kind: "video", ...playbackUrls(material.playbackId, deadline) };
     } catch (cause) {
       if (deadline <= Math.floor(Date.now() / 1000)) throw failure("Your access has expired.", "access_expired");
       throw withLearningCode(cause, "provider_unavailable");

@@ -8,6 +8,7 @@ import { academyInstant } from "@/lib/academy-time";
 import { afterResponse } from "@/lib/server/after-response";
 import type { StaffApiContext } from "@/lib/api/handler";
 import { apiError, apiJson, readJson, snakeKeys, type ApiErrorCode } from "@/lib/api/http";
+import { VIDEO_NOT_CONFIGURED } from "@/lib/video/bunny";
 import { contentCallerAs, contentMessage, readContentLesson, readContentWorkspace, readLessonHistory, readLessonPublication } from "./data";
 import { readAssessmentOptions } from "./options.server";
 import { canEditLesson, documentSchema, isLessonInReview, type ContentDocument, type ContentLesson } from "./types";
@@ -433,21 +434,18 @@ const uploadBody = z.object({
 
 /** Domain messages from `startUpload` that are the caller's to fix. */
 const UPLOAD_MESSAGES = new Set(["Choose a supported document up to 25 MB.", "Choose a video file.", "This upload is being deleted.", "Upload unavailable. Retry it."]);
-/**
- * Video provider refusals that a retry cannot fix (missing Mux credentials or staff origin, a full plan): answered as
+/** Video provider refusals that a retry cannot fix (missing or rejected Bunny Stream credentials): answered as
  * CONTENT_REJECTED with the message so clients stop instead of retrying. A transient provider error stays INTERNAL.
  */
-const VIDEO_SETUP_MESSAGES = new Set([
-  "Video uploads are not configured. Ask a manager to check Mux setup.", "The staff app origin is not configured.",
-  "Video storage is full on the current plan. Free up space or contact the account owner.",
-]);
+const VIDEO_SETUP_MESSAGES = new Set([VIDEO_NOT_CONFIGURED]);
 
 /**
  * POST .../lessons/{lessonId}/uploads — register (or resume) one upload with the client's `asset_id` under lesson
- * editing rights. A video answers a Mux direct-upload `url` (PUT the bytes) or null once the provider already has
- * them; a document answers a short-lived signed storage upload `url` for its private path, then
+ * editing rights. A video answers presigned Bunny Stream TUS credentials (`method: "TUS"`, the TUS creation `url`
+ * and the `headers` to send on every TUS request, valid until `expires_at`) or null once the provider already has
+ * the bytes; a document answers a short-lived signed storage upload `url` for its private path, then
  * POST .../assets/{assetId} `{ "action": "complete" }`. Retrying with the same `asset_id` never uploads twice. The
- * URLs are credentials: clients must not log them.
+ * URLs and headers are credentials: clients must not log them.
  */
 export async function uploadResponse(context: StaffApiContext, request: Request, academyId: string, lessonId: string) {
   if (!guid(academyId) || !guid(lessonId)) return apiError(context, "NOT_FOUND");
@@ -457,9 +455,12 @@ export async function uploadResponse(context: StaffApiContext, request: Request,
   if (!actor) return apiError(context, "FORBIDDEN");
   const input = body.data;
   try {
-    const started = await startUpload({ academyId, lessonId, assetId: input.asset_id, name: input.name, mime: input.mime, size: input.size, kind: input.kind },
-      process.env.EDRA_APP_ORIGIN ?? null, context.authority);
-    if (input.kind === "video") return apiJson(context, { asset_id: started.assetId, kind: "video", upload: started.url ? { method: "PUT", url: started.url } : null });
+    const started = await startUpload({ academyId, lessonId, assetId: input.asset_id, name: input.name, mime: input.mime, size: input.size, kind: input.kind }, context.authority);
+    if (input.kind === "video") {
+      const ticket = started.upload;
+      return apiJson(context, { asset_id: started.assetId, kind: "video", upload: ticket
+        ? { method: "TUS", url: ticket.endpoint, headers: ticket.headers, expires_at: new Date(ticket.expiresAt * 1000).toISOString() } : null });
+    }
     const signed = await actor.db.storage.from("content-documents").createSignedUploadUrl(started.path!);
     if (signed.error || !signed.data) return apiError(context, "INTERNAL");
     return apiJson(context, { asset_id: started.assetId, kind: "document", upload: { method: "PUT", url: signed.data.signedUrl } });

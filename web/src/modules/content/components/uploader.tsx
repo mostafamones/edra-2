@@ -1,59 +1,30 @@
-import { newUuid } from "@/lib/uuid";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { RefreshIcon, Upload04Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { createClient } from "@/lib/supabase/client";
-import { beginUpload, finishDocument } from "../media-actions";
-import { DOCUMENT_TYPES, MAX_DOCUMENT_BYTES, unwrapContent, type ContentItem } from "../types";
+import { readTransfer, receiveTransfers, startTransfer, subscribeTransfers, transferKey } from "../transfers";
+import { DOCUMENT_TYPES, type ContentItem } from "../types";
 
-type Pending = { file: File; id: string; parent?: ContentItem };
 export type MaterialUpload = ReturnType<typeof useMaterialUpload>;
-export const isVideo = (file: File) => file.type.startsWith("video/");
+export { isVideo } from "../transfers";
 
-/** One upload at a time: a video becomes an explanation and anything else a document; `parent` is where it was dropped. */
+/**
+ * The lesson's upload: a video becomes an explanation and anything else a document; `parent` is where it was dropped.
+ * The transfer itself lives outside the editor, so it keeps going while staff navigate elsewhere in the app.
+ */
 export function useMaterialUpload({ academyId, lessonId, onUploaded }: { academyId: string; lessonId: string; onUploaded: (item: ContentItem, parent?: ContentItem) => void }) {
-  const [pending, setPending] = useState<Pending | null>(null);
-  const [busy, setBusy] = useState(false), [progress, setProgress] = useState(0), [error, setError] = useState("");
-  const xhr = useRef<XMLHttpRequest | null>(null), mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; xhr.current?.abort(); }; }, []);
-  async function upload({ file, id, parent }: Pending) {
-    setPending({ file, id, parent }); setError("");
-    const kind = isVideo(file) ? "video" : "document";
-    if (kind === "document" && (!DOCUMENT_TYPES.includes(file.type) || file.size > MAX_DOCUMENT_BYTES)) { setError("Choose a video up to 2 GB, or a PDF, document, presentation or image up to 25 MB."); return; }
-    if (kind === "video" && file.size > 2 * 1024 ** 3) { setError("Choose a video up to 2 GB."); return; }
-    setBusy(true); setProgress(0);
-    try {
-      const ticket = unwrapContent(await beginUpload({ academyId, lessonId, assetId: id, name: file.name, mime: file.type, size: file.size, kind }));
-      if (!mounted.current) return;
-      if (kind === "document") {
-        const result = await createClient().storage.from("content-documents").upload(ticket.path!, file, { contentType: file.type, upsert: false });
-        if (result.error && !result.error.message.toLowerCase().includes("already exists")) throw new Error("Document upload failed. Retry the upload.");
-        unwrapContent(await finishDocument(academyId, id));
-      } else if (ticket.url) {
-        await new Promise<void>((resolve, reject) => {
-          const request = new XMLHttpRequest(); xhr.current = request;
-          request.open("PUT", ticket.url!); request.timeout = 30 * 60 * 1000;
-          request.upload.onprogress = event => { if (event.lengthComputable && mounted.current) setProgress(Math.round(event.loaded / event.total * 100)); };
-          request.onload = () => request.status >= 200 && request.status < 300 ? resolve() : reject(new Error("Video upload failed. Retry the upload."));
-          request.onerror = () => reject(new Error("The upload lost its connection. Retry the upload."));
-          request.ontimeout = () => reject(new Error("The upload timed out. Retry it."));
-          request.onabort = () => reject(new Error("Upload cancelled."));
-          request.send(file);
-        });
-      }
-      if (mounted.current) {
-        setProgress(100); setPending(null);
-        onUploaded({ id: newUuid(), kind: kind === "video" ? "explanation" : "document", title: file.name, assetId: id }, parent);
-      }
-    } catch (e) { if (mounted.current) setError(e instanceof Error ? e.message : "Upload failed. Retry it."); }
-    finally { if (mounted.current) setBusy(false); }
-  }
+  const key = transferKey(academyId, lessonId);
+  const transfer = useSyncExternalStore(subscribeTransfers, () => readTransfer(key), () => null);
+  const receiver = useRef(onUploaded);
+  useEffect(() => { receiver.current = onUploaded; });
+  useEffect(() => receiveTransfers(key, (item, parent) => receiver.current(item, parent)), [key]);
+  const busy = transfer?.status === "uploading" || transfer?.status === "done";
   return {
-    busy, progress, error, pending,
-    start: (file: File, parent?: ContentItem) => { if (!busy) void upload({ file, id: newUuid(), parent }); },
-    retry: () => { if (pending && !busy) void upload(pending); },
+    busy, progress: transfer?.progress ?? 0, error: transfer?.status === "failed" ? transfer.error : "",
+    pending: transfer ? { file: transfer.file, id: transfer.id, parent: transfer.parent } : null,
+    start: (file: File, parent?: ContentItem) => { if (!busy) startTransfer({ academyId, lessonId, file, parent }); },
+    retry: () => { if (transfer?.status === "failed") startTransfer({ academyId, lessonId, file: transfer.file, parent: transfer.parent, id: transfer.id }); },
   };
 }
 

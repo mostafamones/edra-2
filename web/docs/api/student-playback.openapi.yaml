@@ -285,7 +285,7 @@ components:
             source: { const: stream }
             stream_url: { type: string, format: uri, description: Signed HLS playlist URL }
             thumbnail_url: { type: string, format: uri }
-            storyboard_url: { type: string, format: uri, description: Signed WebVTT seek-preview storyboard }
+            storyboard_url: { type: "null", description: Always null; the video provider publishes no WebVTT seek storyboard }
             expires_at: { type: string, format: date-time, description: At most 15 minutes and never past the access expiry }
         - type: object
           title: YouTube video

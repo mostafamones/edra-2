@@ -4,7 +4,7 @@ vi.mock("@tanstack/react-start/server-only", () => ({}));
 const mocks = vi.hoisted(() => ({ caller: vi.fn(), rpc: vi.fn(), single: vi.fn(), signed: vi.fn(), token: vi.fn() }));
 vi.mock("./data", () => ({ contentCaller: mocks.caller, contentError: (error: unknown) => { if (error) throw error; }, contentResult: async (run: () => Promise<unknown>) => ({ ok: true, value: await run() }) }));
 vi.mock("./media", () => ({ mediaAdmin: vi.fn(), synchronizeVideo: vi.fn() }));
-vi.mock("@/lib/video/mux", () => ({ createVideoUpload: vi.fn(), deleteVideo: vi.fn(), muxRequest: vi.fn(), playbackToken: mocks.token }));
+vi.mock("@/lib/video/bunny", () => ({ deleteVideo: vi.fn(), playbackUrls: mocks.token }));
 import { finishDocument, previewAsset, refreshVideo } from "./media-actions.server";
 
 it("preserves document completion, video status, and signed preview results", async () => {
@@ -15,7 +15,7 @@ it("preserves document completion, video status, and signed preview results", as
   const completed = await finishDocument(id, id);
   expect(await throughTransport(completed)).toEqual(completed);
   expect(completed).toEqual({ ok: true, value: undefined });
-  mocks.single.mockResolvedValueOnce({ data: { status: "ready", provider_upload_id: "upload" }, error: null });
+  mocks.single.mockResolvedValueOnce({ data: { status: "ready", provider_asset_id: "video" }, error: null });
   const status = await refreshVideo(id, id);
   expect(await throughTransport(status)).toEqual(status);
   mocks.single.mockResolvedValueOnce({ data: { status: "ready", kind: "document", storage_path: "private" }, error: null });
@@ -23,7 +23,8 @@ it("preserves document completion, video status, and signed preview results", as
   const preview = await previewAsset(id, id);
   expect(await throughTransport(preview)).toEqual(preview);
   mocks.single.mockResolvedValueOnce({ data: { status: "ready", kind: "video", playback_id: "playback" }, error: null });
-  mocks.token.mockImplementation((_id, audience) => ({ token: audience ?? "video", expires: 123 }));
+  mocks.token.mockImplementation((guid: string) => ({ streamUrl: `https://cdn.invalid/${guid}/playlist.m3u8`, thumbnailUrl: `https://cdn.invalid/${guid}/thumbnail.jpg`, expires: 123 }));
   const video = await previewAsset(id, id);
   expect(await throughTransport(video)).toEqual(video);
+  expect(video).toEqual({ ok: true, value: { kind: "video", streamUrl: "https://cdn.invalid/playback/playlist.m3u8", thumbnailUrl: "https://cdn.invalid/playback/thumbnail.jpg", expires: 123 } });
 });

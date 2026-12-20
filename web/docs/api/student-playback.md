@@ -17,13 +17,13 @@ All paths start with `/api/v1/student/academies/{academyId}/lessons/{lessonId}`.
 
 | Response | Use |
 | --- | --- |
-| `kind: video`, `source: stream` | Play `stream_url` (HLS). `thumbnail_url` and `storyboard_url` are the poster and seek preview. |
+| `kind: video`, `source: stream` | Play `stream_url` (HLS). `thumbnail_url` is the poster. `storyboard_url` is `null`: the provider publishes no WebVTT seek storyboard. |
 | `kind: video`, `source: youtube` | Embed `youtube_id` in the platform YouTube player. |
 | `kind: video`, `source: placeholder` | The video is ready but has no provider media yet. Show it as unavailable, without retrying in a loop. |
 | `kind: document` | Open `url` immediately in the private document viewer. Do not store, cache or share it. |
 
 - `expires_at` is the latest moment these credentials work. Video URLs last at most 15 minutes and never beyond the student's access expiry. Document links last at most two minutes. Answer material lasts at most 15 minutes.
-- **Renewal.** Repeat the same request to renew before `expires_at`, when reopening an item, or when the player reports an authorization failure. Continue at the current position. A progress session can continue across renewals.
+- **Renewal.** Repeat the same request to renew before `expires_at`, when reopening an item, or when the player reports an authorization failure. Continue at the current position. Every playlist and segment request checks the URL's token, so a player that cannot swap the renewed URL into later requests reloads the new `stream_url` at the current position. A progress session can continue across renewals.
 - **Refusal stops playback.** `403 LESSON_ACCESS_REQUIRED` means access expired or was revoked, or there is no grant. `409 LESSON_ORDER_REQUIRED` means an earlier required lesson is unwatched. `409 MATERIAL_UNAVAILABLE` means the item is not ready, has been replaced, has the wrong kind or is not qualified as answer material. For any of these, stop playback, discard the credentials and read the lesson again for its state, blocker and access. Never infer access from a full progress bar.
 - `503 SERVICE_UNAVAILABLE` with `details.reason: provider` means the video provider, document storage or server playback configuration failed. Keep the student's place and offer retry. Other `503`s are ordinary outages.
 
@@ -77,6 +77,6 @@ Extensions and coupons do not reopen assessments or unlock answer material.
 ## Deployment and gaps
 
 - Handlers: `src/modules/learning/playback.ts`. Shared commands: `src/modules/content/access/student.ts` and `src/modules/content/progress/student.ts`, which the cookie portal's server functions also use. Database: the existing `authorize_content_material`, `start_my_content_progress`, `save_my_content_progress`, `redeem_content_coupon` and `extend_my_content_access`. No migration is added.
-- Signed Mux playback needs `MUX_SIGNING_KEY_ID` and `MUX_SIGNING_PRIVATE_KEY`. Documents and the duration backfill for older videos need the server's Supabase service credential and Mux API token. Without them the affected item answers `503` with `details.reason: provider`.
+- Signed Bunny Stream playback needs `BUNNY_STREAM_CDN_HOSTNAME` and `BUNNY_STREAM_TOKEN_KEY`. Documents and the duration backfill for older videos need the server's Supabase service credential and `BUNNY_STREAM_LIBRARY_ID`/`BUNNY_STREAM_API_KEY`. Without them the affected item answers `503` with `details.reason: provider`.
 - Not included: the player's Next or auto-advance selection (use the lesson's `place.next` and reread its state before playing), downloads or offline media, DRM, watermarking and simultaneous-playback limits.
 - Source contract only. Unit tests cover the handlers with mocked database and provider calls. No deployment, hosted service or device verification is claimed.

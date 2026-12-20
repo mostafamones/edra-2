@@ -100,8 +100,7 @@ function decodeBase64(value: string): Uint8Array | null {
 }
 
 /**
- * Accepts PKCS#8 private keys as raw PEM, `\n`-escaped single-line PEM, or base64-encoded PEM
- * (matching the existing `MUX_SIGNING_PRIVATE_KEY` convention).
+ * Accepts PKCS#8 private keys as raw PEM, `\n`-escaped single-line PEM, or base64-encoded PEM.
  */
 export function decodePkcs8PrivateKey(raw: string | undefined): { pem: string; der: Uint8Array } | null {
   const trimmed = raw?.trim() ?? "";

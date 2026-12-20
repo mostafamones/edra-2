@@ -41,6 +41,7 @@ import { QuickCreate } from "./quick-create";
 import { PortalFooter } from "./portal-footer";
 import { useBookingRegistrationStatus } from "@/modules/students";
 import { LiveSessionCard } from "@/modules/sessions";
+import { UploadCard } from "@/modules/content";
 import { useStaffAnnouncementUnread } from "@/modules/announcements";
 import { useManagementReturn } from "../use-management-return";
 
@@ -201,7 +202,10 @@ export function StaffSidebar() {
           <WorkspaceNavigation pathname={pathname} role={role} closeMobile={closeMobile} />
         )}
       </SidebarContent>
-      <SidebarFooter>{management ? <BackFooter closeMobile={closeMobile} returnTo={returnTo} /> : <>{activeAcademy && <LiveSessionCard academyId={activeAcademy.id} />}<PortalFooter /></>}</SidebarFooter>
+      <SidebarFooter>
+        {activeAcademy && <UploadCard academyId={activeAcademy.id} />}
+        {management ? <BackFooter closeMobile={closeMobile} returnTo={returnTo} /> : <>{activeAcademy && <LiveSessionCard academyId={activeAcademy.id} />}<PortalFooter /></>}
+      </SidebarFooter>
     </Sidebar>
   );
 }

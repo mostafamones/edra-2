@@ -3,7 +3,7 @@ import Papa from 'papaparse';
 import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
 import { Webhook } from 'standardwebhooks';
 import { createClient } from '@supabase/supabase-js';
-import { fixture } from './mux.fixture.mjs';
+import { fixture } from './deps.fixture.mjs';
 export default { async test() {
  const workbook = new ExcelJS.Workbook();
  await workbook.xlsx.load(Uint8Array.from(atob(fixture), c=>c.charCodeAt(0)).buffer);

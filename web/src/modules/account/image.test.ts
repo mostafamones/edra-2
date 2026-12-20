@@ -18,19 +18,7 @@ vi.mock("pdfjs-dist/image_decoders/pdf.image_decoders.mjs", async importOriginal
   return { ...actual, JpegImage: class extends actual.JpegImage { constructor(...args: unknown[]) { pdf.constructed++; super(...args); } } };
 });
 
-// Only precompiled Wasm resources are adapted for Node; all production codec logic stays real.
-const wasm = vi.hoisted(() => ({ compile: async (path: string) => {
-  const { readFile } = await import("node:fs/promises");
-  return WebAssembly.compile(await readFile(`node_modules/@jsquash/${path}`));
-} }));
-vi.mock("@jsquash/jpeg/codec/dec/mozjpeg_dec.wasm?module", async () => ({ default: await wasm.compile("jpeg/codec/dec/mozjpeg_dec.wasm") }));
-vi.mock("@jsquash/png/codec/pkg/squoosh_png_bg.wasm?module", async () => ({ default: await wasm.compile("png/codec/pkg/squoosh_png_bg.wasm") }));
-vi.mock("@jsquash/webp/codec/dec/webp_dec.wasm?module", async () => ({ default: await wasm.compile("webp/codec/dec/webp_dec.wasm") }));
-vi.mock("@jsquash/webp/codec/enc/webp_enc_simd.wasm?module", async () => ({ default: await wasm.compile("webp/codec/enc/webp_enc_simd.wasm") }));
-vi.mock("./profiles/lcms/lcms.wasm?module", async () => {
-  const { readFile } = await import("node:fs/promises");
-  return { default: await WebAssembly.compile(await readFile("src/modules/account/profiles/lcms/lcms.wasm")) };
-});
+// Precompiled `*.wasm?module` codecs load for real through the Vitest config's Wasm plugin.
 vi.mock("./profiles/cmyk.icm?url&inline", async () => {
   const { readFile } = await import("node:fs/promises");
   return { default: `data:application/octet-stream;base64,${(await readFile("src/modules/account/profiles/cmyk.icm")).toString("base64")}` };

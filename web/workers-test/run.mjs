@@ -81,7 +81,7 @@ try {
   if (result.status !== 0) process.exitCode = result.status ?? 1;
 } finally { await rm(temp, { recursive: true, force: true }); }
 // Codec and dependency suites bundle their own modules; no sockets, network or secrets.
-if (!built.length) for (const script of ["workers-test/image-build.mjs", "workers-test/mux.deps-build.mjs"]) {
+if (!built.length) for (const script of ["workers-test/image-build.mjs", "workers-test/deps-build.mjs"]) {
   if (spawnSync(process.execPath, [script], { stdio: "inherit" }).status !== 0) process.exitCode = 1;
 }
-if (!built.length && runWorkerd(["test", "mux.capnp"], { stdio: "inherit", cwd: "workers-test" }).status !== 0) process.exitCode = 1;
+if (!built.length && runWorkerd(["test", "video-crypto.capnp"], { stdio: "inherit", cwd: "workers-test" }).status !== 0) process.exitCode = 1;

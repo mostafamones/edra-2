@@ -62,7 +62,7 @@ do $$ declare c record; begin
   perform pg_temp.expect_content_error(format('select public.save_content_lesson(%L,%L,5,%L)',c.academy,c.lesson_id,'{"title":"Attack","description":"","items":[]}'),'forbidden');
 end $$;
 reset role;
--- Fake provider metadata tests domain readiness without contacting or storing videos at Mux.
+-- Fake provider metadata tests domain readiness without contacting or storing videos at the video provider.
 insert into public.content_assets(id,academy_id,lesson_id,created_by,kind,name,mime_type,status,playback_id)
 select asset_id,academy,lesson_id,actor,'video','Lesson.mp4','video/mp4','ready','test-only' from content_test_context;
 set local role authenticated;
