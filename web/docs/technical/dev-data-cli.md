@@ -259,11 +259,11 @@ Use `staff` (default), `student`, `parent` or `both`. Optionally pass `--param b
 
 ### Multi-academy synthetic student
 
-With a multi-academy CLI grant covering both ready academies of the same developer, link a registered primary synthetic student from one academy into the second and enrich their target activity:
+With a multi-academy CLI grant covering both ready academies of the same developer, link a registered primary synthetic student from one academy into the second:
 
 ```bash
 npm run dev:data -- script shared-student --academy edra-dev-aa0f29a1 --param source=code               # preview
-npm run dev:data -- script shared-student --academy edra-dev-aa0f29a1 --param source=code --apply       # link and enrich
+npm run dev:data -- script shared-student --academy edra-dev-aa0f29a1 --param source=code --apply       # link
 ```
 
-Re-running the script when the target `logicalId` is already linked enriches that student in place without creating duplicate profiles or Auth accounts. External deliveries stay suppressed and each academy's `studentRecordId` stays scoped to its own run. Verify in Edra by opening the student through `npm run dev:agent -- open --academy code --persona shared` (or Developer mode **View as student**) and switching between both academies in the student portal.
+By default the script takes the source academy's first unshared student, the target's first level and that level's first group without a track. Override with `--param student=<record id>`, `level=…`, `group=<id>`, `participation=online_only` or `logical=account:student:…`. Re-running it for a student already shared from the source academy reports the existing link instead of creating duplicate profiles or Auth accounts; `--invocation` replays an interrupted run. External deliveries stay suppressed and each academy's `studentRecordId` stays scoped to its own run. Verify in Edra by opening the student through `npm run dev:agent -- open --academy code --persona shared` (or Developer mode **View as student**) and switching between both academies in the student portal.
