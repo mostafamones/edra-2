@@ -121,7 +121,7 @@ paths:
                     items: { $ref: "#/components/schemas/Academy" }
               example:
                 academies:
-                  - { id: 7c1e2d1a-0b0e-4a63-9a53-1f2f0c1d9e11, name: Magd Academy, slug: magd, icon: school, role: instructor }
+                  - { id: 7c1e2d1a-0b0e-4a63-9a53-1f2f0c1d9e11, name: Magd Academy, slug: magd, icon: school, role: instructor, banner_artwork: coding/algorithms, banner_color: "#126fea" }
         "401": { $ref: "#/components/responses/Error" }
         "429": { $ref: "#/components/responses/Error" }
         "400": { $ref: "#/components/responses/Error" }
@@ -330,6 +330,33 @@ paths:
             schema: { $ref: "#/components/schemas/ScheduleInput" }
       responses:
         "200": { description: Saved., content: { application/json: { schema: { type: object, required: [id], properties: { id: { type: string, format: uuid } } } } } }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/schedules/{scheduleId}/occurrences/{date}:
+    patch:
+      tags: [Sessions]
+      summary: Name one occurrence of a schedule
+      description: |
+        Names the schedule's occurrence on an academy-local day (a planned, live or ended session) through the
+        web `nameOccurrence` command, as the web's session rename does. Clients show `occurrence_names` in place of
+        the schedule `title` for that day. An empty name, or one equal to the title, clears it. Same authority as
+        editing the schedule (`can_edit`): Managers any active schedule, Instructors active one-offs. Idempotent.
+      operationId: nameScheduleOccurrence
+      parameters:
+        - { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: scheduleId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: date, in: path, required: true, description: Academy-local day of the occurrence., schema: { type: string, format: date } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [name], properties: { name: { type: string, maxLength: 120 } } }
+      responses:
+        "200": { description: Saved., content: { application/json: { schema: { type: object, required: [schedule_id, occurs_on, name], properties: { schedule_id: { type: string, format: uuid }, occurs_on: { type: string, format: date }, name: { type: [string, "null"], description: Null when cleared. } } } } } }
         "400": { $ref: "#/components/responses/Error" }
         "401": { $ref: "#/components/responses/Error" }
         "403": { $ref: "#/components/responses/Error" }
@@ -1044,6 +1071,9 @@ components:
               id: { type: string, format: uuid }
               title: { type: string }
               amount: { type: integer }
+              level: { type: [string, "null"], description: "The task's level name: the session's, the lesson program's, or the assignment's (a group-targeted assignment's shared group level). Null when it has none." }
+              artwork: { type: [string, "null"], description: "A lesson task's artwork id: the lesson's own, else its nearest ancestor curriculum section's. Null otherwise." }
+              artwork_color: { type: [string, "null"], description: Color for `artwork` (`#rrggbb`), when set. }
         today:
           type: array
           items: { type: object, required: [id, title, location, starts_at, ends_at], properties: { id: { type: string, format: uuid, description: Schedule id. }, title: { type: string }, location: { type: [string, "null"] }, starts_at: { type: string, description: "Academy wall time, HH:MM:SS." }, ends_at: { type: string } } }
@@ -1058,7 +1088,7 @@ components:
         assignments:
           type: array
           description: Latest marked assignments, oldest first; `average` is the mean percentage of marked students.
-          items: { type: object, required: [id, title, at, recipients, marked, average, below], properties: { id: { type: string, format: uuid }, title: { type: string }, at: { type: string }, recipients: { type: integer }, marked: { type: integer }, average: { type: number }, below: { type: integer } } }
+          items: { type: object, required: [id, title, at, recipients, marked, average, below], properties: { id: { type: string, format: uuid }, title: { type: string }, at: { type: string }, recipients: { type: integer }, marked: { type: integer }, average: { type: number }, below: { type: integer }, level: { type: [string, "null"], description: "Level name; a group-targeted assignment takes its groups' level when they share one, else null." } } }
         recent:
           type: array
           items: { type: object, required: [id, title, started_at, finalized, attended, counted], properties: { id: { type: string, format: uuid }, title: { type: string }, started_at: { type: string, format: date-time }, finalized: { type: boolean }, attended: { type: integer }, counted: { type: integer } } }
@@ -1071,6 +1101,12 @@ components:
         slug: { type: string }
         icon: { type: string }
         role: { type: string, enum: [owner, head_admin, admin, instructor] }
+        banner_artwork:
+          type: [string, "null"]
+          description: The academy banner's artwork id (the web artwork library), null when the academy has none. Older servers omit it.
+        banner_color:
+          type: [string, "null"]
+          description: The banner's primary hex color, null for the artwork's default. Older servers omit it.
     SessionSummary:
       type: object
       required: [id, academy_id, academic_year_id, schedule_id, schedule_title, schedule_kind, audience, level_id, mandatory, state, started_at, started_by, auto_end_at, metadata_version]
@@ -1149,7 +1185,7 @@ components:
         session: { $ref: "#/components/schemas/Session" }
     StartableSchedule:
       type: object
-      required: [id, title, kind, audience, mandatory, location, group_id, group_name, level_id, level_name, track_id, track_name, slots, meetings, meets_today, live_session_id, can_start, archived_at, can_edit, can_archive]
+      required: [id, title, kind, audience, mandatory, location, group_id, group_name, level_id, level_name, track_id, track_name, slots, meetings, occurrence_names, meets_today, live_session_id, can_start, archived_at, can_edit, can_archive]
       properties:
         id: { type: string, format: uuid }
         title: { type: string }
@@ -1183,6 +1219,15 @@ components:
               occurs_on: { type: string, format: date }
               starts_at: { type: string }
               ends_at: { type: string }
+        occurrence_names:
+          type: array
+          description: Staff names of single occurrences, replacing `title` for that academy-local day. Set with `PATCH …/occurrences/{date}`.
+          items:
+            type: object
+            required: [occurs_on, name]
+            properties:
+              occurs_on: { type: string, format: date }
+              name: { type: string }
         meets_today: { type: boolean, description: Planned for `today`. Grouping only. }
         live_session_id: { type: [string, "null"], format: uuid, description: The schedule's live session when listed; starting opens it. }
         can_start: { type: boolean, description: UI hint. The start command re-checks authority. False when archived. }

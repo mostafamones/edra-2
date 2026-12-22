@@ -80,6 +80,92 @@ tags:
   - name: Assignments
   - name: Marks
 paths:
+  /api/v1/academies/{academyId}/assessments:
+    get:
+      tags: [Assignments]
+      summary: Assignments and exams in one list, as the web Assessments page
+      description: >-
+        Newest first across academic years. Each item carries its type, its own status (assignment state or exam
+        phase), audience (`level`, `program`, `groups`) with level, track and group ids, `marked_count` of
+        `audience_count`, parts, labels and its dates (`due_at` for assignments; `opens_at`, `closes_at` and
+        `processing_pending` for exams). Any active staff member.
+      operationId: listAssessments
+      parameters:
+        - { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: type, in: query, description: Both when absent., schema: { type: string, enum: [assignment, exam] } }
+        - name: status
+          in: query
+          description: Repeatable type-qualified status, such as `assignment:active` or `exam:open`. Everything but archived when absent.
+          schema: { type: array, items: { type: string } }
+          explode: true
+        - { name: q, in: query, description: Title search (at most 100 characters)., schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [total, items]
+                properties:
+                  total: { type: integer }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, type, title, status, audience, marked_count, audience_count, parts]
+                      properties:
+                        id: { type: string, format: uuid }
+                        type: { type: string, enum: [assignment, exam] }
+                        title: { type: string }
+                        status: { type: string }
+                        academic_year_id: { type: string, format: uuid }
+                        audience: { type: [string, "null"], enum: [level, program, groups, null] }
+                        level_id: { type: [string, "null"] }
+                        track_id: { type: [string, "null"] }
+                        group_ids: { type: array, items: { type: string } }
+                        max_score: { type: string }
+                        marked_count: { type: integer }
+                        audience_count: { type: integer }
+                        created_at: { type: string, format: date-time }
+                        due_at: { type: [string, "null"], format: date-time }
+                        opens_at: { type: [string, "null"], format: date-time }
+                        closes_at: { type: [string, "null"], format: date-time }
+                        processing_pending: { type: boolean }
+                        parts: { type: array, items: { type: object, properties: { title: { type: string }, kind: { type: [string, "null"] } } } }
+                        labels: { type: array, items: { type: object } }
+  /api/v1/academies/{academyId}/assessments/labels:
+    get:
+      tags: [Assignments]
+      summary: The academy's assessment label catalog
+      operationId: listAssessmentLabels
+      parameters: [{ name: academyId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        "200":
+          description: Labels sorted as the web.
+          content: { application/json: { schema: { type: object, properties: { labels: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, color: { type: string } } } } } } } }
+    post:
+      tags: [Assignments]
+      summary: Apply or remove one label on one assignment or exam
+      description: The desired state (`set_assessment_label`, the web's command), so a retry repeats harmlessly; other labels are never replaced. Any active staff member, including on archived assessments and in closed years.
+      operationId: setAssessmentLabel
+      parameters: [{ name: academyId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type, assessment_id, label_id, applied]
+              properties:
+                type: { type: string, enum: [assignment, exam] }
+                assessment_id: { type: string, format: uuid }
+                label_id: { type: string, format: uuid }
+                applied: { type: boolean }
+      responses:
+        "200": { description: The assessment's label ids., content: { application/json: { schema: { type: object, properties: { label_ids: { type: array, items: { type: string } } } } } } }
   /api/v1/academies/{academyId}/assignments:
     get:
       tags: [Assignments]

@@ -36,6 +36,8 @@ export type StartableSchedule = {
   slots: { weekday: number; startsAt: string; endsAt: string }[];
   /** Dated meetings of a one-off schedule, academy-local dates and times. */
   meetings: { occursOn: string; startsAt: string; endsAt: string }[];
+  /** Staff names for single occurrences (academy-local date); an occurrence without one shows the schedule title. */
+  occurrenceNames: { occursOn: string; name: string }[];
   /** Planned for the academy's current day. A grouping hint only: any listed schedule can start. */
   meetsToday: boolean;
   /** The schedule's live session; starting opens it instead of creating another. */
@@ -109,13 +111,16 @@ export async function listStartableSchedules(query: ScheduleQuery, authority?: A
     const ids = rows.map((row) => row.id);
     const groupIds = [...new Set(rows.flatMap((row) => (row.group_id ? [row.group_id] : [])))];
 
-    const [slots, meetings, groups, live] = await Promise.all([
+    const [slots, meetings, names, groups, live] = await Promise.all([
       fetchAllPages<{ id: string; schedule_id: string; weekday: number; starts_at: string; ends_at: string }>((from, to) =>
         db.from("schedule_slots").select("id,schedule_id,weekday,starts_at,ends_at").eq("academy_id", query.academyId)
           .in("schedule_id", ids).order("weekday").order("starts_at").order("id").range(from, to)),
       fetchAllPages<{ id: string; schedule_id: string; occurs_on: string; starts_at: string; ends_at: string }>((from, to) =>
         db.from("schedule_sessions").select("id,schedule_id,occurs_on,starts_at,ends_at").eq("academy_id", query.academyId)
           .in("schedule_id", ids).order("occurs_on").order("starts_at").order("id").range(from, to)),
+      fetchAllPages<{ schedule_id: string; occurs_on: string; name: string }>((from, to) =>
+        db.from("schedule_occurrence_names").select("schedule_id,occurs_on,name").eq("academy_id", query.academyId)
+          .in("schedule_id", ids).order("schedule_id").order("occurs_on").range(from, to)),
       groupIds.length
         ? db.from("groups").select("id,name,level_id,track_id").eq("academy_id", query.academyId).in("id", groupIds)
         : Promise.resolve({ data: [], error: null }),
@@ -172,6 +177,7 @@ export async function listStartableSchedules(query: ScheduleQuery, authority?: A
             trackName: trackId ? trackNames.get(trackId) ?? null : null,
             slots: own,
             meetings: dated,
+            occurrenceNames: names.filter((item) => item.schedule_id === row.id).map((item) => ({ occursOn: item.occurs_on, name: item.name })),
             meetsToday: own.some((slot) => slot.weekday === weekday) || dated.some((meeting) => meeting.occursOn === today),
             liveSessionId: liveBySchedule.get(row.id) ?? null,
             // Every active staff role may start any active schedule of the open year.

@@ -76,7 +76,7 @@ export async function studentsResponse(context: StaffApiContext, academyId: stri
   return apiJson(context, snakeKeys({
     academicYearId, total, yearTotal, page: pageIndex + 1, size: pageSize,
     students: rows.map((row) => ({
-      id: row.id, fullName: row.fullName, levelId: row.levelId, levelName: row.levelName, trackId: row.trackId, trackName: row.trackName,
+      id: row.id, fullName: row.fullName, studentPhone: row.studentPhone, parentPhone: row.parentPhone, levelId: row.levelId, levelName: row.levelName, trackId: row.trackId, trackName: row.trackName,
       primaryGroupId: row.primaryGroupId, groupName: row.groupName, participationType: row.participationType, archivedAt: row.archivedAt,
       version: row.version, onlineAccount: row.onlineAccount, manuallySuspended: row.manuallySuspended, suspensionRevision: row.suspensionRevision,
       labelIds: row.labelIds, standing: row.standing,

@@ -49,6 +49,26 @@ tags:
   - name: Access
   - name: Lessons
 paths:
+  /api/v1/academies/{academyId}/lessons/labels:
+    post:
+      tags: [Lessons]
+      summary: Apply or remove one label on one lesson
+      description: The desired state through `set_content_lesson_label` (the web's command). The catalog is `GET /api/v1/academies/{academyId}/labels?domain=content`.
+      operationId: setLessonLabel
+      parameters: [{ name: academyId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lesson_id, label_id, applied]
+              properties:
+                lesson_id: { type: string, format: uuid }
+                label_id: { type: string, format: uuid }
+                applied: { type: boolean }
+      responses:
+        "200": { description: The lesson's label ids., content: { application/json: { schema: { type: object, properties: { label_ids: { type: array, items: { type: string } } } } } } }
   /api/v1/academies/{academyId}/lessons:
     parameters: [{ $ref: "#/components/parameters/AcademyId" }]
     get:
