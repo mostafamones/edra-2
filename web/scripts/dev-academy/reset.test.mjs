@@ -77,6 +77,7 @@ describe("refusals", () => {
     const cases = {
       outside_memberships: "generated accounts belong to other academies",
       outside_student_profiles: "generated students participate in other academies",
+      shared_student_dependents: "other synthetic academies share student accounts owned by this run",
       foreign_student_links: "real accounts are linked as students in this academy",
       foreign_staff: "unexpected real staff in this academy",
       storage_objects: "storage objects reference this academy",

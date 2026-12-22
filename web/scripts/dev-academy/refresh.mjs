@@ -13,10 +13,12 @@ import { refusals as resetRefusals, impactSql } from "./reset.mjs";
 import { scenarioAccounts, scenarioHash, uuid } from "./registry.mjs";
 import { buildScenario, IDENTITY_RECIPES, validateScenario } from "./scenario.mjs";
 import { verificationReport } from "./verify.mjs";
+import { resolveV9Horizon } from "./v9/compiler.mjs";
+import { V9_RECIPE_VERSION } from "./v9/schema.mjs";
 
 export { confirmSql, lockReadySql, refreshBody, refreshDocument, refreshSql, releaseSql } from "./refresh-sql.mjs";
 
-export const REFRESH_RECIPES = Object.freeze(["edra-dev-v8"]);
+export const REFRESH_RECIPES = Object.freeze(["edra-dev-v8", V9_RECIPE_VERSION]);
 export const APPLY_TIMEOUT_MS = 600_000;
 const one = async (runSql, sql, options) => (await runSql(sql, options)).at(-1)?.result;
 
@@ -87,7 +89,20 @@ export function guardSql(runId) {
       order by p.user_id), '[]'::jsonb) from public.academy_student_profiles p join r on p.academy_id = r.academy_id
       left join public.profiles f on f.id = p.user_id
       where p.user_id is not null and p.user_id not in (select a.user_id from edra_private.dev_accounts a
-        where a.run_id = '${id}' and a.kind = 'student' and a.user_id is not null))
+        where a.run_id = '${id}' and a.kind = 'student' and a.user_id is not null)),
+    'shared_accounts', (select count(*) from edra_private.dev_accounts a where a.run_id = '${id}' and a.source_run_id is not null),
+    'outside_unregistered_student_profiles', (select count(*) from public.academy_student_profiles p
+      join edra_private.dev_accounts a on a.run_id = '${id}' and a.user_id = p.user_id
+      join edra_private.dev_runs cur on cur.id = '${id}'
+      where p.academy_id <> cur.academy_id and not (
+        a.kind = 'student' and exists (
+          select 1 from edra_private.dev_accounts o join edra_private.dev_runs orun on orun.id = o.run_id
+          where o.user_id = a.user_id and o.kind = 'student' and o.state = 'loaded'
+            and orun.academy_id = p.academy_id and orun.state = 'ready'
+            and orun.developer_id = cur.developer_id and orun.project_ref = cur.project_ref
+            and coalesce(o.source_run_id, o.run_id) = coalesce(a.source_run_id, a.run_id)
+        )
+      ))
   ) as result;`;
 }
 
@@ -114,26 +129,29 @@ export function guardRefusals(guard, discard = [], discardLinks = []) {
   if (unnamedLinks.length) refusals.push(`real account(s) ${unnamedLinks.join(", ")} are linked as students in this academy; with the owner's permission to drop that link and its records, name them with --discard-student-link ${linked.join(",")}`);
   if (staleLinks.length) refusals.push(`--discard-student-link names ${staleLinks.join(", ")}, which is not a real account linked as a student of this academy`);
   if (generated.length) refusals.push(`linked student(s) ${generated.join(", ")} are the developer or a generated account; a refresh does not detach them`);
+  if ((guard.shared_accounts ?? 0) > 0) refusals.push(`${guard.shared_accounts} shared synthetic student account(s) are linked to this academy; a refresh would detach them`);
+  if ((guard.outside_unregistered_student_profiles ?? 0) > 0) refusals.push("generated students participate in other academies");
   if (guard.developer_role === "owner") refusals.push("the developer owns this academy; the refresh restores the generated Owner");
   return refusals;
 }
 
-/** The scenario a refresh of this run loads: v8 on the run's own seed, keeping the people of its identity basis. */
-export function refreshScenario(run, { recipe = REFRESH_RECIPES[0], referenceDate }) {
+/** The scenario a refresh of this run loads: v8 or v9 on the run's own seed, keeping the people of its identity basis. */
+export function refreshScenario(run, { recipe = REFRESH_RECIPES[0], referenceDate = null, now = new Date() } = {}) {
   if (!REFRESH_RECIPES.includes(recipe)) throw new Error(`Refresh supports ${REFRESH_RECIPES.join(", ")} only.`);
   const identity = run.identity_recipe ?? run.recipe_version;
   if (!IDENTITY_RECIPES.includes(identity)) {
     throw new Error(`Run recipe ${identity} has ${run.student_count} students; refresh keeps people only from ${IDENTITY_RECIPES.join(", ")}.`);
   }
+  const effectiveDate = referenceDate ?? (recipe === V9_RECIPE_VERSION ? resolveV9Horizon({ now }).referenceDate : null);
   // The registered head-count covers runs created with an explicit --students.
-  const scenario = buildScenario({ recipeVersion: recipe, seed: run.seed, referenceDate, identity, students: run.student_count });
+  const scenario = buildScenario({ recipeVersion: recipe, seed: run.seed, referenceDate: effectiveDate, identity, students: run.student_count, now });
   const validation = validateScenario(scenario);
   if (!validation.valid) throw new Error(`scenario is invalid (${validation.errors.length} errors): ${validation.errors.slice(0, 3).join("; ")}`);
   return scenario;
 }
 
 /** Read-only preflight. Returns {run, scenario, hash, current, refusals, notes}; never writes. */
-export async function planRefresh({ runSql, projectRef, slug, recipe, referenceDate, migrationFiles, consolidatedMigrations, discardExternal = [], discardStudentLinks = [] }) {
+export async function planRefresh({ runSql, projectRef, slug, recipe, referenceDate, now = new Date(), migrationFiles, consolidatedMigrations, discardExternal = [], discardStudentLinks = [] }) {
   const refusals = [];
   const preflight = await one(runSql, preflightSql());
   if (!preflight?.registry || !preflight.refresh_registry) {
@@ -146,16 +164,20 @@ export async function planRefresh({ runSql, projectRef, slug, recipe, referenceD
   const run = runs[0];
   // The reset dry-run's ownership, isolation and preview refusals apply unchanged; only a ready run is refreshed.
   const impact = (await runSql(impactSql(run.id)))[0]?.result ?? {};
-  // Real student links are judged per account by guardRefusals (they may be named for discard).
-  refusals.push(...resetRefusals(impact, projectRef).filter((r) => !r.startsWith("run state") && !r.startsWith("real accounts are linked")));
+  const guard = await one(runSql, guardSql(run.id));
+  // Real student links are judged per account by guardRefusals (they may be named for discard). Refresh keeps Auth
+  // users intact, so primary runs whose students are legitimately shared with another ready run of the same developer
+  // are allowed; unregistered outside profiles and secondary runs with shared accounts are refused by guardRefusals.
+  const skipOutside = guard.outside_unregistered_student_profiles === 0;
+  refusals.push(...resetRefusals(impact, projectRef).filter((r) => !r.startsWith("run state") && !r.startsWith("real accounts are linked")
+    && !r.startsWith("other synthetic academies share") && !(skipOutside && r === "generated students participate in other academies")));
   if (run.state !== "ready") refusals.push(`run state ${run.state} is not ready`);
   if (run.locked) refusals.push("another create or refresh holds the run lock");
-  const guard = await one(runSql, guardSql(run.id));
   refusals.push(...guardRefusals(guard, discardExternal, discardStudentLinks));
 
   let scenario = null;
   try {
-    scenario = refreshScenario(run, { recipe, referenceDate });
+    scenario = refreshScenario(run, { recipe, referenceDate, now });
   } catch (error) {
     return { run, refusals: [...refusals, error.message], preflight, guard };
   }
@@ -191,7 +213,7 @@ export async function applyRefresh({ runSql, plan, expectHash, projectRef, partC
   if (expectHash !== plan.run.scenario_hash) throw new Error("--expect-hash differs from the registered scenario hash; repeat the dry-run.");
   const ctx = {
     runId: plan.run.id, lockToken, refreshId, hash: plan.hash, scenario: plan.scenario, expectedHash: expectHash, projectRef,
-    academySlug: plan.run.academy_slug, discardExternal: plan.discardExternal ?? [], discardStudentLinks: plan.discardStudentLinks ?? [],
+    academySlug: plan.run.academy_slug, conversion: plan.conversion, discardExternal: plan.discardExternal ?? [], discardStudentLinks: plan.discardStudentLinks ?? [],
   };
   if (!(await one(runSql, lockReadySql(ctx.runId, lockToken, expectHash)))) {
     throw new Error("The run could not be locked: it changed, is being created or refreshed, or a preview became active.");

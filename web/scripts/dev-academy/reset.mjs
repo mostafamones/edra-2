@@ -9,6 +9,7 @@ const RESETTABLE = ["ready", "failed"];
 const COUNT_REFUSALS = [
   ["outside_memberships", "generated accounts belong to other academies"],
   ["outside_student_profiles", "generated students participate in other academies"],
+  ["shared_student_dependents", "other synthetic academies share student accounts owned by this run"],
   ["foreign_student_links", "real accounts are linked as students in this academy"],
   ["foreign_staff", "unexpected real staff in this academy"],
   ["storage_objects", "storage objects reference this academy"],
@@ -17,7 +18,7 @@ const COUNT_REFUSALS = [
 // active_controls is left out so ending a preview does not change the reviewed impact hash.
 const HASHED = [
   "run", "academy", "schema_version", "scoped_tables", "child_tables", "user_tables", "accounts",
-  "outside_memberships", "outside_student_profiles", "foreign_student_links", "foreign_staff", "storage_objects",
+  "outside_memberships", "outside_student_profiles", "shared_student_dependents", "foreign_student_links", "foreign_staff", "storage_objects",
 ];
 
 // Single-quoted SQL text for a query nested inside a format() call.
@@ -28,6 +29,7 @@ const countOf = (sql, args) => `(xpath('/row/c/text()', query_to_xml(format(${te
 export function impactSql(runId) {
   const id = uuid(runId, "Run ID");
   const gen = `select user_id from edra_private.dev_accounts where run_id = '${id}' and user_id is not null`;
+  const ownedGen = `select user_id from edra_private.dev_accounts where run_id = '${id}' and source_run_id is null and user_id is not null`;
   const academy = "(select academy_id from r)";
   const scopedCount = countOf("select count(*) as c from public.%I where academy_id = %L", `s.name, ${academy}`);
   const columnList = (relation, attnums) => `(select string_agg(quote_ident(a.attname), ', ' order by k.n) from unnest(${attnums}) with ordinality k(attnum, n)
@@ -36,7 +38,7 @@ export function impactSql(runId) {
     "select count(*) as c from public.%I where (%s) in (select %s from public.%I where academy_id = %L)",
     `f.child, ${columnList("f.conrelid", "f.conkey")}, ${columnList("f.confrelid", "f.confkey")}, f.ref, ${academy}`,
   );
-  const userCount = countOf(`select count(*) as c from public.%I where user_id in (${gen})`, "p.name");
+  const userCount = countOf(`select count(*) as c from public.%I where user_id in (${ownedGen})`, "p.name");
   const tableNames = (condition) => `select t.table_name::text as name from information_schema.tables t
     where t.table_schema = 'public' and t.table_type = 'BASE TABLE' and ${condition}`;
   const hasColumn = (name) => `exists (select 1 from information_schema.columns c where c.table_schema = 'public'
@@ -44,6 +46,7 @@ export function impactSql(runId) {
 
   return `with r as (select * from edra_private.dev_runs where id = '${id}'),
 gen as (${gen}),
+owned_gen as (${ownedGen}),
 scoped as (${tableNames(hasColumn("academy_id"))}),
 plain as (${tableNames(`not ${hasColumn("academy_id")}`)}),
 user_plain as (select p.name from plain p where exists (select 1 from information_schema.columns c
@@ -76,15 +79,26 @@ select jsonb_build_object(
   'user_tables', (select coalesce(jsonb_agg(u.x order by u.x->>'table'), '[]'::jsonb) from (
     select jsonb_build_object('table', p.name, 'rows', ${userCount}) as x from user_plain p
     union all
-    select jsonb_build_object('table', 'profiles', 'rows', (select count(*) from public.profiles where id in (select user_id from gen)))
+    select jsonb_build_object('table', 'profiles', 'rows', (select count(*) from public.profiles where id in (select user_id from owned_gen)))
   ) u),
   'accounts', (select coalesce(jsonb_agg(jsonb_build_object('logical_id', a.logical_id, 'kind', a.kind, 'user_id', a.user_id,
-    'state', a.state, 'phone', left(a.phone, 4) || '******' || right(a.phone, 2)) order by a.logical_id), '[]'::jsonb)
+    'state', a.state, 'shared', a.source_run_id is not null, 'source_run_id', a.source_run_id,
+    'phone', left(a.phone, 4) || '******' || right(a.phone, 2)) order by a.logical_id), '[]'::jsonb)
     from edra_private.dev_accounts a where a.run_id = '${id}'),
   'outside_memberships', (select count(*) from public.academy_memberships m
     where m.user_id in (select user_id from gen) and m.academy_id is distinct from ${academy}),
   'outside_student_profiles', (select count(*) from public.academy_student_profiles p
-    where p.user_id in (select user_id from gen) and p.academy_id is distinct from ${academy}),
+    join edra_private.dev_accounts a on a.run_id = '${id}' and a.user_id = p.user_id, r
+    where p.academy_id is distinct from r.academy_id and not (
+      a.source_run_id is not null and a.kind = 'student' and exists (
+        select 1 from edra_private.dev_accounts o join edra_private.dev_runs orun on orun.id = o.run_id
+        where o.user_id = a.user_id and o.kind = 'student' and o.state = 'loaded'
+          and orun.academy_id = p.academy_id and orun.state = 'ready'
+          and orun.developer_id = r.developer_id and orun.project_ref = r.project_ref
+          and coalesce(o.source_run_id, o.run_id) = a.source_run_id
+      )
+    )),
+  'shared_student_dependents', (select count(*) from edra_private.dev_accounts d where d.source_run_id = '${id}'),
   'foreign_student_links', (select count(*) from public.academy_student_profiles p
     where p.academy_id = ${academy} and p.user_id is not null and p.user_id not in (select user_id from gen)),
   'foreign_staff', (select count(*) from public.academy_memberships m, r

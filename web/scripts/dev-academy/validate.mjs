@@ -5,6 +5,8 @@ import { validateLearningScenario } from "./learning-validation.mjs";
 import { validateAnswers } from "./answers-validation.mjs";
 import { FRIDAY } from "./calendar.mjs";
 import { cairoToUtcMs, cairoWeekday } from "./time.mjs";
+import { validateCompiledV9 } from "./v9/compiler.mjs";
+import { V9_RECIPE_VERSION } from "./v9/schema.mjs";
 
 // Mirrors web/src/lib/phone.ts (EGYPTIAN_MOBILE_PATTERN and normalizeEgyptianPhone). Keep in sync.
 const EGYPTIAN_MOBILE_PATTERN = /^\+201[0125]\d{8}$/;
@@ -29,8 +31,8 @@ const ATTENDANCE = new Set(["present", "late", "excused", "absent"]);
 const RESULT_STATES = new Set(["missing", "received_unmarked", "marked_private", "announced", "late_announced", "partially_marked"]);
 const MARKED = new Set(["marked_private", "announced", "late_announced", "partially_marked"]);
 const ANNOUNCED = new Set(["announced", "late_announced"]);
-const LEARNING = new Set(["edra-dev-v6", "edra-dev-v7", "edra-dev-v8"]);
-const ANSWERS = new Set(["edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8"]);
+const LEARNING = new Set(["edra-dev-v6", "edra-dev-v7", "edra-dev-v8", V9_RECIPE_VERSION]);
+const ANSWERS = new Set(["edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8", V9_RECIPE_VERSION]);
 
 export function validateScenario(scenario) {
   const errors = [];
@@ -68,9 +70,17 @@ export function validateScenario(scenario) {
   const assignments = byId(scenario.assignments, "assignment");
   const exams = byId(scenario.exams, "exam");
 
+  const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   const phones = new Set();
   for (const person of [...scenario.staff, ...scenario.students]) {
     if (!person.placeholder && person.synthetic !== true) fail(`${person.key} must be marked synthetic`);
+    if (person.sourceRunId !== undefined || person.sourceUserId !== undefined) {
+      if (!person.pattern) fail(`${person.key} only students may reference a shared source account`);
+      if (typeof person.sourceRunId !== "string" || !uuidPattern.test(person.sourceRunId)
+        || typeof person.sourceUserId !== "string" || !uuidPattern.test(person.sourceUserId)) {
+        fail(`${person.key} sourceRunId and sourceUserId must both be lowercase UUIDs`);
+      }
+    }
     if (person.phone === null) continue;
     if (normalizeEgyptianPhone(person.phone) !== person.phone) fail(`${person.key} phone fails the Egyptian mobile rule`);
     if (phones.has(person.phone)) fail(`${person.key} phone is duplicated`);
@@ -106,8 +116,8 @@ export function validateScenario(scenario) {
     if (placement && ms(value) < ms(placement.enrolledAt)) fail(`${label} precedes enrollment`);
   };
 
-  // v7 calendars: groups meet once or twice a week (never on Friday); one-offs are dated make-ups or level revisions.
-  const calendar = ["edra-dev-v7", "edra-dev-v8"].includes(scenario.config.recipeVersion);
+  // v7+ calendars: groups meet once or twice a week (never on Friday); one-offs are dated make-ups or level revisions.
+  const calendar = ["edra-dev-v7", "edra-dev-v8", V9_RECIPE_VERSION].includes(scenario.config.recipeVersion);
   const levels = new Set([...groups.values()].map((g) => g.levelKey));
   const schedules = byId(scenario.schedules, "schedule");
   for (const schedule of scenario.schedules) {
@@ -333,7 +343,8 @@ export function validateScenario(scenario) {
   }
 
   if (ANSWERS.has(scenario.config.recipeVersion)) errors.push(...validateAnswers(scenario));
-  if (scenario.config.recipeVersion === "edra-dev-v8") errors.push(...validateCurriculum(scenario));
+  if (["edra-dev-v8", V9_RECIPE_VERSION].includes(scenario.config.recipeVersion)) errors.push(...validateCurriculum(scenario));
   else if (LEARNING.has(scenario.config.recipeVersion)) errors.push(...validateLearningScenario(scenario));
+  if (scenario.config.recipeVersion === V9_RECIPE_VERSION) errors.push(...validateCompiledV9(scenario.v9, scenario));
   return { valid: errors.length === 0, errors };
 }

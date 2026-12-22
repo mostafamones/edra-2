@@ -68,9 +68,9 @@ describe("S6 dry-run CLI", () => {
     assert.equal(v1.status, 0, v1.stderr);
     assert.match(v1.stdout, /^Recipe edra-dev-v1 /m);
     assert.match(v1.stdout, /^Patterns: .*consistent 5/m);
-    const unknown = run(["dry-run", "--recipe", "edra-dev-v9"]);
+    const unknown = run(["dry-run", "--recipe", "edra-dev-v99"]);
     assert.equal(unknown.status, 2);
-    assert.match(unknown.stderr, /Unknown recipe "edra-dev-v9"; supported recipes: edra-dev-v1, edra-dev-v2, edra-dev-v3/);
+    assert.match(unknown.stderr, /Unknown recipe "edra-dev-v99"; supported recipes: edra-dev-v1, edra-dev-v2, edra-dev-v3/);
   });
 
   it("rejects --out outside the gitignored out folder", () => {
