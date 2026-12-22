@@ -1,0 +1,116 @@
+{
+  "schema": "edra-dev-v9-text-payload",
+  "schemaVersion": 1,
+  "fixtureKey": "edra-v9-default",
+  "provenance": {
+    "mode": "offline",
+    "model": null
+  },
+  "slots": [
+    {
+      "slotKey": "announcement:draft-trip",
+      "kind": "announcement_body",
+      "title": "Draft: end-of-unit showcase workshop",
+      "text": "Planning notes for the upcoming student project showcase. Final room assignments and session times will be confirmed before publication."
+    },
+    {
+      "slotKey": "announcement:scheduled-exam",
+      "kind": "announcement_body",
+      "title": "Preparatory 3 exam checklist",
+      "text": "The upcoming Preparatory 3 online exam opens shortly. Review your completed lessons and confirm your login access ahead of time."
+    },
+    {
+      "slotKey": "announcement:academy-welcome",
+      "kind": "announcement_body",
+      "title": "Weekly schedule update",
+      "text": "Classes continue on the regular timetable this week. Check your group page for lesson materials and current assignment deadlines.",
+      "correctionTitle": "Weekly schedule update (room note added)",
+      "correctionBody": "Classes continue on the regular timetable this week. Preparatory 3 lab sessions meet in Main Hall B, and all lesson materials are live on your group page."
+    },
+    {
+      "slotKey": "announcement:group-session",
+      "kind": "announcement_body",
+      "title": "Session recap and practice reminder",
+      "text": "Review the explanation recorded during our latest class session and finish the attached practice items before the deadline."
+    },
+    {
+      "slotKey": "announcement:parent-briefing",
+      "kind": "announcement_body",
+      "title": "Parent progress briefing",
+      "text": "Updated attendance summaries and announced assessment results are ready in the parent report view. Please review recent lesson completion with your student."
+    },
+    {
+      "slotKey": "announcement:staff-sync",
+      "kind": "announcement_body",
+      "title": "Weekly staff marking calibration",
+      "text": "Please align written-work rubrics before announcing this week's scores and confirm every session's taught lesson list is saved before closing attendance."
+    },
+    {
+      "slotKey": "announcement:instructor-scoped",
+      "kind": "announcement_body",
+      "title": "Preparatory 3 A 1 workbook reminder",
+      "text": "Bring your traced loop examples to the next class so we can walk through edge cases together before the assignment closes."
+    },
+    {
+      "slotKey": "announcement:withdrawn-notice",
+      "kind": "announcement_body",
+      "title": "Hall change notice (withdrawn)",
+      "text": "This earlier hall change notice was posted prematurely. Sessions remain in their usual room."
+    },
+    {
+      "slotKey": "concern:staff-room:msg-01",
+      "kind": "concern_message",
+      "text": "Quick check before this week's Preparatory 3 A 1 lab: can we confirm the lesson walkthrough slides and starter files are ready?"
+    },
+    {
+      "slotKey": "concern:staff-room:msg-02",
+      "kind": "concern_message",
+      "text": "Lab setup is confirmed and the first week's assignment marking queue is on track for review before the next session."
+    },
+    {
+      "slotKey": "concern:formal-followup:msg-01",
+      "kind": "concern_message",
+      "text": "Opening a follow-up thread because the previous attendance-based lesson access window expired before playback was completed."
+    },
+    {
+      "slotKey": "concern:formal-followup:msg-02",
+      "kind": "concern_message",
+      "text": "Reviewed the missed topic during office hours and outlined which lesson segments to revisit once access is active again."
+    },
+    {
+      "slotKey": "concern:formal-followup:msg-03",
+      "kind": "concern_message",
+      "text": "Reopening briefly to confirm the 48-hour self-serve extension activated cleanly and playback progress is now moving forward."
+    },
+    {
+      "slotKey": "concern:direct-marking:msg-01",
+      "kind": "concern_message",
+      "text": "Could you double-check the choice weights on the open Preparatory 3 exam before students begin their attempts?"
+    },
+    {
+      "slotKey": "concern:direct-marking:msg-02",
+      "kind": "concern_message",
+      "text": "Checked every question weight and timer setting—everything matches the blueprint. Settling this thread now."
+    },
+    {
+      "slotKey": "note:shared-student-secondary-checkin",
+      "kind": "academic_note",
+      "text": "Multi-academy check-in: steady progress on the secondary Mathematics program with the first lesson completed and the second underway."
+    },
+    {
+      "slotKey": "note:student-01-progress",
+      "kind": "academic_note",
+      "text": "Strong consistency across recent sessions and written exercises. Keep reviewing loop boundary conditions ahead of the next online exam."
+    },
+    {
+      "slotKey": "note:student-03-internal",
+      "kind": "academic_note",
+      "text": "Internal follow-up: confirm playback completion on the extended lesson window before the next weekly review."
+    },
+    {
+      "slotKey": "note:student-05-deleted",
+      "kind": "academic_note",
+      "text": "Earlier attendance reminder superseded after the updated submission check."
+    }
+  ]
+}
