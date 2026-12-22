@@ -31,8 +31,8 @@ Run from `web/`. Output is JSON on stdout; messages go to stderr. Exit codes: `0
 | `authorize [--label TEXT] [--no-open]` | One-time developer consent (waits up to 30 minutes). |
 | `status` | Runner label, expiry, project and portal origins. |
 | `academies` | Registered ready synthetic academies with recipe, ready/refresh time and generated staff/student counts, including older recipes. |
-| `personas --academy SLUG [--role ROLE] [--search TEXT] [--limit N]` | Generated staff (current role and display name) and linked students (record ID, participation type), most active students first. |
-| `open --academy SLUG --persona REF [--path /…] [--minutes N] [--launch] [--profile NAME]` | Open a new independent session. `REF`: `owner`, `head_admin`, `admin`, `instructor[:N]`, `student[:N]`, a logical ID (`account:staff:…`) or a student record UUID. `--path` is a path on the persona's portal (staff app or student portal). `--launch` opens the handoff in a dedicated persistent Chromium profile (`~/.local/state/edra/agent-browser/NAME`). |
+| `personas --academy SLUG [--role ROLE] [--search TEXT] [--limit N]` | Generated staff (current role and display name) and linked students (record ID, participation type, and `shared`/`academies` for multi-academy synthetic students), most active students first. |
+| `open --academy SLUG --persona REF [--path /…] [--minutes N] [--launch] [--profile NAME]` | Open a new independent session. `REF`: `owner`, `head_admin`, `admin`, `instructor[:N]`, `student[:N]`, `shared[:N]` (multi-academy synthetic student), a logical ID (`account:staff:…`) or a student record UUID. `--path` is a path on the persona's portal (staff app or student portal). `--launch` opens the handoff in a dedicated persistent Chromium profile (`~/.local/state/edra/agent-browser/NAME`). |
 | `sessions` | This runner's sessions of the last day (live, ended, redeemed). |
 | `end SESSION_ID` | End one session now. |
 | `revoke` | Revoke the runner, end all of its sessions and delete the credential. |

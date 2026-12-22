@@ -459,4 +459,53 @@ do $$ begin
   end if;
 end $$;
 
+-- Multi-academy synthetic student accounts: schema invariants, credential_run_id, usability and target listing.
+savepoint multi_academy_student;
+insert into public.academies (id, name, slug, icon, subject, created_by) values
+  ('d0e10000-0000-4000-8000-0000000000f2', 'Second Dev Academy', 'development-tooling-second', 'school', 'Math',
+    'd0e10000-0000-4000-8000-000000000001');
+update edra_private.dev_runs set state = 'ready', academy_id = 'd0e10000-0000-4000-8000-0000000000f2', ready_at = now()
+where id = 'd0e10000-0000-4000-8000-0000000000e2';
+-- Staff accounts cannot be shared across runs.
+select pg_temp.expect_error($q$
+  insert into edra_private.dev_accounts (run_id, logical_id, kind, display_name, phone, user_id, credential_ciphertext, state, source_run_id)
+  values ('d0e10000-0000-4000-8000-0000000000e2', 'account:staff:owner', 'owner', 'Owner', '+201099000001',
+    'd0e10000-0000-4000-8000-000000000002', 'v1.a.b.c', 'loaded', 'd0e10000-0000-4000-8000-0000000000e1')
+$q$, '%dev_accounts_shared_shape%');
+-- A student cannot share a phone that mismatches the owning primary row.
+select pg_temp.expect_error($q$
+  insert into edra_private.dev_accounts (run_id, logical_id, kind, display_name, phone, user_id, annual_student_record_id, credential_ciphertext, state, source_run_id)
+  values ('d0e10000-0000-4000-8000-0000000000e2', 'account:student:shared-01', 'student', 'Student 01', '+201099000001',
+    'd0e10000-0000-4000-8000-000000000004', 'd0e10000-0000-4000-8000-0000000000d2', 'v1.a.b.c', 'loaded', 'd0e10000-0000-4000-8000-0000000000e1')
+$q$, '%dev_shared_account_phone_mismatch%');
+-- Valid shared student linked from e1 into e2.
+insert into edra_private.dev_accounts (run_id, logical_id, kind, display_name, phone, user_id, annual_student_record_id, credential_ciphertext, state, source_run_id)
+values ('d0e10000-0000-4000-8000-0000000000e2', 'account:student:shared-01', 'student', 'Student 01', '+201099000003',
+  'd0e10000-0000-4000-8000-000000000004', 'd0e10000-0000-4000-8000-0000000000d2', 'v1.a.b.c', 'loaded', 'd0e10000-0000-4000-8000-0000000000e1');
+-- Same user cannot appear twice in the same run.
+select pg_temp.expect_error($q$
+  insert into edra_private.dev_accounts (run_id, logical_id, kind, display_name, phone, user_id, annual_student_record_id, credential_ciphertext, state, source_run_id)
+  values ('d0e10000-0000-4000-8000-0000000000e2', 'account:student:shared-02', 'student', 'Student 01', '+201099000003',
+    'd0e10000-0000-4000-8000-000000000004', 'd0e10000-0000-4000-8000-0000000000d3', 'v1.a.b.c', 'loaded', 'd0e10000-0000-4000-8000-0000000000e1')
+$q$, '%dev_accounts_run_user_unique%');
+do $$ declare acc jsonb; t1 jsonb; t2 jsonb; begin
+  acc := public.dev_account('d0e10000-0000-4000-8000-0000000000e2', 'account:student:shared-01');
+  if acc->>'user_id' <> 'd0e10000-0000-4000-8000-000000000004'
+    or acc->>'credential_run_id' <> 'd0e10000-0000-4000-8000-0000000000e1'
+    or acc->>'shared' <> 'true' then
+    raise exception 'shared dev_account payload mismatch: %', acc;
+  end if;
+  t1 := public.dev_run_targets('d0e10000-0000-4000-8000-0000000000e1')->'students'->0;
+  t2 := public.dev_run_targets('d0e10000-0000-4000-8000-0000000000e2')->'students'->0;
+  if t1->>'shared' <> 'true' or jsonb_array_length(t1->'academies') <> 2
+    or t2->>'shared' <> 'true' or jsonb_array_length(t2->'academies') <> 2 then
+    raise exception 'dev_run_targets did not report shared academies: % / %', t1, t2;
+  end if;
+end $$;
+-- Making the owning run non-ready immediately makes the shared student unusable in e2.
+update edra_private.dev_runs set state = 'failed' where id = 'd0e10000-0000-4000-8000-0000000000e1';
+select pg_temp.assert_eq('shared dev_account refused when source run not ready',
+  public.dev_account('d0e10000-0000-4000-8000-0000000000e2', 'account:student:shared-01')::text, null);
+rollback to savepoint multi_academy_student;
+
 rollback;

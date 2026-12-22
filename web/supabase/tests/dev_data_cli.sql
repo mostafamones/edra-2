@@ -1,6 +1,7 @@
 -- Developer data CLI (docs/technical/dev-data-cli.md): terminal grants (open, single-use PKCE exchange, live state,
 -- revocation; ordinary owners, generated accounts, other projects, other developers' runs, ended sessions, removed
--- access, expiry and non-ready runs refused) and the scoped operations: named paper-exam fixtures (preview, apply,
+-- access, expiry and non-ready runs refused; multi-academy grants: all-or-nothing consent, family exchange, per-academy
+-- liveness and revocation, per-run scoped checks and per-academy keys) and the scoped operations: named paper-exam fixtures (preview, apply,
 -- identical replay, key conflict, existing work, eligibility, received-time window, strict subsets, rollback,
 -- private marks, preserved official results, effect suppression, refresh refusal), synthetic lesson creation and one
 -- student's lesson progress (unopened, partial, completed through the real progress reads; other students
@@ -19,6 +20,7 @@ begin
   foreach f in array array['public.dev_cli_grant_open(uuid,uuid,uuid,text,uuid,text,text,text,text,timestamptz)',
     'public.dev_cli_grant_exchange(uuid,text,text,text,text)', 'public.dev_cli_grant_state(uuid,text,text)',
     'public.dev_cli_grant_revoke(uuid,text)', 'public.dev_run_student(uuid,uuid)',
+    'public.dev_cli_grant_open_runs(uuid,uuid,text,uuid,text,text,text,jsonb,timestamptz)', 'public.dev_cli_grant_members(uuid,text,text)',
     'public.dev_paper_exam_fixture(uuid,text,text,uuid,text,uuid,uuid,timestamptz,jsonb,boolean)',
     'public.dev_lesson_create(uuid,text,text,uuid,text,text,text,integer,jsonb,uuid[],boolean)',
     'public.dev_lesson_progress(uuid,text,text,uuid,uuid,uuid,text,boolean)',
@@ -61,7 +63,8 @@ create temporary table cli_ids(name text primary key, id uuid not null default g
 insert into cli_ids(name) values ('dev'), ('dev-b'), ('owner'), ('owner-b'), ('gen-staff'), ('s1'), ('s2'), ('s3'), ('s4'), ('academy'), ('academy-b'),
   ('run'), ('run-b'), ('run-other-dev'), ('session'), ('session-b'), ('owner-session'), ('gen-session'), ('exam'), ('open-exam'), ('mixed-exam'), ('b-exam'),
   ('work'), ('other-work'), ('grant'), ('owner-grant'), ('gen-grant'), ('k1'), ('k2'), ('k3'), ('k4'), ('k5'), ('k6'), ('k7'), ('k8'), ('k9'),
-  ('timeline'), ('retime'), ('l1'), ('l2'), ('l3'), ('l4'), ('art1'), ('art2'), ('sec-a'), ('sec-b'), ('sec-x'), ('program-b');
+  ('timeline'), ('retime'), ('l1'), ('l2'), ('l3'), ('l4'), ('art1'), ('art2'), ('sec-a'), ('sec-b'), ('sec-x'), ('program-b'),
+  ('m1'), ('m1-run-b'), ('m2'), ('m2-run-other-dev'), ('m3'), ('m3-run'), ('m4'), ('m4-run-b'), ('mk');
 create function pg_temp.id(label text) returns uuid language sql as $$ select id from pg_temp.cli_ids where name = label $$;
 create function pg_temp.act(label text) returns void language sql as $$ select set_config('request.jwt.claim.sub', pg_temp.id(label)::text, true) $$;
 create function pg_temp.h(label text) returns text language sql as $$ select encode(sha256(convert_to(label, 'utf8')), 'hex') $$;
@@ -199,6 +202,73 @@ select pg_temp.expect_error($$select pg_temp.progress('k8', 's1', gen_random_uui
 update edra_private.dev_cli_grants set revoked_at = now() where id = pg_temp.id('grant');
 select pg_temp.expect_error($$select pg_temp.progress('k8', 's1', gen_random_uuid(), 'partial', false)$$, '%unauthorized%');
 update edra_private.dev_cli_grants set revoked_at = null where id = pg_temp.id('grant');
+
+-- Multi-academy grants: one consent and one token cover several of the developer's ready runs, one row per run.
+create function pg_temp.open_runs(label text, runs text[]) returns text language sql as $$
+  select public.dev_cli_grant_open_runs(pg_temp.id(label), pg_temp.id('dev'), 'abcdefghijklmnopqrst', pg_temp.id('session'),
+    'http://127.0.0.1:51234/callback', pg_temp.challenge(label), pg_temp.h(label || ':code'),
+    (select jsonb_agg(jsonb_build_object('grant_id', case when o = 1 then pg_temp.id(label) else pg_temp.id(label || '-' || r) end,
+      'run_id', pg_temp.id(r), 'sealed_token', 'v1.sealed.' || r) order by o) from unnest(runs) with ordinality u(r, o)),
+    now() + interval '50 minutes') $$;
+create function pg_temp.members(label text) returns jsonb language sql as $$
+  select public.dev_cli_grant_members(pg_temp.id(label), pg_temp.h(label || ':token'), 'abcdefghijklmnopqrst') $$;
+create function pg_temp.member_academies(label text) returns text[] language sql as $$
+  select coalesce(array_agg(m->>'academy_id' order by o), '{}') from jsonb_array_elements(pg_temp.members(label)) with ordinality x(m, o) $$;
+
+select pg_temp.check(pg_temp.open_runs('m2', array['run', 'run-other-dev']) = 'run_unavailable', 'one unavailable run refuses the whole consent');
+select pg_temp.check(not exists (select 1 from edra_private.dev_cli_grants where id in (pg_temp.id('m2'), pg_temp.id('m2-run-other-dev'))), 'a refused consent opens nothing');
+select pg_temp.check(pg_temp.open_runs('m3', array['run', 'run']) = 'invalid_request', 'a run is selected once');
+select pg_temp.check(public.dev_cli_grant_open_runs(pg_temp.id('m4'), pg_temp.id('owner'), 'abcdefghijklmnopqrst', pg_temp.id('owner-session'),
+  'http://127.0.0.1:51234/callback', pg_temp.challenge('m4'), pg_temp.h('m4:code'),
+  jsonb_build_array(jsonb_build_object('grant_id', pg_temp.id('m4'), 'run_id', pg_temp.id('run'), 'sealed_token', 'v1.sealed')),
+  now() + interval '50 minutes') = 'not_allowed', 'an ordinary academy owner cannot open a multi-academy grant');
+select pg_temp.check(public.dev_cli_grant_open_runs(pg_temp.id('m4'), pg_temp.id('dev'), 'abcdefghijklmnopqrst', pg_temp.id('session'),
+  'http://127.0.0.1:51234/callback', pg_temp.challenge('m4'), pg_temp.h('m4:code'),
+  jsonb_build_array(jsonb_build_object('grant_id', pg_temp.id('m4-run-b'), 'run_id', pg_temp.id('run-b'), 'sealed_token', 'v1.sealed')),
+  now() + interval '50 minutes') = 'invalid_request', 'the first run uses the primary grant ID');
+
+select pg_temp.check(pg_temp.open_runs('m1', array['run', 'run-b']) = 'opened', 'one consent opens both academies');
+select pg_temp.check((select count(*) = 1 from edra_private.dev_cli_grants where id = pg_temp.id('m1-run-b') and parent_id = pg_temp.id('m1')
+  and sealed_token = 'v1.sealed.run-b'), 'the second academy is a child row with its own sealed token');
+select pg_temp.check(public.dev_cli_grant_exchange(pg_temp.id('m1-run-b'), pg_temp.h('m1:code'), pg_temp.challenge('m1'),
+  'http://127.0.0.1:51234/callback', pg_temp.h('m1:token')) is null, 'a child row is never redeemed on its own');
+select pg_temp.check(pg_temp.members('m1') = '[]'::jsonb, 'an unredeemed grant has no members');
+select pg_temp.check(jsonb_array_length(public.dev_cli_grant_exchange(pg_temp.id('m1'), pg_temp.h('m1:code'), pg_temp.challenge('m1'),
+  'http://127.0.0.1:51234/callback', pg_temp.h('m1:token'))->'runs') = 2, 'the exchange reports both academies');
+select pg_temp.check(pg_temp.member_academies('m1') = array[pg_temp.id('academy')::text, pg_temp.id('academy-b')::text], 'members list both academies, primary first');
+select pg_temp.check(public.dev_cli_grant_members(pg_temp.id('m1-run-b'), pg_temp.h('m1:token'), 'abcdefghijklmnopqrst') = '[]'::jsonb,
+  'the credential must name the primary row');
+select pg_temp.check(public.dev_cli_grant_members(pg_temp.id('m1'), pg_temp.h('wrong'), 'abcdefghijklmnopqrst') = '[]'::jsonb
+  and public.dev_cli_grant_members(pg_temp.id('m1'), pg_temp.h('m1:token'), 'zyxwvutsrqponmlkjihg') = '[]'::jsonb, 'another token or project sees nothing');
+select pg_temp.check(public.dev_cli_grant_state(pg_temp.id('m1-run-b'), pg_temp.h('m1:token'), 'abcdefghijklmnopqrst')->>'academy_id' = pg_temp.id('academy-b')::text,
+  'each row is live on its own for its academy');
+-- Scoped operations keep their per-run checks: the row for run-b refuses run's students; the row for run accepts them.
+select pg_temp.expect_error($$select public.dev_lesson_progress(pg_temp.id('m1-run-b'), pg_temp.h('m1:token'), 'abcdefghijklmnopqrst', pg_temp.id('k8'),
+  pg_temp.id('rec-s1'), gen_random_uuid(), 'partial', false)$$, '%unregistered_student%');
+select pg_temp.expect_error($$select public.dev_lesson_progress(pg_temp.id('m1'), pg_temp.h('m1:token'), 'abcdefghijklmnopqrst', pg_temp.id('k8'),
+  pg_temp.id('rec-s1'), gen_random_uuid(), 'partial', false)$$, '%not_found%');
+-- A key used in one academy is refused in another instead of replaying that academy's receipt.
+insert into edra_private.dev_cli_writes (developer_id, grant_id, run_id, request_key, operation, target, fingerprint, receipt)
+values (pg_temp.id('dev'), pg_temp.id('m1'), pg_temp.id('run'), pg_temp.id('mk'), 'lesson-progress', '{}', repeat('a', 32), '{"ok":true}');
+select pg_temp.check((edra_private.dev_cli_replay(jsonb_build_object('developer_id', pg_temp.id('dev'), 'run_id', pg_temp.id('run')), pg_temp.id('mk'),
+  'lesson-progress', repeat('a', 32))->>'replayed')::boolean, 'an identical retry in the same academy replays');
+select pg_temp.expect_error($$select edra_private.dev_cli_replay(jsonb_build_object('developer_id', pg_temp.id('dev'), 'run_id', pg_temp.id('run-b')),
+  pg_temp.id('mk'), 'lesson-progress', repeat('a', 32))$$, '%idempotency_conflict%');
+-- Each academy's authority is evaluated on its own; developer access, the session and revocation cover the family.
+update edra_private.dev_runs set state = 'failed' where id = pg_temp.id('run-b');
+select pg_temp.check(pg_temp.member_academies('m1') = array[pg_temp.id('academy')::text], 'a run that is not ready drops out of the grant');
+update edra_private.dev_runs set state = 'ready' where id = pg_temp.id('run-b');
+update edra_private.dev_runs set state = 'failed' where id = pg_temp.id('run');
+select pg_temp.check(pg_temp.member_academies('m1') = array[pg_temp.id('academy-b')::text], 'the other academies stay available when the primary run is not ready');
+update edra_private.dev_runs set state = 'ready' where id = pg_temp.id('run');
+delete from edra_private.dev_developers where user_id = pg_temp.id('dev');
+select pg_temp.check(pg_temp.members('m1') = '[]'::jsonb, 'removing developer access ends every academy');
+insert into edra_private.dev_developers(user_id) values (pg_temp.id('dev'));
+select pg_temp.check(jsonb_array_length(pg_temp.members('m1')) = 2, 'the multi-academy grant is live again');
+select public.dev_cli_grant_revoke(pg_temp.id('m1-run-b'), pg_temp.h('wrong'));
+select public.dev_cli_grant_revoke(pg_temp.id('m1'), pg_temp.h('m1:token'));
+select pg_temp.check(pg_temp.members('m1') = '[]'::jsonb
+  and public.dev_cli_grant_state(pg_temp.id('m1-run-b'), pg_temp.h('m1:token'), 'abcdefghijklmnopqrst') is null, 'logout revokes every academy');
 
 -- ---------------------------------------------------------------------------------------------
 -- Paper-exam fixtures. exam: closed paper exam with three Written Work questions; s3 has an announced result.
@@ -413,5 +483,71 @@ select pg_temp.expect_error($$select pg_temp.art('art1', jsonb_build_array(pg_te
 select pg_temp.art('art2', jsonb_build_array(pg_temp.sec('sec-a', null, null)), true);
 select pg_temp.check((select artwork is null and artwork_color is null from public.content_curriculum_sections where id = pg_temp.id('sec-a')), 'artwork cleared');
 select pg_temp.check((select count(*) = 2 from edra_private.dev_cli_writes where operation = 'section-artwork'), 'artwork writes are audited');
+
+-- ---------------------------------------------------------------------------------------------
+-- Multi-academy shared synthetic student linking: requires both runs in the same grant family, creates
+-- profile + annual record + shared registry row atomically, replays idempotently, and preserves per-run scoping.
+savepoint shared_student_cli;
+insert into cli_ids(name) values ('run-c'), ('academy-c'), ('year-c'), ('group-c'), ('owner-c'), ('g-multi-1'), ('g-multi-2'), ('k-link-1'), ('k-link-2');
+insert into auth.users(id, phone) values (pg_temp.id('owner-c'), '201073359901');
+insert into public.academies(id, name, slug, icon, subject, created_by) values (pg_temp.id('academy-c'), 'CLI C', 'cli-c-' || pg_temp.id('academy-c'), 'school', 'Math', pg_temp.id('owner-c'));
+insert into public.academy_memberships(academy_id, user_id, role, created_by) values
+  (pg_temp.id('academy-c'), pg_temp.id('owner-c'), 'owner', pg_temp.id('owner-c')),
+  (pg_temp.id('academy-c'), pg_temp.id('dev'), 'instructor', pg_temp.id('owner-c'));
+update public.academic_years set id = pg_temp.id('year-c') where academy_id = pg_temp.id('academy-c');
+insert into public.academy_levels(academy_id, level_id, sort_order) values (pg_temp.id('academy-c'), 'preparatory-3', 1);
+insert into public.groups(id, academy_id, academic_year_id, level_id, name) values (pg_temp.id('group-c'), pg_temp.id('academy-c'), pg_temp.id('year-c'), 'preparatory-3', 'Prep 3 C');
+insert into edra_private.dev_runs(id, project_ref, recipe_version, seed, reference_date, student_count, scenario_hash, developer_id, academy_id, state, ready_at)
+values (pg_temp.id('run-c'), 'abcdefghijklmnopqrst', 'edra-dev-v8', 'c', current_date, 20, repeat('f', 64), pg_temp.id('dev'), pg_temp.id('academy-c'), 'ready', now());
+insert into edra_private.dev_contacts(phone, run_id, logical_id, purpose) values ('+201073359901', pg_temp.id('run-c'), 'account:staff:owner', 'login');
+insert into edra_private.dev_accounts(run_id, logical_id, kind, display_name, phone, user_id, credential_ciphertext, state)
+values (pg_temp.id('run-c'), 'account:staff:owner', 'owner', 'Owner C', '+201073359901', pg_temp.id('owner-c'), 'v1.a.b.c', 'loaded');
+
+-- Open and exchange a multi-academy CLI grant covering run (source) and run-c (target).
+select pg_temp.check(public.dev_cli_grant_open_runs(
+  pg_temp.id('g-multi-1'), pg_temp.id('dev'), 'abcdefghijklmnopqrst', pg_temp.id('dev-session'),
+  'http://127.0.0.1:51234/callback', pg_temp.challenge('multi'), pg_temp.h('multi:code'),
+  jsonb_build_array(
+    jsonb_build_object('grant_id', pg_temp.id('g-multi-1'), 'run_id', pg_temp.id('run'), 'sealed_token', 'v1.m1'),
+    jsonb_build_object('grant_id', pg_temp.id('g-multi-2'), 'run_id', pg_temp.id('run-c'), 'sealed_token', 'v1.m2')
+  ), now() + interval '30 minutes') = 'opened', 'multi-academy grant opens for shared student');
+select pg_temp.check(public.dev_cli_grant_exchange(
+  pg_temp.id('g-multi-1'), pg_temp.h('multi:code'), pg_temp.challenge('multi'),
+  'http://127.0.0.1:51234/callback', pg_temp.h('multi:token')) is not null, 'multi-academy grant exchanges');
+
+-- Preview writes nothing; same academy and ungranted source academy are refused.
+select pg_temp.check(public.dev_shared_student_link(
+  pg_temp.id('g-multi-2'), pg_temp.h('multi:token'), 'abcdefghijklmnopqrst', null,
+  pg_temp.id('run'), pg_temp.id('rec-s1'), 'account:student:shared-01',
+  'preparatory-3', null, 'in_person', pg_temp.id('group-c'), null, false)->>'outcome' = 'preview', 'shared student preview');
+select pg_temp.check(not exists (select 1 from edra_private.dev_accounts where run_id = pg_temp.id('run-c') and logical_id = 'account:student:shared-01'), 'shared student preview wrote nothing');
+select pg_temp.expect_error($$select public.dev_shared_student_link(
+  pg_temp.id('g-multi-2'), pg_temp.h('multi:token'), 'abcdefghijklmnopqrst', pg_temp.id('k-link-1'),
+  pg_temp.id('run-c'), pg_temp.id('rec-s1'), 'account:student:shared-01',
+  'preparatory-3', null, 'in_person', pg_temp.id('group-c'), null, true)$$, '%same_academy%');
+select pg_temp.expect_error($$select public.dev_shared_student_link(
+  pg_temp.id('g-multi-2'), pg_temp.h('multi:token'), 'abcdefghijklmnopqrst', pg_temp.id('k-link-1'),
+  pg_temp.id('run-b'), pg_temp.id('rec-b'), 'account:student:shared-01',
+  'preparatory-3', null, 'in_person', pg_temp.id('group-c'), null, true)$$, '%academy_unavailable%');
+
+-- Apply, verify per-run target isolation, and verify idempotent replay and conflict refusal.
+create temporary table linked_shared as
+select public.dev_shared_student_link(
+  pg_temp.id('g-multi-2'), pg_temp.h('multi:token'), 'abcdefghijklmnopqrst', pg_temp.id('k-link-1'),
+  pg_temp.id('run'), pg_temp.id('rec-s1'), 'account:student:shared-01',
+  'preparatory-3', null, 'in_person', pg_temp.id('group-c'), null, true) as r;
+select pg_temp.check((select r->>'outcome' = 'applied' and r->>'replayed' = 'false' from linked_shared), 'shared student linked');
+select pg_temp.check(public.dev_run_student(pg_temp.id('run-c'), (select (r->>'studentRecordId')::uuid from linked_shared))->>'shared' = 'true', 'target run accepts shared student record');
+select pg_temp.check(public.dev_run_student(pg_temp.id('run'), (select (r->>'studentRecordId')::uuid from linked_shared)) is null, 'source run refuses target academy record id');
+select pg_temp.check(public.dev_run_student(pg_temp.id('run-c'), pg_temp.id('rec-s1')) is null, 'target run refuses source academy record id');
+select pg_temp.check(public.dev_shared_student_link(
+  pg_temp.id('g-multi-2'), pg_temp.h('multi:token'), 'abcdefghijklmnopqrst', pg_temp.id('k-link-1'),
+  pg_temp.id('run'), pg_temp.id('rec-s1'), 'account:student:shared-01',
+  'preparatory-3', null, 'in_person', pg_temp.id('group-c'), null, true)->>'replayed' = 'true', 'shared student retry replays');
+select pg_temp.expect_error($$select public.dev_shared_student_link(
+  pg_temp.id('g-multi-2'), pg_temp.h('multi:token'), 'abcdefghijklmnopqrst', pg_temp.id('k-link-2'),
+  pg_temp.id('run'), pg_temp.id('rec-s1'), 'account:student:shared-02',
+  'preparatory-3', null, 'in_person', pg_temp.id('group-c'), null, true)$$, '%existing_student%');
+rollback to savepoint shared_student_cli;
 
 rollback;

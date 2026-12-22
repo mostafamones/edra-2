@@ -230,6 +230,30 @@ describe("runner commands", () => {
     expect(await (await agentCommandsPost(command({ command: "open", input: openInput }))).json()).toEqual({ ok: false, error: "sign_in_failed" });
     expect(calls("dev_agent_session_open")).toEqual([]);
   });
+
+  it("opens a shared multi-academy student using credential_run_id AAD and exposes shared metadata", async () => {
+    const sourceRunId = "e0000000-0000-4000-8000-000000000099";
+    const sharedUserId = "u-shared";
+    const sharedCred = seal(config.key, "shared-pw", { purpose: "account-password", projectRef: config.projectRef, runId: sourceRunId, subject: sharedUserId });
+    const sharedTargets = {
+      ...targets,
+      students: [{ logical_id: "account:student:shared-01", display_name: "Shared Student", annual_student_record_id: "c0000000-0000-4000-8000-000000000099", participation_type: "in_person", shared: true, academies: ["code", "edra-dev-aa0f29a1"] }],
+    };
+    api.signIn.mockResolvedValue({ data: { session: { access_token: jwt("sess-shared"), refresh_token: "rt", user: { id: sharedUserId } } }, error: null });
+    registry({
+      dev_run_targets: sharedTargets,
+      dev_agent_session_reissue: { result: "none" },
+      dev_account: { user_id: sharedUserId, phone: "+201099999999", credential: sharedCred, credential_run_id: sourceRunId, shared: true },
+      dev_agent_session_open: { result: "opened", id: sessionId, expires_at: "2026-12-20T20:00:00Z" },
+    });
+
+    const personasRes = await (await agentCommandsPost(command({ command: "personas", input: { academy: "code" } }))).json();
+    expect(personasRes).toMatchObject({ ok: true, data: { students: [{ logicalId: "account:student:shared-01", shared: true, academies: ["code", "edra-dev-aa0f29a1"] }] } });
+
+    const openRes = await (await agentCommandsPost(command({ command: "open", input: { academy: "code", persona: "account:student:shared-01", requestId: "f0000000-0000-4000-8000-000000000099" } }))).json();
+    expect(openRes).toMatchObject({ ok: true, data: { portal: "student", academy: "code" } });
+    expect(api.signIn).toHaveBeenCalledWith({ phone: "+201099999999", password: "shared-pw" });
+  });
 });
 
 describe("browser handoff", () => {

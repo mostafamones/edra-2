@@ -186,4 +186,15 @@ select pg_temp.check(public.dev_agent_runner_state(pg_temp.id('runner'), pg_temp
 select pg_temp.check((public.dev_agent_session_reissue(pg_temp.id('runner'), pg_temp.h('runner:token'), 'abcdefghijklmnopqrst', pg_temp.id('q3'), pg_temp.h('y'))->>'result') = 'unauthorized', 'a revoked runner opens nothing');
 select pg_temp.check(pg_temp.allowed('owner-session', 'owner'), 'ordinary sessions remain unaffected');
 
+-- Shared multi-academy synthetic student: opens in the secondary run and loses authority if its source run stops being ready.
+savepoint shared_agent_student;
+insert into edra_private.dev_accounts(run_id, logical_id, kind, display_name, phone, user_id, annual_student_record_id, credential_ciphertext, state, source_run_id)
+values (pg_temp.id('run-old'), 'account:student:shared-01', 'student', 'S1', '+201073361003', pg_temp.id('gen-student'), gen_random_uuid(), 'v1.a.b.c', 'loaded', pg_temp.id('run'));
+update edra_private.dev_agent_runners set revoked_at = null where id = pg_temp.id('runner');
+select pg_temp.check(pg_temp.open('a5', 'runner', 'q5', 'run-old', 'account:student:shared-01', 'gen-student', 's-student') = 'opened', 'shared student session opens in secondary run');
+select pg_temp.check(pg_temp.allowed('s-student', 'gen-student'), 'shared student session has authority while both runs are ready');
+update edra_private.dev_runs set state = 'failed' where id = pg_temp.id('run');
+select pg_temp.check(not pg_temp.allowed('s-student', 'gen-student'), 'shared student loses authority when owning source run stops being ready');
+rollback to savepoint shared_agent_student;
+
 rollback;

@@ -57,7 +57,7 @@ describe("catalogue", () => {
     }
     expect(entries.filter((entry) => entry.writes).map((entry) => entry.name).sort())
       .toEqual(["announcement-activity.set", "announcement-as.apply", "announcement-scope.set", "announcement.correct", "announcement.save", "announcement.withdraw",
-        "assignment.create", "assignment.work", "concern.message", "fixture.apply", "lesson.create", "marks.save", "note.create", "progress-retime.set", "progress-timeline.apply", "progress.set", "section-artwork.set"]);
+        "assignment.create", "assignment.work", "concern.message", "fixture.apply", "lesson.create", "marks.save", "note.create", "progress-retime.set", "progress-timeline.apply", "progress.set", "section-artwork.set", "shared-student.link"]);
   });
 });
 
@@ -161,4 +161,32 @@ it("limits note fixtures to registered students and uses the developer's authori
   expect(api.saveNote).toHaveBeenCalledWith({ academyId: academy, id: key, note: {
     studentId: student, body: input.body, sessionId: null, student: false, parent: false, records: [],
   } }, context.authority);
+});
+
+it("validates shared-student source academies against the grant and forwards scoped link args", async () => {
+  const sourceRun = "e2000000-0000-4000-8000-000000000002";
+  const sourceAcademyId = "c2000000-0000-4000-8000-000000000002";
+  const groupId = "a2000000-0000-4000-8000-000000000002";
+  const multiContext = {
+    ...context,
+    academies: [
+      { id: academy, slug: "code", name: "Code", runId: context.grant.runId },
+      { id: sourceAcademyId, slug: "legacy", name: "Legacy", runId: sourceRun },
+    ],
+  } as unknown as CliContext;
+
+  const baseInput = { sourceAcademy: "legacy", sourceStudentRecordId: student, levelId: "preparatory-3", primaryGroupId: groupId };
+  expect(await runCommand(multiContext, "shared-student.link", { ...baseInput, key }, false)).toMatchObject({ ok: false, error: "apply_required" });
+  expect(await runCommand(multiContext, "shared-student.preview", { ...baseInput, sourceAcademy: "other" }, false)).toMatchObject({ ok: false, error: "academy_unavailable" });
+  expect(await runCommand(multiContext, "shared-student.preview", { ...baseInput, sourceAcademy: "code" }, false)).toMatchObject({ ok: false, error: "same_academy" });
+
+  api.adminRpc.mockResolvedValueOnce({ data: { outcome: "preview", logicalId: "account:student:shared-01" }, error: null });
+  expect(await runCommand(multiContext, "shared-student.preview", { ...baseInput, logicalId: "account:student:shared-01" }, false)).toMatchObject({ ok: true, data: { outcome: "preview" } });
+  expect(api.adminRpc).toHaveBeenCalledWith("dev_shared_student_link", expect.objectContaining({
+    p_grant_id: context.grant.id, p_source_run_id: sourceRun, p_source_record_id: student,
+    p_logical_id: "account:student:shared-01", p_level_id: "preparatory-3", p_primary_group_id: groupId, p_apply: false,
+  }));
+
+  api.adminRpc.mockResolvedValueOnce({ data: null, error: { code: "P0001", message: "existing_student" } });
+  expect(await runCommand(multiContext, "shared-student.link", { ...baseInput, key }, true)).toMatchObject({ ok: false, error: "existing_student" });
 });
