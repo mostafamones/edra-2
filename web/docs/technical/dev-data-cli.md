@@ -242,8 +242,7 @@ Full synthetic academy creation, verification, refresh and reset stay under `npm
 
 ## Verification evidence
 
-- V9 multi-domain fixture script (`v9-fixture`): applies validated V9 fixtures and optional reviewed contextual text payloads idempotently via typed operations; see [Edra V9 development fixtures](dev-v9-fixtures.md).
-- Unit: `npx vitest run src/modules/development/cli` (grant flow, multi-academy consent, per-academy sealing and selection, local-only gating, token binding, catalogue, apply gating, replacement guard, conflicts, cross-academy and unregistered refusals, log contents) and `npm run test:dev-data` (CLI helpers, credential file mode, script resolution, tool allowlist, script exports, V9 fixture script).
+- Unit: `npx vitest run src/modules/development/cli` (grant flow, multi-academy consent, per-academy sealing and selection, local-only gating, token binding, catalogue, apply gating, replacement guard, conflicts, cross-academy and unregistered refusals, log contents) and `npm run test:dev-data` (CLI helpers, credential file mode, script resolution, tool allowlist, script exports).
 - Database (disposable GitHub Actions instance): `npm run test:db -- announcements` covers the developer announcement functions' grants; `npm run test:db -- dev_data_cli` (grants and every refusal, multi-academy grants: all-or-nothing consent, family exchange, per-academy liveness and revocation, per-run scoped checks and per-academy keys, fixtures, lessons, progress, rollback, audit, suppression) and the `DX1`–`DX3` scenarios in `supabase/tests/concurrency.sh` (concurrent identical retries, competing keys, refresh refusal).
 - Hosted smoke test: with the owner's authorization, through the local app against the development project; record results in the pull request.
 
