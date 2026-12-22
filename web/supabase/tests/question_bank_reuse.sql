@@ -271,7 +271,9 @@ end $$;
 -- A locked structure keeps its links: a key correction stays local to the assessment.
 -- exams_lock_shape: a locked structure requires started work.
 update public.exams set work_started_at = now(), structure_locked_at = now() where id = 'e1e1dddd-0000-4000-8000-000000000002';
-update public.exam_choices set is_correct = (position = 3) where question_id = pg_temp.exam_q('e1e1dddd-0000-4000-8000-000000000002', 2);
+-- exam_choices_one_correct is checked per row: clear the old key before setting the new one.
+update public.exam_choices set is_correct = false where question_id = pg_temp.exam_q('e1e1dddd-0000-4000-8000-000000000002', 2);
+update public.exam_choices set is_correct = true where question_id = pg_temp.exam_q('e1e1dddd-0000-4000-8000-000000000002', 2) and position = 3;
 select set_config('test.locked', pg_temp.link(pg_temp.exam_q('e1e1dddd-0000-4000-8000-000000000002', 2))::text, true);
 select set_config('test.count', pg_temp.bank_count()::text, true);
 select edra_private.link_assessment_bank('exam', 'e1e1dddd-0000-4000-8000-000000000002');
