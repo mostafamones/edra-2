@@ -471,7 +471,7 @@ select pg_temp.expect_error($q$
   insert into edra_private.dev_accounts (run_id, logical_id, kind, display_name, phone, user_id, credential_ciphertext, state, source_run_id)
   values ('d0e10000-0000-4000-8000-0000000000e2', 'account:staff:owner', 'owner', 'Owner', '+201099000001',
     'd0e10000-0000-4000-8000-000000000002', 'v1.a.b.c', 'loaded', 'd0e10000-0000-4000-8000-0000000000e1')
-$q$, '%dev_accounts_shared_shape%');
+$q$, '%dev_shared_account_invalid_source%');
 -- A student cannot share a phone that mismatches the owning primary row.
 select pg_temp.expect_error($q$
   insert into edra_private.dev_accounts (run_id, logical_id, kind, display_name, phone, user_id, annual_student_record_id, credential_ciphertext, state, source_run_id)

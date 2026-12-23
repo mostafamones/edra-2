@@ -505,7 +505,7 @@ values (pg_temp.id('run-c'), 'account:staff:owner', 'owner', 'Owner C', '+201073
 
 -- Open and exchange a multi-academy CLI grant covering run (source) and run-c (target).
 select pg_temp.check(public.dev_cli_grant_open_runs(
-  pg_temp.id('g-multi-1'), pg_temp.id('dev'), 'abcdefghijklmnopqrst', pg_temp.id('dev-session'),
+  pg_temp.id('g-multi-1'), pg_temp.id('dev'), 'abcdefghijklmnopqrst', pg_temp.id('session'),
   'http://127.0.0.1:51234/callback', pg_temp.challenge('multi'), pg_temp.h('multi:code'),
   jsonb_build_array(
     jsonb_build_object('grant_id', pg_temp.id('g-multi-1'), 'run_id', pg_temp.id('run'), 'sealed_token', 'v1.m1'),
