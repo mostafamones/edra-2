@@ -75,11 +75,11 @@ describe("POST …/items/{itemId}/authorization", () => {
     database(material({ kind: "video", playbackId: VIDEO, expiresAt }));
     const { status, json } = await body(await authorize());
     expect(status).toBe(200);
-    const signed = `https://vz-test.b-cdn.net/${VIDEO}`;
+    const prefix = `https://vz-test\\.b-cdn\\.net/bcdn_token=HS256-[A-Za-z0-9_-]{43}&token_path=%2F${VIDEO}%2F&expires=${NOW / 1000 + 300}/${VIDEO}`;
     expect(json).toEqual({
       item_id: ITEM, kind: "video", source: "stream", expires_at: expiresAt,
-      stream_url: expect.stringMatching(new RegExp(`^${signed}/playlist\\.m3u8\\?token=HS256-[A-Za-z0-9_-]{43}&token_path=%2F${VIDEO}%2F&expires=${NOW / 1000 + 300}$`)),
-      thumbnail_url: expect.stringMatching(new RegExp(`^${signed}/thumbnail\\.jpg\\?token=HS256-[A-Za-z0-9_-]{43}&token_path=%2F${VIDEO}%2F&expires=${NOW / 1000 + 300}$`)),
+      stream_url: expect.stringMatching(new RegExp(`^${prefix}/playlist\\.m3u8$`)),
+      thumbnail_url: expect.stringMatching(new RegExp(`^${prefix}/thumbnail\\.jpg$`)),
       storyboard_url: null,
     });
     expect(mocks.token.mock.calls).toEqual([[VIDEO, NOW / 1000 + 300]]);

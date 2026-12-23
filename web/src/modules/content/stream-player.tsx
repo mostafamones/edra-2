@@ -19,10 +19,12 @@ const WATERMARK_POSITIONS = [
   { top: "74%", left: "68%" },
 ] as const;
 
-/** The signed query carried by Bunny playlist URLs and required on relative HLS segment requests. */
+/** The signed path prefix or query carried by Bunny playlist URLs and required on relative HLS segment requests. */
 const tokenOf = (url: string) => {
   try {
     const parsed = new URL(url);
+    const segment = parsed.pathname.split("/")[1];
+    if (segment?.startsWith("bcdn_token=")) return { host: parsed.origin, prefix: segment };
     const token = parsed.searchParams.get("token");
     const path = parsed.searchParams.get("token_path");
     const expires = parsed.searchParams.get("expires");
@@ -59,9 +61,17 @@ export function StreamPlayer({ src, poster, title, startTime, watermark, ref, cl
           try {
             const target = new URL(url, first);
             if (target.origin !== current.host) return;
-            target.searchParams.set("token", current.token);
-            target.searchParams.set("token_path", current.path);
-            target.searchParams.set("expires", current.expires);
+            if ("prefix" in current && current.prefix) {
+              const parts = target.pathname.split("/");
+              if (parts[1]?.startsWith("bcdn_token=")) {
+                parts[1] = current.prefix;
+                target.pathname = parts.join("/");
+              }
+            } else if ("token" in current && current.token) {
+              target.searchParams.set("token", current.token);
+              target.searchParams.set("token_path", current.path);
+              target.searchParams.set("expires", current.expires);
+            }
             xhr.open("GET", target.toString(), true);
           } catch { /* Leave an invalid provider URL unchanged for hls.js to report. */ }
         },

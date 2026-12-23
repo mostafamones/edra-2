@@ -108,9 +108,9 @@ export function uploadTicket(guid: string, now = Date.now()): UploadTicket {
 export type PlaybackUrls = { streamUrl: string; thumbnailUrl: string; expires: number };
 
 /**
- * Signed HLS and poster URLs for one video. Uses a Bunny CDN directory token (HS256) scoped to `/{guid}/`.
- * Query-token URLs are used because this library's CDN rejects the path-token form. Expires at the earlier of
- * `PLAYBACK_SECONDS` and `expiresBefore`.
+ * Signed HLS and poster URLs for one video. Uses a Bunny CDN directory path token (HS256) scoped to `/{guid}/`,
+ * so relative HLS variant playlists and segments resolved by native players (AVPlayer/ExoPlayer) and hls.js
+ * inherit the same authorization. Expires at the earlier of `PLAYBACK_SECONDS` and `expiresBefore`.
  */
 export function playbackUrls(guid: string, expiresBefore?: number, now = Date.now()): PlaybackUrls {
   const host = process.env.BUNNY_STREAM_CDN_HOSTNAME?.trim(), key = process.env.BUNNY_STREAM_TOKEN_KEY?.trim();
@@ -119,16 +119,14 @@ export function playbackUrls(guid: string, expiresBefore?: number, now = Date.no
   const issued = Math.floor(now / 1000);
   const expires = Math.min(issued + PLAYBACK_SECONDS, expiresBefore ?? Infinity);
   if (!Number.isFinite(expires) || expires <= issued) throw new Error("Playback access has expired.");
-  const token = directoryToken(key, `/${guid}/`, expires);
-  const query = `token=${encodeURIComponent(token)}&token_path=${encodeURIComponent(`/${guid}/`)}&expires=${expires}`;
-  const prefix = `https://${host}/${guid}`;
-  return { streamUrl: `${prefix}/playlist.m3u8?${query}`, thumbnailUrl: `${prefix}/thumbnail.jpg?${query}`, expires };
+  const prefix = `https://${host}/${directoryToken(key, `/${guid}/`, expires)}/${guid}`;
+  return { streamUrl: `${prefix}/playlist.m3u8`, thumbnailUrl: `${prefix}/thumbnail.jpg`, expires };
 }
 
 /** Bunny's reference algorithm: HMAC-SHA256(key, path + expires + sorted signed params), base64url, `HS256-` prefix. */
 function directoryToken(key: string, path: string, expires: number) {
   const digest = createHmac("sha256", key).update(path).update(String(expires)).update(`token_path=${path}`).digest("base64url");
-  return `HS256-${digest}`;
+  return `bcdn_token=HS256-${digest}&token_path=${encodeURIComponent(path)}&expires=${expires}`;
 }
 
 /** Bunny Stream webhook v1: lowercase hex HMAC-SHA256 of the exact raw body, keyed with the library's read-only API key. */
