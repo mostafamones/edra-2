@@ -31,6 +31,7 @@ with run as (
   select jsonb_build_object(
     'accounts', (select count(*) from acc),
     'accounts_loaded', (select count(*) from acc where state = 'loaded'),
+    'shared_students', (select count(*) from acc where source_run_id is not null),
     'auth_users', (select count(*) from auth.users u join acc on acc.user_id = u.id),
     'open_years', (select count(*) from public.academic_years y, run where y.academy_id = run.academy_id and y.closed_at is null),
     'years', (select count(*) from public.academic_years y, run where y.academy_id = run.academy_id),
@@ -127,7 +128,33 @@ with run as (
     case when exists (select 1 from public.academy_memberships m join acc on acc.user_id = m.user_id, run
       where m.academy_id <> run.academy_id) then 'a generated account has a membership outside the synthetic academy' end,
     case when exists (select 1 from public.academy_student_profiles p join acc on acc.user_id = p.user_id, run
-      where p.academy_id <> run.academy_id) then 'a generated account is linked to a student outside the synthetic academy' end,
+      where p.academy_id <> run.academy_id and not (
+        acc.kind = 'student' and exists (
+          select 1 from edra_private.dev_accounts other
+          join edra_private.dev_runs orun on orun.id = other.run_id
+          where other.user_id = acc.user_id and other.kind = 'student' and other.state = 'loaded'
+            and orun.academy_id = p.academy_id and orun.state = 'ready'
+            and orun.developer_id = run.developer_id and orun.project_ref = run.project_ref
+            and coalesce(other.source_run_id, other.run_id) = coalesce(acc.source_run_id, acc.run_id)
+        )
+      )) then 'a generated account is linked to a student outside the synthetic academy' end,
+    case when exists (select 1 from acc, run
+      where acc.source_run_id is not null and (
+        acc.kind <> 'student' or not exists (
+          select 1 from edra_private.dev_accounts src
+          join edra_private.dev_runs srun on srun.id = src.run_id
+          where src.run_id = acc.source_run_id and src.user_id = acc.user_id
+            and src.source_run_id is null and src.kind = 'student' and src.state in ('created', 'loaded')
+            and src.phone = acc.phone and srun.state = 'ready'
+            and srun.developer_id = run.developer_id and srun.project_ref = run.project_ref
+        )
+      )) then 'a shared synthetic student references an invalid or non-ready source run' end,
+    case when exists (select 1 from acc, run
+      where acc.kind = 'student' and acc.annual_student_record_id is not null and not exists (
+        select 1 from public.annual_student_records sr
+        join public.academy_student_profiles sp on sp.id = sr.academy_student_profile_id
+        where sr.id = acc.annual_student_record_id and sr.academy_id = run.academy_id and sp.user_id = acc.user_id
+      )) then 'a generated student registry record does not match its academy profile' end,
     case when exists (select 1 from public.academy_student_profiles p, run
       where p.academy_id = run.academy_id and p.user_id is not null
         and p.user_id not in (select user_id from acc where kind = 'student')) then 'a synthetic student is linked to a non-generated account' end,

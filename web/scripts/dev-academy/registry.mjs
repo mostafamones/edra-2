@@ -23,14 +23,19 @@ export const scenarioHash = (scenario) => createHash("sha256").update(JSON.strin
 /** The generated accounts and reserved contacts a scenario needs. */
 export function scenarioAccounts(scenario, runId) {
   const people = [...scenario.staff.filter((person) => !person.placeholder), ...scenario.students];
-  return people.map((person) => ({
-    logicalId: person.accountKey,
-    kind: person.pattern ? "student" : person.role,
-    displayName: person.displayName,
-    phone: person.phone,
-    parentPhone: person.parentPhone ?? null,
-    userId: plannedUserId(runId, person.accountKey),
-  }));
+  return people.map((person) => {
+    const sourceRunId = person.sourceRunId ? uuid(person.sourceRunId, "Source run ID") : null;
+    const userId = sourceRunId ? uuid(person.sourceUserId, "Source user ID") : plannedUserId(runId, person.accountKey);
+    return {
+      logicalId: person.accountKey,
+      kind: person.pattern ? "student" : person.role,
+      displayName: person.displayName,
+      phone: person.phone,
+      parentPhone: person.parentPhone ?? null,
+      userId,
+      ...(sourceRunId ? { sourceRunId } : {}),
+    };
+  });
 }
 
 /** Schema readiness and the real developer's identity; read-only. */
@@ -81,8 +86,8 @@ export function setStateSql(runId, token, state, { errorStage = null, errorDetai
  */
 export function reserveSql(runId, token, accounts, developerId) {
   const contacts = accounts.flatMap((a) => [
-    { phone: a.phone, logicalId: a.logicalId, purpose: "login" },
-    ...(a.parentPhone ? [{ phone: a.parentPhone, logicalId: a.logicalId, purpose: "parent" }] : []),
+    { phone: a.phone, logicalId: a.logicalId, purpose: "login", sourceRunId: a.sourceRunId ?? null },
+    ...(a.parentPhone ? [{ phone: a.parentPhone, logicalId: a.logicalId, purpose: "parent", sourceRunId: a.sourceRunId ?? null }] : []),
   ]);
   return `do $$
 declare
@@ -91,14 +96,25 @@ begin
   perform 1 from edra_private.dev_runs where ${locked(runId, token)} for update;
   if not found then raise exception 'dev-academy: run lock was lost'; end if;
   create temp table fx_contacts on commit drop as
-  select c->>'phone' as phone, c->>'logicalId' as logical_id, c->>'purpose' as purpose
+  select c->>'phone' as phone, c->>'logicalId' as logical_id, c->>'purpose' as purpose,
+    (c->>'sourceRunId')::uuid as source_run_id
   from jsonb_array_elements(${jsonLiteral(contacts)}) c;
   create temp table fx_accounts on commit drop as
   select a->>'logicalId' as logical_id, a->>'kind' as kind, a->>'displayName' as display_name, a->>'phone' as phone,
-    (a->>'userId')::uuid as user_id
+    (a->>'userId')::uuid as user_id, (a->>'sourceRunId')::uuid as source_run_id
   from jsonb_array_elements(${jsonLiteral(accounts)}) a;
   if (select count(distinct phone) from fx_contacts) <> (select count(*) from fx_contacts) then
     raise exception 'dev-academy: scenario contacts are not unique';
+  end if;
+
+  if exists (select 1 from fx_accounts a where a.source_run_id is not null and (a.kind <> 'student' or not exists (
+      select 1 from edra_private.dev_accounts s
+      join edra_private.dev_runs sr on sr.id = s.run_id
+      join edra_private.dev_runs tr on tr.id = '${runId}'
+      where s.run_id = a.source_run_id and s.user_id = a.user_id and s.source_run_id is null
+        and s.kind = 'student' and s.state in ('created', 'loaded') and s.phone = a.phone
+        and sr.state = 'ready' and sr.developer_id = tr.developer_id and sr.project_ref = tr.project_ref))) then
+    raise exception 'dev-academy: shared student source account is unavailable or mismatched';
   end if;
 
   select count(*) into conflicts from fx_contacts c where
@@ -107,30 +123,39 @@ begin
     or exists (select 1 from public.profiles p where ltrim(p.phone, '+') = ltrim(c.phone, '+')
       and p.id is distinct from (select a.user_id from fx_accounts a where a.logical_id = c.logical_id and c.purpose = 'login'))
     or exists (select 1 from public.annual_student_records r where c.phone in (r.student_phone, r.parent_phone)
-      and r.academy_id is distinct from (select academy_id from edra_private.dev_runs where id = '${runId}'))
+      and r.academy_id is distinct from (select academy_id from edra_private.dev_runs where id = '${runId}')
+      and not (c.source_run_id is not null and exists (
+        select 1 from edra_private.dev_accounts s join edra_private.dev_runs sr on sr.id = s.run_id
+        join fx_accounts a on a.logical_id = c.logical_id and a.user_id = s.user_id
+        where coalesce(s.source_run_id, s.run_id) = c.source_run_id and sr.academy_id = r.academy_id)))
     or exists (select 1 from public.student_profiles s where s.parent_phone = c.phone
       and s.user_id is distinct from (select a.user_id from fx_accounts a where a.logical_id = c.logical_id))
     or exists (select 1 from public.account_contact_changes x where x.new_phone = c.phone)
     or exists (select 1 from edra_private.dev_contacts d where d.phone = c.phone
+      and not (c.source_run_id is not null and d.run_id = c.source_run_id and d.purpose = c.purpose and d.released_at is null)
       and (d.run_id <> '${runId}' or d.logical_id <> c.logical_id or d.purpose <> c.purpose));
   if conflicts > 0 then
     raise exception 'dev-academy: % synthetic contact(s) collide with existing identities; nothing was overwritten', conflicts;
   end if;
   if exists (select 1 from edra_private.dev_accounts d join fx_accounts a on a.logical_id = d.logical_id
-      where d.run_id = '${runId}' and (d.user_id is distinct from a.user_id or d.phone <> a.phone or d.kind <> a.kind))
+      where d.run_id = '${runId}' and (d.user_id is distinct from a.user_id or d.phone <> a.phone or d.kind <> a.kind or d.source_run_id is distinct from a.source_run_id))
     or exists (select 1 from fx_accounts a where a.user_id = '${uuid(developerId)}') then
     raise exception 'dev-academy: registered accounts differ from the scenario';
   end if;
 
   insert into edra_private.dev_developers (user_id) values ('${developerId}') on conflict do nothing;
   insert into edra_private.dev_contacts (phone, run_id, logical_id, purpose)
-  select phone, '${runId}', logical_id, purpose from fx_contacts on conflict (phone) do nothing;
-  insert into edra_private.dev_accounts (run_id, logical_id, kind, display_name, phone, user_id)
-  select '${runId}', logical_id, kind, display_name, phone, user_id from fx_accounts on conflict (run_id, logical_id) do nothing;
+  select phone, '${runId}', logical_id, purpose from fx_contacts where source_run_id is null on conflict (phone) do nothing;
+  insert into edra_private.dev_accounts (run_id, logical_id, kind, display_name, phone, user_id, credential_ciphertext, state, source_run_id)
+  select '${runId}', a.logical_id, a.kind, a.display_name, a.phone, a.user_id,
+    case when a.source_run_id is not null then (select s.credential_ciphertext from edra_private.dev_accounts s where s.run_id = a.source_run_id and s.user_id = a.user_id) end,
+    case when a.source_run_id is not null then 'created' else 'reserved' end,
+    a.source_run_id
+  from fx_accounts a on conflict (run_id, logical_id) do nothing;
 end;
 $$;
 select jsonb_agg(jsonb_build_object('logical_id', logical_id, 'user_id', user_id, 'state', state,
-  'credential', credential_ciphertext) order by logical_id) as result
+  'credential', credential_ciphertext, 'source_run_id', source_run_id) order by logical_id) as result
 from edra_private.dev_accounts where run_id = '${runId}';`;
 }
 
