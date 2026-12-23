@@ -46,6 +46,39 @@ tags:
   - name: Student history
   - name: Parent report
 paths:
+  /api/v1/academies/{academyId}/labels:
+    get:
+      tags: [Students]
+      summary: One domain's label catalog
+      description: Labels of `domain` (assessments, content, students, questions) sorted as the web; `color` is a web palette key. Any active staff member.
+      operationId: listLabels
+      parameters:
+        - { $ref: "#/components/parameters/AcademyId" }
+        - { name: domain, in: query, required: true, schema: { type: string, enum: [assessments, content, students, questions] } }
+      responses:
+        "200": { description: The catalog., content: { application/json: { schema: { type: object, properties: { labels: { type: array, items: { type: object, properties: { id: { type: string }, name: { type: string }, color: { type: string } } } } } } } } }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/students/labels:
+    post:
+      tags: [Students]
+      summary: Apply or remove one label on annual records
+      description: The desired state through `set_student_records_label` (the web's command), all-or-nothing across at most 500 records; other labels are never replaced. Any active staff member, including archived and closed-year records.
+      operationId: setStudentLabel
+      parameters: [{ $ref: "#/components/parameters/AcademyId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [record_ids, label_id, applied]
+              properties:
+                record_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
+                label_id: { type: string, format: uuid }
+                applied: { type: boolean }
+      responses:
+        "200": { description: Records changed., content: { application/json: { schema: { type: object, properties: { changed: { type: integer } } } } } }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/academies/{academyId}/students:
     parameters: [{ $ref: "#/components/parameters/AcademyId" }]
     get:
@@ -366,6 +399,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         full_name: { type: string }
+        student_phone: { type: string, description: "+201XXXXXXXXX" }
+        parent_phone: { type: string, description: "+201XXXXXXXXX" }
         level_id: { type: string }
         level_name: { type: string }
         track_id: { type: [string, "null"] }

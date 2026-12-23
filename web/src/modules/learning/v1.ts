@@ -152,15 +152,17 @@ export const lesson = {
     if (academy instanceof Response) return academy;
     if (!guid.safeParse(params.lessonId).success) return apiError(context, "NOT_FOUND");
     const input = { academyId: academy.id, lessonId: params.lessonId };
-    let read: [Awaited<ReturnType<typeof readLearningLesson>>, Awaited<ReturnType<typeof readLessonPlace>>];
+    let read: [Awaited<ReturnType<typeof readLearningLesson>>, Awaited<ReturnType<typeof readLessonPlace>>, Awaited<ReturnType<typeof readCurriculumArtwork>> | null];
     try {
       // A foreign track can look like a blocked academy to the detail RPC. Establish visibility first.
       const visiblePlace = await readLessonPlace(input, context.authority);
-      read = [await readLearningLesson(input, context.authority), visiblePlace];
+      const artwork = await readCurriculumArtwork({ academyId: academy.id, scope: "mine" }, context.authority).catch(() => null);
+      read = [await readLearningLesson(input, context.authority), visiblePlace, artwork];
     } catch (error) {
       return readFailure(context, error);
     }
-    const [{ lesson: detail }, place] = read;
+    const [{ lesson: detail }, place, curriculumArtwork] = read;
+    const artwork = artworkIndex(curriculumArtwork).lessons.get(params.lessonId) ?? artworkIndex(curriculumArtwork).academy;
     const { state, lockReason } = lessonState({ upcoming: null, access: detail.access, progress: detail.progress, blocker: place.blocker });
     const progressOf = new Map(detail.progress?.items.map((item) => [item.itemId, item]) ?? []);
     const blocker = lockReason === "lesson_order" && place.blocker
@@ -168,7 +170,7 @@ export const lesson = {
     return apiJson(context, snakeKeys({
       academy: academyBody(academy),
       lesson: {
-        id: detail.id, title: detail.title, description: detail.description, state, lockReason, blocker,
+        id: detail.id, title: detail.title, description: detail.description, artwork, state, lockReason, blocker,
         access: { status: detail.access.status, expiresAt: detail.access.expiresAt }, accessDays: detail.accessDays,
         extensionAvailable: detail.extensionAvailable, couponType: detail.couponType ?? null,
         prerequisitesMet: detail.prerequisitesMet,

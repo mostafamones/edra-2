@@ -75,6 +75,7 @@ beforeEach(() => {
     ],
     schedule_slots: [{ id: "s1", schedule_id: "a", weekday: 6, starts_at: "16:00:00", ends_at: "17:30:00" }],
     schedule_sessions: [{ id: "m1", schedule_id: "b", occurs_on: "2099-01-01", starts_at: "10:00:00", ends_at: "11:00:00" }],
+    schedule_occurrence_names: [{ schedule_id: "a", occurs_on: "2030-02-02", name: "Mock exam" }],
     groups: [{ id: "g1", name: "Nine A", level_id: "preparatory-3", track_id: "t1" }],
     global_levels: [{ id: "preparatory-3", name: "Third Preparatory" }],
     academy_tracks: [{ id: "t1", name: "Science" }],
@@ -93,6 +94,7 @@ describe("GET /api/v1/academies/{id}/schedules", () => {
     expect(body.schedules[0]).toMatchObject({
       id: "a", kind: "recurring", audience: "group", group_name: "Nine A", level_id: "preparatory-3", level_name: "Third Preparatory",
       track_name: "Science", slots: [{ weekday: 6, starts_at: "16:00:00", ends_at: "17:30:00" }], meetings: [],
+      occurrence_names: [{ occurs_on: "2030-02-02", name: "Mock exam" }],
       live_session_id: null, can_start: true,
     });
     // Future-dated one-offs are listed: planned times never restrict starting.

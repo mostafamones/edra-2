@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import type { StaffApiContext } from "@/lib/api/handler";
 import { apiError, apiJson, readJson, snakeKeys } from "@/lib/api/http";
-import { archiveSchedule, createSchedule, updateSchedule } from "./actions.server";
+import { archiveSchedule, createSchedule, nameOccurrence, updateSchedule } from "./actions.server";
 import { listStartableSchedules, MAX_SCHEDULE_PAGE, MAX_SCHEDULE_SEARCH, SCHEDULE_ARCHIVE_FILTERS, type ScheduleArchiveFilter } from "./data";
 
 /** The schedules part of the external `/api/v1` contract (snake_case JSON). */
@@ -81,4 +81,22 @@ export async function updateScheduleResponse(context: StaffApiContext, request: 
 export async function archiveScheduleResponse(context: StaffApiContext, academyId: string, scheduleId: string) {
   const result = await archiveSchedule(academyId, scheduleId, context.authority);
   return result.ok ? apiJson(context, { id: scheduleId }) : commandFailure(context, result.message);
+}
+
+const occurrenceBody = z.object({ name: z.string() });
+
+/**
+ * PATCH /api/v1/academies/{academyId}/schedules/{scheduleId}/occurrences/{date} — names one occurrence of the
+ * schedule on an academy-local day, through `nameOccurrence` (managers: any active schedule; instructors: active
+ * one-offs). An empty name, or the schedule title itself, clears it. Idempotent: repeating it changes nothing.
+ */
+export async function nameOccurrenceResponse(context: StaffApiContext, request: Request, academyId: string, scheduleId: string, date: string) {
+  if (!z.guid().safeParse(academyId).success || !z.guid().safeParse(scheduleId).success) return apiError(context, "NOT_FOUND");
+  if (!z.iso.date().safeParse(date).success) return apiError(context, "INVALID_REQUEST");
+  const parsed = occurrenceBody.safeParse(await readJson(request));
+  if (!parsed.success) return apiError(context, "INVALID_REQUEST");
+  const result = await nameOccurrence({ academyId, scheduleId, occursOn: date, name: parsed.data.name }, context.authority);
+  if (!result.ok) return commandFailure(context, result.message);
+  const name = parsed.data.name.trim();
+  return apiJson(context, { schedule_id: scheduleId, occurs_on: date, name: name || null });
 }

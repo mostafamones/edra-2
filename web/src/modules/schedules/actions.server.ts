@@ -107,12 +107,12 @@ const occurrenceNameSchema = z.object({
   name: z.string().trim().max(120, "Use 120 characters or fewer."),
 });
 
-/** Names one occurrence of a schedule (planned, live or ended). Same authority as editing the schedule. */
-export async function nameOccurrence(value: unknown): Promise<Result> {
+/** Names one occurrence of a schedule (planned, live or ended). Same authority as editing the schedule. `authority`: the bearer API's caller; omitted for the cookie web action. */
+export async function nameOccurrence(value: unknown, authority?: Authority | null): Promise<Result> {
   const parsed = occurrenceNameSchema.safeParse(value);
   if (!parsed.success) return invalid(parsed.error);
   const { academyId, scheduleId, occursOn, name } = parsed.data;
-  const actor = await academyMember(academyId);
+  const actor = await academyMember(academyId, authority);
   if (!actor) return { ok: false, message: "You do not have permission to name this session." };
   const { data: schedule } = await actor.db.from("schedules").select("kind,archived_at,academic_year_id")
     .eq("id", scheduleId).eq("academy_id", academyId).maybeSingle();
