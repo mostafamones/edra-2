@@ -10590,6 +10590,14 @@ export type Database = {
         }
         Returns: Json
       }
+      dev_cli_grant_members: {
+        Args: {
+          p_grant_id: string
+          p_project_ref: string
+          p_token_hash: string
+        }
+        Returns: Json
+      }
       dev_cli_grant_open: {
         Args: {
           p_code_challenge: string
@@ -10601,6 +10609,20 @@ export type Database = {
           p_redirect_uri: string
           p_run_id: string
           p_sealed_token: string
+          p_session_id: string
+        }
+        Returns: string
+      }
+      dev_cli_grant_open_runs: {
+        Args: {
+          p_code_challenge: string
+          p_code_hash: string
+          p_developer_id: string
+          p_expires_at: string
+          p_grant_id: string
+          p_project_ref: string
+          p_redirect_uri: string
+          p_runs: Json
           p_session_id: string
         }
         Returns: string
@@ -10751,6 +10773,24 @@ export type Database = {
           p_project_ref: string
           p_sections: Json
           p_token_hash: string
+        }
+        Returns: Json
+      }
+      dev_shared_student_link: {
+        Args: {
+          p_apply: boolean
+          p_enrolled_at: string | null
+          p_grant_id: string
+          p_key: string | null
+          p_level_id: string
+          p_logical_id: string | null
+          p_participation_type: string
+          p_primary_group_id: string | null
+          p_project_ref: string
+          p_source_record_id: string
+          p_source_run_id: string
+          p_token_hash: string
+          p_track_id: string | null
         }
         Returns: Json
       }

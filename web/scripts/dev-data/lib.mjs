@@ -19,6 +19,12 @@ export function checkOrigin(value) {
   return url.origin;
 }
 
+/** An academy selector: its slug (or an academy or run UUID). The server resolves it among the grant's academies only. */
+export function checkAcademy(value) {
+  if (typeof value !== "string" || !/^[a-z0-9][a-z0-9-]{0,99}$/.test(value)) throw new UsageError("--academy must be an academy slug from: npm run dev:data -- academies");
+  return value;
+}
+
 export function pkce() {
   const verifier = randomBytes(32).toString("base64url");
   return { verifier, challenge: createHash("sha256").update(verifier).digest("base64url"), state: randomBytes(24).toString("base64url") };
@@ -119,7 +125,7 @@ export function checkParams(declared = {}, params) {
 
 /** The preview counterpart of a write operation, when the catalogue has one. */
 export function previewOf(name, catalogue) {
-  const base = name.replace(/\.(create|set|apply)$/, "");
+  const base = name.replace(/\.(create|set|apply|link)$/, "");
   const candidate = `${base}.preview`;
   return base !== name && catalogue.some((entry) => entry.name === candidate) ? candidate : null;
 }

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { loadDevCliConsent } from "../-functions/dev-cli";
 
 // Developer data CLI consent (docs/technical/dev-data-cli.md). Local development app only.
@@ -21,23 +21,27 @@ const FAILURES = { unavailable: "The developer CLI is unavailable.", invalid: "T
 
 function Consent() {
   const result = Route.useLoaderData();
-  const [run, setRun] = useState("");
+  // Selection order is kept: the first selected academy is the CLI's default.
+  const [runs, setRuns] = useState<string[]>([]);
+  const toggle = (id: string, checked: boolean) => setRuns((current) => checked ? [...current.filter((run) => run !== id), id] : current.filter((run) => run !== id));
   return <section>
     <h1 className="text-2xl font-semibold">Connect developer CLI</h1>
     {result.status === "ready" ? <form className="mt-6 space-y-5" action="/api/development/cli/authorize" method="post">
       {result.fields.map(([key, value]) => <input key={key} name={key} type="hidden" value={value} />)}
-      <input name="run_id" type="hidden" value={run} />
-      <div className="space-y-2">
-        <Label htmlFor="dev-cli-academy">Academy</Label>
-        <Select value={run} onValueChange={setRun}>
-          <SelectTrigger id="dev-cli-academy" className="w-full" disabled={!result.runs.length}><SelectValue placeholder="Select academy" /></SelectTrigger>
-          <SelectContent>{result.runs.map((item) => <SelectItem key={item.id} value={item.id}>{item.academySlug}</SelectItem>)}</SelectContent>
-        </Select>
-      </div>
-      {result.runs.length === 0 && <p role="status">No synthetic academies available.</p>}
+      <input name="run_ids" type="hidden" value={runs.join(",")} />
+      {result.runs.length > 0 ? <FieldSet>
+        <FieldLegend variant="label">Academies</FieldLegend>
+        <FieldGroup className="gap-3">
+          {result.runs.map((item) => <Field key={item.id} orientation="horizontal">
+            <Checkbox id={`dev-cli-${item.id}`} checked={runs.includes(item.id)} disabled={!runs.includes(item.id) && runs.length >= result.maxRuns}
+              onCheckedChange={(checked) => toggle(item.id, checked === true)} />
+            <FieldLabel htmlFor={`dev-cli-${item.id}`} className="font-normal">{item.academySlug}</FieldLabel>
+          </Field>)}
+        </FieldGroup>
+      </FieldSet> : <p role="status">No synthetic academies available.</p>}
       <div className="flex justify-end gap-2">
         <Button variant="outline" name="decision" value="deny" type="submit">Decline</Button>
-        <Button name="decision" value="allow" type="submit" disabled={!run}>Connect</Button>
+        <Button name="decision" value="allow" type="submit" disabled={!runs.length}>Connect</Button>
       </div>
     </form> : <p role="alert" className="mt-4">{FAILURES[result.status]}</p>}
   </section>;

@@ -80,6 +80,16 @@ const announcementActivity = z.object({
     read: z.boolean(), emoji: z.string().min(1).max(16).nullable().default(null),
   }).strict().refine((entry) => entry.kind === "staff" ? Boolean(entry.account) && !entry.id : Boolean(entry.id) && !entry.account)).min(1).max(500),
 }).strict();
+const sharedStudent = z.object({
+  sourceAcademy: z.string().min(1).max(100).describe("Slug, academy ID, or run ID of the source academy covered by this grant"),
+  sourceStudentRecordId: guid.describe("Registered primary synthetic student's annual_student_record_id in the source academy"),
+  logicalId: z.string().regex(/^account:student:[a-z0-9-]+$/).optional().describe("Optional logical ID in the target run; defaults to account:student:shared-<prefix>"),
+  levelId: z.string().min(1).max(40),
+  trackId: guid.nullable().default(null),
+  participationType: z.enum(["in_person", "online_only"]).default("in_person"),
+  primaryGroupId: guid.nullable().default(null),
+  enrolledAt: z.iso.datetime({ offset: true }).nullable().default(null),
+}).strict();
 const key = { key: guid.describe("Idempotency key: a new UUID per intended change, reused for a retry of the same change.") };
 const concernResult = <T>(result: { ok: true; data: T } | { ok: false; code: string }): CliResult => result.ok ? { ok: true, data: result.data } : fail(result.code === "validation" ? "invalid_request" : result.code);
 
@@ -105,7 +115,8 @@ async function studentRow(context: CliContext, assignmentId: string, recordId: s
 
 const SCOPED_ERRORS = new Set(["validation", "invalid_marks", "unauthorized", "busy", "not_found", "idempotency_conflict", "unregistered_student",
   "not_eligible", "invalid_state", "year_unavailable", "exam_not_closed", "not_paper_exam", "invalid_received_at", "existing_work",
-  "invalid_level", "invalid_assessment", "not_published", "no_videos", "progress_unavailable", "extension_used", "timeline_window_unavailable",
+  "invalid_level", "invalid_track", "invalid_group", "invalid_enrolled_at", "same_academy", "academy_unavailable", "existing_student",
+  "invalid_assessment", "not_published", "no_videos", "progress_unavailable", "extension_used", "timeline_window_unavailable",
   "unregistered_account", "existing_announcement", "not_recipient"]);
 
 /** Calls one scoped private operation for this grant; the database revalidates the grant before anything else. */
@@ -129,7 +140,7 @@ const op = <S extends z.ZodType>(definition: Operation<S>) => definition as unkn
 
 export const OPERATIONS: Record<string, Operation<z.ZodType>> = {
   context: op({
-    writes: false, description: "The granted academy, run, open year, levels and your staff role.", input: z.object({}).strict(),
+    writes: false, description: "The selected academy, run, open year, levels, your staff role and every academy the grant covers.", input: z.object({}).strict(),
     run: async (context) => {
       const { grant, authority } = context;
       const [member, year, levels] = await Promise.all([
@@ -139,16 +150,48 @@ export const OPERATIONS: Record<string, Operation<z.ZodType>> = {
       return { ok: true, data: {
         academy: { id: grant.academyId, slug: grant.academySlug, name: grant.academyName }, runId: grant.runId, projectRef: grant.projectRef,
         academicYear: year ? { id: year.id, startYear: year.start_year } : null, levels: (levels.data ?? []).map((level) => level.level_id),
-        staffRole: member?.role ?? null, expiresAt: grant.expiresAt,
+        staffRole: member?.role ?? null, expiresAt: grant.expiresAt, academies: context.academies,
       } };
     },
   }),
   students: op({
     writes: false, description: "Registered synthetic students of the run, with their student record IDs.", input: z.object({}).strict(),
     run: async ({ config, grant }) => {
-      const targets = await rpc<{ students: { logical_id: string; display_name: string; annual_student_record_id: string; participation_type?: string }[] } | null>(config, "dev_run_targets", { p_run_id: grant.runId });
-      return { ok: true, data: (targets?.students ?? []).map((student) => ({ logicalId: student.logical_id, name: student.display_name, studentRecordId: student.annual_student_record_id, participationType: student.participation_type ?? null })) };
+      const targets = await rpc<{ students: { logical_id: string; display_name: string; annual_student_record_id: string; participation_type?: string; shared?: boolean; academies?: string[] }[] } | null>(config, "dev_run_targets", { p_run_id: grant.runId });
+      return { ok: true, data: (targets?.students ?? []).map((student) => ({
+        logicalId: student.logical_id, name: student.display_name, studentRecordId: student.annual_student_record_id,
+        participationType: student.participation_type ?? null,
+        ...(student.shared ? { shared: true, academies: student.academies ?? [] } : {}),
+      })) };
     },
+  }),
+  groups: op({
+    writes: false, description: "Active groups and tracks of the academy's open year.", input: z.object({}).strict(),
+    run: async (context) => {
+      const { grant, authority } = context;
+      const year = await openYear(context);
+      if (!year) return fail("year_unavailable");
+      const [groups, tracks] = await Promise.all([
+        authority.db.from("groups").select("id,name,level_id,track_id").eq("academy_id", grant.academyId).eq("academic_year_id", year.id).is("archived_at", null).order("name"),
+        authority.db.from("academy_tracks").select("id,name,level_id").eq("academy_id", grant.academyId).order("sort_order"),
+      ]);
+      if (groups.error || tracks.error) return fail("unavailable");
+      const trackOf = new Map((tracks.data ?? []).map((track) => [track.id, track.name]));
+      return { ok: true, data: {
+        groups: (groups.data ?? []).map((group) => ({ id: group.id, name: group.name, levelId: group.level_id, trackId: group.track_id, trackName: group.track_id ? (trackOf.get(group.track_id) ?? null) : null })),
+        tracks: (tracks.data ?? []).map((track) => ({ id: track.id, name: track.name, levelId: track.level_id })),
+      } };
+    },
+  }),
+  "shared-student.preview": op({
+    writes: false, description: "Preview linking a registered primary synthetic student from another academy of this grant into the selected academy. Writes nothing.",
+    input: sharedStudent,
+    run: (context, input) => runSharedStudent(context, input, null, false),
+  }),
+  "shared-student.link": op({
+    writes: true, description: "Link a registered primary synthetic student from another academy of this grant into the selected academy, creating their student profile, open-year annual record and shared registry row.",
+    input: sharedStudent.extend(key),
+    run: (context, input) => runSharedStudent(context, input, input.key, true),
   }),
   assignments: op({
     writes: false, description: "Assignments of the academy, newest first.",
@@ -492,6 +535,25 @@ export const OPERATIONS: Record<string, Operation<z.ZodType>> = {
     run: (context, input) => scoped(context, "dev_announcement_activity", { p_key: input.key, p_announcement_id: input.announcementId, p_entries: input.entries }, true),
   }),
 };
+
+function runSharedStudent(context: CliContext, input: z.infer<typeof sharedStudent>, requestKey: string | null, apply: boolean) {
+  const source = (context.academies ?? []).find(
+    (academy) => academy.slug === input.sourceAcademy || academy.id === input.sourceAcademy || academy.runId === input.sourceAcademy,
+  );
+  if (!source) return Promise.resolve(fail("academy_unavailable", { academies: context.academies ?? [] }));
+  if (source.runId === context.grant.runId) return Promise.resolve(fail("same_academy"));
+  return scoped(context, "dev_shared_student_link", {
+    p_key: requestKey,
+    p_source_run_id: source.runId,
+    p_source_record_id: input.sourceStudentRecordId,
+    p_logical_id: input.logicalId ?? null,
+    p_level_id: input.levelId,
+    p_track_id: input.trackId,
+    p_participation_type: input.participationType,
+    p_primary_group_id: input.primaryGroupId,
+    p_enrolled_at: input.enrolledAt,
+  }, apply);
+}
 
 function announcementResult<T>(result: { ok: true; data: T } | { ok: false; code: string }): CliResult {
   return result.ok ? { ok: true, data: result.data } : fail(result.code === "validation" ? "invalid_request" : result.code);
