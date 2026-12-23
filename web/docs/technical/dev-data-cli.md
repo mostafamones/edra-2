@@ -1,6 +1,6 @@
 # Developer data CLI
 
-Targeted, persisted edits to one registered synthetic academy in the configured cloud development project, through the running local Edra app. Product rules: [Agent data editing](../product/domains/development-tools.md#agent-data-editing). To browse and act in the app as generated identities, use the [local agent CLI](dev-agent-cli.md).
+Targeted, persisted edits to registered synthetic academies in the configured cloud development project, through the running local Edra app. One sign-in may cover several of your own ready academies; each command acts in one of them. Product rules: [Agent data editing](../product/domains/development-tools.md#agent-data-editing). To browse and act in the app as generated identities, use the [local agent CLI](dev-agent-cli.md).
 
 **Writes need an explicit owner request.** An agent runs a writing command (any `call` with `--apply`, any `script` with `--apply`) only when the owner asked for that change, and keeps it to the requested scope. Reads, previews and dry runs are always allowed.
 
@@ -8,9 +8,10 @@ When the owner asks to remake a scenario on existing synthetic records, use a na
 
 ## How it works
 
-- `npm run dev:data -- login` opens Edra in the browser. You sign in with your own account (an allowlisted developer) and pick one registered, ready synthetic academy. The browser returns a single-use code to `http://127.0.0.1:51234/callback`. The CLI redeems it with its PKCE verifier (S256) for an opaque token. If the browser runs on a different machine, forward its local port `51234` to `127.0.0.1:51234` on the CLI host before starting `login --no-open`.
+- `npm run dev:data -- login` opens Edra in the browser. You sign in with your own account (an allowlisted developer) and select one or more of your registered, ready synthetic academies (up to 20). The browser returns a single-use code to `http://127.0.0.1:51234/callback`. The CLI redeems it with its PKCE verifier (S256) for an opaque token. If the browser runs on a different machine, forward its local port `51234` to `127.0.0.1:51234` on the CLI host before starting `login --no-open`.
 - The token is stored only in `~/.config/edra/dev-data-cli.json` (`$XDG_CONFIG_HOME/edra/…`), mode `0600`. It is never printed, passed as an argument or read from the environment. The server keeps your access token sealed; browser cookies, refresh tokens and database keys never reach the terminal.
-- A grant lasts at most an hour and never longer than the browser session's current access token. On **every** request the server rechecks: the grant is unrevoked and unexpired, your Auth session still exists, you are still allowlisted (`EDRA_DEV_DEVELOPER_IDS` and the registry) and not a generated account, the run is ready, yours, and in the configured project (`EDRA_DEV_PROJECT_REF`). Logging out, signing out of that browser session or removing developer access ends the grant. Ordinary academy owners and generated preview identities cannot obtain one.
+- A grant lasts at most an hour and never longer than the browser session's current access token. On **every** request the server rechecks: the grant is unrevoked and unexpired, your Auth session still exists, you are still allowlisted (`EDRA_DEV_DEVELOPER_IDS` and the registry) and not a generated account, the selected academy's run is ready, yours, and in the configured project (`EDRA_DEV_PROJECT_REF`). Logging out, signing out of that browser session or removing developer access ends the grant for every academy. Ordinary academy owners and generated preview identities cannot obtain one.
+- **Several academies.** A multi-academy grant is one token with one server-side grant row per academy, each holding its own sealed copy of the access token. Each request names its academy (the CLI sends your selected default, or `--academy`); with a single academy no name is needed. The server resolves the name only among the grant's live academies, checks that academy's row on its own and runs the command and every target check in that academy and run, exactly as for a single-academy grant. An academy whose run stops being ready drops out of `academies` while the others keep working; a name the grant does not cover is refused (`academy_unavailable`), never resolved to another academy. Idempotency keys are per academy: a key used in one academy is refused in another (`idempotency_conflict`).
 - The surface exists only when Developer mode is configured (non-production, `EDRA_DEV_MODE_ENABLED=true`, matching project, service key and encryption key) **and** the staff origin is the local `http://app.edra.localhost:300x` app. Tunnel hosts and deployments return 404.
 - The CLI sends typed operations only. Every operation checks that each student is a registered synthetic student of the selected run and every assessment or lesson belongs to its academy. There is no operation that accepts SQL, code or table names.
 
@@ -26,13 +27,15 @@ Run from `web/`. Output is JSON on stdout; messages go to stderr. Exit codes: `0
 
 | Command | Writes | Purpose |
 | --- | --- | --- |
-| `login [--origin http://app.edra.localhost:3000] [--no-open]` | grant only | Browser sign-in and academy selection. With `--no-open`, open the printed URL yourself. |
-| `logout` | grant only | Revoke the grant and delete the local credential. |
-| `status` | no | Granted academy, run, project, open year, levels, your staff role, grant expiry. |
+| `login [--origin http://app.edra.localhost:3000] [--no-open]` | grant only | Browser sign-in; select one or more academies. The first one selected becomes the default. With `--no-open`, open the printed URL yourself. |
+| `logout` | grant only | Revoke the grant (every academy) and delete the local credential. |
+| `academies [--academy SLUG]` | no | The academies the grant still covers and the selected default. |
+| `use <slug>` | no | Make another granted academy the default for later commands (checked with the server first). |
+| `status [--academy SLUG]` | no | Selected academy, run, project, open year, levels, your staff role, grant expiry, and every granted academy (`academies`). |
 | `commands [--origin URL]` | no | The operation catalogue: name, whether it writes, description and JSON Schema input. Works before login. |
-| `call <operation> [--input JSON \| --input-file F] [--apply]` | if the operation writes | Run one operation. Writes are refused without `--apply`. |
+| `call <operation> [--input JSON \| --input-file F] [--apply] [--academy SLUG]` | if the operation writes | Run one operation in the selected academy (or `--academy`). Writes are refused without `--apply`. |
 | `scripts` | no | List the repository data scripts. |
-| `script <name \| path.mjs> [--param name=value …] [--apply] [--invocation UUID]` | with `--apply` | Run a data script. Without `--apply` writes are previewed or listed, not sent. |
+| `script <name \| path.mjs> [--param name=value …] [--apply] [--invocation UUID] [--academy SLUG]` | with `--apply` | Run a data script; every call of the run acts in that one academy. Without `--apply` writes are previewed or listed, not sent. |
 
 ### Operations
 
@@ -40,7 +43,8 @@ Run from `web/`. Output is JSON on stdout; messages go to stderr. Exit codes: `0
 
 | Operation | Writes | Path |
 | --- | --- | --- |
-| `context`, `students`, `assignments`, `assignment`, `marks`, `exams`, `exam`, `exam.student`, `lessons`, `progress`, `progress.activity` | no | Domain reads as you (staff RLS). `students` lists registered synthetic students with `studentRecordId`. `progress` is the staff student-learning read and `progress.activity` reads the Online Timeline. |
+| `context`, `students`, `groups`, `assignments`, `assignment`, `marks`, `exams`, `exam`, `exam.student`, `lessons`, `progress`, `progress.activity` | no | Domain reads as you (staff RLS). `students` lists registered synthetic students with `studentRecordId` (and `shared`/`academies` for multi-academy students). `groups` lists active open-year groups and tracks. `progress` is the staff student-learning read and `progress.activity` reads the Online Timeline. |
+| `shared-student.preview` / `shared-student.link` | link | Link a registered primary synthetic student from another academy covered by the same multi-academy grant into the selected academy, creating their academy student profile, open-year annual record and shared registry row in one transaction. |
 | `marks.save` | yes | Assignments domain `saveMarks` as you: expected version, idempotency `key`, private marking. Reports `workRecorded`. A part mark that would replace question-level answers is refused with `replaces_answers` unless `replaceAnswers: true`. |
 | `assignment.create` | yes | Assignments domain create as you; `assignmentId` is the create identity, reuse it on retry. |
 | `assignment.work` | yes | Assignments domain `recordWork` as you (expected version). |
@@ -66,7 +70,7 @@ Ordinary writes (`marks.save`, `assignment.*`, `concern.message`) use your curre
 
 ### Errors
 
-`unauthorized` (sign in again: expired, logged out, session ended or access removed), `apply_required`, `invalid_request` (with `issues`), `unsupported_command`, `unregistered_student`, `not_found` (also for another academy's records), `conflict` (stale version; the current row is included, read it again and review before retrying), `replaces_answers`, `busy`, `idempotency_conflict`, domain codes such as `not_recipient` or `year_unavailable`, and fixture codes below.
+`unauthorized` (sign in again: expired, logged out, session ended or access removed), `academy_required` (the grant covers several academies and none was named) and `academy_unavailable` (the named academy is not, or no longer, covered; both list the granted `academies`), `apply_required`, `invalid_request` (with `issues`), `unsupported_command`, `unregistered_student`, `not_found` (also for another academy's records), `conflict` (stale version; the current row is included, read it again and review before retrying), `replaces_answers`, `busy`, `idempotency_conflict`, domain codes such as `not_recipient` or `year_unavailable`, and fixture codes below.
 
 ## Discover and select
 
@@ -79,7 +83,15 @@ npm run dev:data -- call assignments --input '{"state":"active"}'
 npm run dev:data -- call exams
 ```
 
-To switch academy, `logout` and `login` again and pick another run.
+With several academies granted, choose where commands act:
+
+```bash
+npm run dev:data -- academies                       # granted academies and the default
+npm run dev:data -- use math                        # change the default
+npm run dev:data -- call students --academy code    # one command in another granted academy
+```
+
+To add an academy that is not in the grant, `login` again and select it (a new login replaces the local credential; `logout` first to revoke the old grant immediately).
 
 ## Worked example: one student's lesson progress
 
@@ -210,7 +222,7 @@ export const params = {
   state: { description: "…", choices: ["a", "b"], default: "a" },
 };
 export default async function run(ctx, params) {
-  // ctx.context: status data (academy, runId, levels, academicYear, staffRole)
+  // ctx.context: status data (academy, runId, levels, academicYear, staffRole, academies) of the run's one academy
   // ctx.call(operation, input): any catalogue operation; returns data or throws with the error code
   // ctx.key(label): stable idempotency key for this invocation and label
   // ctx.apply: false in a dry run; write calls then return their preview (or { planned: true })
@@ -230,8 +242,8 @@ Full synthetic academy creation, verification, refresh and reset stay under `npm
 
 ## Verification evidence
 
-- Unit: `npx vitest run src/modules/development/cli` (grant flow, local-only gating, token binding, catalogue, apply gating, replacement guard, conflicts, cross-academy and unregistered refusals, log contents) and `npm run test:dev-data` (CLI helpers, credential file mode, script resolution, tool allowlist, script exports).
-- Database (disposable GitHub Actions instance): `npm run test:db -- announcements` covers the developer announcement functions' grants; `npm run test:db -- dev_data_cli` (grants and every refusal, fixtures, lessons, progress, rollback, audit, suppression) and the `DX1`–`DX3` scenarios in `supabase/tests/concurrency.sh` (concurrent identical retries, competing keys, refresh refusal).
+- Unit: `npx vitest run src/modules/development/cli` (grant flow, multi-academy consent, per-academy sealing and selection, local-only gating, token binding, catalogue, apply gating, replacement guard, conflicts, cross-academy and unregistered refusals, log contents) and `npm run test:dev-data` (CLI helpers, credential file mode, script resolution, tool allowlist, script exports).
+- Database (disposable GitHub Actions instance): `npm run test:db -- announcements` covers the developer announcement functions' grants; `npm run test:db -- dev_data_cli` (grants and every refusal, multi-academy grants: all-or-nothing consent, family exchange, per-academy liveness and revocation, per-run scoped checks and per-academy keys, fixtures, lessons, progress, rollback, audit, suppression) and the `DX1`–`DX3` scenarios in `supabase/tests/concurrency.sh` (concurrent identical retries, competing keys, refresh refusal).
 - Hosted smoke test: with the owner's authorization, through the local app against the development project; record results in the pull request.
 
 ## Related: inbound WhatsApp verification
@@ -243,3 +255,14 @@ Signup and parent-link verification state is created by the flows themselves, no
 Choose an active registered annual student record from `npm run dev:data -- call students`. Preview a single note with
 `npm run dev:data -- script academic-note --param student=<id> --param audience=both`.
 Use `staff` (default), `student`, `parent` or `both`. Optionally pass `--param body="…"`. Only on an explicit request to write this fixture, append `--apply`. Reuse the invocation ID for an identical retry. The command appends one note through the developer's staff authority. Check the student record, the connected student's Notifications and the staff parent report preview against the selected audience. No WhatsApp message is sent.
+
+### Multi-academy synthetic student
+
+With a multi-academy CLI grant covering both ready academies of the same developer, link a registered primary synthetic student from one academy into the second:
+
+```bash
+npm run dev:data -- script shared-student --academy edra-dev-aa0f29a1 --param source=code               # preview
+npm run dev:data -- script shared-student --academy edra-dev-aa0f29a1 --param source=code --apply       # link
+```
+
+By default the script takes the source academy's first unshared student, the target's first level and that level's first group without a track. Override with `--param student=<record id>`, `level=…`, `group=<id>`, `participation=online_only` or `logical=account:student:…`. Re-running it for a student already shared from the source academy reports the existing link instead of creating duplicate profiles or Auth accounts; `--invocation` replays an interrupted run. External deliveries stay suppressed and each academy's `studentRecordId` stays scoped to its own run. Verify in Edra by opening the student through `npm run dev:agent -- open --academy code --persona shared` (or Developer mode **View as student**) and switching between both academies in the student portal.

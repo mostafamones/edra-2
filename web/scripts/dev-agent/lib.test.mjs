@@ -56,7 +56,7 @@ const personas = {
   ],
   students: [
     { logicalId: "account:student:s1", displayName: "Nour Online", recordId: "c0000000-0000-4000-8000-000000000001" },
-    { logicalId: "account:student:s2", displayName: "Omar", recordId: "c0000000-0000-4000-8000-000000000002" },
+    { logicalId: "account:student:s2", displayName: "Omar", recordId: "c0000000-0000-4000-8000-000000000002", shared: true, academies: ["code", "edra-dev-aa0f29a1"] },
   ],
 };
 
@@ -66,6 +66,8 @@ test("resolves personas by role and position, logical ID or student record", () 
   assert.equal(resolvePersona(personas, "instructor:2").displayName, "Basma");
   assert.equal(resolvePersona(personas, "instructor:3"), null);
   assert.equal(resolvePersona(personas, "student:2").displayName, "Omar");
+  assert.equal(resolvePersona(personas, "shared").displayName, "Omar");
+  assert.equal(resolvePersona(personas, "shared:2"), null);
   assert.equal(resolvePersona(personas, "c0000000-0000-4000-8000-000000000001").displayName, "Nour Online");
   assert.equal(resolvePersona(personas, "account:staff:instructor-b").displayName, "Basma");
   assert.equal(resolvePersona(personas, "account:staff:elsewhere"), null);
@@ -78,6 +80,7 @@ test("filters large persona lists", () => {
   assert.equal(filterPersonas(personas, { role: "instructor" }).students.length, 0);
   const search = filterPersonas(personas, { role: "student", search: "nour" });
   assert.deepEqual([search.staff.length, search.students.length, search.studentsTotal], [0, 1, 1]);
+  assert.equal(filterPersonas(personas, { role: "student", search: "edra-dev-aa0f29a1" }).students[0].displayName, "Omar");
   assert.equal(filterPersonas(personas, { limit: "1" }).students.length, 1);
   assert.throws(() => filterPersonas(personas, { limit: "0" }), UsageError);
 });

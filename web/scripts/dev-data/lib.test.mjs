@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
-  UsageError, authorizeUrl, checkOrigin, checkParams, credentialPath, derivedKey, isUuid, loadCredential, parseOptions, parseParams, pkce,
+  UsageError, authorizeUrl, checkAcademy, checkOrigin, checkParams, credentialPath, derivedKey, isUuid, loadCredential, parseOptions, parseParams, pkce,
   previewOf, removeCredential, resolveScript, saveCredential, toolCommand,
 } from "./lib.mjs";
 
@@ -20,6 +20,13 @@ test("only the local staff app is an accepted origin", () => {
   for (const origin of ["https://app.edra.localhost:3000", "http://learn.edra.localhost:3000", "http://app.edra.localhost:8080", "http://example.com:3000", "http://app.edra.localhost:3000/x"]) {
     assert.throws(() => checkOrigin(origin), UsageError, origin);
   }
+});
+
+test("an academy selector is a slug or UUID, never free text", () => {
+  assert.equal(checkAcademy("code"), "code");
+  assert.equal(checkAcademy("cli-a-1"), "cli-a-1");
+  assert.equal(checkAcademy("e0000000-0000-4000-8000-000000000001"), "e0000000-0000-4000-8000-000000000001");
+  for (const value of ["", "Code", "-code", "code/../x", "a b", "x".repeat(101), undefined]) assert.throws(() => checkAcademy(value), UsageError, String(value));
 });
 
 test("PKCE challenge is the S256 of the verifier and the authorize URL carries it", () => {
@@ -87,10 +94,11 @@ test("scripts resolve by name or as a .mjs file inside web/ only", () => {
 });
 
 test("dry runs use the preview counterpart of a write when one exists", () => {
-  const catalogue = ["lesson.preview", "lesson.create", "progress.preview", "progress.set", "fixture.preview", "fixture.apply", "marks.save", "assignment.create"].map((name) => ({ name }));
+  const catalogue = ["lesson.preview", "lesson.create", "progress.preview", "progress.set", "fixture.preview", "fixture.apply", "shared-student.preview", "shared-student.link", "marks.save", "assignment.create"].map((name) => ({ name }));
   assert.equal(previewOf("lesson.create", catalogue), "lesson.preview");
   assert.equal(previewOf("progress.set", catalogue), "progress.preview");
   assert.equal(previewOf("fixture.apply", catalogue), "fixture.preview");
+  assert.equal(previewOf("shared-student.link", catalogue), "shared-student.preview");
   assert.equal(previewOf("assignment.create", catalogue), null);
   assert.equal(previewOf("marks.save", catalogue), null);
 });

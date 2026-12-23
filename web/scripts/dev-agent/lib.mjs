@@ -99,8 +99,8 @@ export function chooseServer(servers, taskWeb) {
 
 /**
  * A persona reference: a logical ID (account:staff:…, account:student:…), a role (owner, head_admin, admin,
- * instructor; instructor:2 picks the second instructor), student or student:N (most active first), or a student
- * record UUID.
+ * instructor; instructor:2 picks the second instructor), student or student:N (most active first), shared or
+ * shared:N (multi-academy synthetic students, most active first), or a student record UUID.
  */
 export function resolvePersona(personas, reference) {
   if (/^account:(staff|student):[a-z0-9-]+$/.test(reference)) {
@@ -112,6 +112,7 @@ export function resolvePersona(personas, reference) {
   if (!match) return null;
   const index = Number(match[2] ?? 1) - 1;
   if (match[1] === "student") return personas.students[index] ?? null;
+  if (match[1] === "shared") return personas.students.filter((entry) => entry.shared)[index] ?? null;
   if (!ROLES.includes(match[1])) return null;
   return personas.staff.filter((entry) => entry.role === match[1])[index] ?? null;
 }
@@ -119,7 +120,8 @@ export function resolvePersona(personas, reference) {
 /** Persona listing filters for large academies. */
 export function filterPersonas(personas, { role, search, limit }) {
   const text = search?.toLowerCase();
-  const keep = (entry) => !text || entry.displayName.toLowerCase().includes(text) || entry.logicalId.includes(text) || entry.recordId === search;
+  const keep = (entry) => !text || entry.displayName.toLowerCase().includes(text) || entry.logicalId.includes(text)
+    || entry.recordId === search || Boolean(entry.academies?.some((slug) => slug.toLowerCase().includes(text)));
   const max = limit === undefined ? 20 : Number(limit);
   if (!Number.isInteger(max) || max < 1 || max > 500) throw new UsageError("--limit must be 1–500");
   const staff = role && role !== "student" ? personas.staff.filter((entry) => entry.role === role) : role === "student" ? [] : personas.staff;

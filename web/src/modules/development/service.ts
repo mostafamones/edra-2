@@ -29,7 +29,7 @@ type Control = {
 };
 type Targets = {
   staff: { logical_id: string; role: Exclude<PreviewRole, "student">; display_name: string }[];
-  students: { logical_id: string; display_name: string; annual_student_record_id: string; participation_type?: string }[];
+  students: { logical_id: string; display_name: string; annual_student_record_id: string; participation_type?: string; shared?: boolean; academies?: string[] }[];
 };
 type Claims = { sub: string; session_id: string };
 
@@ -190,12 +190,12 @@ async function performSwitch(plan: SwitchPlan): Promise<PreviewResult> {
     const refreshed = seal(config.key, JSON.stringify(pairOf(data.session)), originalContext(config, control));
     if (await complete(null, null, null, refreshed) !== "completed") return fail("conflict");
   } else {
-    const account = await rpc<{ user_id: string; phone: string; credential: string } | null>(config, "dev_account", {
+    const account = await rpc<{ user_id: string; phone: string; credential: string; credential_run_id?: string } | null>(config, "dev_account", {
       p_run_id: runId, p_logical_id: target,
     });
     if (!account) return fail("invalid_target");
     const password = open(config.key, account.credential, {
-      purpose: "account-password", projectRef: config.projectRef, runId, subject: account.user_id,
+      purpose: "account-password", projectRef: config.projectRef, runId: account.credential_run_id ?? runId, subject: account.user_id,
     });
     const transient = createSupabaseClient(config.url, config.publishableKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -272,7 +272,10 @@ export async function previewStatus(): Promise<PreviewStatus> {
       academies: (await registeredRuns(config, control.developer_id)).map(r => ({ id: r.id, academySlug: r.academy_slug })),
       priorStaff: current.kind === "student" ? identity(control.prior_logical_id, targets, developerName) : null,
       staffTargets: targets.staff.map((entry) => ({ logicalId: entry.logical_id, displayName: entry.display_name, role: entry.role })),
-      students: targets.students.map((entry) => ({ logicalId: entry.logical_id, displayName: entry.display_name, recordId: entry.annual_student_record_id, participationType: entry.participation_type })),
+      students: targets.students.map((entry) => ({
+        logicalId: entry.logical_id, displayName: entry.display_name, recordId: entry.annual_student_record_id, participationType: entry.participation_type,
+        ...(entry.shared ? { shared: true, academies: entry.academies ?? [] } : {}),
+      })),
     };
   }
   if (!config.developerIds.has(claims.sub)) return { available: false };
@@ -284,7 +287,10 @@ export async function previewStatus(): Promise<PreviewStatus> {
   const targets = await rpc<Targets>(config, "dev_run_targets", { p_run_id: preview.run.id });
   return {
     available: true, active: false, run: { id: preview.run.id, academySlug: preview.run.academy_slug },
-    students: targets.students.map((entry) => ({ logicalId: entry.logical_id, displayName: entry.display_name, recordId: entry.annual_student_record_id, participationType: entry.participation_type })),
+    students: targets.students.map((entry) => ({
+      logicalId: entry.logical_id, displayName: entry.display_name, recordId: entry.annual_student_record_id, participationType: entry.participation_type,
+      ...(entry.shared ? { shared: true, academies: entry.academies ?? [] } : {}),
+    })),
   };
 }
 

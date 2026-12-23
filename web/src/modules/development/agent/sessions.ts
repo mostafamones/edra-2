@@ -50,7 +50,7 @@ export type AgentRun = {
 };
 type Targets = {
   staff: { logical_id: string; role: string; display_name: string }[];
-  students: { logical_id: string; display_name: string; annual_student_record_id: string; participation_type?: string }[];
+  students: { logical_id: string; display_name: string; annual_student_record_id: string; participation_type?: string; shared?: boolean; academies?: string[] }[];
 };
 type Runner = { id: string; tokenHash: string };
 
@@ -74,6 +74,7 @@ export async function agentPersonas(config: DevelopmentConfig, run: AgentRun) {
     students: targets.students.map((entry) => ({
       logicalId: entry.logical_id, displayName: entry.display_name, recordId: entry.annual_student_record_id,
       participationType: entry.participation_type ?? null,
+      ...(entry.shared ? { shared: true, academies: entry.academies ?? [] } : {}),
     })),
   };
 }
@@ -133,11 +134,13 @@ export async function openAgentSession(config: DevelopmentConfig, runner: Runner
       return success(prior.id!, url.href, prior.expires_at!, true, prior.destination!);
     }
 
-    const account = await rpc<{ user_id: string; phone: string; credential: string } | null>(config, "dev_account", {
+    const account = await rpc<{ user_id: string; phone: string; credential: string; credential_run_id?: string } | null>(config, "dev_account", {
       p_run_id: run.id, p_logical_id: persona.logicalId,
     });
     if (!account) return { ok: false, error: "invalid_target" };
-    const password = open(config.key, account.credential, { purpose: "account-password", projectRef: config.projectRef, runId: run.id, subject: account.user_id });
+    const password = open(config.key, account.credential, {
+      purpose: "account-password", projectRef: config.projectRef, runId: account.credential_run_id ?? run.id, subject: account.user_id,
+    });
     const transient = createSupabaseClient(config.url, config.publishableKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
