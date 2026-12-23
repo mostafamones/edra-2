@@ -92,13 +92,13 @@ beforeEach(() => {
 });
 
 describe("student directory and record", () => {
-  it("lists the open year with the web filters and without phone numbers", async () => {
+  it("lists the open year with the web filters and phone numbers", async () => {
     state.rpc.list_student_records = { data: { rows: [listRow], total: 1 }, error: null };
     const response = await students.students.GET(get("/students?q=lai&status=all&type=in_person&page=1&size=50"), p);
     expect(response.status).toBe(200);
     const json = await response.json();
     expect(json).toMatchObject({ academic_year_id: YEAR, total: 1, year_total: 40, page: 1, size: 50, students: [{ id: RECORD, full_name: "Laila Hassan", group_name: "10 A", version: 3 }] });
-    expect(JSON.stringify(json)).not.toContain("+20100");
+    expect(json).toMatchObject({ students: [{ student_phone: "+201000000001", parent_phone: "+201000000002" }] });
     const call = state.calls.find((c) => c[1] === "list_student_records")!;
     expect(call[2]).toMatchObject({ p_academy_id: ACADEMY, p_academic_year_id: YEAR, p_search: "lai", p_status: "all", p_participation_type: "in_person", p_page_index: 0, p_page_size: 50 });
   });

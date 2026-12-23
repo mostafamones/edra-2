@@ -12,8 +12,8 @@ const modules = import.meta.glob([
 ], { eager: true }) as Record<string, { Route: { options: { server?: { handlers?: unknown } } } }>;
 
 describe("HTTP route method responses", () => {
-  it("covers all 215 migrated handlers", () => {
-    expect(Object.keys(modules)).toHaveLength(215);
+  it("covers all 221 migrated handlers", () => {
+    expect(Object.keys(modules)).toHaveLength(221);
   });
 
   it.each(["attendance", "results", "search", "academic-notes"])("exposes student %s as a read-only route", (name) => {
