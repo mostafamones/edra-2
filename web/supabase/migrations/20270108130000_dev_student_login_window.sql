@@ -1,3 +1,19 @@
+-- The V9 branch can be tested independently of the stacked CLI branch. Ensure the
+-- composite target used by the window foreign key exists when the multi-academy
+-- migration is present only through the base branch.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'edra_private.dev_accounts'::regclass
+      and conname = 'dev_accounts_run_user_unique'
+  ) then
+    alter table edra_private.dev_accounts
+      add constraint dev_accounts_run_user_unique unique (run_id, user_id);
+  end if;
+end;
+$$;
+
 -- Only the trusted development credential CLI issues these windows. A password alone
 -- still grants no application access to an ordinary generated account.
 create table edra_private.dev_student_login_windows (
