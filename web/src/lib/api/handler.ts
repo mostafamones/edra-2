@@ -28,13 +28,12 @@ export function hasSessionCookie(cookieHeader: string | null): boolean {
   });
 }
 
-/**
- * Runs an external API handler for a signed-in staff member. Authentication is bearer-only: the
- * token is verified, mixed cookie + bearer requests are rejected, and every request is throttled
- * per user. Academy membership is checked by the domain operation the handler calls.
- */
-export async function withStaffApi(
-  request: Request, methods: string, kind: keyof typeof LIMITS, handler: (context: StaffApiContext) => Promise<Response>,
+async function runBearerApi(
+  request: Request,
+  methods: string,
+  kind: keyof typeof LIMITS,
+  requireStudent: boolean,
+  handler: (context: StaffApiContext) => Promise<Response>,
   internalMessage?: string,
 ): Promise<Response> {
   const context: ApiContext = { requestId: crypto.randomUUID(), origin: request.headers.get("origin"), methods };
@@ -47,7 +46,22 @@ export async function withStaffApi(
     if (!authority) return apiError(context, "UNAUTHENTICATED");
 
     const { limit, windowSeconds } = LIMITS[kind];
-    const { data, error } = await authority.db.rpc("consume_api_quota", { p_bucket: `api:${kind}`, p_limit: limit, p_window_seconds: windowSeconds });
+    const quotaPromise = authority.db.rpc("consume_api_quota", { p_bucket: `api:${kind}`, p_limit: limit, p_window_seconds: windowSeconds });
+    if (requireStudent) {
+      // Run rate-limit and student-account checks in parallel to eliminate a serial upstream round-trip.
+      const [quotaResult, staffResult] = await Promise.all([quotaPromise, authority.db.rpc("is_staff_account")]);
+      // The database refuses revoked and recovery-only sessions before any statement runs.
+      if (quotaResult.error?.code === SESSION_INACTIVE || staffResult.error?.code === SESSION_INACTIVE) {
+        return apiError(context, "UNAUTHENTICATED");
+      }
+      const quota = quotaResult.data as { allowed?: boolean; retry_after?: number } | null;
+      if (quota && quota.allowed === false) return apiError(context, "THROTTLED", { retryAfter: quota.retry_after ?? 60 });
+      if (staffResult.error) return apiError(context, "SERVICE_UNAVAILABLE");
+      if (staffResult.data === true) return apiError(context, "STUDENT_ACCOUNT_REQUIRED");
+      return await handler({ ...context, authority, token });
+    }
+
+    const { data, error } = await quotaPromise;
     // The database refuses revoked and recovery-only sessions before any statement runs.
     if (error?.code === SESSION_INACTIVE) return apiError(context, "UNAUTHENTICATED");
     const quota = data as { allowed?: boolean; retry_after?: number } | null;
@@ -58,6 +72,18 @@ export async function withStaffApi(
   } catch {
     return apiError(context, "INTERNAL", internalMessage ? { message: internalMessage } : undefined);
   }
+}
+
+/**
+ * Runs an external API handler for a signed-in staff member. Authentication is bearer-only: the
+ * token is verified, mixed cookie + bearer requests are rejected, and every request is throttled
+ * per user. Academy membership is checked by the domain operation the handler calls.
+ */
+export async function withStaffApi(
+  request: Request, methods: string, kind: keyof typeof LIMITS, handler: (context: StaffApiContext) => Promise<Response>,
+  internalMessage?: string,
+): Promise<Response> {
+  return runBearerApi(request, methods, kind, false, handler, internalMessage);
 }
 
 /** Onboarding operations take no Idempotency-Key; each documents its own retry behavior. */
@@ -71,13 +97,7 @@ const ONBOARDING_INTERNAL = "Something went wrong. Check the operation's retry g
 export async function withStudentApi(
   request: Request, methods: string, kind: keyof typeof LIMITS, handler: (context: StaffApiContext) => Promise<Response>,
 ): Promise<Response> {
-  return withStaffApi(request, methods, kind, async (context) => {
-    const { data, error } = await context.authority.db.rpc("is_staff_account");
-    if (error?.code === SESSION_INACTIVE) return apiError(context, "UNAUTHENTICATED");
-    if (error) return apiError(context, "SERVICE_UNAVAILABLE");
-    if (data === true) return apiError(context, "STUDENT_ACCOUNT_REQUIRED");
-    return handler(context);
-  }, ONBOARDING_INTERNAL);
+  return runBearerApi(request, methods, kind, true, handler, ONBOARDING_INTERNAL);
 }
 
 /**
