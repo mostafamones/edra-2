@@ -12005,6 +12005,10 @@ export type Database = {
         }
         Returns: Json
       }
+      reset_student_booking_link: {
+        Args: { p_academy_id: string }
+        Returns: Json
+      }
       resolve_assignment_student: {
         Args: { p_academy_id: string; p_assignment_id: string; p_code: string }
         Returns: Json

@@ -6,10 +6,14 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, Copy01Icon, Tick02Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { toast } from "sonner";
 
-import { IconChevronRight } from "@/components/shared/icons";
+import { IconChevronRight, IconRefresh } from "@/components/shared/icons";
 import { SettingsGroup } from "@/components/shared/settings-group";
 import { SettingsRow as Row } from "@/components/shared/settings-row";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -24,7 +28,7 @@ import type { AcademyEntry } from "@/modules/academies";
 import { useAcademyScope } from "@/modules/auth";
 import { copyInvitationLink } from "@/modules/staff";
 
-import { saveStudentBookingSettings } from "../actions";
+import { resetStudentBookingLink, saveStudentBookingSettings } from "../actions";
 import { bookingSettingsOptions } from "../options";
 import type { BookingCatalog, BookingConfiguration, BookingSettings, ParticipationMode } from "../types";
 import { previewPrograms } from "../validation";
@@ -76,6 +80,25 @@ export function BookingSettingsPanel({ academy }: { academy: AcademyEntry }) {
     },
   });
 
+  const reset = useMutation({
+    mutationFn: async () => {
+      const result = await resetStudentBookingLink(academy.id);
+      if (!result.ok) throw new Error(result.error);
+      return result.settings;
+    },
+    onMutate: () => queryClient.getQueryCache().find({ queryKey: key, exact: true }),
+    onSuccess: (settings, _input, originalQuery) => {
+      if (!isCurrent(academy.id) || !originalQuery || queryClient.getQueryCache().find({ queryKey: key, exact: true }) !== originalQuery) return;
+      // The revision is unchanged, so an unsaved draft survives the reset.
+      queryClient.setQueryData<BookingSettings>(key, settings);
+      toast.success("Booking link reset");
+    },
+    onError: (error, _input, originalQuery) => {
+      if (!isCurrent(academy.id) || !originalQuery || queryClient.getQueryCache().find({ queryKey: key, exact: true }) !== originalQuery) return;
+      toast.error(error.message === "forbidden" ? "You don’t have permission to do that." : "Couldn’t reset the link. Try again.");
+    },
+  });
+
   if (query.isPending) return <Skeleton className="h-48 w-full" />;
   if (query.isError) {
     return (
@@ -122,7 +145,7 @@ export function BookingSettingsPanel({ academy }: { academy: AcademyEntry }) {
             : onOff(value.open)}
         </Row>
         <Row id="booking-link" title="Booking link" description="Anyone with this link can open the form.">
-          {settings.link ? <LinkCopy link={settings.link} /> : manage ? (
+          {settings.link ? <LinkCopy link={settings.link} resetting={reset.isPending} onReset={manage ? () => reset.mutate() : undefined} /> : manage ? (
             // The first save creates the academy's booking link; with unsaved edits, saving them creates it too.
             <Button type="button" variant="outline" size="sm" disabled={!editable || dirty}
               onClick={() => save.mutate({ settings, value: saved, success: "Booking link created" })}>Create link</Button>
@@ -299,9 +322,11 @@ function AutoHeight({ children }: { children: ReactNode }) {
   );
 }
 
-function LinkCopy({ link }: { link: string }) {
+/** The booking link with Copy; managers also get Reset, which asks first because the old link stops working. */
+function LinkCopy({ link, resetting, onReset }: { link: string; resetting: boolean; onReset?: () => void }) {
   const [box, setBox] = useState<HTMLElement | null>(null);
   const [copied, setCopied] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   async function copy() {
     try {
       await copyInvitationLink(link, box!);
@@ -312,7 +337,12 @@ function LinkCopy({ link }: { link: string }) {
     }
   }
   return (
-    <div ref={setBox}>
+    <div ref={setBox} className="flex min-w-0 items-center gap-1">
+      {onReset && (
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Reset booking link" disabled={resetting} onClick={() => setConfirmReset(true)}>
+          <IconRefresh className="text-muted-foreground!" />
+        </Button>
+      )}
       <InputGroup className="h-8 w-72 border-transparent bg-muted/60 shadow-none sm:w-92 dark:bg-muted/60">
         <InputGroupInput id="booking-link" readOnly dir="ltr" value={link} className="text-muted-foreground" onFocus={(event) => event.currentTarget.select()} />
         <InputGroupAddon align="inline-end">
@@ -322,6 +352,20 @@ function LinkCopy({ link }: { link: string }) {
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
+      {onReset && (
+        <AlertDialog open={confirmReset} onOpenChange={setConfirmReset}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Reset the booking link?</AlertDialogTitle>
+              <AlertDialogDescription>The current link stops working right away. Registrations already made are kept. Share the new link instead.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction variant="destructive" onClick={onReset}>Reset link</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
     </div>
   );
 }

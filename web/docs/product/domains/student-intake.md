@@ -69,6 +69,10 @@ Closing the form stops new submissions. Students already registered remain in th
 
 Closure blocks new annual registration from both the public form and booking-origin returning onboarding. The still-valid booking link remains usable for verified connection to an eligible existing current-year record. Ordinary student-invite availability is independent. Closing booking neither suspends connected students nor starts or stops learning for the year.
 
+## Resetting the link
+
+Owners, Head Admins and Admins can reset the booking link after confirming. The previous link stops working immediately, for both the form and account connection; staff share the new link instead. Resetting does not change the form settings, open or close the form, or affect students already registered.
+
 ## Account onboarding
 
 The student invite and account-onboarding flow is documented separately. Public registration creates a record without granting online academy access to a new student. Signed-in returning and eligible current-year students can connect through the booking link as described above. Account connection and academy visibility do not themselves grant access to individual learning material.

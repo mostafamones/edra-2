@@ -52,6 +52,7 @@ do $$ begin
     and has_function_privilege('anon', 'public.submit_student_booking(text, uuid, integer, uuid, text, text, text, text, uuid, uuid, text)', 'execute')
     and not has_function_privilege('anon', 'public.get_student_booking_settings(uuid)', 'execute')
     and not has_function_privilege('anon', 'public.save_student_booking_settings(uuid, uuid, integer, boolean, boolean, text, text[], uuid[], uuid[])', 'execute')
+    and not has_function_privilege('anon', 'public.reset_student_booking_link(uuid)', 'execute')
     and not has_function_privilege('anon', 'public.preview_student_booking_entry(text)', 'execute')
     and not has_function_privilege('anon', 'public.complete_student_booking_entry(text, uuid, uuid)', 'execute')
     and not has_function_privilege('anon', 'public.start_year_learning(uuid, uuid)', 'execute')
@@ -190,6 +191,22 @@ begin
     '9e000030-0000-4000-8000-000000000030', 0, true, false, 'choice', '{}', '{}', '{}')$q$, 'stale'), 'a stale save cannot overwrite');
   perform public.save_student_booking_settings('9aaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '9e000030-0000-4000-8000-000000000030', 1, true, false, 'choice',
     '{}', array['9d666666-6666-4666-8666-666666666666']::uuid[], array['9d222222-2222-4222-8222-222222222222']::uuid[]);
+
+  -- Link reset: managers only; the old token stops resolving and the settings revision is untouched.
+  declare old_token text := (select token from public.student_booking_links where academy_id = '9aaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+  begin
+    state := public.reset_student_booking_link('9aaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    perform pg_temp.check(state->>'token' ~ '^[A-Za-z0-9_-]{43}$' and state->>'token' <> old_token
+      and (state->'settings'->>'revision')::int = 2, 'a manager resets the link without touching the settings');
+    perform pg_temp.check(public.get_student_booking_form(old_token)->>'result' = 'invalid', 'the old link stops working');
+  end;
+  perform pg_temp.act('9a222222-2222-4222-8222-222222222222');
+  perform pg_temp.check(pg_temp.raises($q$select public.reset_student_booking_link('9aaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$, 'forbidden'),
+    'instructor cannot reset the booking link');
+  perform pg_temp.act('9a333333-3333-4333-8333-333333333333');
+  perform pg_temp.check(pg_temp.raises($q$select public.reset_student_booking_link('9aaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$, 'forbidden'),
+    'another academy cannot reset the booking link');
+  perform pg_temp.act('9a111111-1111-4111-8111-111111111111');
 end $$;
 
 -- Anonymous form read.
