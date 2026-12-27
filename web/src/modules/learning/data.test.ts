@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 vi.mock("@tanstack/react-start/server-only", () => ({}));
-const mocks = vi.hoisted(() => ({ academies: vi.fn(), curriculum: vi.fn(), artwork: vi.fn(async () => ({ academy: null })) }));
+const mocks = vi.hoisted(() => ({ academies: vi.fn(), curriculum: vi.fn(), artwork: vi.fn() }));
 vi.mock("@/modules/students/server", () => ({ listMyStudentAcademies: mocks.academies }));
 vi.mock("@/modules/content/server", () => ({ readLessonCurriculum: mocks.curriculum, readCurriculumArtwork: mocks.artwork }));
 vi.mock("@/modules/assignments/server", () => ({}));
@@ -13,6 +13,7 @@ const page = { lessons: [], total: 0, hasMore: false, resume: null, spotlight: n
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.artwork.mockResolvedValue({ academy: null });
   vi.spyOn(console, "error").mockImplementation(() => {});
   mocks.academies.mockResolvedValue([north, south, paused]);
 });
@@ -42,11 +43,57 @@ it("continues and opens paths in the one academy with the newest resume and the 
   expect(groups.map(({ curriculum }) => curriculum && [curriculum.resumeId, curriculum.expand])).toEqual([[null, []], ["newer", ["s-unit", "s-soon"]], null]);
 });
 
-it("reads every page of held lessons for Home and no Show all previews", async () => {
-  const lesson = (id: string) => ({ id, title: id, path: [], publishedAt: "2026-12-01T10:00:00Z", access: { status: "active", expiresAt: null, grantId: null }, blocker: null, upcoming: null });
+const lesson = (id: string) => ({ id, title: id, path: [], publishedAt: "2026-12-01T10:00:00Z", access: { status: "active", expiresAt: null, grantId: null }, blocker: null, upcoming: null });
+
+const own = { artwork: "own", color: null };
+const section = { artwork: "section", color: null };
+const banner = { artwork: "banner", color: null };
+const preview = { id: "soon", upcoming: { scheduledFor: "2030-01-01T00:00:00Z" } };
+
+it.each([{ lessons: [] }, { lessons: [preview] }])("skips artwork when Home has no visible lessons ($lessons)", async ({ lessons }) => {
   mocks.academies.mockResolvedValue([north]);
-  mocks.curriculum.mockImplementation(async ({ page: index }: { page: number }) => ({ ...page, lessons: [lesson(`l${index}`)], hasMore: index < 2 }));
+  mocks.curriculum.mockResolvedValue({ ...page, lessons });
   const [group] = await readMyLessons(undefined);
-  expect(group.items?.map(({ id }) => id)).toEqual(["l0", "l1", "l2"]);
-  expect(mocks.curriculum.mock.calls.map(([input]) => input)).toEqual([0, 1, 2].map(index => ({ academyId: "n", page: index, search: "", scope: "mine" })));
+  expect(group.items).toEqual([]);
+  expect(mocks.curriculum).toHaveBeenCalledTimes(1);
+  expect(mocks.artwork).not.toHaveBeenCalled();
+});
+
+it("keeps lesson and inherited artwork across pages without fetching a banner for a preview", async () => {
+  mocks.academies.mockResolvedValue([north]);
+  mocks.curriculum.mockResolvedValueOnce({ ...page, lessons: [{ ...lesson("first"), artworks: [own, section] }], hasMore: true })
+    .mockResolvedValueOnce({ ...page, lessons: [preview, { ...lesson("second"), artworks: [section] }] });
+  const [group] = await readMyLessons(undefined);
+  expect(group.items).toMatchObject([{ id: "first", artworks: [own, section] }, { id: "second", artworks: [section] }]);
+  expect(mocks.curriculum).toHaveBeenCalledTimes(2);
+  expect(mocks.artwork).not.toHaveBeenCalled();
+});
+
+it("reads a banner once for just the academy with missing artwork on a later page", async () => {
+  mocks.academies.mockResolvedValue([north, south]);
+  mocks.artwork.mockResolvedValueOnce({ academy: banner });
+  mocks.curriculum.mockImplementation(async ({ academyId, page: index }) => {
+    if (index === 1) return { ...page, lessons: [lesson("missing"), { ...lesson("empty"), artworks: [] }] };
+    return { ...page, lessons: [{ ...lesson(academyId), artworks: [own] }], hasMore: academyId === north.id };
+  });
+  const [first, second] = await readMyLessons(undefined);
+  expect(mocks.curriculum).toHaveBeenCalledTimes(3);
+  expect(mocks.curriculum.mock.calls.map(([input]) => input)).toEqual(expect.arrayContaining([
+    { academyId: "n", page: 0, search: "", scope: "mine" },
+    { academyId: "s", page: 0, search: "", scope: "mine" },
+    { academyId: "n", page: 1, search: "", scope: "mine" },
+  ]));
+  expect(mocks.artwork).toHaveBeenCalledExactlyOnceWith({ academyId: north.id, scope: "mine" });
+  expect(first.items).toMatchObject([{ id: "n", artworks: [own] }, { id: "missing", academyArtwork: banner }, { id: "empty", academyArtwork: banner }]);
+  expect(second.items).toMatchObject([{ id: "s", artworks: [own], academyArtwork: null }]);
+});
+
+it("keeps lessons when artwork fails and isolates curriculum failures", async () => {
+  mocks.academies.mockResolvedValue([north, south]);
+  mocks.curriculum.mockRejectedValueOnce(new Error("curriculum")).mockResolvedValueOnce({ ...page, lessons: [lesson("held")] });
+  mocks.artwork.mockRejectedValueOnce(new Error("artwork"));
+  const [first, second] = await readMyLessons(undefined);
+  expect(first.items).toBeNull();
+  expect(second.items).toEqual([{ ...lesson("held"), academyArtwork: null }]);
+  expect(mocks.artwork).toHaveBeenCalledExactlyOnceWith({ academyId: south.id, scope: "mine" });
 });

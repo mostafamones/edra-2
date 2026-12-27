@@ -35,9 +35,12 @@ export function readMyLessons(scope: Scope) {
       lessons.push(...result.lessons);
       hasMore = result.hasMore;
     }
-    const artwork = await readCurriculumArtwork({ academyId, scope: "mine" }).catch(() => null);
+    const visibleLessons = lessons.filter(lesson => lesson.upcoming === null);
+    const artwork = visibleLessons.some(lesson => !lesson.artworks?.[0])
+      ? await readCurriculumArtwork({ academyId, scope: "mine" }).catch(() => null)
+      : null;
     const academyArtwork = artwork?.academy ?? null;
-    return { items: lessons.filter(lesson => lesson.upcoming === null).map(lesson => ({ ...lesson, academyArtwork })), hasMore };
+    return { items: visibleLessons.map(lesson => ({ ...lesson, academyArtwork })), hasMore };
   });
 }
 
