@@ -89,7 +89,7 @@ export function AccountSettings({ staff = false }: { staff?: boolean }) {
               <DisplaySettings key={`display:${user.id}`} />
             </SettingsGroup>
             {staff && <ComingSoon id="notifications" title="Notifications" />}
-            {staff && <ComingSoon id="connected-apps" title="Connected apps" />}
+            {staff && <ComingSoon id="ai-assistants" title="AI assistants" />}
             <SettingsGroup title="Security">
               <PasswordChange key={`password:${user.id}`} />
               <AccountDeletion key={`delete:${user.id}`} />

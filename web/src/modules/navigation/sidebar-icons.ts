@@ -15,7 +15,6 @@ import {
   Message01Icon,
   Note01Icon,
   Notification01Icon,
-  PlugSocketIcon,
   Structure01Icon,
   StudentsIcon,
   Task01Icon,
@@ -51,7 +50,6 @@ export const STAFF_SIDEBAR_ICONS: Record<string, SidebarIcon> = {
   "/app/manage/access": Ticket01Icon,
   "/app/manage/notifications": Notification01Icon,
   "/app/manage/messages": Message01Icon,
-  "/app/manage/integrations": PlugSocketIcon,
   "/app/manage/account": UserCircleIcon,
   "/app/manage/membership": IdentityCardIcon,
 };

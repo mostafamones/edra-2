@@ -9,7 +9,7 @@ const icons = {
   questionBank: CheckListIcon, exams: File01Icon, marking: CheckListIcon, results: ChartHistogramIcon,
   communications: Message01Icon, announcements: Megaphone01Icon, access: Ticket01Icon, settings: Settings01Icon, academy: Building03Icon,
   structure: School01Icon, studentCodes: Ticket01Icon, studentEnrollment: UserAdd01Icon, team: UserGroupIcon,
-  notifications: Notification03Icon, integrations: Settings01Icon, account: UserCircleIcon, ownership: Crown02Icon, membership: IdentityCardIcon, learning: BookOpen01Icon,
+  notifications: Notification03Icon, account: UserCircleIcon, ownership: Crown02Icon, membership: IdentityCardIcon, learning: BookOpen01Icon,
   picture: Image01Icon, name: UserEditIcon, time: Clock01Icon, phone: SmartPhone01Icon, parentPhone: Call02Icon,
   password: LockPasswordIcon, deleteAccount: Delete02Icon, signOut: Logout01Icon, switchAcademy: ArrowDataTransferHorizontalIcon, createAcademy: PlusSignIcon,
 } satisfies Record<NavIcon, typeof Home01Icon> & Record<string, typeof Home01Icon>;

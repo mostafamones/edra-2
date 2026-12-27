@@ -1,4 +1,4 @@
-import { IconChartBar as BarChart3, IconBell as Bell, IconBook as BookOpen, IconBuilding as Building2, IconCalendar as CalendarDays, IconCalendarClock as CalendarClock, IconClipboardCheck as ClipboardCheck, IconClipboardList as ClipboardList, IconFilePencil as FilePenLine, IconFileText as FileText, IconSchool as GraduationCap, IconHome as House, IconId as IdCard, IconUserPlus as UserPlus, IconBooks as Library, IconListCheck as ListChecks, IconMessageCircle as MessageCircle, IconSitemap as Network, IconPlug as Plug, IconZoomCheck as SearchCheck, IconSettings as Settings, IconTicket as Ticket, IconUserCog as UserCog, IconUser as UserRound, IconUsers as Users, IconUsersGroup as UsersRound, type Icon } from "@/components/shared/icons";
+import { IconChartBar as BarChart3, IconBell as Bell, IconBook as BookOpen, IconBuilding as Building2, IconCalendar as CalendarDays, IconCalendarClock as CalendarClock, IconClipboardCheck as ClipboardCheck, IconClipboardList as ClipboardList, IconFilePencil as FilePenLine, IconFileText as FileText, IconSchool as GraduationCap, IconHome as House, IconId as IdCard, IconUserPlus as UserPlus, IconBooks as Library, IconListCheck as ListChecks, IconMessageCircle as MessageCircle, IconSitemap as Network, IconZoomCheck as SearchCheck, IconSettings as Settings, IconTicket as Ticket, IconUserCog as UserCog, IconUser as UserRound, IconUsers as Users, IconUsersGroup as UsersRound, type Icon } from "@/components/shared/icons";
 
 import type { AcademyRole } from "@/modules/academies/roles";
 
@@ -28,7 +28,6 @@ export const NAV_ICONS = {
   studentEnrollment: UserPlus,
   team: UserCog,
   notifications: Bell,
-  integrations: Plug,
   account: UserRound,
   ownership: UserCog,
   membership: IdCard,
@@ -98,7 +97,6 @@ export const STAFF_MANAGEMENT_NAV: readonly { label: string; items: readonly Man
     ],
   },
   { label: "Communication", items: [{ label: "Message log", href: "/app/manage/messages" }] },
-  { label: "Connections", items: [{ label: "Integrations", href: "/app/manage/integrations" }] },
   {
     label: "Personal",
     items: [
@@ -307,16 +305,6 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
             href: "/app/manage/notifications",
             icon: "notifications",
             roles: MANAGERS,
-          },
-          {
-            label: "Integrations",
-            href: "/app/manage/integrations",
-            icon: "integrations",
-            roles: MANAGERS,
-            placeholder: {
-              title: "Integrations",
-              sections: [{ title: "WhatsApp" }, { title: "Video providers" }, { title: "AI assistants" }],
-            },
           },
         ],
       },
