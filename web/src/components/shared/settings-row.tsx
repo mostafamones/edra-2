@@ -8,7 +8,8 @@ export function SettingsRow({ id, title, description, children }: { id?: string;
         <Label htmlFor={id} className="font-medium">{title}</Label>
         {description && <p className="text-sm text-muted-foreground">{description}</p>}
       </div>
-      <div className="shrink-0">{children}</div>
+      {/* Switches sit a little in from the edge so they line up with the padded buttons and selects above and below. */}
+      <div className="shrink-0 [&_[data-slot=switch]]:mr-1.5">{children}</div>
     </div>
   );
 }

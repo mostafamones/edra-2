@@ -22,6 +22,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useAcademyScope } from "@/modules/auth";
 import { groupListQueryKey, loadGroups } from "@/modules/groups";
@@ -129,6 +130,17 @@ export function BulkStudentCodes({ academyId, enabled, settingsVersion, levels }
   const blocked = !current || !preview || preview.missing === 0 || preview.missingFormat.length > 0
     || preview.patterns.some((pattern) => pattern.available < pattern.missing);
 
+  // Why Generate is disabled, when the user can do something about it; shown as the button's tooltip.
+  const disabledReason = mode !== "all" && ids.length === 0
+    ? `Choose at least one ${mode === "levels" ? "level" : "group"}.`
+    : preview && preview.missingFormat.length > 0
+      ? `Set a format for ${preview.missingFormat.map((entry) => levelNames[entry.levelId] ?? entry.levelId).join(", ")} first.`
+      : null;
+
+  const generateLabel = preview && preview.missing > 0
+    ? `Generate ${preview.missing.toLocaleString("en")} ${preview.missing === 1 ? "code" : "codes"}`
+    : "Generate codes";
+
   function changeScope(apply: () => void) {
     apply();
     setError("");
@@ -191,7 +203,8 @@ export function BulkStudentCodes({ academyId, enabled, settingsVersion, levels }
   if (!enabled) {
     summary = null;
   } else if (mode !== "all" && ids.length === 0) {
-    summary = <p className="text-sm text-muted-foreground text-center">Choose at least one {mode === "levels" ? "level" : "group"}.</p>;
+    // The disabled Generate button explains this in its tooltip.
+    summary = null;
   } else if (!preview && !parsedOptions) {
     summary = <p className="text-sm text-muted-foreground text-center">Fix the numbering options to see a summary.</p>;
   } else if (!preview && (previewQuery.isPending || !optionsReady)) {
@@ -259,10 +272,11 @@ export function BulkStudentCodes({ academyId, enabled, settingsVersion, levels }
         )}
       </fieldset>
 
-      <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen} className="flex flex-col gap-4">
+      {/* One outlined box: the header toggles it and the options open inside it. */}
+      <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen} className={cn("overflow-hidden rounded-lg border", !enabled && "opacity-50")}>
         <CollapsibleTrigger asChild>
           <button type="button" disabled={!enabled}
-            className="flex h-10 w-full items-center justify-between gap-3 rounded-md bg-muted/60 px-3 text-left text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50">
+            className="flex h-11 w-full items-center justify-between gap-3 px-3 text-left text-sm font-medium outline-none transition-colors hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 disabled:pointer-events-none">
             Numbering
             <span className="flex items-center gap-2 font-normal text-muted-foreground">
               {numberingLabel}
@@ -271,7 +285,7 @@ export function BulkStudentCodes({ academyId, enabled, settingsVersion, levels }
           </button>
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <fieldset disabled={!enabled || running} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
+          <fieldset disabled={!enabled || running} className="m-0 flex min-w-0 flex-col gap-4 border-0 border-t p-3">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field data-invalid={Boolean(optionErrors.start)} className="gap-2">
                 <FieldLabel htmlFor="bulk-start">Start from</FieldLabel>
@@ -309,11 +323,19 @@ export function BulkStudentCodes({ academyId, enabled, settingsVersion, levels }
       {summary}
       {error && <FieldError>{error}</FieldError>}
 
-      <Button type="button" className="w-full" disabled={!enabled || running || blocked} onClick={() => { setError(""); setConfirming(true); }}>
-        {preview && preview.missing > 0
-          ? `Generate ${preview.missing.toLocaleString("en")} ${preview.missing === 1 ? "code" : "codes"}`
-          : "Generate codes"}
-      </Button>
+      {enabled && !running && disabledReason ? (
+        <Tooltip>
+          {/* Disabled buttons don't receive pointer or focus events, so the wrapper carries the tooltip. */}
+          <TooltipTrigger asChild>
+            <span tabIndex={0} className="flex w-full rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              <Button type="button" className="w-full" disabled>{generateLabel}</Button>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-64">{disabledReason}</TooltipContent>
+        </Tooltip>
+      ) : (
+        <Button type="button" className="w-full" disabled={!enabled || running || blocked} onClick={() => { setError(""); setConfirming(true); }}>{generateLabel}</Button>
+      )}
 
       <AlertDialog open={confirming} onOpenChange={(open) => { if (!open && !running) { setConfirming(false); setUnknown(null); } }}>
         <AlertDialogContent>
@@ -350,7 +372,8 @@ function Summary({ preview, levelNames }: { preview: GenerationPreview; levelNam
         <p className="text-sm text-muted-foreground text-center">
           {preview.targets === 0 ? "No active students here." : "Every student here already has a code."}
         </p>
-      ) : (
+      ) : preview.patterns.length > 0 && (
+        // Levels without a format have no rows; an empty outlined list would draw a stray line.
         <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-md border">
           {preview.patterns.map((pattern) => {
             const short = pattern.available < pattern.missing;
@@ -376,15 +399,6 @@ function Summary({ preview, levelNames }: { preview: GenerationPreview; levelNam
             );
           })}
         </ul>
-      )}
-      {preview.missingFormat.length > 0 && (
-        <Alert variant="destructive">
-          <IconAlertTriangle aria-hidden="true" />
-          <AlertTitle>Some levels have no format</AlertTitle>
-          <AlertDescription>
-            Set a format for {preview.missingFormat.map((entry) => `${levelNames[entry.levelId] ?? entry.levelId} (${entry.missing.toLocaleString("en")})`).join(", ")} to generate their codes.
-          </AlertDescription>
-        </Alert>
       )}
       {preview.patterns.some((pattern) => pattern.available < pattern.missing) && (
         <Alert variant="destructive">

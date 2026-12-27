@@ -3,9 +3,10 @@ import { UnsavedBar } from "@/components/shared/unsaved-bar";
 import { motion, useReducedMotion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { AlertCircleIcon, Copy01Icon, LinkSquare02Icon, Tick02Icon, ViewIcon } from "@hugeicons/core-free-icons";
+import { AlertCircleIcon, Copy01Icon, Tick02Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { toast } from "sonner";
 
+import { IconChevronRight } from "@/components/shared/icons";
 import { SettingsGroup } from "@/components/shared/settings-group";
 import { SettingsRow as Row } from "@/components/shared/settings-row";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -51,7 +52,7 @@ export function BookingSettingsPanel({ academy }: { academy: AcademyEntry }) {
   const query = useQuery(options);
   const [draft, setDraft] = useState<{ revision: number; value: Draft } | null>(null);
   const save = useMutation({
-    mutationFn: async (input: { settings: BookingSettings; value: Draft }) => {
+    mutationFn: async (input: { settings: BookingSettings; value: Draft; success?: string }) => {
       const result = await saveStudentBookingSettings(academy.id, {
         yearId: input.settings.year!.id, expectedRevision: input.settings.settings.revision, ...input.value,
       });
@@ -59,11 +60,11 @@ export function BookingSettingsPanel({ academy }: { academy: AcademyEntry }) {
       return result.settings;
     },
     onMutate: () => queryClient.getQueryCache().find({ queryKey: key, exact: true }),
-    onSuccess: (settings, _input, originalQuery) => {
+    onSuccess: (settings, input, originalQuery) => {
       if (!isCurrent(academy.id) || !originalQuery || queryClient.getQueryCache().find({ queryKey: key, exact: true }) !== originalQuery) return;
       queryClient.setQueryData<BookingSettings>(key, settings);
       setDraft(null);
-      toast.success("Booking settings saved");
+      toast.success(input.success ?? "Booking settings saved");
     },
     onError: (error, _input, originalQuery) => {
       if (!isCurrent(academy.id) || !originalQuery || queryClient.getQueryCache().find({ queryKey: key, exact: true }) !== originalQuery) return;
@@ -113,31 +114,7 @@ export function BookingSettingsPanel({ academy }: { academy: AcademyEntry }) {
 
   return (
     <div className="flex flex-col gap-10">
-      <SettingsGroup title="Booking form" action={
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button type="button" variant="outline" size="sm">
-              <HugeiconsIcon icon={ViewIcon} strokeWidth={1.5} aria-hidden="true" />
-              Preview
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
-            <DialogTitle className="sr-only">Booking form preview</DialogTitle>
-            <Badge variant="secondary" className="w-fit">Preview</Badge>
-            <AutoHeight>
-              <BookingFormPreview form={{
-                result: "open",
-                academy: { id: academy.id, name: academy.name, slug: academy.slug, icon: academy.icon },
-                year,
-                revision,
-                groupOptional: value.allowWithoutGroup,
-                participation: value.participationMode,
-                programs: previewPrograms(settings.catalog, value),
-              }} />
-            </AutoHeight>
-          </DialogContent>
-        </Dialog>
-      }>
+      <SettingsGroup title="Booking form">
         <Row id="booking-open" title="Accept registrations"
           description={value.open ? "Students can register through the booking link." : "The booking link shows that registration is closed."}>
           {manage
@@ -145,11 +122,37 @@ export function BookingSettingsPanel({ academy }: { academy: AcademyEntry }) {
             : onOff(value.open)}
         </Row>
         <Row id="booking-link" title="Booking link" description="Anyone with this link can open the form.">
-          {settings.link ? <LinkCopy link={settings.link} /> : <span className="text-sm text-muted-foreground">No link yet</span>}
+          {settings.link ? <LinkCopy link={settings.link} /> : manage ? (
+            // The first save creates the academy's booking link; with unsaved edits, saving them creates it too.
+            <Button type="button" variant="outline" size="sm" disabled={!editable || dirty}
+              onClick={() => save.mutate({ settings, value: saved, success: "Booking link created" })}>Create link</Button>
+          ) : <span className="text-sm text-muted-foreground">No link yet. Ask an admin to create one.</span>}
         </Row>
-      </SettingsGroup>
-
-      <SettingsGroup title="Registration">
+        <Row id="booking-preview" title="Form preview" description="See the form as students will, including unsaved changes.">
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button id="booking-preview" type="button" variant="outline" size="sm">
+                <HugeiconsIcon icon={ViewIcon} strokeWidth={1.5} aria-hidden="true" />
+                Preview
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+              <DialogTitle className="sr-only">Booking form preview</DialogTitle>
+              <Badge variant="secondary" className="w-fit">Preview</Badge>
+              <AutoHeight>
+                <BookingFormPreview form={{
+                  result: "open",
+                  academy: { id: academy.id, name: academy.name, slug: academy.slug, icon: academy.icon },
+                  year,
+                  revision,
+                  groupOptional: value.allowWithoutGroup,
+                  participation: value.participationMode,
+                  programs: previewPrograms(settings.catalog, value),
+                }} />
+              </AutoHeight>
+            </DialogContent>
+          </Dialog>
+        </Row>
         <Row id="booking-type" title="Student type" description="How new students will attend, or let them choose on the form.">
           {manage ? (
             <Select value={value.participationMode} disabled={!editable} onValueChange={(mode) => change({ participationMode: mode as ParticipationMode })}>
@@ -181,17 +184,15 @@ function OfferingsSheet({ catalog, ...props }: { catalog: BookingCatalog } & Off
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button id="booking-offerings" type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>
-        <HugeiconsIcon icon={LinkSquare02Icon} strokeWidth={1.5} aria-hidden="true" />
+      <Button id="booking-offerings" type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
         {props.manage ? "Manage" : "View"}
+        <IconChevronRight data-icon="inline-end" />
       </Button>
-      {open && (
-        <SidePanel title="Levels and groups" onClose={() => setOpen(false)}>
+      <SidePanel open={open} title="Levels and groups" onClose={() => setOpen(false)}>
           {catalog.length === 0
             ? <p className="p-2 text-sm text-muted-foreground">No levels are offered.</p>
             : catalog.map((level) => <LevelOfferings key={level.id} level={level} {...props} />)}
         </SidePanel>
-      )}
     </>
   );
 }
