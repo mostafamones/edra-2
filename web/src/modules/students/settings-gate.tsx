@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { useQueries } from "@tanstack/react-query";
 
-import { Skeleton } from "@/components/ui/skeleton";
+import { QueryGate } from "@/components/shared/query-gate";
+import { SettingsSkeleton, SkeletonGroup, SkeletonRow } from "@/components/shared/settings-skeleton";
 import { AcademyGate, useAuth } from "@/modules/auth";
 import { loadStructure, structureQueryKey } from "@/modules/groups";
 
@@ -16,24 +16,37 @@ export function StudentSettingsGate({ children }: { children: ReactNode }) {
 
 function Gate({ academyId, children }: { academyId: string; children: ReactNode }) {
   const userId = useAuth().user?.id ?? "";
-  const pending = useQueries({
-    queries: [
+  return (
+    <QueryGate fallback={<StudentSettingsSkeleton />} queries={[
       enrollmentSettingsOptions(academyId),
       bookingSettingsOptions(academyId),
       studentCodeSettingsOptions(userId, academyId),
       { queryKey: structureQueryKey(academyId), queryFn: () => loadStructure(academyId) },
-    ],
-    // Each section shows its own error; the gate only waits.
-    combine: (results) => results.some((result) => result.isPending),
-  });
-  if (pending) {
-    return (
-      <div role="status" aria-label="Loading student settings" className="flex flex-col gap-8">
-        <Skeleton className="h-40 w-full rounded-lg" />
-        <Skeleton className="h-64 w-full rounded-lg" />
-        <Skeleton className="h-32 w-full rounded-lg" />
-      </div>
-    );
-  }
-  return children;
+    ]}>{children}</QueryGate>
+  );
+}
+
+/** Online enrollment, Student codes and Booking form, in the order the page renders them. */
+export function StudentSettingsSkeleton() {
+  return (
+    <SettingsSkeleton label="Loading student settings">
+      <SkeletonGroup title="w-32">
+        <SkeletonRow title="w-36" description="w-72" control="mr-1.5 h-4.5 w-8 rounded-full" />
+        <SkeletonRow title="w-24" description="w-48" control="h-8 w-60 sm:w-92" />
+      </SkeletonGroup>
+      <SkeletonGroup title="w-28">
+        <SkeletonRow title="w-32" description="w-80" control="mr-1.5 h-4.5 w-8 rounded-full" />
+        <SkeletonRow title="w-28" description="w-64" control="h-8 w-24" />
+        <SkeletonRow title="w-28" description="w-72" control="h-8 w-20" />
+      </SkeletonGroup>
+      <SkeletonGroup title="w-28">
+        <SkeletonRow title="w-36" description="w-72" control="mr-1.5 h-4.5 w-8 rounded-full" />
+        <SkeletonRow title="w-24" description="w-60" control="h-8 w-60 sm:w-92" />
+        <SkeletonRow title="w-28" description="w-72" control="h-8 w-24" />
+        <SkeletonRow title="w-24" description="w-80" control="h-8 w-36" />
+        <SkeletonRow title="w-32" description="w-56" control="h-8 w-24" />
+        <SkeletonRow title="w-60" description="w-64" control="mr-1.5 h-4.5 w-8 rounded-full" />
+      </SkeletonGroup>
+    </SettingsSkeleton>
+  );
 }

@@ -1,7 +1,6 @@
-import { AcademyPending } from "@/routes/-components/academy-pending";
 import { SettingsPage } from "@/routes/-components/settings-page";
 import { createFileRoute } from "@tanstack/react-router";
-import { AcademyProfileSettings } from "@/modules/academies/profile";
+import { AcademyProfileSettings, AcademyProfileSkeleton } from "@/modules/academies/profile";
 import { loadAcademyProfile } from "@/routes/-functions/staff";
 
 function Page() {
@@ -9,7 +8,9 @@ function Page() {
   if (!result) return null;
   return <SettingsPage title="Profile"><AcademyProfileSettings profile={result.profile} /></SettingsPage>;
 }
+function Pending() { return <SettingsPage title="Profile"><AcademyProfileSkeleton /></SettingsPage>; }
+
 export const Route = createFileRoute("/app/$academySlug/manage/academy/")({
   loader: async ({ params, parentMatchPromise }) => (await parentMatchPromise).loaderData?.status === "ok" ? loadAcademyProfile({ data: params.academySlug }) : null,
-  pendingComponent: AcademyPending, pendingMs: 0, component: Page,
+  pendingComponent: Pending, pendingMs: 0, component: Page,
 });

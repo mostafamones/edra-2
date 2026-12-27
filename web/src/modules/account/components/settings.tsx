@@ -5,6 +5,7 @@ import { AlertCircleIcon } from "@hugeicons/core-free-icons";
 
 import { ComingSoon } from "@/components/shared/coming-soon";
 import { SettingsGroup } from "@/components/shared/settings-group";
+import { SettingsSkeleton, SkeletonGroup, SkeletonHeader, SkeletonRow } from "@/components/shared/settings-skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,6 +13,7 @@ import { useHash } from "@/lib/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/modules/auth";
 
+import { useTimeFormat } from "../preferences";
 import { accountQueryKeys, useAccountContacts, useAccountProfile } from "../queries";
 import { ContactChange } from "./contact";
 import { AccountDeletion } from "./delete";
@@ -25,10 +27,12 @@ export function AccountSettings({ staff = false }: { staff?: boolean }) {
   const { user } = useAuth();
   const { profile, name, avatarUrl, isLoading, error, refetch } = useAccountProfile();
   const contacts = useAccountContacts();
+  // Display reads the time format; waiting for it keeps the page appearing as one.
+  const timeFormat = useTimeFormat();
   const queryClient = useQueryClient();
   const resumed = (purpose: string) => contacts.data?.operations.find((operation) => operation.purpose === purpose) ?? null;
   const failed = Boolean(error || contacts.error);
-  const ready = Boolean(user && !isLoading && profile && contacts.data);
+  const ready = Boolean(user && !isLoading && profile && contacts.data && !timeFormat.isPending);
   const hash = useHash();
   // Search menu commands link to a control by id (e.g. #profile-picture); focusing it also scrolls it into view.
   useEffect(() => { if (ready && hash) document.getElementById(hash.replace(/^#/, ""))?.focus(); }, [ready, hash]);
@@ -62,7 +66,7 @@ export function AccountSettings({ staff = false }: { staff?: boolean }) {
             </AlertDescription>
           </Alert>
         ) : !ready || !user || !profile || !contacts.data ? (
-          <AccountSettingsSkeleton />
+          <AccountSettingsSkeleton staff={staff} />
         ) : (
           <>
             <SettingsGroup title="Profile">
@@ -97,56 +101,29 @@ export function AccountSettings({ staff = false }: { staff?: boolean }) {
   );
 }
 
-function AccountSettingsSkeleton() {
+function AccountSettingsSkeleton({ staff }: { staff: boolean }) {
   return (
-    <div role="status" aria-label="Loading account settings" className="flex flex-col gap-8">
-      <SkeletonGroup titleWidth="w-16">
+    <SettingsSkeleton label="Loading account settings">
+      <SkeletonGroup title="w-16">
         <div className="flex items-center gap-4 px-6 py-5">
           <Skeleton className="size-16 shrink-0 rounded-full" />
-          <div className="min-w-0 flex-1">
-            <Skeleton className="h-5 w-36" />
-          </div>
+          <div className="min-w-0 flex-1"><Skeleton className="h-5 w-36" /></div>
           <Skeleton className="h-8 w-32 shrink-0" />
         </div>
-        <div className="flex min-h-16 items-center justify-between gap-6 px-6 py-5">
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-8 w-48 sm:w-64" />
-        </div>
-        <div className="flex min-h-16 items-center justify-between gap-6 px-6 py-5">
-          <Skeleton className="h-4 w-24" />
-          <Skeleton className="h-8 w-48 sm:w-64" />
-        </div>
+        <SkeletonRow title="w-20" control="h-8 w-48 sm:w-64" />
+        <SkeletonRow title="w-24" control="h-8 w-48 sm:w-64" />
       </SkeletonGroup>
-      <SkeletonGroup titleWidth="w-14">
-        <div className="flex items-center justify-between gap-6 px-6 py-5">
-          <div className="flex min-w-0 flex-col gap-1">
-            <div className="flex h-5 items-center"><Skeleton className="h-4 w-28" /></div>
-            <div className="flex h-5 items-center"><Skeleton className="h-4 w-32" /></div>
-          </div>
-          <Skeleton className="h-8 w-20 shrink-0" />
-        </div>
+      <SkeletonGroup title="w-14">
+        <SkeletonRow title="w-28" description="w-32" />
       </SkeletonGroup>
-      <SkeletonGroup titleWidth="w-20">
-        <div className="flex items-center justify-between gap-6 px-6 py-5">
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-8 w-36 shrink-0" />
-        </div>
-        <div className="flex min-h-16 items-center justify-between gap-6 px-6 py-5">
-          <Skeleton className="h-4 w-28" />
-          <Skeleton className="h-8 w-32 shrink-0" />
-        </div>
+      <SkeletonGroup title="w-16">
+        <SkeletonRow title="w-24" control="h-8 w-40" />
       </SkeletonGroup>
-    </div>
-  );
-}
-
-function SkeletonGroup({ titleWidth, children }: { titleWidth: string; children: React.ReactNode }) {
-  return (
-    <div aria-hidden="true" className="flex flex-col gap-2">
-      <div className="flex h-6 items-center px-2">
-        <Skeleton className={`h-4 ${titleWidth}`} />
-      </div>
-      <div className="divide-y divide-border/60 overflow-hidden rounded-lg bg-card">{children}</div>
-    </div>
+      {staff && <><SkeletonHeader title="w-28" action="h-5 w-24 rounded-sm" /><SkeletonHeader title="w-32" action="h-5 w-24 rounded-sm" /></>}
+      <SkeletonGroup title="w-20">
+        <SkeletonRow title="w-28" control="h-8 w-36" />
+        <SkeletonRow title="w-28" control="h-8 w-32" />
+      </SkeletonGroup>
+    </SettingsSkeleton>
   );
 }

@@ -2,11 +2,12 @@ import { Fragment, useState } from "react";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowDown01Icon, Message01Icon } from "@hugeicons/core-free-icons";
+import { AlertCircleIcon, ArrowDown01Icon, Message01Icon } from "@hugeicons/core-free-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SettingsSkeleton, SkeletonTable } from "@/components/shared/settings-skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatAcademyDateTime } from "@/lib/academy-time";
 import { AcademyGate } from "@/modules/auth";
@@ -57,13 +58,26 @@ function Log({ academy }: { academy: AcademyEntry }) {
     onError: error => toast.error(error.message),
   });
 
-  if (pages.isPending) return <Skeleton className="h-64 w-full rounded-lg" />;
+  if (pages.isPending) {
+    return (
+      <SettingsSkeleton label="Loading message log">
+        <SkeletonTable columns={[
+          { label: "Student", width: "w-32" }, { label: "Update", width: "w-28" },
+          { label: "Status", width: "w-16" }, { label: "Created", width: "w-28" },
+        ]} />
+      </SettingsSkeleton>
+    );
+  }
   if (pages.isError) {
     return (
-      <div role="alert" className="flex items-center gap-3 text-sm text-destructive">
-        {pages.error.message}
-        <Button variant="outline" size="sm" onClick={() => void pages.refetch()}>Retry</Button>
-      </div>
+      <Alert variant="destructive">
+        <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" />
+        <AlertTitle>Couldn’t load the message log</AlertTitle>
+        <AlertDescription className="flex flex-wrap items-center gap-3">
+          <span className="min-w-0 break-words">{pages.error.message}</span>
+          <Button variant="outline" size="sm" disabled={pages.isFetching} onClick={() => void pages.refetch()}>Try again</Button>
+        </AlertDescription>
+      </Alert>
     );
   }
   const manager = pages.data.pages[0]?.canManage ?? false;

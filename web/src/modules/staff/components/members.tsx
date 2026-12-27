@@ -68,11 +68,15 @@ export function TeamMembers({ academy, userId, canManage }: {
     enabled: Boolean(userId) && canManage,
   });
 
+  // The first visit waits for both tabs' counts, so the page appears as one; a status filter change loads in place.
+  const [settled, setSettled] = useState(false);
+  const answered = (query: { data?: unknown; error: unknown }) => query.data !== undefined || Boolean(query.error);
+  if (!settled && answered(members) && (!canManage || answered(invitations))) setSettled(true);
+
   const membersPanel = (
     <Panel
       query={members}
       label="team members"
-      skeleton="h-48"
       empty={<EmptyState icon={UserGroupIcon} title="No team members found" />}
     >
       {(rows) => rows.map((member) => (
@@ -86,7 +90,12 @@ export function TeamMembers({ academy, userId, canManage }: {
   return (
     <section aria-label="Team" className="space-y-5">
       {canManage && <HeaderActions><InviteDialog academy={academy} userId={userId} /></HeaderActions>}
-      {canManage ? (
+      {!settled ? (
+        <div role="status" aria-label="Loading team" className="space-y-5">
+          {canManage && <div aria-hidden="true" className="flex h-9 items-center gap-6 border-b px-1"><Skeleton className="h-4 w-20" /><Skeleton className="h-4 w-24" /></div>}
+          <CardsSkeleton count={6} />
+        </div>
+      ) : canManage ? (
         <Tabs value={tab} onValueChange={setTab} className="gap-5">
           <div className="flex items-center gap-3">
             <TabsList variant="line" className="min-w-0 flex-1 justify-start border-b">
@@ -105,8 +114,7 @@ export function TeamMembers({ academy, userId, canManage }: {
             <Panel
               query={invitations}
               label="invitations"
-              skeleton="h-48"
-              empty={(
+                      empty={(
                 <EmptyState icon={MailAdd01Icon} title={status === "all" ? "No invitations" : `No ${status} invitations`}>
                   {status !== DEFAULT_STATUS && <Button variant="outline" size="sm" onClick={() => setStatus(DEFAULT_STATUS)}>Clear filter</Button>}
                 </EmptyState>
@@ -131,18 +139,15 @@ function Count({ value }: { value: number | undefined }) {
 }
 
 /** Loading, error and empty handling shared by both tabs; rows render as a card grid. */
-function Panel<T>({ query, label, skeleton, empty, children }: {
+function Panel<T>({ query, label, empty, children }: {
   query: { data?: T[]; isPending: boolean; isError: boolean; isFetching: boolean; refetch: () => unknown };
   label: string;
-  skeleton: string;
   empty: ReactNode;
   children: (rows: T[]) => ReactNode;
 }) {
   if (query.isPending && !query.isError) {
     return (
-      <div role="status" aria-label={`Loading ${label}`} className={GRID}>
-        {[0, 1, 2].map((key) => <Skeleton key={key} className={`${skeleton} rounded-xl`} />)}
-      </div>
+      <div role="status" aria-label={`Loading ${label}`}><CardsSkeleton count={3} /></div>
     );
   }
   return (
@@ -159,6 +164,24 @@ function Panel<T>({ query, label, skeleton, empty, children }: {
       )}
       {query.data && (query.data.length ? <ul className={GRID}>{children(query.data)}</ul> : empty)}
     </div>
+  );
+}
+
+/** Placeholders shaped like `MemberCard` and `InvitationCard`: avatar, name, role and phone. */
+function CardsSkeleton({ count }: { count: number }) {
+  return (
+    <ul aria-hidden="true" className={GRID}>
+      {Array.from({ length: count }, (_, key) => (
+        <li key={key}>
+          <Card size="sm" className="h-full items-center gap-0 rounded-xl px-4 pt-6 pb-5">
+            <Skeleton className="size-20 rounded-full" />
+            <Skeleton className="mt-5 h-4 w-28" />
+            <Skeleton className="mt-2 h-3.5 w-16" />
+            <Skeleton className="mt-6 h-3 w-24" />
+          </Card>
+        </li>
+      ))}
+    </ul>
   );
 }
 

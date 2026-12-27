@@ -7,6 +7,8 @@ import type { AcademyEntry } from "@/modules/academies";
 import { HeaderActions } from "@/components/shared/header-actions";
 import { QueryContent } from "@/components/shared/query-content";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SettingsSkeleton, SkeletonHeader, SkeletonTable } from "@/components/shared/settings-skeleton";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { withAcademyScopes, type CouponBatch } from "./types";
@@ -48,11 +50,14 @@ function CouponWorkspace({ academy }: { academy: AcademyEntry }) {
   const batches = useQuery({ ...couponBatchesOptions(user?.id ?? "", academy.id, programs[0]?.yearId ?? null, prefix, applied.search, page), enabled: Boolean(user && options.data && !typing) });
   async function refresh() { await cache.invalidateQueries({ queryKey: rootKey }); }
   const filtered = Boolean(search) || Boolean(prefix);
+  // The first visit waits for the types and the first page of batches, so the page appears as one; later filters load in place.
+  const [settled, setSettled] = useState(false);
+  if (!settled && (options.error || (options.data && (batches.data || batches.error)))) setSettled(true);
   return <>
     <HeaderActions>
       <GenerateDialog academyId={academy.id} programs={programs} allTypes={allTypes} onGenerated={async batch => { setSearch(""); setApplied({ search: "", page: 0 }); setOpened(batch); await refresh(); }} />
     </HeaderActions>
-    <div className="flex flex-col gap-8">
+    {!settled ? <CouponsSkeleton /> : <div className="flex flex-col gap-8">
       <QueryContent query={options} label="coupon settings" isEmpty={() => false} emptyTitle="No coupon settings">{() => <>
         {programs.length > 0 && <CouponTypeList academyId={academy.id} programs={programs} allTypes={allTypes} manager={Boolean(batches.data?.manager)} onChanged={refresh} />}
 
@@ -81,8 +86,38 @@ function CouponWorkspace({ academy }: { academy: AcademyEntry }) {
           </Tabs>
         </section>
       </>}</QueryContent>
-    </div>
+    </div>}
     <CouponBatchSheet academyId={academy.id} academyName={academy.name} userId={user?.id} batch={opened} onClose={() => setOpened(null)} onChanged={refresh}
       onCloseAutoFocus={event => { if (returnFocus.current?.isConnected) { event.preventDefault(); returnFocus.current.focus(); } }} />
   </>;
+}
+
+function CouponsSkeleton() {
+  return (
+    <SettingsSkeleton label="Loading coupons">
+      <div className="flex flex-col gap-2">
+        <SkeletonHeader title="w-28" />
+        <div className="divide-y divide-border/60 overflow-hidden rounded-lg bg-card">
+          {["w-40", "w-32"].map(name => (
+            <div key={name} className="flex items-center gap-2 px-3 py-3">
+              <Skeleton className="h-8 w-full sm:w-64" />
+              <Skeleton className="h-8 w-20" />
+              {name === "w-40" && <Skeleton className="h-5 w-14 rounded-sm" />}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
+          <div className="flex h-9 min-w-0 flex-1 items-center gap-4 border-b px-1"><Skeleton className="h-4 w-8" /><Skeleton className="h-4 w-10" /><Skeleton className="h-4 w-10" /></div>
+          <Skeleton className="h-9 w-full sm:w-60" />
+        </div>
+        <SkeletonTable rows={5} columns={[
+          { label: "Type", width: "w-36" }, { label: "Coupons", width: "w-10", className: "text-right" },
+          { label: "Redeemed", width: "w-10", className: "text-right" }, { label: "Created", width: "w-24" },
+          { label: "", width: "w-20", className: "text-right" },
+        ]} />
+      </div>
+    </SettingsSkeleton>
+  );
 }

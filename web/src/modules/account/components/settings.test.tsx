@@ -28,6 +28,10 @@ vi.mock("@/modules/auth", () => ({
 }));
 vi.mock("@/modules/development", () => ({ usePreviewStatus: () => ({ data: undefined }) }));
 vi.mock("../actions", () => ({ saveProfile: vi.fn(), uploadAvatar: vi.fn(), removeAvatar: vi.fn(), deleteAccount: vi.fn() }));
+vi.mock("../preferences", () => ({
+  timeFormatKey: (userId: string) => ["account", "time-format", userId] as const,
+  useTimeFormat: () => ({ isPending: false, isError: false, format: "24h", userId: state.user?.id, refetch: vi.fn() }),
+}));
 vi.mock("../queries", () => ({
   accountQueryKeys: {
     all: ["account"] as const,
