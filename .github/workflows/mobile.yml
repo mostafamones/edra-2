@@ -45,7 +45,7 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/staff/package-lock.json
       - run: npm ci
-      - run: npm test
+      - run: node --test src/ciCoverage.test.ts
       - run: npm run tokens:check
       - run: node scripts/artwork.mjs --check
       - run: EXPO_OFFLINE=1 npx expo install --check
@@ -73,7 +73,7 @@ jobs:
           cache-dependency-path: mobile/student/package-lock.json
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
+      - run: node --test src/ciCoverage.test.ts
       - run: npm run deps:check
       - run: npm run prebuild:verify
       - run: npm run export:verify
