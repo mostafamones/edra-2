@@ -42,11 +42,11 @@ info:
     survive schedule archival and year closure. Restoration never changes the bound identity.
     Legacy keys used only for existing-session opens before receipts were recorded cannot be recovered.
     Starting captures the roster
-    atomically and does not finalize attendance. Ending, archiving and restoring sessions remain web
-    actions.
+    atomically and does not finalize attendance. Ending sessions remains a web action; archiving and
+    restoring have their own endpoints below.
 
-    **Archived sessions.** Owners, Head Admins and Admins can archive a session on the web (archive
-    management is not part of this API). An archived session is always ended, keeps its roster and
+    **Archived sessions.** Owners, Head Admins and Admins can archive a session (on the web, or through
+    `POST /api/v1/sessions/{sessionId}/archive`; `/restore` undoes it). An archived session is always ended, keeps its roster and
     attendance, and is excluded from counted attendance. Its attendance is read-only: every write
     returns `409 SESSION_ARCHIVED` (a stored retry still replays its original result) and
     `permitted_actions` are all false. `session_archived_at` (session) or `archived_at` (attendance
@@ -547,6 +547,40 @@ paths:
         "429": { $ref: "#/components/responses/Error" }
         "400": { $ref: "#/components/responses/Error" }
         "500": { $ref: "#/components/responses/Error" }
+  /api/v1/sessions/{sessionId}/archive:
+    post:
+      tags: [Sessions]
+      summary: Archive a session (Owner, Head Admin or Admin; open year)
+      description: >-
+        The web's session archival. A live session is ended and archived together; nothing is deleted and the
+        session stops counting. Send the session's `metadata_version` as `expected_version`: a stale version answers
+        `outcome: conflict` with the current session. Reuse the `Idempotency-Key` when retrying; archiving again
+        answers `already_archived`. Unknown or foreign sessions are `404`.
+      operationId: archiveSession
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [expected_version], properties: { expected_version: { type: integer, minimum: 1 }, note: { type: string, maxLength: 500 } } } } }
+      responses:
+        "200": { $ref: "#/components/responses/SessionArchive" }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/sessions/{sessionId}/restore:
+    post:
+      tags: [Sessions]
+      summary: Restore an archived session (Owner, Head Admin or Admin; open year)
+      description: Counts again and stays ended; it is not reopened. Same version and retry rules as archiving; restoring a session that is not archived answers `not_archived`.
+      operationId: restoreSession
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, required: [expected_version], properties: { expected_version: { type: integer, minimum: 1 } } } } }
+      responses:
+        "200": { $ref: "#/components/responses/SessionArchive" }
+        default: { $ref: "#/components/responses/Error" }
   /api/v1/sessions/{sessionId}/attendance:
     get:
       tags: [Attendance]
@@ -999,6 +1033,27 @@ components:
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
+    SessionArchive:
+      description: The outcome and the session's archive state after it.
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              outcome: { type: string, enum: [archived, already_archived, restored, not_archived, conflict] }
+              replayed: { type: boolean }
+              ended_live: { type: boolean, description: Archiving ended a live session. }
+              session:
+                type: object
+                properties:
+                  id: { type: string, format: uuid }
+                  metadata_version: { type: integer }
+                  state: { type: string, enum: [live, ended] }
+                  ended_at: { type: [string, "null"], format: date-time }
+                  end_reason: { type: [string, "null"], enum: [manual, auto, null] }
+                  session_archived_at: { type: [string, "null"], format: date-time }
+                  session_archived_by_name: { type: [string, "null"] }
+                  archive_note: { type: [string, "null"] }
   schemas:
     Error:
       type: object
