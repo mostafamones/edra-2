@@ -43,7 +43,7 @@ begin if ok is not true then raise exception 'Agent check failed: %', label; end
 
 create temporary table agent_ids(name text primary key, id uuid not null default gen_random_uuid());
 insert into agent_ids(name) values ('dev'), ('dev-b'), ('owner'), ('gen-owner'), ('gen-inst'), ('gen-student'), ('gen-b'), ('academy'), ('academy-old'),
-  ('academy-b'), ('run'), ('run-old'), ('run-b'), ('run-failed'), ('dev-session'), ('owner-session'), ('gen-session'), ('s-inst'), ('s-student'),
+  ('academy-b'), ('run'), ('run-old'), ('run-b'), ('run-failed'), ('dev-session'), ('owner-session'), ('gen-session'), ('s-inst'), ('s-student'), ('s-student-secondary'),
   ('s-extra'), ('s-other'), ('runner'), ('runner-b'), ('r-owner'), ('r-gen'), ('r-inactive'), ('r-code'), ('a1'), ('a2'), ('a3'), ('a4'), ('a5'),
   ('q1'), ('q2'), ('q3'), ('q4'), ('q5');
 create function pg_temp.id(label text) returns uuid language sql as $$ select id from pg_temp.agent_ids where name = label $$;
@@ -74,7 +74,8 @@ insert into auth.users(id) select id from agent_ids where name in ('dev', 'dev-b
 insert into auth.sessions(id, user_id, created_at, updated_at) values
   (pg_temp.id('dev-session'), pg_temp.id('dev'), now(), now()), (pg_temp.id('owner-session'), pg_temp.id('owner'), now(), now()),
   (pg_temp.id('gen-session'), pg_temp.id('gen-owner'), now(), now()), (pg_temp.id('s-inst'), pg_temp.id('gen-inst'), now(), now()),
-  (pg_temp.id('s-student'), pg_temp.id('gen-student'), now(), now()), (pg_temp.id('s-extra'), pg_temp.id('gen-inst'), now(), now()),
+  (pg_temp.id('s-student'), pg_temp.id('gen-student'), now(), now()),
+  (pg_temp.id('s-student-secondary'), pg_temp.id('gen-student'), now(), now()), (pg_temp.id('s-extra'), pg_temp.id('gen-inst'), now(), now()),
   (pg_temp.id('s-other'), pg_temp.id('gen-b'), now(), now());
 insert into public.academies(id, name, slug, icon, subject, created_by) values
   (pg_temp.id('academy'), 'Agent A', 'agent-a-' || pg_temp.id('academy'), 'school', 'Math', pg_temp.id('owner')),
@@ -191,10 +192,10 @@ savepoint shared_agent_student;
 insert into edra_private.dev_accounts(run_id, logical_id, kind, display_name, phone, user_id, annual_student_record_id, credential_ciphertext, state, source_run_id)
 values (pg_temp.id('run-old'), 'account:student:shared-01', 'student', 'S1', '+201073361003', pg_temp.id('gen-student'), gen_random_uuid(), 'v1.a.b.c', 'loaded', pg_temp.id('run'));
 update edra_private.dev_agent_runners set revoked_at = null where id = pg_temp.id('runner');
-select pg_temp.check(pg_temp.open('a5', 'runner', 'q5', 'run-old', 'account:student:shared-01', 'gen-student', 's-student') = 'opened', 'shared student session opens in secondary run');
-select pg_temp.check(pg_temp.allowed('s-student', 'gen-student'), 'shared student session has authority while both runs are ready');
+select pg_temp.check(pg_temp.open('a5', 'runner', 'q5', 'run-old', 'account:student:shared-01', 'gen-student', 's-student-secondary') = 'opened', 'shared student session opens in secondary run');
+select pg_temp.check(pg_temp.allowed('s-student-secondary', 'gen-student'), 'shared student session has authority while both runs are ready');
 update edra_private.dev_runs set state = 'failed' where id = pg_temp.id('run');
-select pg_temp.check(not pg_temp.allowed('s-student', 'gen-student'), 'shared student loses authority when owning source run stops being ready');
+select pg_temp.check(not pg_temp.allowed('s-student-secondary', 'gen-student'), 'shared student loses authority when owning source run stops being ready');
 rollback to savepoint shared_agent_student;
 
 rollback;
