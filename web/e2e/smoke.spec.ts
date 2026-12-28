@@ -1,4 +1,5 @@
 const port = process.env.EDRA_E2E_PORT ?? "3100";
+const supabasePort = process.env.EDRA_E2E_SUPABASE_PORT ?? "54321";
 import { expect, test as base, type Page } from "@playwright/test";
 
 // Each test gets Playwright's fresh context. Abort unexpected auth traffic and
@@ -6,7 +7,7 @@ import { expect, test as base, type Page } from "@playwright/test";
 const test = base.extend<{ noSupabaseRequests: void }>({
   noSupabaseRequests: [async ({ context }, use) => {
     const requests: string[] = [];
-    await context.route("http://127.0.0.1:54321/**", async (route) => {
+    await context.route(`http://127.0.0.1:${supabasePort}/**`, async (route) => {
       requests.push(route.request().url());
       await route.abort("blockedbyclient");
     });

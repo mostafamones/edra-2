@@ -137,7 +137,7 @@ describe("db-ci wrapper", () => {
     expect(log).toContain(`-v target=${project}`);
 
     for (const argv of lines(log, "ARGV ").filter((line) => line !== "ARGV --version")) {
-      expect(argv).toContain("127.0.0.1:54322");
+      expect(argv).toMatch(/127\.0\.0\.1:\d+/);
       expect(argv).not.toMatch(/supabase\.com|cloudref/);
     }
     expect(log).not.toMatch(/^supabase (link|db (push|reset)|migration)/m);
@@ -182,7 +182,7 @@ describe("db-ci wrapper", () => {
     expect(status).toBe(0);
     expect(readFileSync(typesPath, "utf8")).toContain("export type Database");
     expect(lines(log, "supabase gen types")).toEqual([
-      "supabase gen types typescript --db-url postgresql://postgres:postgres@127.0.0.1:54322/postgres --schema public",
+      expect.stringMatching(/^supabase gen types typescript --db-url postgresql:\/\/postgres:postgres@127\.0\.0\.1:\d+\/postgres --schema public$/),
     ]);
     expect(log).not.toContain("--linked");
   }, fullRunnerTimeout);

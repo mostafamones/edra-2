@@ -14,7 +14,7 @@ export const STAFF = `http://app.edra.localhost:${port}`;
 export const academies = ACADEMIES as Academy[];
 export const [alpha, beta, gamma] = academies;
 export const owner = OWNER as { phone: string; password: string; name: string };
-const SUPABASE = "http://127.0.0.1:54321";
+const SUPABASE = `http://127.0.0.1:${process.env.EDRA_E2E_SUPABASE_PORT ?? "54321"}`;
 const allowedOrigins = new Set([STAFF, `http://edra.localhost:${port}`, `http://learn.edra.localhost:${port}`, SUPABASE]);
 
 /**
