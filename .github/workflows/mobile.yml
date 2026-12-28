@@ -18,7 +18,7 @@ jobs:
       (github.event.label == null || startsWith(github.event.label.name, 'mobile:')) &&
       (contains(github.event.pull_request.labels.*.name, 'mobile:staff') ||
        contains(github.event.pull_request.labels.*.name, 'mobile:student'))
-    runs-on: [self-hosted, linux, arm64, fuckbox]
+    runs-on: ubuntu-latest
     outputs:
       staff: ${{ steps.scope.outputs.staff }}
       student: ${{ steps.scope.outputs.student }}
@@ -32,7 +32,7 @@ jobs:
     name: mobile:staff
     needs: mobile-scope
     if: needs.mobile-scope.outputs.staff == 'true'
-    runs-on: [self-hosted, linux, arm64, fuckbox]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
       run:
@@ -50,12 +50,13 @@ jobs:
       - run: npm run tokens:check
       - run: node scripts/artwork.mjs --check
       - run: EXPO_OFFLINE=1 npx expo install --check
+      - run: rm -rf .export-check && npx expo export --platform all --output-dir .export-check --no-minify && rm -rf .export-check
 
   mobile-student:
     name: mobile:student
     needs: mobile-scope
     if: needs.mobile-scope.outputs.student == 'true'
-    runs-on: [self-hosted, linux, arm64, fuckbox]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       EXPO_PUBLIC_EDRA_SUPABASE_URL: https://ci.example.invalid
@@ -76,3 +77,4 @@ jobs:
       - run: npm test
       - run: npm run deps:check
       - run: npm run prebuild:verify
+      - run: npm run export:verify

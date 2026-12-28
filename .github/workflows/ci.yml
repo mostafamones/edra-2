@@ -12,7 +12,7 @@ defaults:
 jobs:
   detect-ci-scope:
     name: Detect CI scope
-    runs-on: [self-hosted, linux, arm64, fuckbox]
+    runs-on: ubuntu-latest
     outputs:
       run_web: ${{ steps.scope.outputs.run_web }}
       run_smoke: ${{ steps.scope.outputs.run_smoke }}
@@ -41,7 +41,7 @@ jobs:
   web:
     needs: detect-ci-scope
     if: needs.detect-ci-scope.outputs.run_web == 'true'
-    runs-on: [self-hosted, linux, arm64, fuckbox]
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -70,7 +70,7 @@ jobs:
   web-e2e-smoke:
     needs: detect-ci-scope
     if: needs.detect-ci-scope.outputs.run_smoke == 'true'
-    runs-on: [self-hosted, linux, arm64, fuckbox]
+    runs-on: ubuntu-latest
     timeout-minutes: 12
     concurrency:
       group: e2e-smoke-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -98,7 +98,7 @@ jobs:
   web-e2e-staff:
     needs: detect-ci-scope
     if: needs.detect-ci-scope.outputs.run_staff == 'true'
-    runs-on: [self-hosted, linux, arm64, fuckbox]
+    runs-on: ubuntu-latest
     timeout-minutes: 18
     concurrency:
       group: e2e-staff-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -126,7 +126,7 @@ jobs:
   web-e2e-student:
     needs: detect-ci-scope
     if: needs.detect-ci-scope.outputs.run_student == 'true'
-    runs-on: [self-hosted, linux, arm64, fuckbox]
+    runs-on: ubuntu-latest
     timeout-minutes: 12
     concurrency:
       group: e2e-student-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -154,7 +154,7 @@ jobs:
   web-e2e-api:
     needs: detect-ci-scope
     if: needs.detect-ci-scope.outputs.run_api == 'true'
-    runs-on: [self-hosted, linux, arm64, fuckbox]
+    runs-on: ubuntu-latest
     timeout-minutes: 12
     concurrency:
       group: e2e-api-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -182,7 +182,7 @@ jobs:
   ui:
     needs: detect-ci-scope
     if: needs.detect-ci-scope.outputs.run_ui == 'true'
-    runs-on: [self-hosted, linux, arm64, fuckbox]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -207,7 +207,7 @@ jobs:
   database:
     needs: detect-ci-scope
     if: needs.detect-ci-scope.outputs.run_database == 'true'
-    runs-on: [self-hosted, linux, arm64, fuckbox]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -232,7 +232,7 @@ jobs:
   edge:
     needs: detect-ci-scope
     if: needs.detect-ci-scope.outputs.run_edge == 'true'
-    runs-on: [self-hosted, linux, arm64, fuckbox]
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -247,7 +247,7 @@ jobs:
   attendance-e2e:
     needs: detect-ci-scope
     if: needs.detect-ci-scope.outputs.run_attendance == 'true'
-    runs-on: [self-hosted, linux, arm64, fuckbox]
+    runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
