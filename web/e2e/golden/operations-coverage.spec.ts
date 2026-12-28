@@ -34,7 +34,8 @@ for (const path of [
 ]) {
   test(`operations URL remains scoped for ${path}`, async ({ page }) => {
     await signIn(page, `/${alpha.slug}${path}`);
-    await expect(page).toHaveURL(`${STAFF}/${alpha.slug}${path}`);
+    const expectedPath = path === "/" ? "" : path;
+    await expect(page).toHaveURL(`${STAFF}/${alpha.slug}${expectedPath}`);
     await expect(
       page.getByRole("button", { name: "Toggle Sidebar" }),
     ).toBeVisible();
