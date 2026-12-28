@@ -228,10 +228,10 @@ describe("progress sessions", () => {
     mocks.update.mockReturnValue({ eq: () => ({ eq: () => ({ is: async () => ({ error: null }) }) }) });
     expect((await body(await start({ item_id: ITEM }))).json).toMatchObject({ tracked: true, duration_seconds: 125 });
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.video.mockRejectedValue(new Error("Bunny 500: AccessKey abc"));
+    mocks.video.mockRejectedValue(new Error("Bunny 500: AccessKey leaked-key"));
     const failed = await body(await start({ item_id: ITEM }));
     expect(failed).toMatchObject({ status: 503, json: { error: { code: "SERVICE_UNAVAILABLE", details: { reason: "provider" } } } });
-    expect(JSON.stringify(failed.json)).not.toMatch(/Bunny|abc/);
+    expect(JSON.stringify(failed.json)).not.toMatch(/Bunny|AccessKey|leaked-key/);
     error.mockRestore();
   });
 
