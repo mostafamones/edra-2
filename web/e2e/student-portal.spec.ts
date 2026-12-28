@@ -8,13 +8,13 @@ const LEARN = `http://learn.edra.localhost:${port}`;
 // independent from the staff fixture so it also catches regressions in the student host/router.
 const test = base.extend<{ noSupabaseRequests: void }>({
   noSupabaseRequests: [
-    async ({ context }, use) => {
+    async ({ context }, run) => {
       const supabase = await startSupabase();
       await context.route("http://127.0.0.1:54321/**", async (route) => {
         await route.continue();
       });
       try {
-        await use();
+        await run();
       } finally {
         await supabase.close();
       }
