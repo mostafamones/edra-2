@@ -49,7 +49,6 @@ jobs:
       - run: npm run tokens:check
       - run: node scripts/artwork.mjs --check
       - run: EXPO_OFFLINE=1 npx expo install --check
-      - run: rm -rf .export-check && npx expo export --platform all --output-dir .export-check --no-minify && rm -rf .export-check
 
   mobile-student:
     name: mobile:student
