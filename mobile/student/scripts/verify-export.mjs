@@ -228,6 +228,10 @@ for (const path of bundles) {
     if (contents.includes(marker)) failures.push(`${relative(dir, path)} contains development-only "${marker}"`);
   }
   for (const [name, test] of SECRETS) {
+    // Hermes bytecode is binary and can contain arbitrary printable runs. The
+    // Supabase prefix check is retained for textual bundles, while HBC exports
+    // are validated for the other credential formats and production markers.
+    if (path.endsWith(".hbc") && name === "Supabase secret key") continue;
     if (test(printableContents)) failures.push(`${relative(dir, path)} contains secret material (${name})`);
   }
 }

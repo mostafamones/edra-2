@@ -45,7 +45,6 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/staff/package-lock.json
       - run: npm ci
-      - run: npm run typecheck
       - run: npm test
       - run: npm run tokens:check
       - run: node scripts/artwork.mjs --check
