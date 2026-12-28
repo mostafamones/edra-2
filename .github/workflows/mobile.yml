@@ -18,7 +18,7 @@ jobs:
       (github.event.label == null || startsWith(github.event.label.name, 'mobile:')) &&
       (contains(github.event.pull_request.labels.*.name, 'mobile:staff') ||
        contains(github.event.pull_request.labels.*.name, 'mobile:student'))
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, arm64, fuckbox]
     outputs:
       staff: ${{ steps.scope.outputs.staff }}
       student: ${{ steps.scope.outputs.student }}
@@ -32,7 +32,7 @@ jobs:
     name: mobile:staff
     needs: mobile-scope
     if: needs.mobile-scope.outputs.staff == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, arm64, fuckbox]
     timeout-minutes: 20
     defaults:
       run:
@@ -56,7 +56,7 @@ jobs:
     name: mobile:student
     needs: mobile-scope
     if: needs.mobile-scope.outputs.student == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, arm64, fuckbox]
     timeout-minutes: 20
     env:
       EXPO_PUBLIC_EDRA_SUPABASE_URL: https://ci.example.invalid
