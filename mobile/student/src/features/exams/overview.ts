@@ -89,14 +89,21 @@ export function timeRange(from: string, to: string, hour12 = true): string {
 }
 
 /** The overview's start window row: `Start today · 9:00–10:00 PM`, or the single known bound. */
-export function startWindow(overview: Pick<ExamOverview, "opensAt" | "closesAt" | "serverNow">, hour12 = true): { label: string; value: string } | null {
+export function startWindow(
+  overview: Pick<ExamOverview, "opensAt" | "closesAt" | "serverNow">,
+  hour12 = true,
+): { label: string; value: string; range?: { from: string; to: string } } | null {
   const { opensAt, closesAt, serverNow } = overview;
   if (opensAt && closesAt && dayOffset(opensAt, serverNow) === dayOffset(closesAt, serverNow)) {
     const offset = dayOffset(opensAt, serverNow);
     const day = offset === 0 ? "today" : offset === 1 ? "tomorrow" : LONG_DAY.format(Date.parse(opensAt));
     return { label: `Start ${day}`, value: timeRange(opensAt, closesAt, hour12) };
   }
-  if (opensAt && closesAt) return { label: "Start window", value: `${moment(opensAt, serverNow, hour12)} – ${moment(closesAt, serverNow, hour12)}` };
+  if (opensAt && closesAt) {
+    const from = moment(opensAt, serverNow, hour12);
+    const to = moment(closesAt, serverNow, hour12);
+    return { label: "Start window", value: `${from} – ${to}`, range: { from, to } };
+  }
   if (closesAt) return { label: "Last start", value: moment(closesAt, serverNow, hour12) };
   if (opensAt) return { label: "Opens", value: moment(opensAt, serverNow, hour12) };
   return null;
@@ -144,7 +151,7 @@ export function points(value: string): string {
 }
 
 /** The published official total as a whole percentage of the maximum; null when the maximum is zero. */
-export function scoreView(result: NonNullable<ExamOverview["result"]>) {
+export function scoreView(result: Pick<NonNullable<ExamOverview["result"]>, "total" | "maxScore">) {
   const total = Number(result.total);
   const max = Number(result.maxScore);
   const ratio = max > 0 && Number.isFinite(total) ? Math.min(1, Math.max(0, total / max)) : null;

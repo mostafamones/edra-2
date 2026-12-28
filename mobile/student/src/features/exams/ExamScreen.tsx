@@ -170,6 +170,7 @@ function ExamPage(page: Page) {
             title={overview.title}
             status={submission ? "Submitted" : closed && overview.action === "no_new_starts" ? "Closed" : availability[overview.action]}
             live={!!submission || !!summary?.primary}
+            tone={!submission && closed && overview.action === "no_new_starts" ? "danger" : "default"}
           />
         )}
         {!!failure && (
@@ -226,7 +227,34 @@ function ExamPage(page: Page) {
               <FactRow icon="timer-02" label="Time limit" value={`${overview.timeLimitMinutes} ${overview.timeLimitMinutes === 1 ? "minute" : "minutes"}`} />
             )}
             {schedule.timing && (
-              <FactRow top={overview.timeLimitMinutes != null} icon="calendar-clock" label={schedule.timing.label} value={schedule.timing.value} />
+              <FactRow
+                top={overview.timeLimitMinutes != null}
+                icon="calendar-clock"
+                label={schedule.timing.label}
+                value={schedule.timing.value}
+                trailing={
+                  schedule.timing.range ? (
+                    <View style={styles.windowRange}>
+                      <View style={styles.windowLine}>
+                        <Text variant="caption" tone="muted">
+                          from
+                        </Text>
+                        <Text variant="bodyStrong" numberOfLines={1}>
+                          {schedule.timing.range.from}
+                        </Text>
+                      </View>
+                      <View style={styles.windowLine}>
+                        <Text variant="caption" tone="muted">
+                          to
+                        </Text>
+                        <Text variant="bodyStrong" numberOfLines={1}>
+                          {schedule.timing.range.to}
+                        </Text>
+                      </View>
+                    </View>
+                  ) : undefined
+                }
+              />
             )}
             <FactRow top={overview.timeLimitMinutes != null || !!schedule.timing} icon="file-edit" label="Attempts" value="1" />
             {!!summary.cutoffAt && !!overview.attempt?.departureCount && (
@@ -262,7 +290,7 @@ function ExamPage(page: Page) {
               onPress={() => void flow.start()}
             />
           ) : received ? (
-            <FooterButton label={`Back to ${origin}`} onPress={close} />
+            <FooterButton label={`Back to ${origin}`} variant="secondary" onPress={close} />
           ) : (
             <FooterButton label="Check status" variant="outline" disabled={refreshing} onPress={recheck} />
           )}
@@ -430,16 +458,22 @@ function Attempt({
         <Button label="Close" variant="ghost" onPress={close} />
       </View>
     );
-  if (phase !== "ready")
+  if (phase === "expired")
     return (
       <ScrollView contentContainerStyle={styles.body}>
-        <Text variant="title">{phase === "expired" ? "Time expired" : "Submitting exam"}</Text>
+        <Text variant="title">Time expired</Text>
         <Text accessibilityLiveRegion="polite">{state.submitStage === "saving" ? "Saving answers…" : "Submission unconfirmed"}</Text>
         {!!state.notice && <Text>{state.notice}</Text>}
         {!!session.pendingCount() && <Text>{session.pendingCount()} changes not confirmed</Text>}
         <Button label="Check status" onPress={() => void session.resync()} />
         <Button label="Close" variant="ghost" onPress={close} />
       </ScrollView>
+    );
+  if (phase !== "ready")
+    return (
+      <View style={styles.body}>
+        <LoadingState />
+      </View>
     );
   if (departure.paused || departure.pending)
     return (
@@ -569,6 +603,8 @@ function Attempt({
 const styles = StyleSheet.create({
   page: { flex: 1 },
   scroll: { paddingBottom: 24 },
+  windowRange: { alignItems: "flex-end", gap: 2, flexShrink: 1 },
+  windowLine: { flexDirection: "row", alignItems: "baseline", gap: 6 },
   notice: { paddingHorizontal: 19, paddingVertical: 8 },
   copy: { paddingHorizontal: 20, marginTop: 8 },
   copyHeading: { marginTop: 18, marginBottom: 7 },

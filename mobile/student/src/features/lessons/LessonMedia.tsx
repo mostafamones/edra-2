@@ -3,7 +3,8 @@ import { Modal, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import type { LessonPage } from "../../api/studentLessons.ts";
 import type { AccountScope } from "../../core/scope.ts";
-import { Button, Icon, ListRow, useTheme } from "../../design/index.ts";
+import { Icon, ListRow, RADII, useTheme } from "../../design/index.ts";
+import { BackHeader } from "../exams/ExamSummary.tsx";
 import { LessonPlayer } from "../player/LessonPlayer.tsx";
 import { playbackPreferencesFor } from "../player/preferences.ts";
 import type { LessonActions } from "./actions.ts";
@@ -38,27 +39,38 @@ export function LessonMedia({ page, scope, playback, itemId, onSelect, onClose, 
   if (!allowed || !item) return null;
   const ref = { academyId: academy.id, lessonId: lesson.id, itemId, title: item.title };
   const document = item.kind === "document" || documentId === itemId;
+  const edraGreen = colors.scheme === "dark" ? "#026630" : "#008236";
+  const currentRowBg = colors.scheme === "dark" ? "rgba(2, 102, 48, 0.22)" : colors.primaryTint;
   const isResource = (entry: typeof item) => entry.kind === "document" || entry.kind === "answer";
-  const rows = (resources: boolean) => lesson.items.filter((entry) => isResource(entry) === resources).map((entry) => {
-    const view = itemView(entry, lesson);
-    const current = entry.id === itemId;
-    const canOpen = !current && !!mediaNeighbor(lesson, entry);
-    return <View key={entry.id} style={current ? { backgroundColor: colors.primaryTint } : undefined}>
-      <ListRow title={entry.title} subtitle={current ? "Current" : view.subtitle} showDivider showChevron={canOpen}
-        leading={current ? <View style={{ backgroundColor: colors.primary, borderRadius: 12, padding: 9 }}>
-          <Icon name="play" size={18} color={colors.primaryForeground} opticallyCenter />
-        </View> : undefined}
-        leadingIcon={view.locked ? "lock-password" : view.completed ? "checkmark-circle-02" : view.icon}
-        onPress={canOpen ? () => { setAutoTarget(null); onSelect(entry.id); } : undefined} />
-    </View>;
-  });
+  const isVideo = (entry: typeof item) => entry.kind === "explanation";
+  const rows = (resources: boolean) =>
+    lesson.items
+      .filter((entry) => (resources ? isResource(entry) : isVideo(entry)))
+      .map((entry) => {
+        const view = itemView(entry, lesson);
+        const current = entry.id === itemId;
+        const canOpen = !current && !!mediaNeighbor(lesson, entry);
+        const leading = current ? (
+          <View style={{ width: 40, height: 40, borderRadius: RADII.md, backgroundColor: edraGreen, alignItems: "center", justifyContent: "center" }}>
+            <Icon name={view.completed ? "checkmark-circle-02" : "play"} size={20} color="#FFFFFF" />
+          </View>
+        ) : view.completed ? (
+          <View style={{ width: 40, height: 40, borderRadius: RADII.md, backgroundColor: colors.status.success.background, alignItems: "center", justifyContent: "center" }}>
+            <Icon name="checkmark-circle-02" size={20} color={colors.status.success.foreground} />
+          </View>
+        ) : undefined;
+        return <View key={entry.id} style={current ? { backgroundColor: currentRowBg } : undefined}>
+          <ListRow title={entry.title} subtitle={current ? "Current" : view.subtitle} showDivider showChevron={canOpen}
+            leading={leading}
+            leadingIcon={view.locked ? "lock-password" : view.completed ? "checkmark-circle-02" : view.icon}
+            onPress={canOpen ? () => { setAutoTarget(null); onSelect(entry.id); } : undefined} />
+        </View>;
+      });
   return (
     <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <SafeAreaProvider>
         <SafeAreaView edges={["top", "left", "right"]} style={{ flex: 1, backgroundColor: colors.background }}>
-          <View style={{ alignItems: "flex-start" }}>
-            <Button label={page.place.path[0]?.title ?? lesson.title} accessibilityLabel="Back to lesson" leadingIcon="chevron-left" variant="ghost" onPress={onClose} />
-          </View>
+          <BackHeader label={page.place.path[0]?.title ?? lesson.title} onPress={onClose} />
           {document ? (
             <PrivateDocument key={itemId} item={ref} scope={scope} service={playback.service} onRefused={onReload} />
           ) : (

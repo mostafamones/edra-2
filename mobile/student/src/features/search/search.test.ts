@@ -11,7 +11,7 @@ import { pathToSection } from "../lessons/unitPage.ts";
 import { memorySecureItems } from "../settings/preferences.ts";
 import { SearchHistoryStore } from "../settings/searchHistory.ts";
 import { highlightSegments } from "./highlight.ts";
-import { hasHorizontalOverflow, hasLeadingOverflow, SEARCH_FILTER_ROW_SEGMENTS, SearchModel } from "./searchModel.ts";
+import { defaultSearchSelection, hasHorizontalOverflow, hasLeadingOverflow, SEARCH_FILTER_ROW_SEGMENTS, SearchModel } from "./searchModel.ts";
 
 const A1 = "8f1d2c3b-1111-4222-8333-444455556666";
 const A2 = "9f1d2c3b-1111-4222-8333-444455556666";
@@ -297,4 +297,10 @@ test("hasHorizontalOverflow and hasLeadingOverflow detect chip row edge fades ac
 
 test("SEARCH_FILTER_ROW_SEGMENTS places the academy switcher before the divider and filter chips", () => {
   assert.deepEqual(SEARCH_FILTER_ROW_SEGMENTS, ["academy", "divider", "filters"]);
+});
+
+test("defaultSearchSelection defaults to All academies when multiple academies are connected", () => {
+  assert.deepEqual(defaultSearchSelection(ACADEMIES, academySelection(A1)), ALL_ACADEMIES);
+  assert.deepEqual(defaultSearchSelection(ACADEMIES, ALL_ACADEMIES), ALL_ACADEMIES);
+  assert.deepEqual(defaultSearchSelection([ACADEMIES[0]!], academySelection(A1)), academySelection(A1));
 });

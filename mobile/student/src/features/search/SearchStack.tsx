@@ -45,7 +45,7 @@ export function SearchStack({
         options={{
           headerShown: Platform.OS === "ios",
           title: "Search",
-          ...(Platform.OS === "ios" ? { headerLargeTitleEnabled: true } : undefined),
+          ...(Platform.OS === "ios" ? { headerTitle: "", headerLargeTitleEnabled: false, headerTransparent: true } : undefined),
         }}
       >
         {({ navigation }: ScreenProps<"SearchHome">) => (

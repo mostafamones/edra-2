@@ -35,6 +35,11 @@ const OVERFLOW_EPSILON = 4;
 export const SEARCH_FILTER_ROW_SEGMENTS = ["academy", "divider", "filters"] as const;
 export type SearchFilterRowSegment = (typeof SEARCH_FILTER_ROW_SEGMENTS)[number];
 
+/** Default academy scope when Search opens: All academies whenever multiple academies are connected. */
+export function defaultSearchSelection(academies: readonly ConnectedAcademy[], fallback: HomeSelection): HomeSelection {
+  return academies.length > 1 ? ALL_ACADEMIES : fallback;
+}
+
 /** Whether a horizontal scroll row has scrolled past its leading edge and clipped content on the start side. */
 export function hasLeadingOverflow(contentWidth: number, viewportWidth: number, scrollX: number): boolean {
   if (!Number.isFinite(contentWidth) || !Number.isFinite(viewportWidth) || !Number.isFinite(scrollX)) return false;

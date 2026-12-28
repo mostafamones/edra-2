@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import type { LessonPage as LessonPageData } from "../../api/studentLessons.ts";
-import { Button, Hairline, Icon, InlineFeedback, LAYOUT, RADII, SPACING, Text, useTheme, type IconName } from "../../design/index.ts";
+import { ArtworkBanner, Button, Hairline, Icon, InlineFeedback, LAYOUT, RADII, SPACING, Text, useTheme, type IconName } from "../../design/index.ts";
 import { useHour12, useModel } from "../../services.tsx";
 import type { LessonActionContext, LessonActions } from "./actions.ts";
 import type { LessonsDestinationProps, LessonTarget } from "./destinations.ts";
@@ -45,8 +45,21 @@ export function LessonPage({ target, context, openLesson, close }: LessonsDestin
   const page = state.phase === "ready" ? state.value : null;
   const name = page?.academy.name ?? academy?.name ?? "";
 
+  const nextLesson = page?.place.next ?? null;
+  const currentArtwork = page?.lesson.artwork ?? target.artwork;
+  const footer = nextLesson && openLesson ? (
+    <>
+      <Hairline />
+      <NextLessonRow
+        title={nextLesson.title}
+        onPress={() => openLesson(lessonTarget(page!.academy.id, nextLesson, currentArtwork))}
+      />
+      <Hairline />
+    </>
+  ) : undefined;
+
   return (
-    <PageFrame refreshing={state.refreshing} onRefresh={state.phase === "ready" ? () => model.refresh() : undefined}>
+    <PageFrame refreshing={state.refreshing} onRefresh={state.phase === "ready" ? () => model.refresh() : undefined} footer={footer}>
       {state.refreshError ? <InlineFeedback tone="warning" title={state.refreshError} actionLabel={PAGE_MESSAGES.retry} onAction={() => model.refresh()} /> : null}
       <PageGate
         state={state}
@@ -57,7 +70,7 @@ export function LessonPage({ target, context, openLesson, close }: LessonsDestin
         onBack={close}
         onSignOut={context.shell.signOut}
       />
-      {page ? <LessonBody context={context} page={page} actions={actions} openLesson={openLesson} reload={() => model.reload()} /> : null}
+      {page ? <LessonBody context={context} page={page} artwork={target.artwork} actions={actions} openLesson={openLesson} reload={() => model.reload()} /> : null}
     </PageFrame>
   );
 }
@@ -65,19 +78,22 @@ export function LessonPage({ target, context, openLesson, close }: LessonsDestin
 function LessonBody({
   context,
   page,
+  artwork: targetArtwork,
   actions: bindings,
   openLesson,
   reload,
 }: {
   context: HomeContext;
   page: LessonPageData;
+  artwork?: LessonTarget["artwork"];
   actions: LessonActions;
   openLesson?: (target: LessonTarget) => void;
   reload: () => void;
 }) {
   const { colors } = useTheme();
   const hour12 = useHour12();
-  const { lesson, academy, place } = page;
+  const { lesson, academy } = page;
+  const artwork = lesson.artwork ?? targetArtwork;
   const [mediaId, setMediaId] = useState<string | null>(null);
   const media: LessonActions = bindings.playback ? {
     ...bindings,
@@ -101,8 +117,13 @@ function LessonBody({
   const extend = actions.extendAccess && canExtend(lesson);
   const prerequisites = prerequisiteViews(lesson);
   const items = lesson.items.map((item) => itemView(item, lesson));
-  const path = place.path.map((section) => section.title).join(" · ");
-  const open = (target: { id: string; title: string }) => (openLesson ? () => openLesson(lessonTarget(academy.id, target)) : undefined);
+  const open = (target: { id: string; title: string }) => (openLesson ? () => openLesson(lessonTarget(academy.id, target, artwork)) : undefined);
+  const completed = lesson.progress?.completed ?? 0;
+  const total = lesson.progress?.total ?? 0;
+  const hasProgress = total > 0;
+  const progressPercent = hasProgress ? Math.floor((completed / total) * 100) : 0;
+  const showStatus = lesson.state === "locked" || lesson.state === "expired" || lesson.state === "revoked";
+  const heroPlay = play && !showActions ? play : null;
 
   const openItem = (view: ItemView) => {
     if (bindings.playback && !view.locked && view.item.kind === "answer") return () => setMediaId(view.item.id);
@@ -142,37 +163,87 @@ function LessonBody({
 
   return (
     <>
-      {/* Lesson reads carry no artwork, so a plain heading replaces a banner that could only show unrelated fallback art. */}
       <View style={styles.summary}>
-        <View accessible accessibilityRole="header" accessibilityLabel={[lesson.title, academy.name, path].filter(Boolean).join(", ")} style={styles.heading}>
-          <Text variant="caption" tone="muted" numberOfLines={1}>
-            {academy.name}
-          </Text>
-          <Text variant="title" numberOfLines={3}>
-            {lesson.title}
-          </Text>
-          {path ? (
-            <Text variant="caption" tone="muted" numberOfLines={2}>
-              {path}
-            </Text>
-          ) : null}
-        </View>
+        <ArtworkBanner
+          artwork={artwork?.id}
+          color={artwork?.color}
+          minHeight={156}
+          contentStyle={styles.artworkContent}
+          accessibilityLabel={lesson.title}
+        >
+          <View
+            accessible
+            accessibilityRole="header"
+            accessibilityLabel={[
+              lesson.title,
+              academy.name,
+              hasProgress ? `Progress ${progressPercent} percent, ${PAGE_MESSAGES.activities(completed, total)}` : null,
+            ].filter(Boolean).join(", ")}
+            style={styles.artworkCopy}
+          >
+            <View style={styles.heroHeader}>
+              <Text variant="caption" tone="onBanner" style={styles.heroOverline} numberOfLines={1}>
+                {academy.name}
+              </Text>
+              <Text
+                variant="title"
+                tone="onBanner"
+                style={
+                  lesson.title.length > 34
+                    ? styles.heroTitleCompact
+                    : lesson.title.length > 20
+                      ? styles.heroTitleMedium
+                      : styles.heroTitle
+                }
+                numberOfLines={2}
+                adjustsFontSizeToFit
+                minimumFontScale={0.7}
+              >
+                {lesson.title}
+              </Text>
+            </View>
+            {heroPlay || hasProgress ? (
+              <View style={styles.heroFooter}>
+                {heroPlay ? (
+                  <Button
+                    label={heroPlay.label}
+                    variant="secondary"
+                    size="sm"
+                    leadingIcon="play"
+                    style={styles.heroButton}
+                    onPress={() => actions.play?.({ ...base, itemId: heroPlay.item.id, itemTitle: heroPlay.item.title, positionSeconds: heroPlay.item.progress?.positionSeconds ?? null })}
+                  />
+                ) : null}
+                {hasProgress ? (
+                  <View style={styles.heroProgress}>
+                    <Text variant="caption" tone="onBanner" style={[styles.heroProgressLabel, styles.tabular]} numberOfLines={1}>
+                      {progressPercent}% · {completed}/{total}
+                    </Text>
+                    <View style={styles.heroProgressTrack} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                      <View style={[styles.heroProgressFill, { width: `${progressPercent}%` }]} />
+                    </View>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+        </ArtworkBanner>
 
-        {showActions && accessService ? null : (
-          <View style={styles.status} accessible accessibilityRole={access.tone === "danger" || access.tone === "warning" ? "alert" : "summary"} accessibilityLabel={[access.title, access.detail, access.activities].filter(Boolean).join(". ")}>
+        {showStatus ? (
+          <View style={styles.status} accessible accessibilityRole={access.tone === "danger" || access.tone === "warning" ? "alert" : "summary"} accessibilityLabel={[access.title, access.detail, !hasProgress ? access.activities : null].filter(Boolean).join(". ")}>
             <View style={[styles.statusIcon, { backgroundColor: access.tone === "neutral" ? colors.surfaceMuted : palette.background }]}>
-              <Icon name={access.icon} size={18} color={tint} opticallyCenter={access.icon === "play"} />
+              <Icon name={access.icon} size={20} color={tint} opticallyCenter={access.icon === "play"} />
             </View>
             <View style={styles.grow}>
               <Text variant="bodyStrong">{access.title}</Text>
-              {access.detail || access.activities ? (
+              {access.detail || (!hasProgress && access.activities) ? (
                 <Text variant="caption" tone="muted">
-                  {[access.detail, access.activities].filter(Boolean).join(" · ")}
+                  {[access.detail, !hasProgress ? access.activities : null].filter(Boolean).join(" · ")}
                 </Text>
               ) : null}
             </View>
           </View>
-        )}
+        ) : null}
       </View>
 
       {mediaId && bindings.playback && owning?.access === "active" ? (
@@ -183,14 +254,13 @@ function LessonBody({
         <LessonAccess key={`${context.scope.userId}|${academy.id}|${lesson.id}`}
           input={{ ...lesson, lessonId: lesson.id, academyId: academy.id, academyName: academy.name,
             academyAccess: owning?.access ?? "no_current_year", yearLabel: year ? yearSpan(year) : null }}
-          service={accessService} scope={context.scope} onGranted={context.shell.refreshLearning} onReread={context.shell.refreshLearning}
+          service={accessService} scope={context.scope} hideStatus={showStatus}
+          onGranted={context.shell.refreshLearning} onReread={context.shell.refreshLearning}
           onOpenPrerequisite={openLesson ? (item) => openLesson({ academyId: academy.id, lessonId: item.lessonId, title: item.lessonTitle }) : undefined}
         />
       ) : null}
 
-      {lesson.description.trim() ? <Text variant="body">{lesson.description.trim()}</Text> : null}
-
-      {play || coupon || extend || (access.blocker && openLesson) ? (
+      {!heroPlay && (play || coupon || extend || (access.blocker && openLesson)) ? (
         <View style={styles.actions}>
           {play ? (
             <Button
@@ -237,25 +307,31 @@ function LessonBody({
       ) : null}
 
       <View style={styles.section}>
-        <Text variant="section" accessibilityRole="header">
-          {PAGE_MESSAGES.material}
-        </Text>
+        <View style={styles.sectionHeading}>
+          <Text variant="section" accessibilityRole="header">Course content</Text>
+          <Text variant="caption" tone="muted" style={styles.tabular}>{items.length} {items.length === 1 ? "item" : "items"}</Text>
+        </View>
         {items.length ? (
           <View style={styles.bleed}>
             <Hairline />
-            {items.map((view) => (
-              <View key={view.item.id}>
-                <Row
-                  icon={view.locked ? "lock-password" : view.completed ? "checkmark-circle-02" : view.icon}
-                  iconTone={!view.locked && view.completed ? "success" : "neutral"}
-                  title={view.item.title}
-                  subtitle={view.subtitle}
-                  trailing={view.locked ? PAGE_MESSAGES.unavailableItem : null}
-                  onPress={openItem(view)}
-                />
-                <Hairline />
-              </View>
-            ))}
+            {items.map((view, index) => {
+              const isNextItem = heroPlay?.item.id === view.item.id && lesson.state !== "completed";
+              return (
+                <View key={view.item.id}>
+                  <Row
+                    icon={view.locked ? "lock-password" : view.completed ? "checkmark-circle-02" : view.icon}
+                    iconTone={view.locked ? "muted" : view.completed ? "success" : isNextItem ? "primary" : "neutral"}
+                    title={view.item.title}
+                    subtitle={view.subtitle}
+                    trailing={view.locked ? PAGE_MESSAGES.unavailableItem : null}
+                    muted={view.locked}
+                    highlighted={isNextItem}
+                    onPress={openItem(view)}
+                  />
+                  {index < items.length - 1 ? <Hairline /> : null}
+                </View>
+              );
+            })}
           </View>
         ) : (
           <Text variant="body" tone="muted">
@@ -263,15 +339,30 @@ function LessonBody({
           </Text>
         )}
       </View>
-
-      {place.next && openLesson ? (
-        <View style={styles.bleed}>
-          <Hairline />
-          <Row icon="book-open-01" iconTone="neutral" title={place.next.title} overline={PAGE_MESSAGES.nextLesson} onPress={open(place.next)} />
-          <Hairline />
-        </View>
-      ) : null}
     </>
+  );
+}
+
+/** Compact Next lesson footer row: label on the left, single-line title and chevron on the right, no icon tile. */
+function NextLessonRow({ title, onPress }: { title: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${PAGE_MESSAGES.nextLesson}, ${title}`}
+      style={({ pressed }) => [styles.nextRow, pressed ? { backgroundColor: colors.surfaceMuted } : null]}
+    >
+      <Text variant="label" tone="muted" style={styles.nextLabel}>
+        {PAGE_MESSAGES.nextLesson}
+      </Text>
+      <View style={styles.nextTrailing}>
+        <Text variant="bodyStrong" numberOfLines={1} ellipsizeMode="tail" style={styles.nextTitle}>
+          {title}
+        </Text>
+        <Icon name="chevron-right" size={16} color={colors.mutedForeground} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -283,23 +374,40 @@ function Row({
   subtitle,
   overline,
   trailing,
+  muted = false,
+  highlighted = false,
   onPress,
 }: {
   icon: IconName;
-  iconTone: "success" | "neutral";
+  iconTone: "success" | "primary" | "neutral" | "muted";
   title: string;
   subtitle?: string | null;
   overline?: string;
   trailing?: string | null;
+  muted?: boolean;
+  highlighted?: boolean;
   onPress?: () => void;
 }) {
   const { colors } = useTheme();
-  const tint = iconTone === "success" ? colors.status.success.foreground : colors.foreground;
+  const tileBackground =
+    iconTone === "success"
+      ? colors.status.success.background
+      : iconTone === "primary"
+        ? colors.primaryTint
+        : colors.surfaceMuted;
+  const tint =
+    iconTone === "success"
+      ? colors.status.success.foreground
+      : iconTone === "primary"
+        ? colors.primaryTintForeground
+        : iconTone === "muted"
+          ? colors.mutedForeground
+          : colors.foreground;
   const label = [overline, title, subtitle, trailing].filter(Boolean).join(", ");
   const content = (
     <>
-      <View style={[styles.tile, { backgroundColor: colors.surfaceMuted }]}>
-        <Icon name={icon} size={20} color={tint} opticallyCenter={icon === "play"} />
+      <View style={[styles.tile, { backgroundColor: tileBackground }]}>
+        <Icon name={icon} size={20} color={tint} />
       </View>
       <View style={styles.grow}>
         {overline ? (
@@ -307,7 +415,7 @@ function Row({
             {overline}
           </Text>
         ) : null}
-        <Text variant="bodyStrong" numberOfLines={2}>
+        <Text variant="bodyStrong" tone={muted ? "muted" : "default"} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (
@@ -324,26 +432,54 @@ function Row({
       {onPress ? <Icon name="chevron-right" size={16} color={colors.mutedForeground} /> : null}
     </>
   );
+  const rowStyle = [styles.row, highlighted ? { backgroundColor: colors.surfaceMuted } : null];
   return onPress ? (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.row, pressed ? { backgroundColor: colors.surfaceMuted } : null]}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        ...rowStyle,
+        pressed ? { backgroundColor: highlighted ? colors.secondaryPressed : colors.surfaceMuted } : null,
+      ]}
+    >
       {content}
     </Pressable>
   ) : (
-    <View accessible accessibilityLabel={label} style={styles.row}>
+    <View accessible accessibilityLabel={label} style={rowStyle}>
       {content}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  summary: { gap: SPACING.md },
+  summary: { gap: SPACING.md, marginHorizontal: -SPACING.xxs },
   heading: { gap: SPACING.xxs },
-  status: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
-  statusIcon: { width: 32, height: 32, borderRadius: RADII.sm, alignItems: "center", justifyContent: "center" },
+  artworkContent: { flexGrow: 1, paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, maxWidth: "100%", justifyContent: "space-between" },
+  artworkCopy: { flexGrow: 1, justifyContent: "space-between", gap: SPACING.md },
+  heroHeader: { flexGrow: 1, justifyContent: "center", maxWidth: "74%", gap: 2 },
+  heroOverline: { opacity: 0.6 },
+  heroTitle: { fontSize: 26, lineHeight: 30 },
+  heroTitleMedium: { fontSize: 22, lineHeight: 26 },
+  heroTitleCompact: { fontSize: 18, lineHeight: 22 },
+  heroFooter: { flexDirection: "row", alignItems: "center", gap: SPACING.sm },
+  heroButton: { flexShrink: 0, minHeight: 34, paddingHorizontal: SPACING.sm + 2 },
+  heroProgress: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: SPACING.xs },
+  heroProgressTrack: { flex: 1, height: 4, borderRadius: RADII.pill, backgroundColor: "rgba(255, 255, 255, 0.24)", overflow: "hidden" },
+  heroProgressFill: { height: "100%", borderRadius: RADII.pill, backgroundColor: "#FFFFFF" },
+  heroProgressLabel: { opacity: 0.88, flexShrink: 0 },
+  status: { flexDirection: "row", alignItems: "center", gap: SPACING.sm, marginHorizontal: SPACING.xxs },
+  statusIcon: { width: 40, height: 40, borderRadius: RADII.md, alignItems: "center", justifyContent: "center" },
   grow: { flex: 1, minWidth: 0, gap: 2 },
   actions: { gap: SPACING.sm },
+  tabular: { fontVariant: ["tabular-nums"] },
   section: { gap: SPACING.xs },
+  sectionHeading: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: SPACING.sm },
   bleed: { marginHorizontal: -PAGE_INSET },
   row: { flexDirection: "row", alignItems: "center", gap: SPACING.sm, minHeight: LAYOUT.rowMinHeight, paddingHorizontal: PAGE_INSET, paddingVertical: SPACING.sm },
+  nextRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: SPACING.md, minHeight: LAYOUT.minTapTarget + 8, paddingHorizontal: PAGE_INSET, paddingVertical: SPACING.sm },
+  nextLabel: { flexShrink: 0 },
+  nextTrailing: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "flex-end", gap: SPACING.xs },
+  nextTitle: { flexShrink: 1, textAlign: "right" },
   tile: { width: 40, height: 40, borderRadius: RADII.md, alignItems: "center", justifyContent: "center" },
 });

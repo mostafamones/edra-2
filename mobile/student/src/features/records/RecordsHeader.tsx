@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Icon, LAYOUT, ListRow, RADII, Sheet, SheetRows, SPACING, Text, useTheme } from "../../design/index.ts";
+import { FilterPill, Icon, LAYOUT, ListRow, Sheet, SheetRows, SPACING, Text, useTheme } from "../../design/index.ts";
 
 export type RecordsPeriod = "30_days" | "90_days" | "academic_year";
 export type RecordsAcademy = Readonly<{ id: string; name: string }>;
@@ -55,15 +55,14 @@ export function RecordsHeader({
 }: RecordsHeaderProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const [picker, setPicker] = useState<{ kind: "academy" | "period"; visible: boolean }>({ kind: "academy", visible: false });
-  const closePicker = () => setPicker((current) => ({ ...current, visible: false }));
+  const [academyOpen, setAcademyOpen] = useState(false);
+  const closePicker = () => setAcademyOpen(false);
   const academyName = academies.find((academy) => academy.id === academyId)?.name ?? ALL_ACADEMIES;
   const chooseAcademy = (id: string | null) => {
     closePicker();
     if (academyId !== id) onAcademyChange?.(id);
   };
   const choosePeriod = (value: RecordsPeriod) => {
-    closePicker();
     if (period !== value) onPeriodChange?.(value);
   };
 
@@ -75,8 +74,8 @@ export function RecordsHeader({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Academy, ${academyName}`}
-            accessibilityState={{ expanded: picker.visible && picker.kind === "academy" }}
-            onPress={() => setPicker({ kind: "academy", visible: true })}
+            accessibilityState={{ expanded: academyOpen }}
+            onPress={() => setAcademyOpen(true)}
             style={({ pressed }) => [styles.control, pressed && styles.pressed]}
           >
             <Icon name="school-01" size={17} />
@@ -93,32 +92,24 @@ export function RecordsHeader({
       <View style={styles.line}>
         <Text variant="display" style={styles.title}>{title}</Text>
         {period && onPeriodChange && periods.length > 1 ? (
-          <Pressable
-            accessibilityRole="button"
+          <FilterPill
+            title={PERIOD_LABELS[period]}
+            icon="calendar-clock"
             accessibilityLabel={`Period, ${PERIOD_LABELS[period]}`}
-            accessibilityState={{ expanded: picker.visible && picker.kind === "period" }}
-            onPress={() => setPicker({ kind: "period", visible: true })}
-            style={({ pressed }) => [styles.control, pressed && styles.pressed]}
-          >
-            <View style={[styles.period, { backgroundColor: colors.surfaceMuted }]}>
-              <Icon name="calendar-clock" size={16} />
-              <Text variant="label" style={styles.controlLabel}>{PERIOD_LABELS[period]}</Text>
-              <Icon name="arrow-down-01" size={14} color={colors.mutedForeground} />
-            </View>
-          </Pressable>
+            items={periods.map((value) => ({
+              key: value,
+              title: PERIOD_LABELS[value],
+              checked: period === value,
+              onPress: () => choosePeriod(value),
+            }))}
+          />
         ) : null}
       </View>
-      <Sheet visible={picker.visible} title={picker.kind === "academy" ? "Academies" : "Period"} onClose={closePicker}>
+      <Sheet visible={academyOpen} title="Academies" onClose={closePicker}>
         <SheetRows>
-          {picker.kind === "academy" ? (
-            <>
-              <FilterRow label={ALL_ACADEMIES} selected={academyId === null} onPress={() => chooseAcademy(null)} divider />
-              {academies.map(({ id, name }, index) => (
-                <FilterRow key={id} label={name} selected={academyId === id} onPress={() => chooseAcademy(id)} divider={index < academies.length - 1} />
-              ))}
-            </>
-          ) : periods.map((value, index) => (
-            <FilterRow key={value} label={PERIOD_LABELS[value]} selected={period === value} onPress={() => choosePeriod(value)} divider={index < periods.length - 1} />
+          <FilterRow label={ALL_ACADEMIES} selected={academyId === null} onPress={() => chooseAcademy(null)} divider />
+          {academies.map(({ id, name }, index) => (
+            <FilterRow key={id} label={name} selected={academyId === id} onPress={() => chooseAcademy(id)} divider={index < academies.length - 1} />
           ))}
         </SheetRows>
       </Sheet>
@@ -145,6 +136,5 @@ const styles = StyleSheet.create({
   title: { flexShrink: 1 },
   control: { minHeight: LAYOUT.minTapTarget, flexDirection: "row", alignItems: "center", gap: SPACING.xxs, maxWidth: "100%" },
   controlLabel: { flexShrink: 1 },
-  period: { flexDirection: "row", alignItems: "center", flexShrink: 1, gap: SPACING.xxs, paddingHorizontal: SPACING.sm, paddingVertical: SPACING.xs, borderRadius: RADII.pill },
   pressed: { opacity: 0.6 },
 });

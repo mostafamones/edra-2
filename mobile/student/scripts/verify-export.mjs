@@ -140,7 +140,6 @@ const REQUIRED = [
   "Lessons aren't available right now.",
   "Couldn't load this academy's lessons.",
   // Playback, access controls and their signed-in transport.
-  "Back to lesson",
   "Auto-advance",
   "coupon-redemptions",
   "Extend by 48 hours",

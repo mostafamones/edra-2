@@ -727,7 +727,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    minHeight: 36,
+    minHeight: LAYOUT.minTapTarget,
     paddingHorizontal: SPACING.sm,
     borderRadius: RADII.pill,
   },

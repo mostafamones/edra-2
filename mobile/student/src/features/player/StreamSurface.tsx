@@ -13,6 +13,7 @@ type Props = {
   model: PlayerModel;
   source: PlayerSource & { material: StreamMaterial };
   title: string;
+  referer?: string;
   stageLayout: VideoStageLayout;
   fullscreen: RefObject<FullscreenHandle | null>;
   onVideoSize?: (size: VideoDimensions) => void;
@@ -26,7 +27,7 @@ type Props = {
  * playback, Picture in Picture, Now Playing notification or external playback, so a signed URL never leaves
  * the visible player. A new `source.key` replaces the item and resumes at `startAt`.
  */
-export function StreamSurface({ model, source, title, stageLayout, fullscreen, onVideoSize, onFirstFrameRender, onEnded }: Props) {
+export function StreamSurface({ model, source, title, referer, stageLayout, fullscreen, onVideoSize, onFirstFrameRender, onEnded }: Props) {
   const player = useVideoPlayer(null, (created) => {
     created.timeUpdateEventInterval = 0.5;
     created.staysActiveInBackground = false;
@@ -127,7 +128,12 @@ export function StreamSurface({ model, source, title, stageLayout, fullscreen, o
     loadedKey.current = null;
     pending.current = { key, startAt: source.startAt, autoplay: source.autoplay };
     player
-      .replaceAsync({ uri: source.material.streamUrl, contentType: "hls", metadata: { title } })
+      .replaceAsync({
+        uri: source.material.streamUrl,
+        contentType: "hls",
+        metadata: { title },
+        ...(referer ? { headers: { Referer: referer.endsWith("/") ? referer : `${referer}/` } } : {}),
+      })
       .then(() => {
         if (!current) return;
         loadedKey.current = key;

@@ -46,3 +46,7 @@ export function useLessonPages(): LessonPagesValue {
   if (!value) throw new Error("LessonPagesProvider missing (LessonsTab `pages`)");
   return value;
 }
+
+export function useOptionalLessonPages(): LessonPagesValue | null {
+  return useContext(LessonPagesContext);
+}
