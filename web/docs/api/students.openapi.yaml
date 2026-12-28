@@ -294,11 +294,13 @@ paths:
     get:
       tags: [Student history]
       summary: Assessment history and results
-      description: The web student page's `staff_student_assessments` page from `offset`. `score`/`maximum` are private marking; `publication` is the announced result. A pending correction keeps the announced result until announced again (`publication_state`).
+      description: "The web student page's `staff_student_assessments` page of `limit` items from `offset`, newest first. `score`/`maximum` are private marking; `publication` is the announced result. A pending correction keeps the announced result until announced again (`publication_state`). Each item names its `action`: `mark` for submitted work (on time or late) not fully marked, `announce` for a complete unannounced result or a pending correction, otherwise null; and the `version` (with `scoring_revision` for exams) that the exam and assignment `results/publications` commands expect. The first page (offset 0) adds the year's `counts` (`mark`, `announce`, `announced`) and `needs_action`: every item that needs action this year, marking first, newest first. Later pages return null for both."
       operationId: getStudentAssessments
-      parameters: [{ name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }]
+      parameters:
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 24 } }
       responses:
-        "200": { description: "One page (total, items).", content: { application/json: { schema: { type: object } } } }
+        "200": { description: "One page (total, items; counts and needs_action on the first page).", content: { application/json: { schema: { type: object } } } }
         default: { $ref: "#/components/responses/Error" }
   /api/v1/academies/{academyId}/students/{recordId}/learning:
     parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/RecordId" }]

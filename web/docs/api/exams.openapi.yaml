@@ -27,7 +27,9 @@ info:
     availability or archive (owner decision 2026-12-19: assessment authoring stays on the web); these routes
     remain for compatibility. Managers' scoring corrections are exposed: `POST /exams/{examId}/corrections`
     corrects a Question Sheet key or excludes a question against `expected_scoring_revision`, through the
-    same domain operations and guards as the web. `GET /exams/{examId}` reports `actions.correct` for the caller.
+    same domain operations and guards as the web. `GET /exams/{examId}` reports the caller's `actions`
+    (`correct`, `mark`, `record_work`, `announce`) and `student_codes_enabled`. `POST /exams/{examId}/student-resolution`
+    identifies a roster student from a typed or scanned code for the companion's marking (read-only).
 
     **Student database contract (EDRA-83 handoff).** Trusted public wrappers derive the caller's
     connected academy/year record through the shared ordinary-session resolver. Standalone exams
@@ -210,6 +212,23 @@ paths:
         "200": { description: "`{ student: Student, detail: { questions, departures, publications } }`." }
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
+  /api/v1/exams/{examId}/student-resolution:
+    post:
+      tags: [Exams]
+      summary: Identify a roster student from a typed or scanned student code (read-only, no Idempotency-Key)
+      description: >-
+        The roster is the exam's eligible audience plus anyone with exam work, as the students list shows it. Writes
+        nothing; answers the same document as the student read so a scan opens marking directly.
+      operationId: resolveExamStudent
+      parameters: [{ $ref: "#/components/parameters/ExamId" }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: false, required: [student_id], properties: { student_id: { type: string, maxLength: 40, description: A student code; normalized by the server. } } } } } }
+      responses:
+        "200": { description: "`{ student: Student, detail: { questions, departures, publications } }`." }
+        "400": { description: "`INVALID_REQUEST`: not a student code." }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { description: "`NOT_FOUND` (unknown or foreign exam) or `STUDENT_CODE_NOT_FOUND`." }
+        "409": { description: "`STUDENT_CODES_DISABLED`, `STUDENT_CODE_RETIRED` or `STUDENT_CODE_AMBIGUOUS`." }
+        "422": { description: "`NOT_A_RECIPIENT`: the student is not on this exam's roster." }
   /api/v1/exams/{examId}/students/{recordId}/physical-answers:
     patch:
       tags: [Exams]
@@ -478,6 +497,10 @@ components:
           description: Bearer detail read only. What the caller may do now; the database rechecks every command.
           properties:
             correct: { type: boolean, description: "Owner/Head Admin/Admin on an unarchived exam of an open year whose structure is locked." }
+            mark: { type: boolean, description: "Any staff role on an unarchived exam of an open year: enter answers and marks." }
+            record_work: { type: boolean, description: "`mark`, and the exam is ready and not closed: new physical work may be entered and confirmed." }
+            announce: { type: boolean, description: "Same as `mark`: complete results may be announced." }
+        student_codes_enabled: { type: boolean, description: "Bearer detail read only. The academy issues student codes (code entry and scanning)." }
     Student:
       type: object
       properties:

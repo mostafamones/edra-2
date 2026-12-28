@@ -140,7 +140,13 @@ paths:
     get:
       tags: [Lessons]
       summary: Drafts, saved versions and publications
-      description: The latest 200 draft saves and every publication, newest first, with who saved or published them (names only).
+      description: >-
+        The latest 200 draft saves and every publication, newest first, with who saved or published them (names).
+        `entries` is the web's history timeline, newest first: a publication owns the draft saves made since the previous
+        one, a saved version starts its own entry, and saves newer than the latest publication form a leading draft entry.
+        Each entry has `key`, `kind` (`published` | `draft`), `at`, `creators` (`{ id, name, avatar_url }` or null for an
+        unrecorded author; `avatar_url` is a signed URL valid for about an hour, or null), `saves`, `version`, `scheduled`
+        and `summary` (`{ headline, fields, lines, details }`, or null when the documents cannot be compared).
       operationId: getLessonHistory
       responses:
         "200": { description: "History.", content: { application/json: { schema: { type: object } } } }

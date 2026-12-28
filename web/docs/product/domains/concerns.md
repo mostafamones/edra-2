@@ -33,7 +33,7 @@ The first web delivery includes:
 - Text messages and image/file attachments, with previews and downloads.
 - Academy records attached to messages, and concern records on formal concerns (see [Academy records](#academy-records)).
 - Voice-note recording, sending and playback.
-- Replies to specific messages, emoji reactions and participant @mentions.
+- Replies to specific messages, emoji reactions (one per participant per message: choose, change or remove it; tapping a reaction under a message adds or removes yours) and participant @mentions.
 - Live messages and typing indicators.
 - Unread counts, message search and reliable sending with retry.
 - Editing an author's own messages within five minutes, and deleting their own messages anytime while the concern is ongoing. Settled concerns do not allow editing or deletion.
