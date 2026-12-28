@@ -35,7 +35,7 @@ beforeEach(() => {
 describe("staff push devices v1 API", () => {
   it("requires a bearer token and rejects mixed cookie credentials", async () => {
     expect((await accountPushDevices.POST(post({}, {}))).status).toBe(401);
-    const mixed = await accountPushDevices.POST(post({}, { ...AUTH, cookie: "sb-edra-auth-token=x" }));
+    const mixed = await accountPushDevices.POST(post({}, { ...AUTH, cookie: "edra-auth-v1=x" }));
     expect([400, 401]).toContain(mixed.status);
     expect(mocks.rpc).not.toHaveBeenCalled();
   });
