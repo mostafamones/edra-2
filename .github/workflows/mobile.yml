@@ -103,6 +103,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: android-actions/setup-android@v3
       - run: npm ci
       - run: npm run prebuild -- --platform android
       - name: Install React Native Android toolchain
