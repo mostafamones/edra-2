@@ -103,6 +103,8 @@ export const HERO_LAYOUT = {
   /** Vertical banner padding (2 x 20) net of the content's optical inset (2 x 8). */
   frame: 24,
   titleLines: 2,
+  /** Line height of the Continue card title (25 pt Poppins Bold). */
+  titleLineHeight: 32,
   /** Space between the title and the progress count. */
   countGap: 4,
   /** Minimum space between the progress count and Continue. */
@@ -117,7 +119,7 @@ function heroScale(fontScale: number): number {
   return Number.isFinite(fontScale) ? Math.max(1, fontScale) : 1;
 }
 
-function lineHeight(role: "caption" | "cardTitle" | "label"): number {
+function lineHeight(role: "caption" | "title" | "cardTitle" | "label"): number {
   return TYPOGRAPHY[role].lineHeight ?? 0;
 }
 
@@ -128,13 +130,14 @@ export function heroActionHeight(fontScale: number): number {
 }
 
 /**
- * The hero's exact height: academy, a two-line title, the count and Continue, at the current text scale.
- * The card is fixed at this height and its text block absorbs sub-point text rounding, so one- and
- * two-line titles render the same height. Larger Dynamic Type grows it proportionally.
+ * The hero's exact height: academy and a two-line title above a bottom row with Continue and the
+ * progress count, at the current text scale. The card is fixed at this height and its text block
+ * absorbs sub-point text rounding, so one- and two-line titles render the same height. Larger
+ * Dynamic Type grows it proportionally.
  */
 export function heroHeight(fontScale: number): number {
   const scale = heroScale(fontScale);
-  const text = (lineHeight("caption") * 2 + lineHeight("cardTitle") * HERO_LAYOUT.titleLines + HERO_LAYOUT.countGap) * scale;
+  const text = (lineHeight("caption") + HERO_LAYOUT.titleLineHeight * HERO_LAYOUT.titleLines) * scale;
   return Math.ceil(HERO_LAYOUT.frame + text + HERO_LAYOUT.actionGap) + heroActionHeight(fontScale);
 }
 
@@ -294,9 +297,22 @@ export function todayRow(
       const base = { key: `exam:${item.id}`, icon: "clock-01" as const, title: item.title, subtitle, onPress };
       if (item.phase === "opens") return { ...base, value: when(item.opensAt, date, timeZone, locale, hour12), meta: "Opens" };
       if (item.phase === "closes" && item.closesAt) return { ...base, value: when(item.closesAt, date, timeZone, locale, hour12), meta: "Closes" };
-      return { ...base, value: "Open", meta: item.closesAt ? `Until ${when(item.closesAt, date, timeZone, locale, hour12)}` : null };
+      return { ...base, value: "Open", meta: item.closesAt ? formatTimeLeft(item.closesAt, now) : null };
     }
   }
+}
+
+/** Compact remaining time: `45m left`, `27h left` (up to 48h), `3d left` (under 7d), then `1w left`. */
+function formatTimeLeft(iso: string, now: Date): string | null {
+  const diffMs = Date.parse(iso) - now.getTime();
+  if (!Number.isFinite(diffMs) || diffMs <= 0) return null;
+  const totalMinutes = Math.ceil(diffMs / 60_000);
+  if (totalMinutes < 60) return `${Math.max(1, totalMinutes)}m left`;
+  const totalHours = Math.ceil(diffMs / 3_600_000);
+  if (totalHours <= 48) return `${totalHours}h left`;
+  const totalDays = Math.ceil(totalHours / 24);
+  if (totalDays < 7) return `${totalDays}d left`;
+  return `${Math.floor(totalDays / 7)}w left`;
 }
 
 const TIMED_META = new Set(["Opens", "Closes", "Due", "Past due"]);

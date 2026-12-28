@@ -8,6 +8,7 @@ export const ICON_NAMES = [
   "arrow-left-02",
   "arrow-down-01",
   "book-open-01",
+  "bookmark-02",
   "calendar-03",
   "calendar-clock",
   "camera-01",
@@ -66,6 +67,7 @@ const REGULAR_SOURCES: Record<IconName, number> = {
   "arrow-left-02": require("./generated/arrow-left-02.png"),
   "arrow-down-01": require("./generated/arrow-down-01.png"),
   "book-open-01": require("./generated/book-open-01.png"),
+  "bookmark-02": require("./generated/bookmark-02.png"),
   "calendar-03": require("./generated/calendar-03.png"),
   "calendar-clock": require("./generated/calendar-clock.png"),
   "camera-01": require("./generated/camera-01.png"),
@@ -120,6 +122,18 @@ export function iconSource(name: IconName): number {
   return REGULAR_SOURCES[name];
 }
 
+const TAB_BAR_SOURCES: Partial<Record<IconName, number>> = {
+  "home-07": require("./generated/bar/home-07.png"),
+  "book-open-01": require("./generated/bar/book-open-01.png"),
+  "file-edit": require("./generated/bar/file-edit.png"),
+  "search-01": require("./generated/bar/search-01.png"),
+};
+
+/** 24pt @1x/@2x/@3x template PNG for native UITabBarItem / Android BottomNavigationView. */
+export function tabBarIconSource(name: IconName): number {
+  return TAB_BAR_SOURCES[name] ?? REGULAR_SOURCES[name];
+}
+
 export type IconProps = {
   name: IconName;
   size?: number;
@@ -127,9 +141,10 @@ export type IconProps = {
   /** Slight optical nudge for directional glyphs such as the play triangle or magnifier. */
   opticallyCenter?: boolean;
   style?: StyleProp<ImageStyle>;
+  onLoadEnd?: () => void;
 };
 
-export function Icon({ name, size = 20, color, opticallyCenter = false, style }: IconProps) {
+export function Icon({ name, size = 20, color, opticallyCenter = false, style, onLoadEnd }: IconProps) {
   const { colors } = useTheme();
   const opticalOffset: ImageStyle | undefined =
     opticallyCenter && name === "play"
@@ -143,6 +158,7 @@ export function Icon({ name, size = 20, color, opticallyCenter = false, style }:
       source={iconSource(name)}
       accessible={false}
       resizeMode="contain"
+      onLoadEnd={onLoadEnd}
       style={[
         { width: size, height: size, tintColor: color ?? colors.foreground },
         opticalOffset,

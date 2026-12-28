@@ -1,5 +1,6 @@
 import type { AcademiesService, AcademyAccess } from "../../api/academies.ts";
 import type { AccountService, AvatarInfo, StudentAccount, UpdatedNames } from "../../api/account.ts";
+import type { HomeAcademy, StudentHomeService } from "../../api/studentHome.ts";
 import type { StudentId, StudentIdsService } from "../../api/studentIds.ts";
 import { Model } from "../../core/model.ts";
 import { LatestRequest, type AccountScope } from "../../core/scope.ts";
@@ -40,6 +41,7 @@ export class ProfileModel extends Model {
   private readonly service: AccountService;
   private readonly academiesService: AcademiesService | null;
   private readonly idsService: StudentIdsService | null;
+  private readonly homeService: StudentHomeService | null;
   private readonly preferences: PreferencesStore;
   private readonly scope: AccountScope;
   private readonly onChanged?: () => void;
@@ -50,6 +52,7 @@ export class ProfileModel extends Model {
     service: AccountService;
     academies: AcademiesService | null;
     ids: StudentIdsService | null;
+    home?: StudentHomeService | null;
     preferences: PreferencesStore;
     scope: AccountScope;
     onChanged?: () => void;
@@ -58,6 +61,7 @@ export class ProfileModel extends Model {
     this.service = options.service;
     this.academiesService = options.academies;
     this.idsService = options.ids;
+    this.homeService = options.home ?? null;
     this.preferences = options.preferences;
     this.scope = options.scope;
     this.onChanged = options.onChanged;
@@ -114,10 +118,11 @@ export class ProfileModel extends Model {
       this.changed();
     }
     const call = { scope: this.scope, signal: ticket.signal };
-    const [accountRes, academiesRes, idsRes] = await Promise.all([
+    const [accountRes, academiesRes, idsRes, homeRes] = await Promise.all([
       this.service.read(call),
       this.academiesService ? this.academiesService.list(call) : Promise.resolve(null),
       this.idsService ? this.idsService.list(call) : Promise.resolve(null),
+      this.homeService ? this.homeService.read({ ...call, academyId: null }) : Promise.resolve(null),
     ]);
     if (this.disposed || !this.scope.isActive || !ticket.isCurrent()) return;
     this.refreshing = false;
@@ -147,18 +152,24 @@ export class ProfileModel extends Model {
 
     const idByAcademy = new Map<string, StudentId>();
     if (idsRes?.ok) {
-      for (const item of idsRes.value) idByAcademy.set(item.academy.id, item);
+      for (const item of idsRes.value) idByAcademy.set(item.academy.id.toLowerCase(), item);
+    }
+    const homeByAcademy = new Map<string, HomeAcademy>();
+    if (homeRes?.ok) {
+      for (const item of homeRes.value.academies) homeByAcademy.set(item.id.toLowerCase(), item);
     }
 
     if (academiesRes?.ok) {
       this.academies = academiesRes.value.map((academy) => {
-        const id = idByAcademy.get(academy.id);
+        const key = academy.id.toLowerCase();
+        const id = idByAcademy.get(key);
+        const homeAcademy = homeByAcademy.get(key);
         return {
           id: academy.id,
-          name: id?.academy.name ?? academy.name,
-          access: id?.access ?? academy.access,
-          bannerArtwork: id?.academy.bannerArtwork ?? null,
-          bannerColor: id?.academy.bannerColor ?? null,
+          name: id?.academy.name ?? homeAcademy?.name ?? academy.name,
+          access: id?.access ?? homeAcademy?.access ?? academy.access,
+          bannerArtwork: id?.academy.bannerArtwork?.trim() || homeAcademy?.bannerArtwork?.trim() || null,
+          bannerColor: id?.academy.bannerColor?.trim() || homeAcademy?.bannerColor?.trim() || null,
           trackName: id?.details.trackName ?? null,
           groupName: id?.details.groupName ?? null,
           hasId: Boolean(id),
@@ -168,19 +179,22 @@ export class ProfileModel extends Model {
         };
       });
     } else if (idsRes?.ok) {
-      this.academies = idsRes.value.map((id) => ({
-        id: id.academy.id,
-        name: id.academy.name,
-        access: id.access,
-        bannerArtwork: id.academy.bannerArtwork,
-        bannerColor: id.academy.bannerColor,
-        trackName: id.details.trackName,
-        groupName: id.details.groupName,
-        hasId: true,
-        startYear: id.startYear,
-        recordName: id.record.fullName,
-        levelName: id.record.levelName,
-      }));
+      this.academies = idsRes.value.map((id) => {
+        const homeAcademy = homeByAcademy.get(id.academy.id.toLowerCase());
+        return {
+          id: id.academy.id,
+          name: id.academy.name,
+          access: id.access,
+          bannerArtwork: id.academy.bannerArtwork ?? homeAcademy?.bannerArtwork ?? null,
+          bannerColor: id.academy.bannerColor ?? homeAcademy?.bannerColor ?? null,
+          trackName: id.details.trackName,
+          groupName: id.details.groupName,
+          hasId: true,
+          startYear: id.startYear,
+          recordName: id.record.fullName,
+          levelName: id.record.levelName,
+        };
+      });
     }
 
     this.phase = "ready";

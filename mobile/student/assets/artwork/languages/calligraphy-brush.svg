@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Calligraphy Brush" data-primary="#ef4444">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffc3bd" opacity=".3"/></pattern><radialGradient id="drop" cx=".28" cy=".2" r=".8"><stop stop-color="#fff4f3"/><stop offset=".45" stop-color="#ff8a82"/><stop offset="1" stop-color="#a82427"/></radialGradient><linearGradient id="stroke" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#a82427" stop-opacity="0.45"/><stop offset="0.5" stop-color="#ff8a82" stop-opacity="0.95"/><stop offset="1" stop-color="#fff4f3" stop-opacity="1"/></linearGradient><linearGradient id="shaft" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff4f3"/><stop offset="0.5" stop-color="#e64b49"/><stop offset="1" stop-color="#691214"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-6 -2)">
+<circle cx="106" cy="102" r="80" fill="none" stroke="#ffc3bd" stroke-width=".8" opacity=".18"/>
+<path d="M44 156C64 128 96 154 124 134C144 120 156 102 146 92C136 82 114 96 102 108" fill="none" stroke="url(#stroke)" stroke-width="11" stroke-linecap="round"/>
+<path d="M44 156C64 128 96 154 124 134C144 120 156 102 146 92" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" opacity=".65"/>
+<g transform="translate(104 108) rotate(-42)">
+<path d="M0 0C6 -10 14 -14 22 -14L22 14C14 14 6 10 0 0Z" transform="scale(.55 .45)" fill="#fff4f3"/>
+<rect x="12" y="-5.5" width="9" height="11" rx="1.5" fill="#ffc3bd"/>
+<rect x="21" y="-4.5" width="76" height="9" rx="4.5" fill="url(#shaft)" stroke="#ffdfdc" stroke-width=".8"/>
+<line x1="46" y1="-4.5" x2="46" y2="4.5" stroke="#fff4f3" stroke-width="1.2" opacity=".7"/>
+<line x1="72" y1="-4.5" x2="72" y2="4.5" stroke="#fff4f3" stroke-width="1.2" opacity=".7"/>
+</g>
+<circle cx="104" cy="108" r="20" fill="#ff8a82" opacity=".16"/>
+<circle cx="104" cy="108" r="9" fill="url(#drop)"/>
+<circle cx="164" cy="142" r="3" fill="#ffc3bd" opacity=".8"/>
+<path transform="translate(60 52) scale(0.52)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(162 160) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffdfdc" opacity="0.9"/>
+</g>
+</svg>

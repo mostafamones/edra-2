@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Animated, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from "react-native";
 
 import type { ConnectedAcademy } from "../../../api/academies.ts";
 import { ArtworkBanner, Icon, InlineFeedback, LAYOUT, ListRow, RADII, SPACING, SkeletonBlock, Text, useTheme } from "../../../design/index.ts";
@@ -28,6 +28,7 @@ export function ContinueCarousel({ cards, initialIndex }: { cards: readonly Card
   const [width, setWidth] = useState(0);
   const [index, setIndex] = useState(() => clampIndex(initialIndex, cards.length));
   const scroller = useRef<ScrollViewInstance>(null);
+  const scrollX = useRef(new Animated.Value(0)).current;
   const positioned = useRef(false);
   const current = clampIndex(index, cards.length);
   const page = width + CARD_GAP;
@@ -35,10 +36,15 @@ export function ContinueCarousel({ cards, initialIndex }: { cards: readonly Card
   useEffect(() => {
     if (!width || positioned.current) return;
     positioned.current = true;
+    scrollX.setValue(current * page);
     if (current) scroller.current?.scrollTo({ x: current * page, animated: false });
-  }, [current, page, width]);
+  }, [current, page, width, scrollX]);
 
   const onLayout = (event: LayoutChangeEvent) => setWidth(Math.round(event.nativeEvent.layout.width));
+  const onScroll = useMemo(
+    () => Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: true }),
+    [scrollX],
+  );
   const onSettle = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     if (!page) return;
     setIndex(clampIndex(Math.round(event.nativeEvent.contentOffset.x / page), cards.length));
@@ -47,7 +53,7 @@ export function ContinueCarousel({ cards, initialIndex }: { cards: readonly Card
   return (
     <View style={styles.carousel} onLayout={onLayout}>
       {width ? (
-        <ScrollView
+        <Animated.ScrollView
           ref={scroller}
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -55,6 +61,8 @@ export function ContinueCarousel({ cards, initialIndex }: { cards: readonly Card
           decelerationRate="fast"
           disableIntervalMomentum
           scrollEnabled={cards.length > 1}
+          scrollEventThrottle={16}
+          onScroll={onScroll}
           onMomentumScrollEnd={onSettle}
           onScrollEndDrag={onSettle}
           contentContainerStyle={{ gap: CARD_GAP }}
@@ -64,11 +72,11 @@ export function ContinueCarousel({ cards, initialIndex }: { cards: readonly Card
               <LearningCard card={card} height={height} actionHeight={actionHeight} />
             </View>
           ))}
-        </ScrollView>
+        </Animated.ScrollView>
       ) : (
         <View style={{ height }} />
       )}
-      {cards.length > 1 ? <Indicators count={cards.length} index={current} /> : null}
+      {cards.length > 1 && page > 0 ? <Indicators count={cards.length} page={page} scrollX={scrollX} /> : null}
     </View>
   );
 }
@@ -85,18 +93,27 @@ function LearningCard({ card, height, actionHeight }: { card: CardView; height: 
       <View style={[styles.cardBody, { height: height - 2 * HERO_INSET }]}>
         <View style={styles.cardText} accessible accessibilityLabel={card.accessibilityLabel}>
           {card.academyName ? (
-            <Text variant="caption" tone="onBanner" numberOfLines={1}>
+            <Text variant="caption" tone="onBanner" style={styles.cardAcademy} numberOfLines={1}>
               {card.academyName}
             </Text>
           ) : null}
-          <Text variant="cardTitle" tone="onBanner" numberOfLines={HERO_LAYOUT.titleLines}>
+          <Text
+            variant="title"
+            tone="onBanner"
+            numberOfLines={HERO_LAYOUT.titleLines}
+            adjustsFontSizeToFit
+            minimumFontScale={0.68}
+            style={styles.cardTitle}
+          >
             {card.title}
           </Text>
+        </View>
+        <View style={styles.cardFooter}>
+          {card.onResume ? <ResumeAction label={card.resumeLabel} height={actionHeight} onPress={card.onResume} /> : null}
           <Text variant="caption" tone="onBanner" numberOfLines={1} style={styles.count}>
             {card.progress}
           </Text>
         </View>
-        {card.onResume ? <ResumeAction label={card.resumeLabel} height={actionHeight} onPress={card.onResume} /> : null}
       </View>
     </ArtworkBanner>
   );
@@ -123,14 +140,53 @@ function ResumeAction({ label, height, onPress }: { label: string; height: numbe
   );
 }
 
-/** Tightly spaced dots with an active pill. Decorative: the carousel reports its position to screen readers. */
-function Indicators({ count, index }: { count: number; index: number }) {
+const DOT_SIZE = 6;
+const DOT_GAP = 6;
+const DOT_STRIDE = DOT_SIZE + DOT_GAP;
+const ACTIVE_PILL_WIDTH = 16;
+const PILL_OVERHANG = (ACTIVE_PILL_WIDTH - DOT_SIZE) / 2;
+
+/** Fluid native-driver sliding pill indicator tracking the horizontal carousel scroll offset at 60/120fps. */
+function Indicators({ count, page, scrollX }: { count: number; page: number; scrollX: Animated.Value }) {
   const { colors } = useTheme();
+  const translateRange = useMemo(() => {
+    const inputRange = Array.from({ length: count }, (_, i) => i * page);
+    const outputRange = Array.from({ length: count }, (_, i) => i * DOT_STRIDE);
+    return { inputRange, outputRange };
+  }, [count, page]);
+  const stretchRange = useMemo(() => {
+    const inputRange: number[] = [];
+    const outputRange: number[] = [];
+    for (let i = 0; i < count; i += 1) {
+      inputRange.push(i * page);
+      outputRange.push(1);
+      if (i < count - 1) {
+        inputRange.push((i + 0.5) * page);
+        outputRange.push(1.35);
+      }
+    }
+    return { inputRange, outputRange };
+  }, [count, page]);
+
+  const translateX = scrollX.interpolate({ ...translateRange, extrapolate: "clamp" });
+  const scaleX = scrollX.interpolate({ ...stretchRange, extrapolate: "clamp" });
+
   return (
     <View style={styles.indicators} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {Array.from({ length: count }, (_, dot) => (
-        <View key={dot} style={[styles.dot, dot === index ? styles.activeDot : null, { backgroundColor: dot === index ? colors.foreground : colors.border }]} />
-      ))}
+      <View style={styles.indicatorTrack}>
+        {Array.from({ length: count }, (_, dot) => (
+          <View key={dot} style={[styles.dot, { backgroundColor: colors.border }]} />
+        ))}
+        <Animated.View
+          style={[
+            styles.activePill,
+            {
+              backgroundColor: colors.foreground,
+              transform: [{ translateX }, { scaleX }],
+            },
+          ]}
+        />
+      </View>
     </View>
   );
 }
@@ -345,10 +401,13 @@ export function RowsSkeleton({ title }: { title: string }) {
 }
 
 const styles = StyleSheet.create({
-  carousel: { gap: SPACING.xs },
+  carousel: { gap: SPACING.xs, marginHorizontal: -SPACING.xxs },
   cardBody: { justifyContent: "space-between", gap: HERO_LAYOUT.actionGap, marginHorizontal: -SPACING.xxs, marginVertical: -SPACING.xs },
-  cardText: { flexShrink: 1 },
-  count: { marginTop: HERO_LAYOUT.countGap },
+  cardText: { flexGrow: 1, flexShrink: 1, justifyContent: "center" },
+  cardAcademy: { opacity: 0.62 },
+  cardTitle: { fontSize: 25, lineHeight: HERO_LAYOUT.titleLineHeight, letterSpacing: -0.35 },
+  cardFooter: { flexDirection: "row", alignItems: "center", gap: SPACING.xs },
+  count: { flexShrink: 1, opacity: 0.9 },
   resume: {
     alignSelf: "flex-start",
     flexDirection: "row",
@@ -362,9 +421,10 @@ const styles = StyleSheet.create({
   },
   resumePressed: { backgroundColor: "rgba(255, 255, 255, 0.28)" },
   resumeLabel: { flexShrink: 1 },
-  indicators: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 4, minHeight: 6, marginBottom: -SPACING.sm },
-  dot: { width: 6, height: 6, borderRadius: 3 },
-  activeDot: { width: 16 },
+  indicators: { flexDirection: "row", justifyContent: "center", alignItems: "center", minHeight: DOT_SIZE, marginBottom: -SPACING.sm },
+  indicatorTrack: { flexDirection: "row", alignItems: "center", gap: DOT_GAP, paddingHorizontal: PILL_OVERHANG, position: "relative" },
+  dot: { width: DOT_SIZE, height: DOT_SIZE, borderRadius: DOT_SIZE / 2 },
+  activePill: { position: "absolute", left: 0, width: ACTIVE_PILL_WIDTH, height: DOT_SIZE, borderRadius: DOT_SIZE / 2 },
   upNextLabel: { flexDirection: "row", alignItems: "center", gap: SPACING.xs, marginBottom: SPACING.xs },
   section: { gap: SPACING.xs },
   bleed: { marginHorizontal: -LAYOUT.screenInset },

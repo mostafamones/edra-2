@@ -1,6 +1,6 @@
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Linking, Platform, StyleSheet, View } from "react-native";
 
 import { failureMessage, type AccountService } from "../../api/account.ts";
 import type { AccountScope } from "../../core/scope.ts";
@@ -49,6 +49,7 @@ export function EditProfileScreen({
   const [cropSource, setCropSource] = useState<CropSource | null>(null);
   const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoNeedsSettings, setPhotoNeedsSettings] = useState(false);
 
   if (!account) return null;
 
@@ -96,22 +97,31 @@ export function EditProfileScreen({
   const launchPicker = async (source: "camera" | "library") => {
     setPhotoSheet(false);
     setPhotoError(null);
+    setPhotoNeedsSettings(false);
     if (onPickPreviewPhoto) {
       setCropSource(onPickPreviewPhoto());
       return;
     }
+    if (Platform.OS === "ios") {
+      // Wait for the photo options Sheet modal to finish dismissing before presenting UIKit's picker.
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
     try {
-      const perm =
-        source === "camera"
-          ? await ImagePicker.requestCameraPermissionsAsync()
-          : await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        setPhotoError(
-          source === "camera"
-            ? "Camera access is turned off. Enable it in Settings to take a photo."
-            : "Photo library access is turned off. Enable it in Settings to choose a photo.",
-        );
-        return;
+      if (source === "camera") {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          setPhotoNeedsSettings(!perm.canAskAgain);
+          setPhotoError("Camera access is turned off. Enable it in Settings to take a photo.");
+          return;
+        }
+      } else if (Platform.OS !== "ios") {
+        // iOS uses PHPicker (no Photos permission needed); on Android, request permission when needed.
+        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!perm.granted) {
+          setPhotoNeedsSettings(!perm.canAskAgain);
+          setPhotoError("Photo library access is turned off. Enable it in Settings to choose a photo.");
+          return;
+        }
       }
       const picked =
         source === "camera"
@@ -182,7 +192,14 @@ export function EditProfileScreen({
         />
       </View>
 
-      {photoError ? <InlineFeedback tone="danger" title={photoError} /> : null}
+      {photoError ? (
+        <InlineFeedback
+          tone="danger"
+          title={photoError}
+          actionLabel={photoNeedsSettings ? "Open Settings" : undefined}
+          onAction={photoNeedsSettings ? () => void Linking.openSettings() : undefined}
+        />
+      ) : null}
       {error ? <InlineFeedback tone="danger" title={error} /> : null}
       {savedNotice ? <InlineFeedback tone="success" title="Profile saved." /> : null}
 

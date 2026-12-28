@@ -1,5 +1,5 @@
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 
 import type { StudentSearchService } from "../../api/studentSearch.ts";
 import type { LessonTarget, LessonsDestinations, UnitTarget } from "../lessons/destinations.ts";
@@ -7,6 +7,7 @@ import { LESSON_PAGES, type LessonPagesBinding } from "../lessons/LessonsTab.tsx
 import { LessonPagesProvider } from "../lessons/pagesContext.tsx";
 import { SearchScreen } from "../search/SearchScreen.tsx";
 import type { HomeContext, HomeNavigation } from "./seams.ts";
+import { ShellTabContext } from "./StudentShell.tsx";
 
 const Stack = createNativeStackNavigator<{
   Feed: undefined;
@@ -37,13 +38,19 @@ export function HomeStack({
   ) => ReactNode;
 }) {
   const Unit = pages ? LESSON_PAGES.unit ?? null : null;
+  const shellTabs = useContext(ShellTabContext);
 
   const stack = (
     <Stack.Navigator screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: "minimal" }}>
       <Stack.Screen name="Feed" options={{ headerShown: false, title: "Home" }}>
         {({ navigation }) =>
           renderFeed(
-            Lesson ? ({ academyId, lessonId, title }) => navigation.push("Lesson", { academyId, lessonId, title }) : undefined,
+            Lesson
+              ? ({ academyId, lessonId, title }) =>
+                  shellTabs
+                    ? shellTabs.openLessonInLessonsTab({ academyId, lessonId, title })
+                    : navigation.push("Lesson", { academyId, lessonId, title })
+              : undefined,
             search ? () => navigation.push("Search") : undefined,
           )
         }

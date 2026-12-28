@@ -35,8 +35,19 @@ export function HomeFrame({ children, tabbed = false, refreshing = false, onRefr
   return (
     <View collapsable={false} style={[frameStyles.screen, { backgroundColor: colors.background, paddingTop: isAndroid ? insets.top : 0 }]}>
       <ScrollView
-        contentContainerStyle={[frameStyles.content, { paddingTop: (isAndroid ? 0 : insets.top) + SPACING.sm, paddingBottom: (tabbed && isAndroid ? 0 : insets.bottom) + SPACING.xl }]}
+        contentContainerStyle={[
+          frameStyles.content,
+          {
+            paddingTop: SPACING.xs,
+            paddingBottom: (tabbed && isAndroid ? 0 : tabbed ? Math.max(insets.bottom, 84) : insets.bottom) + SPACING.xl,
+          },
+        ]}
+        contentInset={isAndroid ? undefined : { top: insets.top }}
+        contentOffset={isAndroid ? undefined : { x: 0, y: -insets.top }}
+        scrollIndicatorInsets={isAndroid ? undefined : { top: insets.top }}
         contentInsetAdjustmentBehavior="never"
+        automaticallyAdjustContentInsets={false}
+        automaticallyAdjustsScrollIndicatorInsets={false}
         refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.mutedForeground} colors={[colors.primary]} progressBackgroundColor={colors.surfaceElevated} /> : undefined}
       >
         {children}
@@ -118,7 +129,7 @@ function IdShortcut({ onPress }: { onPress: () => void }) {
 }
 
 /** The profile picture when one loads, else the preferred name's initials, else the account icon. */
-function Avatar({ preferredName, avatarUrl, onPress }: { preferredName: string | null; avatarUrl: string | null; onPress: () => void }) {
+export function Avatar({ preferredName, avatarUrl, onPress }: { preferredName: string | null; avatarUrl: string | null; onPress: () => void }) {
   const { colors } = useTheme();
   const letters = initials(preferredName);
   // Remembered per URL: a signed URL that failed (expired) never blocks the renewed one.
@@ -175,7 +186,7 @@ export function Greeting({ preferredName, onOpenNotifications, hasUnread }: { pr
         <Text variant="caption" tone="muted">
           {homeDate(now)}
         </Text>
-        <Text variant="display" accessibilityRole="header" numberOfLines={2}>
+        <Text variant="display" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78}>
           {greeting(preferredName)}
         </Text>
       </View>

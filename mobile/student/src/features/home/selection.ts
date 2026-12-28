@@ -57,10 +57,10 @@ export function accessLabel(access: AcademyAccess): string | null {
   }
 }
 
-/** "Hi, Maya" with a preferred name; "Hi" without one. A name is never invented. */
+/** "Hi, Maya" or "Hi, Karim Nabil" using at most the first two name parts; "Hi" without one. */
 export function greeting(preferredName: string | null | undefined): string {
-  const name = preferredName?.trim();
-  return name ? `Hi, ${name}` : "Hi";
+  const words = (preferredName ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 2);
+  return words.length ? `Hi, ${words.join(" ")}` : "Hi";
 }
 
 /** Up to two initials for the avatar, or `null` (the avatar shows the account icon). */

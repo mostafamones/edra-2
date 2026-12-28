@@ -131,6 +131,8 @@ export class SessionController extends Model {
       identity = await authority.signIn(phone, password);
     } catch (error) {
       if (generation !== this.generation) return { ok: false, failure: "cancelled" };
+      // Keep stale SDK events from a rejected sign-in from reviving an unverified session.
+      this.credentialsCleared = true;
       this.signingIn = false;
       this.changed();
       return { ok: false, failure: error instanceof SignInFailure ? error.kind : "other" };

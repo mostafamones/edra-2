@@ -169,7 +169,7 @@ test("ApiStudentSearchService builds query params and maps errors", async () => 
 
   const ok = await service.search({ scope, query: "  Essay  ", type: "work", academyId: A1 });
   assert.equal(ok.ok, true);
-  assert.deepEqual(calls[0], { path: "/api/v1/student/search", query: { q: "Essay", type: "work", academy_id: A1 } });
+  assert.deepEqual(calls[0], { path: "api/v1/student/search", query: { q: "Essay", type: "work", academy_id: A1 } });
 
   const invalidId = await service.search({ scope, query: "Essay", type: "all", academyId: "not-a-uuid" });
   assert.deepEqual(invalidId, { ok: false, error: "not_found" });

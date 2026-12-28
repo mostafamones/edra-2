@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { AcademiesService } from "../../api/academies.ts";
 import type { AcademicNotesService } from "../../api/academicNotes.ts";
 import type { AccountService } from "../../api/account.ts";
+import type { StudentHomeService } from "../../api/studentHome.ts";
 import type { StudentIdsService } from "../../api/studentIds.ts";
 import type { AccountScope } from "../../core/scope.ts";
 import { useModel } from "../../services.tsx";
@@ -36,6 +37,7 @@ export type ProfileHostProps = {
   service: AccountService;
   academies: AcademiesService | null;
   ids: StudentIdsService | null;
+  home?: StudentHomeService | null;
   preferences: PreferencesStore;
   searchHistory: SearchHistoryStore;
   scope: AccountScope;
@@ -59,6 +61,7 @@ export function ProfileHost({
   service,
   academies,
   ids,
+  home = null,
   preferences,
   searchHistory,
   scope,
@@ -81,6 +84,7 @@ export function ProfileHost({
         service,
         academies,
         ids,
+        home,
         preferences,
         scope,
         onChanged: onProfileChanged,

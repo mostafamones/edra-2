@@ -76,6 +76,8 @@ test("authorization posts without a body or idempotency key and decodes each mat
     youtubeId: "aqz-KE-bpKQ",
     expiresAt: stream.expires_at,
   });
+  const bunnyMaterial = decodeMaterial({ ...stream, storyboard_url: null }, ITEM);
+  assert.equal(bunnyMaterial.kind === "video" && bunnyMaterial.source === "stream" ? bunnyMaterial.storyboardUrl : "unexpected", null);
   assert.equal(decodeMaterial({ item_id: ITEM, kind: "video", source: "placeholder", expires_at: stream.expires_at }, ITEM).kind, "video");
   assert.deepEqual(decodeMaterial({ item_id: ITEM, kind: "document", url: "https://storage.example/doc.pdf?sig=1", expires_at: stream.expires_at }, ITEM), {
     itemId: ITEM,

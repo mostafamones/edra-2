@@ -9,7 +9,7 @@ import { AuthFailure, type AuthAuthority, type SessionIdentity } from "./authori
 import { classifySessionError } from "./classify.ts";
 import { isOrdinarySession } from "./jwt.ts";
 import { localSignOut, serialMutations } from "./localSignOut.ts";
-import { passwordSignIn } from "./passwordSignIn.ts";
+import { passwordSignIn, verifyStudentSession } from "./passwordSignIn.ts";
 import { chunkedSecureStorage, deviceOnlyItems } from "./secureStorage.ts";
 
 /** Student-only Keychain/Keystore key; independent of the instructor companion's `edra-auth-session`. */
@@ -86,7 +86,12 @@ export function createSupabaseAuthority(configuration: PublicConfiguration): Aut
     async restoreSession() {
       return identity(await session(false))!;
     },
-    signIn: passwordSignIn(mutate, (credentials) => client.auth.signInWithPassword(credentials), clearStored),
+    signIn: passwordSignIn(
+      mutate,
+      (credentials) => client.auth.signInWithPassword(credentials),
+      clearStored,
+      verifyStudentSession({ origin: configuration.apiOrigin, fetch: nativeFetch }),
+    ),
     async accessToken(forceRefresh) {
       return (await session(forceRefresh)).access_token;
     },

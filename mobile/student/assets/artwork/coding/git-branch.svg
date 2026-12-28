@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Git and Version Control" data-primary="#ec4899">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffbfd7" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#fff3f7"/><stop offset=".45" stop-color="#ff81b8"/><stop offset="1" stop-color="#9f2463"/></radialGradient><linearGradient id="surf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff81b8" stop-opacity=".32"/><stop offset="1" stop-color="#9f2463" stop-opacity=".68"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="100" cy="100" r="78" fill="none" stroke="#ffbfd7" stroke-width=".8" opacity=".2"/>
+<line x1="72" y1="46" x2="72" y2="154" stroke="#fff3f7" stroke-width="4" stroke-linecap="round"/>
+<path d="M72 132C72 110 128 118 128 94V68C128 56 112 52 72 52" fill="none" stroke="#ffdde9" stroke-width="3.5" stroke-linecap="round"/>
+<circle cx="128" cy="84" r="24" fill="#ff81b8" opacity=".24"/>
+<circle cx="72" cy="52" r="10" fill="url(#surf)" stroke="#fff3f7" stroke-width="2"/>
+<circle cx="72" cy="100" r="9" fill="url(#surf)" stroke="#ffdde9" stroke-width="2"/>
+<circle cx="72" cy="146" r="10" fill="url(#surf)" stroke="#fff3f7" stroke-width="2"/>
+<circle cx="128" cy="84" r="13" fill="url(#glow)" stroke="#fff3f7" stroke-width="1.5"/>
+<path transform="translate(154 48) scale(0.46)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(146 146) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffdde9" opacity="0.85"/>
+</svg>

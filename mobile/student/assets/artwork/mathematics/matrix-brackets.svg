@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Matrices and Determinants" data-primary="#0ea5e9">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#a7dcff" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#eff8ff"/><stop offset=".45" stop-color="#46bdff"/><stop offset="1" stop-color="#006591"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-16 0)">
+<circle cx="116" cy="100" r="78" fill="none" stroke="#a7dcff" stroke-width=".8" opacity=".18"/>
+<path d="M80 54H68V146H80" fill="none" stroke="#eff8ff" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M152 54H164V146H152" fill="none" stroke="#eff8ff" stroke-width="1.6" stroke-linecap="round"/>
+<line x1="88" y1="72" x2="144" y2="128" stroke="#d1ecff" stroke-width="1.1" stroke-dasharray="3 3" opacity=".7"/>
+<g fill="#d1ecff" opacity=".75">
+  <circle cx="116" cy="72" r="4.5"/><circle cx="144" cy="72" r="4.5"/>
+  <circle cx="88" cy="100" r="4.5"/><circle cx="144" cy="100" r="4.5"/>
+  <circle cx="88" cy="128" r="4.5"/><circle cx="116" cy="128" r="4.5"/>
+</g>
+<circle cx="88" cy="72" r="6" fill="#eff8ff"/>
+<circle cx="144" cy="128" r="6" fill="#eff8ff"/>
+<circle cx="116" cy="100" r="24" fill="#46bdff" opacity=".2"/>
+<circle cx="116" cy="100" r="12" fill="url(#glow)"/>
+<path transform="translate(166 46) scale(0.48)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(60 152) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#d1ecff" opacity="0.85"/>
+</g>
+</svg>

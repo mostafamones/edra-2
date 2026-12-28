@@ -33,6 +33,8 @@ export type NativeTabsOptions = {
   title?: string;
   /** Template image; tinted by the system. */
   icon?: ImageSourcePropType;
+  /** Optional iOS SF Symbol name (used instead of `icon` on iOS when provided). */
+  sfSymbol?: string;
   /** iOS 26.1+: UISearchTab (detached trailing circle beside tabs). Fixed for the tab's lifetime. */
   role?: "search";
   /** Search-role tab: selecting it activates search when a native header search bar is attached. */
@@ -110,6 +112,9 @@ function NativeTabsNavigator({ id, initialRouteName, backBehavior, children, scr
         {state.routes.map((route) => {
           const { options, render } = descriptors[route.key]!;
           const icon = options.icon ? { type: "imageSource" as const, imageSource: options.icon } : undefined;
+          const iosIcon = options.sfSymbol
+            ? { type: "sfSymbol" as const, name: options.sfSymbol }
+            : icon && { ...icon, renderingMode: "template" as const };
           return (
             <Tabs.Screen
               key={route.key}
@@ -120,7 +125,9 @@ function NativeTabsNavigator({ id, initialRouteName, backBehavior, children, scr
               ios={{
                 role: hasSearchTabs ? options.role : undefined,
                 automaticallyActivatesSearch: options.activatesSearch,
-                icon: icon && { ...icon, renderingMode: "template" },
+                icon: iosIcon,
+                // Keep manual safe-area handling on custom-header tabs so UIKit doesn't double-inset top padding.
+                overrideScrollViewContentInsetAdjustmentBehavior: options.role === "search",
               }}
               android={{
                 icon,
