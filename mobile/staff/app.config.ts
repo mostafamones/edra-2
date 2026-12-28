@@ -25,6 +25,11 @@ const config: ExpoConfig = {
   android: {
     package: appId,
     userInterfaceStyle: "automatic",
+    // Firebase config for FCM device tokens: deployment-only, supplied as a path at build time. Without it Android
+    // builds run normally but register no push device.
+    ...(process.env.EDRA_STAFF_GOOGLE_SERVICES_FILE?.trim() ? { googleServicesFile: process.env.EDRA_STAFF_GOOGLE_SERVICES_FILE.trim() } : {}),
+    // Android 13+ shows the notification prompt only when this is declared.
+    permissions: ["android.permission.POST_NOTIFICATIONS"],
     blockedPermissions: [
       "android.permission.READ_EXTERNAL_STORAGE",
       "android.permission.WRITE_EXTERNAL_STORAGE",
@@ -33,6 +38,14 @@ const config: ExpoConfig = {
   plugins: [
     ["expo-build-properties", { ios: { deploymentTarget: "17.0" }, android: { usesCleartextTraffic: false } }],
     "expo-dev-client",
+    // The native launch screen hands off to the JS LaunchScreen: same canvas, same centered wordmark at the same width.
+    ["expo-splash-screen", {
+      backgroundColor: "#FFFFFF",
+      image: "./assets/splash/edra-light.png",
+      imageWidth: 132,
+      resizeMode: "contain",
+      dark: { backgroundColor: "#000000", image: "./assets/splash/edra-dark.png" },
+    }],
     ["expo-camera", {
       cameraPermission: "Edra uses the camera to scan student cards for attendance.",
       // The iOS microphone string is shared with voice notes (`false` would delete it and recording would crash);
@@ -49,6 +62,12 @@ const config: ExpoConfig = {
       photosPermission: "Edra attaches photos you choose to conversation messages.",
       cameraPermission: "Edra uses the camera to scan student cards for attendance.",
       microphonePermission: "Edra records voice notes you send in conversations.",
+    }],
+    // Concern pushes (messages, mentions, being added). Permission is asked only from Settings > Notifications.
+    ["expo-notifications", {
+      defaultChannel: "edra-staff-default",
+      enableRemoteNotifications: true,
+      enableBackgroundRemoteNotifications: false,
     }],
     "./plugins/with-edra-ios.cjs",
   ],

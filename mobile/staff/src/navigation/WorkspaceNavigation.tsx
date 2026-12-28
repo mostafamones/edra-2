@@ -1,7 +1,8 @@
 import { NavigationContainer, NavigationIndependentTree, useIsFocused, useTheme } from '@react-navigation/native'
-import { createNativeStackNavigator } from '@react-navigation/native-stack'
+import { createNativeStackNavigator, type NativeStackNavigationOptions } from '@react-navigation/native-stack'
 import { createContext, useContext, useLayoutEffect } from 'react'
 import { Platform } from 'react-native'
+import { useTheme as useDesignTheme } from '../design/theme.ts'
 import type { BarItem, NavigationBarProps, TabsProps } from '../features/assignments/platform.ts'
 import type { BarItem as HeaderItem, SearchBar } from '../features/sessions/screens/platform.ts'
 import { hasSearchTabs } from '../chrome/platform'
@@ -20,8 +21,8 @@ const ROUTES = { students: 'StudentsTab', scan: 'ScanTab', search: 'SearchTab' }
 const WorkspaceHeader = createContext<{ search?: SearchBar; underBars?: boolean } | null>(null)
 const defaultHeader = {}
 const listHeader = { underBars: true }
-// Every workspace pane (Students, Scan) is a grouped page.
-const paneOptions = { title: '', headerBackVisible: false, ...pageBackground('systemGroupedBackground') }
+// Every workspace pane (Students, Scan) draws on the app canvas (`systemBackground` on iOS).
+const iosPaneOptions: NativeStackNavigationOptions = { title: '', headerBackVisible: false, ...pageBackground('systemBackground') }
 
 function asHeaderItem(item?: BarItem | null): HeaderItem | undefined {
   if (!item) return undefined
@@ -62,7 +63,18 @@ function ScanContent({ render }: Pick<TabsProps, 'render'>) {
 
 export function WorkspaceTabs({ tabs, selected, onSelect, searchText, onSearchText, searchPrompt, render }: TabsProps) {
   const theme = useTheme()
+  const designTheme = useDesignTheme()
   const bold = useBoldText()
+  const paneOptions: NativeStackNavigationOptions = Platform.OS === 'ios'
+    ? iosPaneOptions
+    : {
+        title: '',
+        headerBackVisible: false,
+        headerStyle: { backgroundColor: designTheme.canvas },
+        headerShadowVisible: false,
+        headerTintColor: designTheme.text,
+        contentStyle: { backgroundColor: designTheme.canvas },
+      }
   // The feature contract identifies confirmation by its checkmark on the search-role item.
   const actionTab = tabs.find((tab) => tab.search && tab.icon === 'tick-02')
   const hasSelected = tabs.some((tab) => tab.pane === selected)

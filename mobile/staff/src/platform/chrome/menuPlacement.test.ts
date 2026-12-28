@@ -25,3 +25,8 @@ test('clamps a pill partly under the status bar below the safe area', () => {
 test('fits a short visible area without forcing a minimum menu height', () => {
   assert.deepEqual(placeMenu(pill(107), screen, 59, 178), { left: 16, width: 220, maxHeight: 72, bottom: 705 })
 })
+
+test('widens to fit its titles, but never past the screen margins', () => {
+  assert.equal(placeMenu(pill(110), screen, 59, 810, 300).width, 300)
+  assert.deepEqual(placeMenu(pill(110), screen, 59, 810, 600), { left: 8, width: 374, maxHeight: 692, top: 110 })
+})

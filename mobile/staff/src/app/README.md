@@ -7,6 +7,9 @@
 | `EdraApp.tsx` | Entry component: platform access, the `ApiClient`, the shell view (pages, five tabs, Home with Settings and conversations, start picker, switch guard, foreground revalidation) |
 | `shell.ts` | `Shell`: one account scope's models (including Home's overview and chats reads), selected tab, Home/Teaching/Assessments histories, academy-change resets, the unsaved-marks switch guard |
 | `contract.ts` | What the foundation injects: `AppChrome`, `AppServices`, `EdraAppProps` |
+| `screens.ts` | The deferred destination screens (`lazyScreen` over `import()`), loaded on first use |
+| `deferred.ts`, `lazyScreen.tsx` | The retryable module loader, tab opening and the deferred screen component |
+| `warmup.ts` | First reads for shell-owned data (lesson catalog, concerns inbox) whose screens have not loaded |
 
 ## Behavior kept from the SwiftUI shell
 
@@ -38,12 +41,23 @@ The owner directed a five-tab shell: Home (initial, replacing Overview), Teachin
   services={{ fetch, newId: randomUUID, lateDeadlines, feedback }} />
 ```
 
-- `chrome.Tabs`: native tabs (`react-native-screens` Tabs). Show `tabs[i].content` and keep every tab mounted.
+- `chrome.Tabs`: native tabs (`react-native-screens` Tabs). Mount `tabs[i].content` the first time that tab is selected, then keep it mounted (`openedTabs` in `deferred.ts`).
 - `chrome.Stack`: a controlled native stack per tab (`ScreenStack`/`ScreenStackItem`). `root` hides the bar. Pushed routes set their own header through `SessionsPlatform.Header`. Report a user pop with `onPop(remainingRouteCount)`.
 - `chrome.PageHeader`: the existing `chrome/PageHeader`. The Start session button uses `SessionsPlatform.GlassButton`.
 - `services.newId`: an RFC 4122 v4 UUID source, for example `expo-crypto` `randomUUID` (`npx expo install expo-crypto`). Hermes may not provide `crypto.randomUUID`, which the sessions models use by default.
 - `services.lateDeadlines`: synchronous app-private storage. To keep values from the SwiftUI app, read `lateAfterMinutes.<sessionId>` from `UserDefaults` on iOS. Session ids are UUIDs, so per-academy keys do not collide.
 - Dependencies from `features/access/README.md` still apply: `@supabase/supabase-js`, `react-native-url-polyfill` and `expo-secure-store`.
+
+## Deferred destinations
+
+Home is the initial page, so launch initializes only the shell, Home, sign-in and the always-present sheets (start session, note composer). Teaching, Learning, Students, Concerns, the session and assessment screens, announcements, conversations and the account pages load through `screens.ts` when first rendered:
+
+- A shell tab's content mounts when the tab is first selected and stays mounted afterwards. Hidden tabs that were opened keep their state as before.
+- Each deferred screen is `lazyScreen(loader, pick)`. Once its module is loaded it renders synchronously. While loading it leaves the page empty (the screen draws its own data skeleton when it mounts). If the load fails it shows "Couldn't open this page" with Retry, which imports again. Title-row buttons (`inline`) draw nothing until ready.
+- Route tables stay eager: `learningRouteOptions` and `concernRouteOptions` give the stack options (guarded, modal, overlay header) before a route's code loads, and the route's element is the deferred `LearningRouteScreen` / `ConcernRouteScreen`.
+- Models, navigators and data prefetch stay with the shell and never import screens. Once Home is idle, `warmUnread` starts the first read of the lesson catalog and the concerns inbox, as when every tab mounted at launch. The Students directory belongs to `StudentsScreen` and loads when Students is first opened.
+- Metro limitation: native builds ship one bundle, so a release build still contains (and Hermes still maps) every screen. `import()` defers module evaluation, not download. In development, Metro's lazy bundling fetches a deferred screen from the dev server on first use.
+- `lazyBoundaries.test.ts` walks the static import graph from `App.tsx`, including `.ios`/`.android` variants, and fails if any `import()` target of `screens.ts` is reachable statically. Import a deferred screen only through `screens.ts`; a type-only import is fine.
 
 ## Checks
 

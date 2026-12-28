@@ -11,3 +11,10 @@ export type PopupProps = Omit<MenuProps, 'accessibilityLabel'> & {
   style?: StyleProp<ViewStyle>
   children: ReactNode
 }
+
+export type FilterChipProps = {
+  label: string
+  selected: boolean
+  onPress: () => void
+  accessibilityLabel?: string
+}

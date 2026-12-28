@@ -5,7 +5,7 @@ import { FeatureIcon } from '../platform/chrome/FeatureIcon.tsx'
 import { faceFor } from './fonts.ts'
 
 export { faceFor }
-import { RISE, SKELETON_DELAY, SKELETON_FADE } from './motion.ts'
+import { RISE, SKELETON_DELAY, SKELETON_FADE, SKELETON_PULSE } from './motion.ts'
 import { useTheme } from './theme.ts'
 import { type, type TypeVariant } from './type.ts'
 
@@ -74,10 +74,66 @@ export function Skeleton({ loading, children, style }: { loading: boolean; child
   )
 }
 
-/** A skeleton block in the placeholder fill. */
+/** A gently pulsing skeleton block in the placeholder fill. Respects Reduce Motion. */
 export function Bone({ style }: { style?: StyleProp<ViewStyle> }) {
   const theme = useTheme()
-  return <View style={[{ backgroundColor: theme.dark ? theme.card : theme.fill, borderRadius: 12 }, style]} />
+  const reduce = useReduceMotion()
+  const pulse = useRef(new Animated.Value(reduce ? SKELETON_PULSE.reduced : SKELETON_PULSE.initial)).current
+  useEffect(() => {
+    if (reduce) {
+      pulse.setValue(SKELETON_PULSE.reduced)
+      return
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: SKELETON_PULSE.max, duration: SKELETON_PULSE.duration, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(pulse, { toValue: SKELETON_PULSE.min, duration: SKELETON_PULSE.duration, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ]),
+    )
+    loop.start()
+    return () => loop.stop()
+  }, [pulse, reduce])
+  return <Animated.View style={[{ backgroundColor: theme.dark ? theme.card : theme.fill, borderRadius: 12, opacity: pulse }, style]} />
+}
+
+/** A text line's box at its exact line height with a centered pulsing bone, keeping text's final space. */
+export function BoneLine({ height, size, width }: { height: number; size: number; width: number | `${number}%` }) {
+  return (
+    <View style={{ height, justifyContent: 'center' }}>
+      <Bone style={{ width, height: size, borderRadius: size / 2 }} />
+    </View>
+  )
+}
+
+/** Compact pulsing skeleton placeholder for inline busy/loading indicators (replaces spinners). */
+export function InlineBone({ width = 20, height = 20, radius = 10, label, style }: {
+  width?: number; height?: number; radius?: number; label?: string; style?: StyleProp<ViewStyle>
+}) {
+  return (
+    <View accessible={!!label} accessibilityLabel={label} style={style}>
+      <Bone style={{ width, height, borderRadius: radius }} />
+    </View>
+  )
+}
+
+/** Multi-row pulsing skeleton list for loading screens, sheets, and search states. */
+export function SkeletonRows({ rows = 4, label = 'Loading', compact = false, style }: {
+  rows?: number; label?: string; compact?: boolean; style?: StyleProp<ViewStyle>
+}) {
+  const widths = ['68%', '54%', '76%', '60%', '72%'] as const
+  return (
+    <View accessible accessibilityLabel={label} style={[styles.skeletonList, compact && styles.skeletonCompact, style]}>
+      {Array.from({ length: rows }).map((_, i) => (
+        <View key={i} style={styles.skeletonRow}>
+          <Bone style={[styles.skeletonAvatar, compact && styles.skeletonAvatarCompact]} />
+          <View style={styles.skeletonLines}>
+            <Bone style={{ height: compact ? 12 : 14, width: widths[i % widths.length], borderRadius: 6 }} />
+            <Bone style={{ height: compact ? 10 : 11, width: '42%', borderRadius: 5 }} />
+          </View>
+        </View>
+      ))}
+    </View>
+  )
 }
 
 export type NoticeTone = 'info' | 'warning' | 'success'
@@ -150,4 +206,10 @@ const styles = StyleSheet.create({
   well: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   centerText: { textAlign: 'center' },
   button: { minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22, alignSelf: 'stretch', marginTop: 4 },
+  skeletonList: { paddingHorizontal: 16, paddingVertical: 16, gap: 14, alignSelf: 'stretch' },
+  skeletonCompact: { paddingVertical: 8, gap: 10 },
+  skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  skeletonAvatar: { width: 40, height: 40, borderRadius: 20 },
+  skeletonAvatarCompact: { width: 32, height: 32, borderRadius: 16 },
+  skeletonLines: { flex: 1, gap: 7 },
 })

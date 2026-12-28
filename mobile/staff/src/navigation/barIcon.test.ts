@@ -53,7 +53,8 @@ test('Bold Text icons are the same catalog at the heavier stroke', async () => {
     assert.equal(png.readUInt32BE(16), png.readUInt32BE(20), file)
     assert.equal(png.readUInt32BE(16), readFileSync(new URL(file, catalog)).readUInt32BE(16), file)
   }
-  for (const folder of readdirSync(nativeCatalog).filter((name) => name.endsWith('.imageset'))) {
+  // Official brand assets are exempt from the Hugeicons stroke contract.
+  for (const folder of readdirSync(nativeCatalog).filter((name) => name.endsWith('.imageset') && name !== 'hugeicons-whatsapp.imageset')) {
     const directory = new URL(`${folder}/`, nativeCatalog)
     const svg = readFileSync(new URL(readdirSync(directory).find((name) => name.endsWith('.svg'))!, directory), 'utf8')
     const heavier = boldSvg(svg)

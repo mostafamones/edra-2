@@ -17,6 +17,13 @@ function PageSheet(props: FeatureSheetProps) {
   }, notifyOnClose: true })
   if (!visible) return null
 
+  const sheetHeight =
+    typeof detent === 'object' && detent !== null
+      ? 'height' in detent
+        ? Math.min(detent.height, height * 0.87)
+        : height * detent.fraction
+      : height * (detent === 'medium' ? 0.45 : 0.87)
+
   return (
     <Host style={styles.anchor}>
       <ModalBottomSheet
@@ -33,7 +40,7 @@ function PageSheet(props: FeatureSheetProps) {
         }}
       >
         <RNHostView matchContents={{ vertical: true }}>
-          <View style={{ height: height * (detent === 'medium' ? 0.45 : 0.87), width: '100%' }}>
+          <View style={{ height: sheetHeight, width: '100%' }}>
             <SafeAreaProvider>
               <SheetContent>{children}</SheetContent>
             </SafeAreaProvider>

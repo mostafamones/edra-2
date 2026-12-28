@@ -4,7 +4,7 @@ import type { LearningNavigator } from '../features/learning/navigation.ts'
 import type { NormalizedRecord } from '../features/records/contract.ts'
 import type { SessionRouteTarget } from '../features/sessions/detail.ts'
 import type { StudentsNavigator } from '../features/students/navigation.ts'
-import type { TeachingPage } from '../features/teaching/TeachingPage.tsx'
+import type { TeachingPage } from '../features/teaching/pages.ts'
 import type { ShellTab } from './contract.ts'
 
 export type RecordRouteTargets = Readonly<{
@@ -102,21 +102,16 @@ export function openRecord(record: NormalizedRecord, targets: RecordRouteTargets
       if (!assessmentId) return false
       if (record.assessment === 'exam') {
         targets.learning.show('exams')
-        targets.learning.push({ kind: 'exam', examId: assessmentId, title: label })
+        // The exam workspace, with this student's marking sheet open when the record names one.
         const studentRecordId = requireText(record.student)
-        if (studentRecordId) {
-          targets.learning.push({
-            kind: 'examStudent',
-            examId: assessmentId,
-            recordId: studentRecordId,
-            title: label,
-          })
-        }
+        targets.learning.push({ kind: 'exam', examId: assessmentId, title: label, ...(studentRecordId ? { recordId: studentRecordId } : {}) })
         targets.selectTab('assessments')
         return true
       }
       if (record.assessment === 'assignment') {
-        targets.openAssignment({ id: assessmentId, title: label })
+        // The assignment workspace, with this student's marking sheet open when the record names one.
+        const studentRecordId = requireText(record.student)
+        targets.openAssignment({ id: assessmentId, title: label, ...(studentRecordId ? { focusRecordId: studentRecordId } : {}) })
         return true
       }
       return false

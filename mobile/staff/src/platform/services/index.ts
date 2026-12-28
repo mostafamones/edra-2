@@ -4,6 +4,7 @@ import { impactAsync, ImpactFeedbackStyle, notificationAsync, NotificationFeedba
 import type { AppServices } from '../../app/contract.ts'
 import { appearance } from './appearance'
 import { lateDeadlines } from './lateDeadlines'
+import { navigation } from './navigation'
 
 const notifications = {
   success: NotificationFeedbackType.Success,
@@ -16,6 +17,7 @@ export const appServices: AppServices = {
   newId: randomUUID,
   lateDeadlines,
   appearance,
+  navigation,
   feedback(kind) {
     const effect = kind === 'recognized'
       ? impactAsync(ImpactFeedbackStyle.Medium)

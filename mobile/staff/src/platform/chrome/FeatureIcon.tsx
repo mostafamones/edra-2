@@ -4,8 +4,21 @@ import { useColors } from '../../features/sessions/screens/theme.ts'
 
 const sources: Record<string, number> = {
   'add-01': require('./icons/add-01.png'),
+  'minus-sign': require('./icons/minus-sign.png'),
+  'at': require('./icons/at.png'),
+  'user-edit-01': require('./icons/user-edit-01.png'),
   'arrow-down-01': require('./icons/arrow-down-01.png'),
   'arrow-up-01': require('./icons/arrow-up-01.png'),
+  'arrow-up-double': require('./icons/arrow-up-double.png'),
+  'arrow-down-double': require('./icons/arrow-down-double.png'),
+  'note-add': require('./icons/note-add.png'),
+  'whatsapp': require('./icons/whatsapp.png'),
+  'call-02': require('./icons/call-02.png'),
+  'git-branch': require('./icons/git-branch.png'),
+  'location-01': require('./icons/location-01.png'),
+  'coupon-01': require('./icons/coupon-01.png'),
+  'assignments': require('./icons/assignments.png'),
+  'tag-01': require('./icons/tag-01.png'),
   'calendar-03': require('./icons/calendar-03.png'),
   'upload-04': require('./icons/upload-04.png'),
   'video-01': require('./icons/video-01.png'),
@@ -79,13 +92,31 @@ const sources: Record<string, number> = {
   'user-x': require('./icons/user-x.png'),
   'users': require('./icons/users.png'),
   'megaphone-01': require('./icons/megaphone-01.png'),
+  'arrow-up-down': require('./icons/arrow-up-down.png'),
+  'menu-01': require('./icons/menu-01.png'),
+  'copy-01': require('./icons/copy-01.png'),
+  'file-export': require('./icons/file-export.png'),
+  'ticket-01': require('./icons/ticket-01.png'),
 }
 
 // The same glyphs at the heavier Bold Text stroke (`npm run sync:icons`).
 const boldSources: Record<string, number> = {
   'add-01': require('./icons/bold/add-01.png'),
+  'minus-sign': require('./icons/bold/minus-sign.png'),
+  'at': require('./icons/bold/at.png'),
+  'user-edit-01': require('./icons/bold/user-edit-01.png'),
   'arrow-down-01': require('./icons/bold/arrow-down-01.png'),
   'arrow-up-01': require('./icons/bold/arrow-up-01.png'),
+  'arrow-up-double': require('./icons/bold/arrow-up-double.png'),
+  'arrow-down-double': require('./icons/bold/arrow-down-double.png'),
+  'note-add': require('./icons/bold/note-add.png'),
+  'whatsapp': require('./icons/bold/whatsapp.png'),
+  'call-02': require('./icons/bold/call-02.png'),
+  'git-branch': require('./icons/bold/git-branch.png'),
+  'location-01': require('./icons/bold/location-01.png'),
+  'coupon-01': require('./icons/bold/coupon-01.png'),
+  'assignments': require('./icons/bold/assignments.png'),
+  'tag-01': require('./icons/bold/tag-01.png'),
   'calendar-03': require('./icons/bold/calendar-03.png'),
   'upload-04': require('./icons/bold/upload-04.png'),
   'video-01': require('./icons/bold/video-01.png'),
@@ -159,6 +190,11 @@ const boldSources: Record<string, number> = {
   'user-x': require('./icons/bold/user-x.png'),
   'users': require('./icons/bold/users.png'),
   'megaphone-01': require('./icons/bold/megaphone-01.png'),
+  'arrow-up-down': require('./icons/bold/arrow-up-down.png'),
+  'menu-01': require('./icons/bold/menu-01.png'),
+  'copy-01': require('./icons/bold/copy-01.png'),
+  'file-export': require('./icons/bold/file-export.png'),
+  'ticket-01': require('./icons/bold/ticket-01.png'),
 }
 
 export function featureIconSource(name: string, bold = false) {
@@ -172,8 +208,8 @@ export function featureIconAsset(name: string, bold = false) {
   return `hugeicons-${key in sources ? key : 'school-01'}${bold ? '-bold' : ''}`
 }
 
-export function FeatureIcon({ name, size = 22, color }: { name: string; size?: number; color?: ColorValue }) {
+export function FeatureIcon({ name, size = 22, color, onLoadEnd }: { name: string; size?: number; color?: ColorValue; onLoadEnd?: () => void }) {
   const colors = useColors()
   const bold = useBoldText()
-  return <Image source={featureIconSource(name, bold)} accessible={false} style={{ width: size, height: size, tintColor: color ?? colors.label }} />
+  return <Image source={featureIconSource(name, bold)} accessible={false} onLoadEnd={onLoadEnd} style={{ width: size, height: size, tintColor: color ?? colors.label }} />
 }

@@ -1,12 +1,12 @@
 import { HorizontalDivider, DropdownMenu, DropdownMenuItem, Host, RNHostView, SegmentedButton, SingleChoiceSegmentedButtonRow, Text } from '@expo/ui/jetpack-compose'
-import { cloneElement, isValidElement, useState } from 'react'
+import { cloneElement, isValidElement, useState, type ReactNode } from 'react'
 import { semantics } from '@expo/ui/jetpack-compose/modifiers'
-import { Pressable, StyleSheet, Text as RNText, View } from 'react-native'
+import { Pressable, StyleSheet, Text as RNText, View, type StyleProp, type ViewStyle } from 'react-native'
 import type { SegmentedProps } from '../../features/assignments/platform.ts'
-import type { GlassButtonProps, PillMenuProps } from '../../features/sessions/screens/platform.ts'
+import { flattenMenu, type GlassButtonProps, type PillMenuProps } from '../../features/sessions/screens/platform.ts'
 import { type, useColors } from '../../features/sessions/screens/theme.ts'
 import { FeatureIcon } from './FeatureIcon.tsx'
-import type { CapsuleProps, PopupProps } from './controlsTypes.ts'
+import type { CapsuleProps, FilterChipProps, PopupProps } from './controlsTypes.ts'
 
 export function GlassButton({ icon, accessibilityLabel, prominent, diameter, onPress }: GlassButtonProps) {
   const colors = useColors()
@@ -24,9 +24,41 @@ export function GlassButton({ icon, accessibilityLabel, prominent, diameter, onP
   )
 }
 
-export function GlassCapsule({ children, style }: CapsuleProps) {
+export function GlassCapsule({ tintColor, children, style }: CapsuleProps) {
   const colors = useColors()
-  return <View style={[{ backgroundColor: colors.fill, borderRadius: 999 }, style]}>{children}</View>
+  return <View style={[{ backgroundColor: tintColor ?? colors.fill, borderRadius: 999 }, style]}>{children}</View>
+}
+
+/** No Liquid Glass here: the shell draws its filled fallback. */
+export const glassAvailable = false
+
+/** Plain stand-ins for the iOS glass group; never used while `glassAvailable` is false. */
+export function GlassGroup({ style, children }: { spacing?: number; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  return <View style={style}>{children}</View>
+}
+export function GlassItem({ style, children }: { tintColor?: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  return <View style={style}>{children}</View>
+}
+
+/** A rounded panel (a solid card on Android); its content draws over it. */
+export function GlassSurface({ radius = 24, style, children }: { radius?: number; solid?: boolean; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+  const colors = useColors()
+  return (
+    <View style={[{ borderRadius: radius, backgroundColor: colors.tile, borderColor: colors.separator, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', elevation: 6 }, style]}>
+      {children}
+    </View>
+  )
+}
+
+/** A filled capsule toggle, tinted green when selected. */
+export function FilterChip({ label, selected, onPress, accessibilityLabel }: FilterChipProps) {
+  const colors = useColors()
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ selected }} onPress={onPress}
+      hitSlop={4} style={[styles.chip, { backgroundColor: selected ? colors.accent : colors.fill }]}>
+      <RNText numberOfLines={1} style={[type.subheadline, styles.pillText, { color: selected ? colors.onAccent : colors.label }]}>{label}</RNText>
+    </Pressable>
+  )
 }
 
 export function Popup({ items, accessibilityLabel, disabled, longPress, children, style }: PopupProps) {
@@ -54,7 +86,7 @@ export function Popup({ items, accessibilityLabel, disabled, longPress, children
           </RNHostView>
         </DropdownMenu.Trigger>
         <DropdownMenu.Items>
-          {items.map((item) => {
+          {flattenMenu(items).map((item) => {
             if ('divider' in item) return <HorizontalDivider key={item.key} />
             const color = item.destructive ? colors.red : colors.label
             return (
@@ -73,20 +105,22 @@ export function Popup({ items, accessibilityLabel, disabled, longPress, children
 }
 
 /** A filled capsule with the current choice and a down chevron opening the popup, which ticks the choice. */
-export function Pill({ title, accessibilityLabel, items, icon }: PillMenuProps) {
+export function Pill({ title, accessibilityLabel, items, icon, iconOnly, height, bare }: PillMenuProps) {
   const colors = useColors()
   return (
     <Popup items={items} accessibilityLabel={accessibilityLabel} style={styles.pillHost}>
-      <View style={[styles.pill, { backgroundColor: colors.fill, paddingLeft: icon ? 12 : 14 }]}>
+      <View style={[styles.pill, { backgroundColor: colors.fill, paddingLeft: icon ? 12 : 14 }, iconOnly && { paddingRight: 11 }, height !== undefined && { height, minHeight: height }, bare && { width: height ?? 36, paddingLeft: 0, paddingRight: 0, justifyContent: 'center' }]}>
         {icon !== undefined && (
           <View style={styles.icon}>
             <FeatureIcon name={icon} size={18} color={colors.label} />
           </View>
         )}
-        <RNText numberOfLines={1} ellipsizeMode="tail" style={[type.subheadline, styles.pillText, { color: colors.label }]}>{title}</RNText>
-        <View style={[styles.icon, styles.down]}>
-          <FeatureIcon name="chevron-right" size={12} color={colors.secondary} />
-        </View>
+        {!iconOnly && <RNText numberOfLines={1} ellipsizeMode="tail" style={[type.subheadline, styles.pillText, { color: colors.label }]}>{title}</RNText>}
+        {!bare && (
+          <View style={[styles.icon, styles.down]}>
+            <FeatureIcon name="chevron-right" size={12} color={colors.secondary} />
+          </View>
+        )}
       </View>
     </Popup>
   )
@@ -96,6 +130,7 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   pillHost: { alignSelf: 'flex-start', maxWidth: '100%' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, maxWidth: '100%', paddingVertical: 6, paddingRight: 14, borderRadius: 999 },
+  chip: { alignSelf: 'flex-start', minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999 },
   icon: { flexShrink: 0 },
   pillText: { fontWeight: '600', flexShrink: 1, minWidth: 0 },
   down: { transform: [{ rotate: '90deg' }] },

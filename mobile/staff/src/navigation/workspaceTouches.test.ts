@@ -15,7 +15,7 @@ function sources(dir: string): string[] {
   })
 }
 
-test('the iOS workspace route is a native full-screen modal without a stack header or swipe', () => {
+test('the legacy full-screen modal options remain available for other routes', () => {
   assert.deepEqual(modalRouteOptions, { presentation: 'fullScreenModal', headerShown: false, gestureEnabled: false })
 })
 
@@ -30,10 +30,10 @@ test('no module mounts native-stack screens inside a React Native Modal', () => 
   }
 })
 
-test('the shell presents the iOS workspace as a modal route, not inside AssignmentsScreen\'s Modal', () => {
+test('the shell presents the workspace as a pushed stack route, not inside AssignmentsScreen\'s Modal', () => {
   const app = readFileSync(join(src, 'app/EdraApp.tsx'), 'utf8')
   assert.match(app, /open=\{chrome\.modalRoutes \? null : shell\.assignment\}/)
-  assert.match(app, /modal: true,\s*element: <WorkspaceScreen/)
+  assert.match(app, /modal: false,\s*element: <WorkspaceScreen/)
 })
 
 test('Android workspace tabs mount under a native screen fragment with the outer bar hidden', () => {

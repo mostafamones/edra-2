@@ -1,17 +1,21 @@
 import { CommonActions, type NavigationHelpers, type ParamListBase, type StackNavigationState } from '@react-navigation/native'
 import { createNativeStackNavigator, type NativeStackNavigationOptions } from '@react-navigation/native-stack'
-import { useEffect, useRef, type ReactNode } from 'react'
-import { Image, Platform, PlatformColor, StyleSheet } from 'react-native'
+import { createContext, memo, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Image, Platform, PlatformColor, StyleSheet, View } from 'react-native'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SafeAreaView } from 'react-native-screens/experimental'
-import type { AppChrome, StackProps, TabsProps } from '../app/contract.ts'
+import type { AppChrome, ShellTab, StackProps, TabsProps } from '../app/contract.ts'
+import { openedTabs } from '../app/deferred.ts'
 import { PageHeader } from '../chrome/PageHeader'
+import { setRouteLeaving } from '../chrome/navState.ts'
 import { useTheme } from '../design/theme.ts'
 import { useBoldText } from '../platform/chrome/boldText.ts'
 import { featureIconSource } from '../platform/chrome/FeatureIcon.tsx'
 import { pointSized } from './barIcon.ts'
+import { NAV_SPACE, ShellNav } from './ShellNav.tsx'
 import { createNativeTabsNavigator } from './createNativeTabsNavigator.tsx'
 import { modalRouteOptions, type ShellTabsParamList } from './routes.ts'
+import { sameTabScene, type TabSceneProps } from './tabScene.ts'
 
 const ShellTabs = createNativeTabsNavigator<ShellTabsParamList>()
 const NativeStack = createNativeStackNavigator()
@@ -23,9 +27,16 @@ const ROOT = 'Root'
 /** A catalog icon declared at the native bar item's point size. */
 export const barIconSource = (name: string, bold = false) => pointSized(Image.resolveAssetSource(featureIconSource(name, bold))!)
 
-function Tabs({ selected, onSelect, tabs, barHidden }: TabsProps) {
+/** One tab's content; hidden tabs skip the shell's re-renders (see `sameTabScene`). */
+const TabScene = memo(({ children }: TabSceneProps) => children, sameTabScene)
+
+function Tabs({ selected, onSelect, tabs, barHidden, nativeBarHidden, shellNav, revision }: TabsProps) {
   const bold = useBoldText()
-  return (
+  // A tab's content (and its screens' code) mounts when the tab is first selected, then stays mounted.
+  const [opened, setOpened] = useState<ReadonlySet<ShellTab>>(() => new Set([selected]))
+  const nextOpened = openedTabs(opened, selected)
+  if (nextOpened !== opened) setOpened(nextOpened)
+  const navigator = (
     <ShellTabs.Navigator
       initialRouteName={SHELL_ROUTES[selected]}
       selectedRoute={SHELL_ROUTES[selected]}
@@ -34,14 +45,27 @@ function Tabs({ selected, onSelect, tabs, barHidden }: TabsProps) {
         if (tab) onSelect(tab.key)
       }}
       backBehavior="none"
-      tabBarHidden={barHidden}
+      tabBarHidden={nativeBarHidden || barHidden}
     >
       {tabs.map(({ key, title, icon, content }) => (
         <ShellTabs.Screen key={key} name={SHELL_ROUTES[key]} options={{ title, iconOnly: true, icon: barIconSource(icon, bold), testID: `${key}-tab` }}>
-          {() => Platform.OS === 'android' ? <TabBottomArea>{content}</TabBottomArea> : content}
+          {() => (
+            <TabScene active={key === selected} revision={revision}>
+              {!nextOpened.has(key) ? null : Platform.OS === 'android' ? <TabBottomArea>{content}</TabBottomArea> : content}
+            </TabScene>
+          )}
         </ShellTabs.Screen>
       ))}
     </ShellTabs.Navigator>
+  )
+  if (!shellNav) return navigator
+  return (
+    <NavSpaceContext.Provider value={shellNav.hidden ? 0 : NAV_SPACE}>
+      <View style={styles.fill}>
+        {navigator}
+        <ShellNav {...shellNav} />
+      </View>
+    </NavSpaceContext.Provider>
   )
 }
 
@@ -59,6 +83,13 @@ export function pageBackground(name: 'systemBackground' | 'systemGroupedBackgrou
 
 // An editor with unsaved work decides leaving itself (Cancel with a confirmation); Android back is its BackHandler.
 const guardedRouteOptions = { title: '', gestureEnabled: false, headerBackVisible: false } as const
+// A screen with its own horizontal drags (swipe-to-reply) keeps the system back swipe to the leading edge.
+const edgeBackRouteOptions = { title: '', fullScreenGestureEnabled: false } as const
+// A chat thread scrolls under a transparent bar and fades itself out behind the bar's buttons (its own soft edge;
+// the system edge effect is off so the two never stack). iOS only: Android keeps its opaque top app bar.
+const overlayHeaderOptions: NativeStackNavigationOptions = Platform.OS === 'ios'
+  ? { headerTransparent: true, headerStyle: { backgroundColor: 'transparent' }, headerShadowVisible: false, scrollEdgeEffects: { top: 'hidden', bottom: 'hidden' } }
+  : {}
 
 // Pushed Sessions routes (attendance) draw on `systemBackground`.
 const routeOptions = { headerBackButtonDisplayMode: 'minimal', ...pageBackground('systemBackground') } as const
@@ -73,10 +104,14 @@ function RouteContent({ children }: { children: ReactNode }) {
   return Platform.OS === 'ios' ? <SafeAreaProvider>{children}</SafeAreaProvider> : children
 }
 
+/** Space the shell's floating navigation bar takes above the safe area; 0 while it is hidden. */
+export const NavSpaceContext = createContext(0)
+
 export function useRouteBottomInset() {
   const { bottom } = useSafeAreaInsets()
+  const nav = useContext(NavSpaceContext)
   // Android's native inset view already moves the whole page above the tab bar.
-  return Platform.OS === 'ios' ? bottom : 0
+  return (Platform.OS === 'ios' ? bottom : 0) + nav
 }
 
 function Stack({ root, routes, onPop }: StackProps) {
@@ -99,10 +134,17 @@ function Stack({ root, routes, onPop }: StackProps) {
         </StackState>
       )}
     >
-      <NativeStack.Screen name={ROOT} options={{ headerShown: false }}>{() => root}</NativeStack.Screen>
-      {routes.map(({ key, element, modal, guarded }) => (
+      <NativeStack.Screen name={ROOT} options={{ headerShown: false }}
+        // The root appearing over a pushed route (back button or swipe start) brings the floating bar back with the
+        // transition; a cancelled swipe makes the root disappear again.
+        listeners={{ transitionStart: (event) => setRouteLeaving(!event.data.closing && routes.length > 0) }}>
+        {() => root}
+      </NativeStack.Screen>
+      {routes.map(({ key, element, modal, guarded, edgeBack, overlayHeader }) => (
         <NativeStack.Screen key={key} name={`Route:${key}`}
-          options={modal ? modalRouteOptions : guarded ? guardedRouteOptions : { title: '' }}>
+          options={modal ? modalRouteOptions : guarded ? { ...guardedRouteOptions, ...(overlayHeader ? overlayHeaderOptions : {}) }
+            : key.startsWith('assignment:') ? { ...edgeBackRouteOptions, headerShown: false }
+            : { ...(edgeBack ? edgeBackRouteOptions : { title: '' }), ...(overlayHeader ? overlayHeaderOptions : {}) }}>
           {() => <RouteContent>{element}</RouteContent>}
         </NativeStack.Screen>
       ))}
