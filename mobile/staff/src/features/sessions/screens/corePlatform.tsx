@@ -1,6 +1,5 @@
 import {
   ActionSheetIOS,
-  ActivityIndicator,
   Alert,
   Linking,
   Modal,
@@ -11,7 +10,8 @@ import {
   TextInput,
   View,
 } from 'react-native'
-import type { BarItem, Dialog, MenuItem, SessionsPlatform } from './platform.ts'
+import { InlineBone } from '../../../design/components.tsx'
+import { flattenMenu, type BarItem, type Dialog, type MenuItem, type SessionsPlatform } from './platform.ts'
 import { type, useColors } from './theme.ts'
 
 // shortcut: React Native-core stand-ins so the screens run before the foundation's native components land.
@@ -45,7 +45,7 @@ function present(dialog: Dialog) {
 function BarButton({ item }: { item?: BarItem }) {
   const colors = useColors()
   if (!item) return <View style={styles.barSlot} />
-  if (item.busy) return <View style={styles.barSlot}><ActivityIndicator /></View>
+  if (item.busy) return <View style={styles.barSlot}><InlineBone width={20} height={20} radius={10} label={item.title} /></View>
   return (
     <Pressable
       accessibilityRole="button"
@@ -113,7 +113,7 @@ export const corePlatform: SessionsPlatform = {
     )
   },
   Menu({ items, accessibilityLabel, disabled, children, style }) {
-    const actions = items.filter((i): i is Extract<MenuItem, { title: string }> => 'title' in i && !i.disabled)
+    const actions = flattenMenu(items).filter((i): i is Extract<MenuItem, { onPress(): void }> => 'onPress' in i && !i.disabled)
     return (
       <Pressable
         accessibilityRole="button"

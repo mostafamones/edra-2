@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
-import { ActivityIndicator, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
-import { Notice, Text } from '../../design/components.tsx'
+import { Animated, Easing, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
+import { Bone, BoneLine, InlineBone, Notice, Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
 import { type } from '../../design/type.ts'
-import { GlassCapsule, GlassButton } from '../../platform/chrome/Controls'
+import { GlassCapsule, Pill } from '../../platform/chrome/Controls'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import { mediaAvailable, microphoneAccess, pickDocument, pickPhoto, VoiceRecording } from '../../platform/services/media.ts'
 import {
@@ -11,9 +11,11 @@ import {
   type ConcernLinkRecord,
 } from '../records/index.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
-import type { SessionsPlatform } from '../sessions/screens/platform.ts'
+import type { MenuItem, SessionsPlatform } from '../sessions/screens/platform.ts'
 import type { Message } from './api.ts'
+import { ComposerBackdrop } from './ComposerBackdrop'
 import { Face } from './Faces.tsx'
+import { usePersonColor } from './participantColors.ts'
 import { VoiceNote, type Playback } from './Media.tsx'
 import { ATTACHMENT_LIMITS, type LocalFile, type ThreadModel } from './models.ts'
 import {
@@ -25,21 +27,30 @@ type Platform = Pick<SessionsPlatform, 'Icon' | 'present' | 'openSettings'>
 type Mode = { kind: 'text' } | { kind: 'recording'; seconds: number } | { kind: 'preview'; file: LocalFile; levels: number[] }
 
 /**
- * chat.html composer: the field with the microphone inside it while empty (the send arrow once there is something
- * to send), the attachment plus outside it on the right, reply/edit context and pending attachments/records above.
+ * Composer: the attach plus on the left (a menu morphing out of it), the field with the microphone inside it while
+ * empty, and the send button outside it on the right only while there is something to send; reply/edit context and
+ * pending attachments/records above.
  * Recording replaces the row with Discard · timer · Stop; a stopped note previews before it is sent on its own.
  */
 export function Composer({
   model, userId, bottom, platform, playback, replyTo, editing, nameOf,
-  onClearContext, onNotice, decodeEdit, onOpenRecordPicker, onEditingDirtyChange,
+  onClearContext, onRestoreReply, onNotice, decodeEdit, onOpenRecordPicker, onEditingDirtyChange, onHeightChange, onTrayChange,
 }: {
   model: ThreadModel; userId: string; bottom: number; platform: Platform; playback: Playback
   replyTo: Message | null; editing: Message | null; nameOf: (id: string) => string | null
-  onClearContext: () => void; onNotice: (text: string) => void; decodeEdit: (m: Message) => { text: string; picks: MentionPick[] }
+  onClearContext: () => void
+  /** A refused send gives its reply target back to the composer, with its text. */
+  onRestoreReply?: (message: Message) => void
+  onNotice: (text: string) => void; decodeEdit: (m: Message) => { text: string; picks: MentionPick[] }
   onOpenRecordPicker: () => void
   onEditingDirtyChange?: (dirty: boolean) => void
+  /** Reports the input bar's own height (excluding the floating reply/attachment overlay). */
+  onHeightChange?: (height: number) => void
+  /** Reports reply/attachment tray lifecycle so the thread can scroll smoothly in lockstep without snapping. */
+  onTrayChange?: (phase: 'open' | 'closing' | 'closed', extraHeight: number) => void
 }) {
   const theme = useTheme()
+  const colorOf = usePersonColor()
   useModel(model)
   const [draft, setDraft] = useState('')
   const [picks, setPicks] = useState<MentionPick[]>([])
@@ -102,8 +113,13 @@ export function Composer({
   }, [model])
 
   const participants = model.detail?.participants ?? []
-  const pending = model.pending
-  const pendingRecords = model.pendingRecords
+  // Attachments and records that went out with the message being sent live in its pending bubble, not here (a
+  // refused send unlocks them and they come back for editing).
+  const outgoing = model.outgoing
+  const voiceDraftId = model.voiceDraft?.id ?? null
+  // A voice note uploading to send on its own already shows as a bubble in the thread.
+  const pending = useMemo(() => model.pending.filter((p) => !model.isLocked(p.id) && p.id !== voiceDraftId), [model, model.pending, outgoing, voiceDraftId]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pendingRecords = useMemo(() => model.pendingRecords.filter((r) => !model.isRecordLocked(r)), [model, model.pendingRecords, outgoing]) // eslint-disable-line react-hooks/exhaustive-deps
   const uploading = pending.some((p) => p.state !== 'ready')
   const hasText = !!draft.trim()
   const canClearEditedText = !!editing && (editing.attachments.length > 0 || editing.records.length > 0)
@@ -211,22 +227,28 @@ export function Composer({
       if (outcome.ok) { onClearContext(); clear() } else onNotice(outcome.message || "Couldn't edit the message.")
       return
     }
+    // The field and the reply card empty at once, as the pending bubble takes them; a refused send puts them back.
+    const kept = { draft, picks, replyTo }
+    clear()
+    onClearContext()
     const result = await model.send({ body, mentions, replyToId: replyTo?.id ?? null })
-    // Accepted (sent, or waiting to be confirmed with Retry): the text and records now live in the pending bubble.
-    if (result === 'sent' || result === 'pending') {
-      clear()
-      onClearContext()
+    if (result !== 'sent' && result !== 'pending') {
+      if (kept.replyTo) onRestoreReply?.(kept.replyTo)
+      setDraft((d) => {
+        if (d) return d
+        const end = kept.draft.length
+        selectionRef.current = { start: end, end }
+        setCaret({ start: end, end })
+        return kept.draft
+      })
+      setPicks((p) => (p.length ? p : kept.picks))
     }
   }
-  const attach = () => platform.present({
-    style: 'actionSheet', title: 'Attach',
-    actions: [
-      ...(canAttachPhotos ? [{ title: 'Photos', onPress: () => void choose(pickPhoto) }] : []),
-      ...(canAttachFiles ? [{ title: 'Files', onPress: () => void choose(pickDocument) }] : []),
-      ...(canAttachRecord ? [{ title: 'Edra record', onPress: onOpenRecordPicker }] : []),
-      { title: 'Cancel', role: 'cancel' as const },
-    ],
-  })
+  const attachItems: MenuItem[] = [
+    ...(canAttachPhotos ? [{ key: 'photos', title: 'Photos', icon: 'image-01', onPress: () => void choose(pickPhoto) }] : []),
+    ...(canAttachFiles ? [{ key: 'files', title: 'Files', icon: 'file-02', onPress: () => void choose(pickDocument) }] : []),
+    ...(canAttachRecord ? [{ key: 'record', title: 'Edra record', icon: 'link-01', onPress: onOpenRecordPicker }] : []),
+  ]
   const choose = async (pick: () => Promise<LocalFile | null>) => {
     try {
       const file = await pick()
@@ -287,45 +309,206 @@ export function Composer({
     preview.current = null
     playback.setActive(null)
     setMode({ kind: 'text' })
+    const kept = replyTo
+    onClearContext()
     const result = await model.sendVoice(file, replyTo?.id ?? null)
-    if (result === 'sent' || result === 'pending') onClearContext()
-    else if (result !== 'refused' && result !== 'ignored') onNotice(result)
+    if (result === 'sent' || result === 'pending') return
+    if (kept) onRestoreReply?.(kept)
+    if (result !== 'refused' && result !== 'ignored') onNotice(result)
   }
+
+  const hasContext = mode.kind === 'text' && !!(replyTo || editing || (!editing && (pendingRecords.length > 0 || pending.length > 0)))
+  const showMic = !showSend && voice
+  const [rowHeight, setRowHeight] = useState(bottom + 54)
+
+  // 100% native-driver (GPU) slide + fade overlay behind the input row: opening or cancelling a reply/attachment
+  // glides smoothly at 60/120fps without resizing the thread ScrollView or snapping messages.
+  const trayAnim = useRef(new Animated.Value(hasContext ? 1 : 0)).current
+  const [trayMounted, setTrayMounted] = useState(hasContext)
+  const trayExtraRef = useRef(0)
+  const lastReplyRef = useRef<{ target: Message; editing: boolean } | null>(null)
+  const lastRecordsRef = useRef<readonly ConcernLinkRecord[]>([])
+  const lastPendingRef = useRef<typeof pending>([])
+  if (replyTo || editing) {
+    lastReplyRef.current = { target: (editing ?? replyTo)!, editing: !!editing }
+  }
+  if (!editing && pendingRecords.length > 0) lastRecordsRef.current = pendingRecords
+  if (!editing && pending.length > 0) lastPendingRef.current = pending
+
+  useEffect(() => {
+    if (hasContext) {
+      setTrayMounted(true)
+      if (trayExtraRef.current > 0) onTrayChange?.('open', trayExtraRef.current)
+      Animated.timing(trayAnim, {
+        toValue: 1,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start()
+    } else if (trayMounted) {
+      onTrayChange?.('closing', trayExtraRef.current)
+      Animated.timing(trayAnim, {
+        toValue: 0,
+        duration: 220,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }).start(({ finished }) => {
+        if (finished) {
+          setTrayMounted(false)
+          trayExtraRef.current = 0
+          lastReplyRef.current = null
+          lastRecordsRef.current = []
+          lastPendingRef.current = []
+          onTrayChange?.('closed', 0)
+        }
+      })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasContext, trayAnim])
+
+  const traySlide = useMemo(() => ({
+    opacity: trayAnim,
+    transform: [{ translateY: trayAnim.interpolate({ inputRange: [0, 1], outputRange: [44, 0] }) }],
+  }), [trayAnim])
 
   if (mode.kind !== 'text') {
     return (
       <View style={[styles.row, { paddingBottom: bottom + 8 }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Discard voice note" onPress={() => void discard()} style={[styles.round, { backgroundColor: theme.fill }]}>
-          <FeatureIcon name="delete-02" size={20} color={theme.danger} />
+        {/* Recording keeps the composer's Liquid Glass: the discard button and the field stay glass. */}
+        <Pressable accessibilityRole="button" accessibilityLabel="Discard voice note" onPress={() => void discard()}>
+          <GlassCapsule interactive style={styles.round}>
+            <FeatureIcon name="delete-02" size={20} color={theme.danger} />
+          </GlassCapsule>
         </Pressable>
         {mode.kind === 'recording' ? (
-          <View style={[styles.recording, { backgroundColor: theme.fill }]} accessible accessibilityLiveRegion="polite"
-            accessibilityLabel={`Recording, ${formatDuration(mode.seconds)}`}>
-            <View style={[styles.dot, { backgroundColor: theme.danger }]} />
-            <Text variant="body" style={styles.tabular}>{formatDuration(mode.seconds)}</Text>
-          </View>
+          <GlassCapsule style={styles.recording}>
+            <View style={styles.recordingInner} accessible accessibilityLiveRegion="polite" accessibilityLabel={`Recording, ${formatDuration(mode.seconds)}`}>
+              <View style={[styles.dot, { backgroundColor: theme.danger }]} />
+              <Text variant="body" style={styles.tabular}>{formatDuration(mode.seconds)}</Text>
+            </View>
+          </GlassCapsule>
         ) : (
-          <View style={styles.previewBox}>
+          <GlassCapsule style={styles.previewBox}>
             <VoiceNote id={`preview:${mode.file.uri}`} durationSeconds={mode.file.durationSeconds} time={null} playback={playback} levels={mode.levels}
               load={async () => ({ uri: mode.file.uri })} />
-          </View>
+          </GlassCapsule>
         )}
         {mode.kind === 'recording' ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Stop recording" onPress={() => void stop()} style={[styles.round, { backgroundColor: theme.danger }]}>
-            <FeatureIcon name="stop" size={18} color="#FFFFFF" />
+          <Pressable accessibilityRole="button" accessibilityLabel="Stop recording" onPress={() => void stop()}>
+            <GlassCapsule interactive tintColor={theme.danger} style={styles.round}>
+              <FeatureIcon name="stop" size={18} color="#FFFFFF" />
+            </GlassCapsule>
           </Pressable>
         ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel="Send voice note" onPress={() => void sendVoice(mode.file)}
-            style={[styles.round, { backgroundColor: theme.accent }]}>
-            <FeatureIcon name="arrow-up-02" size={20} color={theme.dark ? '#000000' : theme.onAccent} />
+          <Pressable accessibilityRole="button" accessibilityLabel="Send voice note" onPress={() => void sendVoice(mode.file)}>
+            <GlassCapsule interactive tintColor={theme.accent} style={styles.round}>
+              <FeatureIcon name="arrow-up-02" size={20} color={theme.dark ? '#000000' : theme.onAccent} />
+            </GlassCapsule>
           </Pressable>
         )}
       </View>
     )
   }
 
+  const activeQuote = (replyTo || editing)
+    ? { target: (editing ?? replyTo)!, editing: !!editing }
+    : (trayMounted ? lastReplyRef.current : null)
+  const shownRecords = !editing && pendingRecords.length > 0
+    ? pendingRecords
+    : (trayMounted && !hasContext ? lastRecordsRef.current : [])
+  const shownPending = !editing && pending.length > 0
+    ? pending
+    : (trayMounted && !hasContext ? lastPendingRef.current : [])
+
   return (
-    <View style={{ paddingBottom: bottom + 8 }}>
+    <View pointerEvents="box-none">
+      {trayMounted && (
+        <Animated.View
+          pointerEvents={hasContext ? 'auto' : 'none'}
+          style={[styles.trayOverlay, { paddingBottom: rowHeight }, traySlide]}
+          onLayout={(e) => {
+            const extra = Math.max(0, e.nativeEvent.layout.height - rowHeight)
+            if (hasContext && extra > 0 && Math.abs(extra - trayExtraRef.current) > 1) {
+              trayExtraRef.current = extra
+              onTrayChange?.('open', extra)
+            }
+          }}
+        >
+          <ComposerBackdrop dark={theme.dark} />
+          <View style={[styles.trayBorder, { backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)' }]} />
+          <View style={styles.trayTop} />
+          {activeQuote && (() => {
+            const target = activeQuote.target
+            const isEdit = activeQuote.editing
+            const accent = isEdit ? theme.accentText : colorOf(target.authorId, theme.dark)
+            const media = messageMediaSummary(target)
+            const icon = media?.voice ? 'mic-01' : media?.records && !media.count ? 'link-01' : media ? 'file-02' : null
+            return (
+              <View style={[styles.quoteCard, { backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)' }]}
+                accessible accessibilityLabel={isEdit ? 'Editing message' : `Replying to ${nameOf(target.authorId) ?? 'Staff'}`}>
+                <View style={[styles.quoteBar, { backgroundColor: accent }]} />
+                <View style={styles.quoteBody}>
+                  <Text variant="label" color={accent} numberOfLines={1} style={styles.quoteName}>
+                    {isEdit ? 'Editing' : nameOf(target.authorId) ?? target.authorName ?? 'Staff'}
+                  </Text>
+                  <View style={styles.quoteLine}>
+                    {icon && <FeatureIcon name={icon} size={14} color={theme.muted} />}
+                    <Text variant="small" numberOfLines={1} color={theme.muted} style={styles.flex}>
+                      {previewText({ body: target.body, deleted: false, media }, nameOf)}
+                    </Text>
+                  </View>
+                </View>
+                <Pressable accessibilityRole="button" accessibilityLabel={isEdit ? 'Cancel editing' : 'Cancel reply'} hitSlop={10}
+                  onPress={() => { if (isEdit) clear(); onClearContext() }} style={styles.quoteClose}>
+                  <FeatureIcon name="cancel-01" size={18} color={theme.text} />
+                </Pressable>
+              </View>
+            )
+          })()}
+          {shownRecords.length > 0 && (
+            <ScrollView
+              nestedScrollEnabled
+              keyboardShouldPersistTaps="handled"
+              style={styles.stagedRecordsScroll}
+              contentContainerStyle={styles.stagedRecordsContent}
+              accessibilityLabel="Records to send"
+            >
+              {shownRecords.map((record) => (
+                <RecordCard
+                  key={recordKey(record)}
+                  record={record}
+                  platform={platform}
+                  variant="compact"
+                  onRemove={model.isRecordLocked(record) ? undefined : () => model.removePendingRecord(record)}
+                />
+              ))}
+            </ScrollView>
+          )}
+          {shownPending.map((p) => (
+            <View key={p.id} style={[styles.context, { backgroundColor: theme.dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)', borderColor: p.state === 'failed' ? theme.danger : theme.accentText }]}>
+              <FeatureIcon name={p.file.kind === 'voice' ? 'mic-01' : p.file.mimeType?.startsWith('image/') ? 'image-01' : 'file-02'} size={20} color={theme.accentText} />
+              <View style={styles.flex}>
+                <Text variant="callout" numberOfLines={1}>{p.file.kind === 'voice' ? 'Voice note' : p.file.name}</Text>
+                <Text variant="caption" color={p.state === 'failed' ? theme.danger : theme.muted} numberOfLines={1}>
+                  {p.state === 'failed' ? p.error ?? "Couldn't upload." : p.state === 'uploading' ? 'Uploading…' : formatBytes(p.file.bytes)}
+                </Text>
+              </View>
+              {p.state === 'uploading' && <InlineBone width={18} height={18} radius={9} label={`Uploading ${p.file.name}`} />}
+              {p.state === 'failed' && !model.isLocked(p.id) && (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Retry ${p.file.name}`} hitSlop={8} onPress={() => model.retryAttachment(p.id)}>
+                  <Text variant="callout" color={theme.accentText}>Retry</Text>
+                </Pressable>
+              )}
+              {/* Part of a message waiting for confirmation: kept until it is sent or the message is discarded. */}
+              {!model.isLocked(p.id) && (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${p.file.name}`} hitSlop={8} onPress={() => model.discardAttachment(p.id)}>
+                  <FeatureIcon name="cancel-01" size={18} color={theme.muted} />
+                </Pressable>
+              )}
+            </View>
+          ))}
+        </Animated.View>
+      )}
       {showHashSuggestions && hashMatch && (
         <View style={[styles.suggestions, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={[styles.hashHeader, { borderBottomColor: theme.border }]}>
@@ -348,9 +531,7 @@ export function Composer({
             </View>
           )}
           {(hashSearch.state === 'loading' || hashSearch.state === 'idle') && hashItems.length === 0 ? (
-            <View style={styles.hashState}>
-              <ActivityIndicator size="small" />
-            </View>
+            <HashRecordsSkeleton />
           ) : hashSearch.state === 'failed' && hashItems.length === 0 ? (
             <View style={styles.hashNotice}>
               <Notice icon="cloud-off" tone="warning" title={hashSearch.error ?? "Couldn't load records"} action="Retry" onAction={() => hashSearch.retry()} />
@@ -378,7 +559,7 @@ export function Composer({
               ))}
               {hashSearch.state === 'loading' && (
                 <View style={styles.hashLoadingMore}>
-                  <ActivityIndicator size="small" />
+                  <InlineBone width={24} height={12} radius={6} label="Loading more records" />
                 </View>
               )}
             </ScrollView>
@@ -405,63 +586,20 @@ export function Composer({
           ))}
         </View>
       )}
-      {(replyTo || editing) && (
-        <View style={[styles.context, { backgroundColor: theme.canvas, borderColor: theme.accentText }]}>
-          <View style={styles.flex}>
-            <Text variant="label" color={theme.accentText}>{editing ? 'Editing' : `Replying to ${nameOf(replyTo!.authorId) ?? 'Staff'}`}</Text>
-            <Text variant="small" numberOfLines={1} color={theme.muted}>{previewText({ body: (editing ?? replyTo)!.body, deleted: false,
-              media: messageMediaSummary((editing ?? replyTo)!) }, nameOf)}</Text>
+      <View
+        style={[styles.row, { paddingBottom: bottom + 8 }]}
+        onLayout={(e) => {
+          const h = e.nativeEvent.layout.height
+          setRowHeight((prev) => (Math.abs(prev - h) > 1 ? h : prev))
+          onHeightChange?.(h)
+        }}
+      >
+        {attachable && (
+          <View style={styles.attachSlot}>
+            <Pill bare iconOnly icon="add-01" height={46} title="Attach" accessibilityLabel="Attach" items={attachItems} />
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={editing ? 'Cancel editing' : 'Cancel reply'} hitSlop={8}
-            onPress={() => { if (editing) clear(); onClearContext() }}>
-            <FeatureIcon name="cancel-01" size={18} color={theme.muted} />
-          </Pressable>
-        </View>
-      )}
-      {!editing && pendingRecords.length > 0 && (
-        <ScrollView
-          nestedScrollEnabled
-          keyboardShouldPersistTaps="handled"
-          style={styles.stagedRecordsScroll}
-          contentContainerStyle={styles.stagedRecordsContent}
-          accessibilityLabel="Records to send"
-        >
-          {pendingRecords.map((record) => (
-            <RecordCard
-              key={recordKey(record)}
-              record={record}
-              platform={platform}
-              variant="compact"
-              onRemove={model.isRecordLocked(record) ? undefined : () => model.removePendingRecord(record)}
-            />
-          ))}
-        </ScrollView>
-      )}
-      {!editing && pending.map((p) => (
-        <View key={p.id} style={[styles.context, { backgroundColor: theme.canvas, borderColor: p.state === 'failed' ? theme.danger : theme.accentText }]}>
-          <FeatureIcon name={p.file.kind === 'voice' ? 'mic-01' : p.file.mimeType?.startsWith('image/') ? 'image-01' : 'file-02'} size={20} color={theme.accentText} />
-          <View style={styles.flex}>
-            <Text variant="callout" numberOfLines={1}>{p.file.kind === 'voice' ? 'Voice note' : p.file.name}</Text>
-            <Text variant="caption" color={p.state === 'failed' ? theme.danger : theme.muted} numberOfLines={1}>
-              {p.state === 'failed' ? p.error ?? "Couldn't upload." : p.state === 'uploading' ? 'Uploading…' : formatBytes(p.file.bytes)}
-            </Text>
-          </View>
-          {p.state === 'uploading' && <ActivityIndicator size="small" />}
-          {p.state === 'failed' && !model.isLocked(p.id) && (
-            <Pressable accessibilityRole="button" accessibilityLabel={`Retry ${p.file.name}`} hitSlop={8} onPress={() => model.retryAttachment(p.id)}>
-              <Text variant="callout" color={theme.accentText}>Retry</Text>
-            </Pressable>
-          )}
-          {/* Part of a message waiting for confirmation: kept until it is sent or the message is discarded. */}
-          {!model.isLocked(p.id) && (
-            <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${p.file.name}`} hitSlop={8} onPress={() => model.discardAttachment(p.id)}>
-              <FeatureIcon name="cancel-01" size={18} color={theme.muted} />
-            </Pressable>
-          )}
-        </View>
-      ))}
-      <View style={styles.row}>
-        <GlassCapsule style={styles.field}>
+        )}
+        <GlassCapsule style={[styles.field, showMic && styles.fieldWithMic]}>
           {RNPlatform.OS === 'ios' && (
             <View pointerEvents="none" style={[styles.glassBacking, { backgroundColor: theme.canvas }]} />
           )}
@@ -486,43 +624,66 @@ export function Composer({
             multiline
             maxLength={4000}
             accessibilityLabel="Message"
-            style={[type.field, styles.input, { color: theme.text }]}
+            style={[type.field, styles.input, !draft && styles.inputEmpty, { color: theme.text }]}
           />
-          {showSend ? (
-            <Pressable accessibilityRole="button" accessibilityLabel={editing ? 'Save edit' : 'Send'} disabled={!canSend}
-              onPress={() => void send()} style={[styles.send, { backgroundColor: theme.accent, opacity: canSend ? 1 : 0.4 }]}>
-              <FeatureIcon name={editing ? 'tick-02' : 'arrow-up-02'} size={20} color={theme.dark ? '#000000' : theme.onAccent} />
-            </Pressable>
-          ) : voice ? (
+          {showMic && (
             <Pressable accessibilityRole="button" accessibilityLabel="Record voice note" hitSlop={6} onPress={() => void record()} style={styles.send}>
               <FeatureIcon name="mic-01" size={22} color={theme.muted} />
             </Pressable>
-          ) : null}
+          )}
         </GlassCapsule>
-        {attachable && (RNPlatform.OS === 'ios' ? (
-          <GlassButton icon="add-01" diameter={46} accessibilityLabel="Attach" onPress={attach} />
-        ) : (
-          <Pressable accessibilityRole="button" accessibilityLabel="Attach" onPress={attach} style={[styles.round, { backgroundColor: theme.fill }]}>
-            <FeatureIcon name="add-01" size={22} color={theme.accentText} />
+        {showSend && (
+          <Pressable accessibilityRole="button" accessibilityLabel={editing ? 'Save edit' : 'Send'} disabled={!canSend}
+            onPress={() => void send()} style={{ opacity: canSend ? 1 : 0.4 }}>
+            {/* Tinted Liquid Glass, as the system's prominent buttons, rather than a flat fill. */}
+            <GlassCapsule interactive tintColor={theme.accent} style={styles.round}>
+              <FeatureIcon name={editing ? 'tick-02' : 'arrow-up-02'} size={22} color={theme.dark ? '#000000' : theme.onAccent} />
+            </GlassCapsule>
           </Pressable>
-        ))}
+        )}
       </View>
+    </View>
+  )
+}
+
+/** Matches compact RecordCard suggestions inside the inline `#` popover. */
+function HashRecordsSkeleton() {
+  return (
+    <View accessible accessibilityLabel="Loading records" style={styles.hashList}>
+      {(['62%', '48%'] as const).map((w, i) => (
+        <View key={i} style={styles.hashSkeletonRow}>
+          <Bone style={styles.hashSkeletonIcon} />
+          <View style={styles.flex}>
+            <BoneLine height={18} size={12} width={w} />
+            <BoneLine height={14} size={10} width="38%" />
+          </View>
+        </View>
+      ))}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
+  trayOverlay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  trayTop: { height: 8 },
+  trayBorder: { position: 'absolute', left: 0, right: 0, top: 0, height: StyleSheet.hairlineWidth },
+  attachSlot: { alignSelf: 'flex-end' },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12 },
   // Dim scrolling messages without fading the text, controls or native glass rim.
   glassBacking: { ...StyleSheet.absoluteFill, borderRadius: 24, opacity: 0.4 },
-  field: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', borderRadius: 24, paddingLeft: 15, paddingRight: 4, minHeight: 46 },
-  input: { flex: 1, alignSelf: 'center', maxHeight: 140, paddingVertical: 10 },
+  field: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', borderRadius: 24, paddingLeft: 15, paddingRight: 15, minHeight: 46, overflow: 'hidden' },
+  fieldWithMic: { paddingRight: 4 },
+  // Caps at ~4.3 lines (21pt line height); vertical margin keeps scrolled text clear of the glass rim.
+  input: { flex: 1, alignSelf: 'center', lineHeight: 21, maxHeight: 96, marginVertical: 10, paddingVertical: 0 },
+  // Forces iOS multiline UITextView back to single-line height when cleared programmatically after a tall send.
+  inputEmpty: { height: 22 },
   send: { width: 38, height: 38, borderRadius: 19, marginBottom: 4, alignItems: 'center', justifyContent: 'center' },
   round: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center' },
-  recording: { flex: 1, height: 46, borderRadius: 23, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16 },
+  recording: { flex: 1, height: 46, borderRadius: 23, justifyContent: 'center', paddingHorizontal: 16 },
+  recordingInner: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  previewBox: { flex: 1, minWidth: 0, justifyContent: 'center', minHeight: 46 },
+  previewBox: { flex: 1, minWidth: 0, justifyContent: 'center', minHeight: 46, borderRadius: 23, paddingHorizontal: 10 },
   tabular: { fontVariant: ['tabular-nums'] },
   suggestions: { marginHorizontal: 12, marginBottom: 6, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth * 2, overflow: 'hidden' },
   suggestion: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 8 },
@@ -533,7 +694,15 @@ const styles = StyleSheet.create({
   hashLoadingMore: { paddingVertical: 6, alignItems: 'center', justifyContent: 'center' },
   hashScroll: { maxHeight: 220 },
   hashList: { padding: 8, gap: 6 },
+  hashSkeletonRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 8, paddingVertical: 6 },
+  hashSkeletonIcon: { width: 32, height: 32, borderRadius: 10 },
   stagedRecordsScroll: { maxHeight: 248, marginBottom: 6 },
   stagedRecordsContent: { paddingHorizontal: 12, gap: 6 },
-  context: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginBottom: 6, borderStartWidth: 3, paddingStart: 10 },
+  quoteCard: { flexDirection: 'row', alignItems: 'stretch', marginHorizontal: 12, marginBottom: 8, borderRadius: 14, overflow: 'hidden' },
+  quoteBar: { width: 4 },
+  quoteBody: { flex: 1, minWidth: 0, paddingVertical: 8, paddingLeft: 10, gap: 2 },
+  quoteName: { fontWeight: '600' },
+  quoteLine: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  quoteClose: { paddingHorizontal: 12, paddingTop: 8 },
+  context: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginBottom: 8, borderStartWidth: 3, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10 },
 })

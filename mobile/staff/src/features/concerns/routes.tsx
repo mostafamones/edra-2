@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import type { ConcernRecord } from '../records/index.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import { ConversationView } from './ConversationView.tsx'
 import { CreateConcern } from './CreateConcern.tsx'
-import { CreateModel, DirectModel, ThreadModel, type ConcernDeps, type InboxModel } from './models.ts'
-import type { ConcernsNavigator, ConversationRef } from './navigation.ts'
+import { CreateModel, DirectModel, threadPrefetch, ThreadModel, type ConcernDeps, type InboxModel } from './models.ts'
+import { concernRouteOptions, type ConcernRoute, type ConcernsNavigator, type ConversationRef } from './navigation.ts'
 import { StartDirect } from './StartDirect.tsx'
 
 type Platform = Pick<SessionsPlatform, 'Header' | 'Icon' | 'Sheet' | 'present' | 'useBottomInset' | 'openSettings'>
@@ -14,10 +14,10 @@ export function ConversationRoute({ deps, conversation, academyIcon, academyName
   deps: ConcernDeps; conversation: ConversationRef; academyIcon: string; academyName: string | null; platform: Platform
   onOpenRecord?: (record: ConcernRecord) => void
 }) {
-  const [model] = useState(
-    () => new ThreadModel(deps, conversation.id, conversation.lastReadSeq, { formal: !conversation.direct && !conversation.pinned }),
-  )
-  return <ConversationView model={model} title={conversation.name} direct={conversation.direct} pinned={conversation.pinned} userId={deps.userId}
+  // A conversation read ahead (Home's chats, the inbox) opens on its messages; the view still reloads it.
+  const [model] = useState(() => threadPrefetch(deps).take(conversation.id)
+    ?? new ThreadModel(deps, conversation.id, conversation.lastReadSeq, { formal: !conversation.direct && !conversation.pinned }))
+  return <ConversationView model={model} title={conversation.name} direct={conversation.direct} pinned={conversation.pinned} initialFaces={conversation.faces} userId={deps.userId}
     academyIcon={academyIcon} academyName={academyName} platform={platform} onOpenRecord={onOpenRecord} />
 }
 
@@ -42,29 +42,43 @@ export function DirectRoute({ deps, onStarted, onCancel, platform }: {
     onStarted={(id, academyId, name) => onStarted({ id, name, direct: true, pinned: false, lastReadSeq: -1 }, academyId)} />
 }
 
-type StackRoutes = readonly Readonly<{ key: string; element: ReactNode; guarded?: boolean }>[]
-
-/** The Concerns tab's pushed routes for one academy selection (conversations, a new concern, a new private chat). */
-export function concernRoutes({ navigator, deps, inbox, academyIcon, academyName, platform, onOpenRecord }: {
+/** What one Concerns route needs from the shell. */
+export type ConcernRouteProps = Readonly<{
+  route: ConcernRoute
+  /** The route's position in the stack, for closing back to the page below it. */
+  index: number
   navigator: ConcernsNavigator; deps: ConcernDeps; inbox: InboxModel; academyIcon: string; academyName: string | null; platform: Platform
   onOpenRecord?: (record: ConcernRecord) => void
-}): StackRoutes {
+}>
+
+/**
+ * One of the Concerns tab's pushed routes for one academy selection (a conversation, a new concern, a new private
+ * chat); `concernRouteOptions` gives its stack options.
+ */
+export function ConcernRouteScreen({ route, index, navigator, deps, inbox, academyIcon, academyName, platform, onOpenRecord }: ConcernRouteProps) {
+  if (route.kind === 'conversation') {
+    return <ConversationRoute deps={deps} conversation={route.conversation} academyIcon={academyIcon} academyName={academyName} platform={platform} onOpenRecord={onOpenRecord} />
+  }
+  if (route.kind === 'create') {
+    return <CreateRoute deps={deps} platform={platform} onCancel={() => navigator.pop(index)}
+      onCreated={(conversation) => { navigator.replaceTop(conversation); void inbox.load() }} />
+  }
+  return <DirectRoute deps={deps} platform={platform} onCancel={() => navigator.pop(index)}
+    onStarted={(conversation, academyId) => {
+      void inbox.load()
+      if (academyId === deps.context.academyId) return navigator.replaceTop(conversation)
+      // The pair already shares a private chat in another academy: the message went there.
+      navigator.pop(index)
+      platform.present({ style: 'alert', title: 'Message sent', message: `Your chat with ${conversation.name} is in another academy.`, actions: [{ title: 'OK', role: 'cancel' }] })
+    }} />
+}
+
+/** The Concerns tab's pushed routes, rendered directly (fixture previews). The app defers `ConcernRouteScreen`. */
+export function concernRoutes({ navigator, ...props }: Omit<ConcernRouteProps, 'route' | 'index'>) {
   return navigator.path.map((route, index) => ({
     key: route.key,
-    guarded: route.kind !== 'conversation',
-    element: route.kind === 'conversation'
-      ? <ConversationRoute key={route.key} deps={deps} conversation={route.conversation} academyIcon={academyIcon} academyName={academyName} platform={platform} onOpenRecord={onOpenRecord} />
-      : route.kind === 'create'
-        ? <CreateRoute key={route.key} deps={deps} platform={platform} onCancel={() => navigator.pop(index)}
-            onCreated={(conversation) => { navigator.replaceTop(conversation); void inbox.load() }} />
-        : <DirectRoute key={route.key} deps={deps} platform={platform} onCancel={() => navigator.pop(index)}
-            onStarted={(conversation, academyId) => {
-              void inbox.load()
-              if (academyId === deps.context.academyId) return navigator.replaceTop(conversation)
-              // The pair already shares a private chat in another academy: the message went there.
-              navigator.pop(index)
-              platform.present({ style: 'alert', title: 'Message sent', message: `Your chat with ${conversation.name} is in another academy.`, actions: [{ title: 'OK', role: 'cancel' }] })
-            }} />,
+    ...concernRouteOptions(route),
+    element: <ConcernRouteScreen key={route.key} route={route} index={index} navigator={navigator} {...props} />,
   }))
 }
 

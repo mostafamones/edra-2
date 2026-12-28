@@ -4,10 +4,10 @@ import { test } from 'node:test'
 import type { StartableSchedule } from '../sessions/contract.ts'
 import type { RequestPort, Result } from '../sessions/port.ts'
 import type { Group, PastSession } from './contract.ts'
-import { enrollment, gradeSections, matchStudent, meetingSummary } from './groups.ts'
-import { attendance, historyDays, presetRange, sessionTimes } from './history.ts'
+import { enrollment, gradeSections, matchStudent, meetingLine, meetingSummary } from './groups.ts'
+import { attendance, attendanceLabel, historyDays, presetRange, sessionTimes } from './history.ts'
 import { AcademyResource, DEFAULT_HISTORY, HistoryModel, ScheduleCommands } from './models.ts'
-import { creatableKinds, draftFrom, draftProblem, inputFrom, scheduleDetail, scheduleRowLabel, scheduleSections, timing, DEFAULT_SCHEDULE_FILTER } from './schedules.ts'
+import { creatableKinds, draftFrom, draftProblem, inputFrom, scheduleMeetings, scheduleMeta, scheduleRowLabel, scheduleSections, timesOn, timing, DEFAULT_SCHEDULE_FILTER } from './schedules.ts'
 
 const group = (id: string, extra: Partial<Group> = {}): Group => ({
   id, name: id, level_id: 'g10', level_name: 'Grade 10', track_id: null, track_name: null, capacity: 28, active_students: 20, meetings: [], ...extra,
@@ -32,6 +32,9 @@ test('group meetings and roster search', () => {
   assert.equal(meetingSummary([weekly(7, '09:00:00'), weekly(2, '08:00:00')]), 'Tue, Sun · Multiple times')
   assert.equal(meetingSummary([{ schedule_id: 's', schedule_title: 'x', weekday: null, occurs_on: '2026-12-18', starts_at: '14:00:00', ends_at: '15:00:00' }]), '18 Dec · 14:00')
   assert.equal(meetingSummary([]), null)
+  assert.equal(meetingLine([weekly(6, '09:00:00'), weekly(4, '08:00:00'), weekly(2, '09:00:00')]), 'Tue, Sat 09:00 · Thu 08:00')
+  assert.equal(meetingLine([weekly(2, '09:00:00'), { schedule_id: 's', schedule_title: 'x', weekday: null, occurs_on: '2026-12-18', starts_at: '14:00:00', ends_at: '15:00:00' }]), 'Tue 09:00 · 18 Dec 14:00')
+  assert.equal(meetingLine([]), '')
   const student = { id: 'r', name: 'Laila Hassan', code: '4102', participation_type: 'in_person' }
   assert.ok(matchStudent(student, 'lai'))
   assert.ok(matchStudent(student, '410'))
@@ -61,6 +64,8 @@ test('schedules split into weekly and one-off and honour status, type, grade and
   assert.deepEqual(scheduleSections(list, { ...f, kind: 'one_off', search: 'work' }).flatMap((s) => s.schedules.map((x) => x.id)), ['Workshop'])
   assert.deepEqual(timing(list[2]), { when: '18 Dec', lines: ['18 Dec'], times: '14:00–15:30' })
   assert.deepEqual(timing(schedule('Single')), { when: 'Sun', lines: ['Sun'], times: '09:00–10:15' })
+  assert.equal(timesOn(schedule('Single'), '2026-12-27'), '09:00–10:15')
+  assert.equal(timesOn(schedule('Single'), '2026-12-28'), '')
   assert.deepEqual(timing(schedule('Stacked', {
     slots: [
       { weekday: 6, starts_at: '16:30:00', ends_at: '18:00:00' },
@@ -91,10 +96,10 @@ test('schedules split into weekly and one-off and honour status, type, grade and
     track_name: 'Science',
     location: 'Main hall',
   })
-  assert.equal(scheduleDetail(matching), 'Third Preparatory · Main hall')
+  assert.deepEqual(scheduleMeta(matching, 'Multiple times'), { level: 'Prep 3', audience: { kind: 'group', name: null }, text: 'Multiple times' })
   assert.equal(
     scheduleRowLabel(matching, { when: 'Thu, Sat', times: 'Multiple times', live: false }),
-    '  preparatory   3 a 1 , Thu, Sat, Multiple times, Third Preparatory, Main hall, Mandatory',
+    '  preparatory   3 a 1 , Thu, Sat, Multiple times, Third Preparatory, Mandatory',
   )
 
   const matchingNoLevel = schedule('Preparatory 3 A 1', {
@@ -102,10 +107,10 @@ test('schedules split into weekly and one-off and honour status, type, grade and
     level_name: null,
     location: 'Main hall',
   })
-  assert.equal(scheduleDetail(matchingNoLevel), 'Main hall')
+  assert.deepEqual(scheduleMeta(matchingNoLevel, '13:30–15:00'), { level: null, audience: { kind: 'group', name: null }, text: '13:30–15:00' })
   assert.equal(
     scheduleRowLabel(matchingNoLevel, { when: 'Sat', times: '13:30–15:00', live: false }),
-    'Preparatory 3 A 1, Sat, 13:30–15:00, Main hall, Mandatory',
+    'Preparatory 3 A 1, Sat, 13:30–15:00, Mandatory',
   )
 
   const matchingNoLocation = schedule('Preparatory 3 A 1', {
@@ -113,7 +118,7 @@ test('schedules split into weekly and one-off and honour status, type, grade and
     level_name: 'Third Preparatory',
     location: null,
   })
-  assert.equal(scheduleDetail(matchingNoLocation), 'Third Preparatory')
+  assert.deepEqual(scheduleMeta(matchingNoLocation, '13:30–15:00'), { level: 'Prep 3', audience: { kind: 'group', name: null }, text: '13:30–15:00' })
   assert.equal(
     scheduleRowLabel(matchingNoLocation, { when: 'Sat', times: '13:30–15:00', live: false }),
     'Preparatory 3 A 1, Sat, 13:30–15:00, Third Preparatory, Mandatory',
@@ -124,7 +129,7 @@ test('schedules split into weekly and one-off and honour status, type, grade and
     level_name: null,
     location: null,
   })
-  assert.equal(scheduleDetail(matchingNeither), null)
+  assert.deepEqual(scheduleMeta(matchingNeither, ''), { level: null, audience: { kind: 'group', name: null }, text: null })
   assert.equal(
     scheduleRowLabel(matchingNeither, { when: 'Sat', times: '13:30–15:00', live: false }),
     'Preparatory 3 A 1, Sat, 13:30–15:00, Mandatory',
@@ -135,10 +140,10 @@ test('schedules split into weekly and one-off and honour status, type, grade and
     level_name: 'Grade 10',
     location: 'Room 2',
   })
-  assert.equal(scheduleDetail(nonMatching), '10 A · Room 2')
+  assert.deepEqual(scheduleMeta(nonMatching, '09:00–10:15'), { level: 'Grade 10', audience: { kind: 'group', name: '10 A' }, text: '09:00–10:15' })
   assert.equal(
     scheduleRowLabel(nonMatching, { when: 'Sun', times: '09:00–10:15', live: true }),
-    'Algebra, Live, Sun, 09:00–10:15, 10 A, Room 2, Mandatory',
+    'Algebra, Live, Sun, 09:00–10:15, 10 A, Mandatory',
   )
 
   const noGroup = schedule('Revision', {
@@ -148,7 +153,9 @@ test('schedules split into weekly and one-off and honour status, type, grade and
     level_name: 'Third Preparatory',
     location: 'Hall A',
   })
-  assert.equal(scheduleDetail(noGroup), 'Third Preparatory · Whole grade · Hall A')
+  assert.deepEqual(scheduleMeta({ ...noGroup, mandatory: false }, '10:00–11:00'), { level: 'Prep 3', audience: null, text: '10:00–11:00 · Optional' })
+  assert.deepEqual(scheduleMeta({ ...noGroup, audience: 'program', track_name: 'Science' }, '10:00–11:00', '18 Dec'),
+    { level: 'Prep 3', audience: { kind: 'track', name: 'Science' }, text: '18 Dec · 10:00–11:00' })
 })
 
 test('the schedule editor mirrors the web rules and sends the bearer shape', () => {
@@ -180,7 +187,8 @@ test('history groups by academy day and shows academy times', () => {
   // 22:30 UTC on the 12th is 00:30 on the 13th in Cairo.
   assert.deepEqual(days.map((d) => [d.title, d.sessions.map((s) => s.id)]), [['Today, 13 Dec', ['a', 'b']], ['Fri, 11 Dec', ['c']]])
   assert.equal(sessionTimes(past('a', '2026-12-13T07:00:00Z'), 'Africa/Cairo'), '09:00–10:30')
-  assert.equal(attendance(past('a', 'x')), '21 of 28 attended')
+  assert.equal(attendance(past('a', 'x')), '21/28')
+  assert.equal(attendanceLabel(past('a', 'x')), '21 of 28 attended')
   assert.equal(attendance(past('a', 'x', { attended_count: null })), '28 on roster')
   assert.deepEqual(presetRange('week', '2026-12-13'), { from: '2026-12-07', to: '2026-12-13' })
   assert.deepEqual(presetRange('thisMonth', '2026-12-13'), { from: '2026-12-01', to: '2026-12-13' })
@@ -254,4 +262,22 @@ test('schedule commands report refusals, and an unanswered create as uncertain',
   assert.deepEqual(await commands.create(input), { ok: false, message: "Couldn't confirm the change. Reload schedules before trying again.", uncertain: true })
   assert.deepEqual(await commands.archive('s1'), { ok: true, id: 's1' })
   assert.deepEqual(calls.map((c) => `${c.method} ${c.path}`), ['POST api/v1/academies/a/schedules', 'POST api/v1/academies/a/schedules', 'POST api/v1/academies/a/schedules/s1/archive'])
+})
+
+test('the schedule page finds the next meeting, under way or upcoming, and flags past one-offs', () => {
+  const weekly = schedule('Algebra', { slots: [{ weekday: 7, starts_at: '09:00:00', ends_at: '10:15:00' }, { weekday: 3, starts_at: '09:00:00', ends_at: '10:15:00' }] })
+  // 2026-12-23 is a Wednesday.
+  const during = scheduleMeetings(weekly, { day: '2026-12-23', time: '10:00:00' })
+  assert.deepEqual(during.rows.map((r) => [r.day, r.time, r.next]), [['Wednesday', '09:00–10:15', true], ['Sunday', '09:00–10:15', false]])
+  assert.deepEqual(during.next, { day: 'Today, 23 Dec', time: '09:00–10:15', now: true })
+  assert.deepEqual(scheduleMeetings(weekly, { day: '2026-12-23', time: '11:00:00' }).next, { day: 'Sun, 27 Dec', time: '09:00–10:15', now: false })
+  assert.equal(scheduleMeetings(weekly, null).next, null)
+
+  const oneOff = schedule('Workshop', { kind: 'one_off', slots: [], meetings: [
+    { occurs_on: '2026-12-24', starts_at: '14:00:00', ends_at: '15:30:00' }, { occurs_on: '2026-12-18', starts_at: '14:00:00', ends_at: '15:30:00' },
+  ] })
+  const result = scheduleMeetings(oneOff, { day: '2026-12-23', time: '12:00:00' })
+  assert.deepEqual(result.rows.map((r) => [r.day, r.detail, r.past, r.next]), [['18 Dec', 'Friday 2026', true, false], ['24 Dec', 'Thursday 2026', false, true]])
+  assert.deepEqual(result.next, { day: 'Tomorrow, 24 Dec', time: '14:00–15:30', now: false })
+  assert.equal(scheduleMeetings(oneOff, { day: '2026-12-25', time: '09:00:00' }).next, null)
 })

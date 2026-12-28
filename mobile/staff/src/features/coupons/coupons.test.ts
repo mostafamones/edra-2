@@ -6,7 +6,7 @@ import { isCouponRoute, StudentsNavigator } from '../students/navigation.ts'
 import type { Coupon, CouponTypes } from './contract.ts'
 import { BUSY, CouponBatchModel, CouponsModel, DEFAULT_BATCH_FILTER, INTERRUPTED, shareCodes, UNCERTAIN } from './models.ts'
 import {
-  batchCounts, batchTitle, filterCodes, normalizeName, normalizePrefix, parseQuantity, prefixTabs, redemptionLine, shareHeading, spokenCode, statusCounts, typeKey, unusedIds,
+  batchCounts, batchTitle, batchUnused, copiedCount, couponsCsv, csvName, filterCodes, searchCodes, ticketState, normalizeName, normalizePrefix, parseQuantity, prefixTabs, redemptionLine, shareHeading, spokenCode, statusCounts, typeKey, unusedIds,
 } from './present.ts'
 
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -34,10 +34,10 @@ const rejected = (status: number, code: string, message = code): Result<never> =
 const TYPES: CouponTypes = {
   manager: true,
   year: { id: YEAR, start_year: 2026 },
-  types: [{ id: null, name: 'Regular', prefix: 'REG', is_default: true }, { id: TYPE, name: 'Revision', prefix: 'REVI', is_default: false }],
+  types: [{ id: null, name: 'Regular', prefix: 'REG', is_default: true, color: null, unused: 0, available: 0 }, { id: TYPE, name: 'Revision', prefix: 'REVI', is_default: false, color: 'rose', unused: 3, available: 1 }],
 }
 const PAGE = (ids: string[], hasMore = false) => ({ manager: true, page: 0, page_size: 25, has_more: hasMore, batches: ids.map((id) => ({ id, created_at: '2026-12-01T10:00:00Z', prefix: 'REG', quantity: 10, type_name: 'Regular', created_by_name: 'Nour', closed: false, redeemed: 0, revoked: 0 })) })
-const coupon = (id: string, status: Coupon['status'], extra: Partial<Coupon> = {}): Coupon => ({ id, code: 'AB7K9M3R', prefix: 'REG', display_code: `REG-${id}`, status, redeemed_at: null, student_name: null, lesson_title: null, ...extra })
+const coupon = (id: string, status: Coupon['status'], extra: Partial<Coupon> = {}): Coupon => ({ id, code: 'AB7K9M3R', prefix: 'REG', display_code: `REG-${id}`, status, redeemed_at: null, student_name: null, lesson_title: null, copied_at: null, ...extra })
 
 const reads = (call: Call): Result<unknown> => {
   if (call.path.endsWith('/coupons/types')) return ok(TYPES)
@@ -130,7 +130,7 @@ test('a definitive refusal ends the command; Discard forgets an unconfirmed one'
   assert.deepEqual(await model.generate(TYPES.types[1]!, 5), { ok: false, message: 'This academic year is closed.', uncertain: false, code: 'YEAR_CLOSED' })
   assert.equal(model.pending as unknown, null)
   answer = rejected(429, 'THROTTLED')
-  assert.equal((await model.createType('Summer', 'SUM'))?.ok, false)
+  assert.equal((await model.createType('Summer', 'SUM', 'teal'))?.ok, false)
   assert.equal(model.pending?.kind, 'create', 'throttled is uncertain')
   model.discardPending()
   assert.equal(model.pending, null)
@@ -143,7 +143,7 @@ test('type commands send one field each; the not-yet-created default changes thr
   const h = harness((call) => call.method === 'GET' ? reads(call) : ok({}))
   const model = new CouponsModel(context, h.deps)
   await model.load()
-  await model.createType('Summer', 'SUM')
+  await model.createType('Summer', 'SUM', 'teal')
   await model.rename(TYPES.types[1]!, 'Revision 2')
   await model.changePrefix(TYPES.types[1]!, 'RV')
   await model.changePrefix(TYPES.types[0]!, 'REGU')
@@ -152,7 +152,7 @@ test('type commands send one field each; the not-yet-created default changes thr
   assert.equal(await model.rename(TYPES.types[0]!, 'X'), null, 'the not-yet-created default has no id to rename')
   const writes = h.calls.filter((c) => c.method !== 'GET').map(({ method, path, body }) => ({ method, path: path.replace(`api/v1/academies/${A}/coupons`, ''), body }))
   assert.deepEqual(writes, [
-    { method: 'POST', path: '/types', body: { year_id: YEAR, name: 'Summer', prefix: 'SUM' } },
+    { method: 'POST', path: '/types', body: { year_id: YEAR, name: 'Summer', prefix: 'SUM', color: 'teal' } },
     { method: 'PATCH', path: `/types/${TYPE}`, body: { name: 'Revision 2' } },
     { method: 'PATCH', path: `/types/${TYPE}`, body: { prefix: 'RV' } },
     { method: 'PATCH', path: '/types/default', body: { prefix: 'REGU', year_id: YEAR } },
@@ -167,7 +167,7 @@ test('without an open year nothing is generated or created', async () => {
   await model.load()
   assert.equal(h.calls.at(-1)!.path, `api/v1/academies/${A}/coupons/batches?page=0`)
   assert.equal(await model.generate(TYPES.types[0]!, 5), null)
-  assert.equal(await model.createType('A', 'AB'), null)
+  assert.equal(await model.createType('A', 'AB', 'green'), null)
   assert.equal(h.calls.filter((c) => c.method !== 'GET').length, 0)
 })
 
@@ -366,4 +366,103 @@ test('sharing re-checks the academy and the codes, keeps type names whole and re
   batch.dispose()
   assert.equal(await shareCodes(batch, ['c3'], heading, share('sharedAction')), 'stale', 'the batch closed')
   assert.equal(sent.length, before, 'nothing reached the share sheet')
+})
+
+test('copying the next code keeps its key until answered, remembers it and refreshes the counts', async () => {
+  let answer: Result<unknown> = { ok: false, error: { kind: 'network' } }
+  const h = harness((call) => call.method === 'POST' ? answer : reads(call))
+  const model = new CouponsModel(context, h.deps)
+  await model.load()
+  const type = TYPES.types[1]!
+  const first = await model.issue(type)
+  assert.deepEqual(first, { ok: false, message: UNCERTAIN, uncertain: true })
+  assert.equal(model.pending?.kind, 'issue')
+  assert.equal(model.issuing, type)
+  const sent = h.calls.at(-1)!
+  assert.equal(sent.path, `api/v1/academies/${A}/coupons/types/${TYPE}/issue`)
+  assert.deepEqual(sent.body, { reuse: false })
+  assert.deepEqual(await model.issue(type), { ok: false, message: BUSY, uncertain: false }, 'another copy waits for the unconfirmed one')
+  answer = ok({ reuse_required: false, coupon: { id: 'c1', batch_id: 'b1', display_code: 'REVI-AB7K-9M3R', reused: false } })
+  const reads0 = h.calls.filter((c) => c.method === 'GET').length
+  const retried = await model.retry()
+  assert.equal(h.calls.filter((c) => c.method === 'POST').at(-1)!.key, sent.key, 'Retry answers the same code under the same key')
+  assert.equal(retried?.ok, true)
+  assert.deepEqual(model.lastCopied, { id: 'c1', batch_id: 'b1', display_code: 'REVI-AB7K-9M3R', type_name: 'Revision', prefix: 'REVI' })
+  assert.equal(model.pending, null)
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(h.calls.filter((c) => c.method === 'GET').length, reads0 + 1, 'the types reload once for the new counts')
+})
+
+test('a full round asks before reusing; the confirmed reuse is a new request', async () => {
+  const h = harness((call) => call.method === 'POST'
+    ? (call.body as { reuse: boolean }).reuse ? ok({ reuse_required: false, coupon: { id: 'c9', batch_id: 'b1', display_code: 'REVI-X', reused: true } }) : ok({ reuse_required: true, unused: 3 })
+    : reads(call))
+  const model = new CouponsModel(context, h.deps)
+  await model.load()
+  const type = TYPES.types[1]!
+  const asked = await model.issue(type)
+  assert.deepEqual(asked, { ok: true, value: { reuse_required: true, unused: 3 } })
+  assert.equal(model.lastCopied, null)
+  const reused = await model.issue(type, true)
+  assert.equal(reused?.ok && !reused.value.reuse_required && reused.value.coupon.reused, true)
+  const posts = h.calls.filter((c) => c.method === 'POST')
+  assert.notEqual(posts[0]!.key, posts[1]!.key)
+  assert.equal(await model.issue(TYPES.types[0]!), null, 'the not-yet-created Regular has no codes to copy')
+})
+
+test('codes copied from a batch show at once and are recorded for the rotation', async () => {
+  const h = harness((call) => call.method === 'POST' ? ok({ copied: 1 }) : ok({ manager: false, codes: [coupon('c1', 'unused'), coupon('c2', 'redeemed')] }))
+  const model = new CouponBatchModel(context, 'b1', h.deps)
+  await model.load()
+  const marking = model.markCopied(['c1', 'c2'])
+  assert.ok(model.codes.find((c) => c.id === 'c1')!.copied_at, 'copied before the answer')
+  assert.equal(model.codes.find((c) => c.id === 'c2')!.copied_at, null, 'redeemed codes are never marked')
+  assert.equal((await marking)?.ok, true)
+  const post = h.calls.find((c) => c.method === 'POST')!
+  assert.equal(post.path, `api/v1/academies/${A}/coupons/codes/copied`)
+  assert.deepEqual(post.body, { coupon_ids: ['c1'] })
+  assert.ok(post.key)
+  assert.equal(await model.markCopied(['c2']), null, 'nothing unused, nothing sent')
+})
+
+test('presentation: tickets, unused counts, code search, copied counts and CSV', () => {
+  assert.deepEqual(ticketState({ id: TYPE, unused: 3, available: 2 }, false), { icon: 'copy-01', hint: 'Copy next', disabled: false })
+  assert.deepEqual(ticketState({ id: TYPE, unused: 3, available: 0 }, false), { icon: 'repeat', hint: 'Review reuse', disabled: false })
+  assert.deepEqual(ticketState({ id: TYPE, unused: 0, available: 0 }, false), { icon: 'copy-01', hint: 'No unused codes', disabled: true })
+  assert.deepEqual(ticketState({ id: null, unused: 0, available: 0 }, false).disabled, true)
+  assert.deepEqual(ticketState({ id: TYPE, unused: 3, available: 2 }, true), { icon: 'tick-02', hint: 'Copied', disabled: false })
+  assert.equal(batchUnused({ quantity: 25, redeemed: 2, revoked: 1 }), 22)
+  const codes = [
+    coupon('c1', 'unused', { display_code: 'REG-AB7K-9M3R', copied_at: '2026-12-20T10:00:00Z' }),
+    coupon('c2', 'redeemed', { display_code: 'REG-CD7K-9M3R', student_name: 'Laila Hassan' }),
+    coupon('c3', 'unused', { display_code: 'REG-EF7K-9M3R' }),
+  ]
+  assert.deepEqual(searchCodes(codes, 'all', 'ab7k 9m').map((c) => c.id), ['c1'], 'spaces and hyphens are ignored')
+  assert.deepEqual(searchCodes(codes, 'all', 'laila').map((c) => c.id), ['c2'], 'redeemed students are searchable')
+  assert.deepEqual(searchCodes(codes, 'unused', '').map((c) => c.id), ['c1', 'c3'])
+  assert.equal(copiedCount(codes), 1)
+  assert.equal(couponsCsv(codes), 'coupon,status\r\nREG-AB7K-9M3R,unused\r\nREG-CD7K-9M3R,redeemed\r\nREG-EF7K-9M3R,unused')
+  assert.equal(csvName('REG', '2026-12-01T10:00:00Z'), 'coupons-reg-2026-12-01.csv')
+  assert.equal(csvName('REV'), 'coupons-rev.csv')
+})
+
+test('the type form sends one command per changed field and the color of a new type with it', async () => {
+  const h = harness((call) => call.method === 'GET' ? reads(call) : ok({}))
+  const model = new CouponsModel(context, h.deps)
+  await model.load()
+  const revision = TYPES.types[1]!
+  assert.equal((await model.saveType(revision, { name: 'Revision', prefix: 'REVI', color: 'rose' }))?.ok, true)
+  assert.equal(h.calls.filter((c) => c.method !== 'GET').length, 0, 'nothing changed, nothing sent')
+  await model.saveType(revision, { name: 'Finals', prefix: 'REVI', color: 'blue' })
+  const writes = h.calls.filter((c) => c.method !== 'GET')
+  assert.deepEqual(writes.map((c) => [c.path, c.body]), [
+    [`api/v1/academies/${A}/coupons/types/${TYPE}`, { name: 'Finals' }],
+    [`api/v1/academies/${A}/coupons/types/${TYPE}`, { color: 'blue' }],
+  ])
+  assert.notEqual(writes[0]!.key, writes[1]!.key)
+  await model.saveType(TYPES.types[0]!, { name: 'Regular', prefix: 'REG', color: 'amber' })
+  assert.deepEqual(h.calls.filter((c) => c.method !== 'GET').at(-1)!.body, { color: 'amber', year_id: YEAR }, 'the not-yet-created Regular colors through default')
+  assert.equal(h.calls.filter((c) => c.method !== 'GET').at(-1)!.path, `api/v1/academies/${A}/coupons/types/default`)
+  await model.createType('Summer', 'SUM', 'teal')
+  assert.deepEqual(h.calls.filter((c) => c.method !== 'GET').at(-1)!.body, { year_id: YEAR, name: 'Summer', prefix: 'SUM', color: 'teal' })
 })

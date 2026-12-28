@@ -9,7 +9,7 @@ import { AccountScope } from '../../core/ownership.ts'
 import type { InboxRow, Message } from './api.ts'
 import { ApiError } from '../../core/api.ts'
 import { decodeDetail, decodeHistory, decodeInboxPage, decodeMessage, decodeSearch } from './api.ts'
-import { CreateModel, InboxModel, merge, SearchModel, ThreadModel } from './models.ts'
+import { CreateModel, InboxModel, merge, SearchModel, threadPrefetch, ThreadModel } from './models.ts'
 import {
   activityPortraits, bubbleLayouts, cornerRadii, decodeMentions, encodeMentions, inboxRows, mentionQuery,
   messageActions, messageMediaSummary, previewText, recordHashQuery, removeHashQuery, rowName, segments,
@@ -49,11 +49,13 @@ test('mentions render with current names and round-trip through the composer', (
   assert.deepEqual(decodeMentions(`<@${MONA}> hi`, names), { text: '@Mona Adel hi', picks: [{ userId: MONA, name: 'Mona Adel' }] })
 })
 
-test('bubbles group by sender with time breaks; only aligned facing corners tighten', () => {
-  const at = (min: number) => new Date(Date.UTC(2026, 11, 14, 9, min)).toISOString()
-  const layouts = bubbleLayouts([{ authorId: MONA, createdAt: at(0) }, { authorId: MONA, createdAt: at(1) }, { authorId: ME, createdAt: at(2) }, { authorId: ME, createdAt: at(40) }], ME, true)
+test('bubbles group by sender with one divider per day; only aligned facing corners tighten', () => {
+  const at = (min: number, day = 14) => new Date(2026, 11, day, 9, min).toISOString()
+  const layouts = bubbleLayouts([{ authorId: MONA, createdAt: at(0) }, { authorId: MONA, createdAt: at(1) }, { authorId: ME, createdAt: at(2) }, { authorId: ME, createdAt: at(50) }, { authorId: ME, createdAt: at(3, 15) }], ME, true)
   assert.deepEqual(layouts.map((l) => [l.timeBreak, l.gap, l.joinsPrevious, l.joinsNext, l.showName, l.showPortrait]), [
-    [true, 'none', false, true, true, false], [false, 'small', true, false, false, true], [false, 'large', false, false, false, false], [true, 'none', false, false, false, false],
+    [true, 'none', false, true, true, false], [false, 'small', true, false, false, true], [false, 'large', false, true, false, false],
+    // Hours apart on one day still group; the next day starts with its divider.
+    [false, 'small', true, false, false, false], [true, 'none', false, false, false, false],
   ])
   const incoming = cornerRadii(false, true, true, 200, 150, 200)
   assert.deepEqual(incoming, { borderTopLeftRadius: 6, borderBottomLeftRadius: 6, borderTopRightRadius: 18, borderBottomRightRadius: 6 })
@@ -66,7 +68,7 @@ test('only the final bubble beside a sender portrait gets the smaller exposed co
     assert.equal(group.borderBottomRightRadius, 18)
     assert.equal(group.borderTopLeftRadius, joined ? 6 : 18)
     assert.equal(cornerRadii(false, joined, false, 200, 150, null).borderBottomLeftRadius, 18)
-    assert.equal(cornerRadii(true, joined, false, 200, 150, null).borderBottomRightRadius, 18)
+    assert.equal(cornerRadii(true, joined, false, 200, 150, null).borderBottomRightRadius, 4)
   }
 })
 
@@ -121,6 +123,50 @@ test('opening a conversation already read posts no receipt; a newer message does
   read = 1
   await new ThreadModel(d, 'c').load()
   assert.ok(calls.includes('POST api/v1/academies/a/concerns/c/read'))
+})
+
+test('a read-ahead conversation posts no receipt until opened, and is handed over once', async () => {
+  const calls: string[] = []
+  const detail = { id: 'c', title: 't', status: 'ongoing', created_at: 'x', created_by: ME, outcome: null, settled_at: null, settled_by_name: null, last_seq: 2, muted: false, version: 1, can_manage: true,
+    participants: [{ user_id: ME, name: 'Me', avatar_url: null, suspended: false, last_read_seq: 0, read_at: null }] }
+  const d = deps((method, path) => (path.endsWith('/messages') ? { messages: [wire(1), wire(2)], has_more: false, cursor: 2 } : method === 'GET' ? detail : { last_read_seq: 2 }), calls)
+  const prefetch = threadPrefetch(d)
+  assert.equal(threadPrefetch(d), prefetch)
+  prefetch.warm([{ id: 'c', lastReadSeq: 0, formal: false }, { id: 'c', lastReadSeq: 0, formal: false }])
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(calls.filter((c) => c.endsWith('/messages')).length, 1)
+  assert.equal(calls.some((c) => c.startsWith('POST')), false)
+  const thread = prefetch.take('c')!
+  assert.equal(thread.state.kind, 'loaded')
+  assert.equal(thread.messages.length, 2)
+  assert.equal(prefetch.take('c'), null)
+  await thread.load()
+  assert.ok(calls.includes('POST api/v1/academies/a/concerns/c/read'))
+  thread.dispose()
+  prefetch.dispose()
+})
+
+test('a read-ahead concern has its records; once opened, history and staff are read for the details pages', async () => {
+  const calls: string[] = []
+  const detail = { id: 'c', title: 't', status: 'ongoing', created_at: 'x', created_by: ME, outcome: null, settled_at: null, settled_by_name: null, last_seq: 2, muted: false, version: 1, can_manage: true,
+    participants: [{ user_id: ME, name: 'Me', avatar_url: null, suspended: false, last_read_seq: 2, read_at: null }] }
+  const d = deps((method, path) => (
+    path.endsWith('/messages') ? { messages: [wire(1), wire(2)], has_more: false, cursor: 2 }
+    : path.endsWith('/links') ? { items: [] }
+    : path.endsWith('/history') ? { items: [] }
+    : path.endsWith('/staff') ? { items: [] }
+    : method === 'GET' ? detail : { last_read_seq: 2 }), calls)
+  const thread = new ThreadModel(d, 'c', 2, { formal: true })
+  await thread.preload()
+  assert.ok(calls.includes('GET api/v1/academies/a/concerns/c/links'))
+  assert.equal(calls.some((c) => c.endsWith('/history') || c.endsWith('/staff')), false)
+  await thread.load()
+  await new Promise((r) => setTimeout(r, 0))
+  assert.ok(calls.includes('GET api/v1/academies/a/concerns/c/history'))
+  assert.ok(calls.includes('GET api/v1/academies/a/concerns/staff'))
+  assert.deepEqual(thread.cachedHistory, [])
+  assert.deepEqual(thread.cachedStaff, [])
+  thread.dispose()
 })
 
 test('the inbox keeps loaded rows when a refresh fails', async () => {
@@ -410,6 +456,33 @@ test('message records enforce distinct/max-10, immutable retry payload, catchUp 
   assert.equal(thread.sendError, null)
   assert.equal(thread.pendingRecords.length, 0)
   assert.ok(thread.messages.some((m) => m.id === pendingId && m.records[0]?.id === 'g3'))
+})
+
+test('a formal concern with no linked records stays loaded while its links refresh', async () => {
+  let release: (() => void) | null = null
+  const base = deps(() => ({}), [])
+  const d = {
+    ...base,
+    api: {
+      get: async (path: string, o?: { decode?: (v: unknown) => unknown }) => {
+        if (path.endsWith('/links') && release === null) await new Promise<void>((resolve) => { release = resolve })
+        return o?.decode ? o.decode({ items: [] }) : { items: [] }
+      },
+    } as never,
+  }
+  const thread = new ThreadModel(d, 'c1', -1, { formal: true })
+  thread.state = { kind: 'loaded' }
+  const first = thread.loadLinks()
+  assert.equal(thread.linksState.kind, 'loading')
+  release!()
+  await first
+  assert.equal(thread.linksState.kind, 'loaded')
+  // The refresh on open: none linked is an answer, so the header's subtitle never drops back to loading.
+  const again = thread.loadLinks()
+  assert.equal(thread.linksState.kind, 'loaded')
+  await again
+  assert.equal(thread.linksState.kind, 'loaded')
+  assert.equal(thread.links.length, 0)
 })
 
 test('formal concern saveLinks runs removals before additions and reloads server truth on partial save failure', async () => {

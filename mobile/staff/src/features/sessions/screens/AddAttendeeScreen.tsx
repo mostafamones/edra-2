@@ -1,26 +1,35 @@
-import { DIVIDER } from '../../../design/divider.ts'
 import { useEffect } from 'react'
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native'
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native'
+import { Bone, CenterState, InlineBone, Text } from '../../../design/components.tsx'
+import { DIVIDER } from '../../../design/divider.ts'
+import { SheetIdentity } from '../../../design/SheetIdentity.tsx'
+import { useTheme } from '../../../design/theme.ts'
+import { ScrollEdge } from '../../../platform/chrome/StatusBarBlur'
+import { SHEET_TOP_EDGE } from '../../../platform/chrome/scrollEdgeLayout.ts'
 import type { AddAttendeeModel } from '../attendees.ts'
 import type { AttendeeCandidate } from '../contract.ts'
 import { candidatePlacement } from './format.ts'
 import { useDebounced, useModel } from './hooks.ts'
-import { Button, Loading, Unavailable } from './parts.tsx'
+import { tileEdges } from './attendance.ts'
+import { ActionButton, Avatar } from './attendanceUi.tsx'
 import type { SessionsPlatform } from './platform.ts'
-import { type, useColors } from './theme.ts'
 
 /**
  * Search for a student not on the roster and add them explicitly. Nothing is written until Add. Closes
  * itself (then calls `onFinished`) once the server acknowledged the add.
  */
-export function AddAttendeeScreen({ onClose, onFinished, platform, ...props }: {
+const TITLE = 'Add attendee'
+
+export function AddAttendeeScreen({ onClose, onFinished, platform, sessionTitle, ...props }: {
   model: AddAttendeeModel
   onClose: () => void
   onFinished?: () => void
   platform: SessionsPlatform
+  /** The session the student joins, under the sheet title. */
+  sessionTitle?: string
 }) {
   const model = useModel(props.model)
-  const colors = useColors()
+  const theme = useTheme()
   // Debounced: a newer query cancels this wait, and only the newest search commits.
   useDebounced(model.query, 300, () => void model.search())
   useEffect(() => {
@@ -33,33 +42,28 @@ export function AddAttendeeScreen({ onClose, onFinished, platform, ...props }: {
   const { phase, items } = model
   let content
   if (phase.kind === 'idle' || (phase.kind === 'loading' && !items.length)) {
-    content = <Loading />
+    content = <CandidateSkeleton />
   } else if (phase.kind === 'failed' && !items.length) {
-    content = <Unavailable title="Couldn't search" message={phase.message} action="Retry" onAction={() => void model.search()} />
+    content = <CenterState icon="wifi-off-01" warn title="Couldn't search" detail={phase.message} primary={{ title: 'Retry', onPress: () => void model.search() }} />
   } else if (!items.length) {
-    content = (
-      <View style={{ flex: 1 }}>
-        <View style={{ alignItems: 'center', marginTop: 64 }}>
-          <platform.Icon name="hugeicons-user-add-01" size={44} color={colors.secondary as string} />
-        </View>
-        <Unavailable title={model.query ? 'No student matches' : 'No students to add'} />
-      </View>
-    )
+    content = <CenterState icon="user-add-01" title={model.query ? 'No student matches' : 'No students to add'} />
   } else {
     content = (
+      <View style={{ flex: 1 }}>
       <FlatList
         data={items}
         keyExtractor={(c) => c.annual_student_record_id}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior="automatic"
-        ItemSeparatorComponent={() => <View style={[styles.separator, { backgroundColor: colors.separator }]} />}
-        renderItem={({ item }) => (
+        contentContainerStyle={styles.list}
+        renderItem={({ item, index }) => (
           <CandidateRow
             candidate={item}
             chosen={item.annual_student_record_id === chosenId}
             disabled={model.isAdding}
             onPress={() => model.choose(item)}
+            edges={tileEdges(index, items.length)}
             platform={platform}
           />
         )}
@@ -70,24 +74,24 @@ export function AddAttendeeScreen({ onClose, onFinished, platform, ...props }: {
               accessibilityState={{ disabled: model.isLoadingMore }}
               disabled={model.isLoadingMore}
               onPress={() => void model.loadMore()}
-              style={styles.row}
+              style={styles.more}
             >
-              <Text style={[type.body, { color: model.isLoadingMore ? colors.secondary : colors.accentText }]}>
-                {model.isLoadingMore ? 'Loading…' : 'Show more'}
-              </Text>
+              {model.isLoadingMore ? <InlineBone width={68} height={14} radius={7} label="Loading more" /> : <Text variant="button" color={theme.accentText}>Show more</Text>}
             </Pressable>
           ) : undefined
         }
       />
+      <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+      </View>
     )
   }
 
   const stale = model.choiceIsStale
   const bottom = platform.useBottomInset()
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: theme.canvas }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <platform.Header
-        title="Add attendee"
+        title={TITLE}
         leading={{ title: 'Close', role: 'cancel', onPress: onClose }}
         search={{
           value: model.query,
@@ -97,17 +101,18 @@ export function AddAttendeeScreen({ onClose, onFinished, platform, ...props }: {
           alwaysVisible: true,
         }}
       />
+      <SheetIdentity title={TITLE} name={sessionTitle} />
       <View style={{ flex: 1 }}>{content}</View>
-      <View style={[styles.footer, { paddingBottom: 16 + bottom, borderColor: colors.separator, backgroundColor: colors.background }]}>
+      <View style={[styles.footer, { paddingBottom: 16 + bottom, borderColor: theme.border, backgroundColor: theme.canvas }]}>
         {model.message ? (
-          <Text accessibilityLiveRegion="polite" style={[type.footnote, { color: colors.red }]}>{model.message}</Text>
+          <Text accessibilityLiveRegion="polite" variant="small" color={theme.danger}>{model.message}</Text>
         ) : stale ? (
-          <Text accessibilityLiveRegion="polite" style={[type.footnote, { color: colors.secondary }]}>Attendance changed after you chose this student.</Text>
+          <Text accessibilityLiveRegion="polite" variant="small" color={theme.muted}>Attendance changed after you chose this student.</Text>
         ) : null}
         {model.chosen && stale && !model.message ? (
-          <Button title="I've reviewed the latest" onPress={() => model.chosen && model.choose(model.chosen.candidate)} />
+          <ActionButton title="I've reviewed the latest" onPress={() => model.chosen && model.choose(model.chosen.candidate)} />
         ) : (
-          <Button
+          <ActionButton
             title={model.chosen ? `Add ${model.chosen.candidate.full_name}` : 'Add'}
             prominent
             busy={model.isAdding}
@@ -120,14 +125,38 @@ export function AddAttendeeScreen({ onClose, onFinished, platform, ...props }: {
   )
 }
 
-function CandidateRow({ candidate, chosen, disabled, onPress, platform }: {
+/** Candidate rows while the first search runs: the same row geometry on one tile. */
+function CandidateSkeleton() {
+  const theme = useTheme()
+  return (
+    <View style={styles.list}>
+      <View accessible accessibilityLabel="Loading" style={[styles.tile, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        {[0.6, 0.45, 0.68, 0.52].map((width, i) => (
+          <View key={i}>
+            {i > 0 && <View style={[styles.separator, { backgroundColor: theme.border }]} />}
+            <View style={styles.row}>
+              <Bone style={{ width: 40, height: 40, borderRadius: 20 }} />
+              <View style={styles.text}>
+                <Bone style={{ width: `${width * 100}%`, height: 14, borderRadius: 6 }} />
+                <Bone style={{ width: '38%', height: 11, borderRadius: 5 }} />
+              </View>
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+}
+
+function CandidateRow({ candidate, chosen, disabled, onPress, edges, platform }: {
   candidate: AttendeeCandidate
   chosen: boolean
   disabled: boolean
   onPress: () => void
+  edges: { first: boolean; last: boolean }
   platform: SessionsPlatform
 }) {
-  const colors = useColors()
+  const theme = useTheme()
   const placement = candidatePlacement(candidate)
   return (
     <Pressable
@@ -136,24 +165,40 @@ function CandidateRow({ candidate, chosen, disabled, onPress, platform }: {
       accessibilityState={{ selected: chosen, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, { opacity: pressed ? 0.6 : 1 }]}
+      style={({ pressed }) => [
+        styles.row, styles.edge,
+        { backgroundColor: pressed || chosen ? theme.fill : theme.card, borderColor: theme.border },
+        edges.first && styles.first,
+        edges.last && styles.last,
+      ]}
     >
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[type.headline, { color: colors.label }]}>{candidate.full_name}</Text>
-        {!!placement && <Text style={[type.subheadline, { color: colors.secondary }]}>{placement}</Text>}
+      {!edges.first && <View style={[styles.hairline, { backgroundColor: theme.border }]} />}
+      <Avatar name={candidate.full_name} />
+      <View style={styles.text}>
+        <Text variant="title" numberOfLines={2}>{candidate.full_name}</Text>
+        {!!placement && <Text variant="small" color={theme.muted} numberOfLines={1}>{placement}</Text>}
       </View>
       {candidate.student_code && (
-        <Text style={[type.subheadline, { color: colors.secondary, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }]}>
-          {candidate.student_code}
-        </Text>
+        <Text variant="small" color={theme.muted} style={styles.code}>{candidate.student_code}</Text>
       )}
-      {chosen && <platform.Icon name="hugeicons-tick-02" size={20} color={colors.accentText as string} />}
+      {chosen && <platform.Icon name="hugeicons-tick-02" size={20} color={theme.accentText} />}
     </Pressable>
   )
 }
 
+const BORDER = StyleSheet.hairlineWidth * 2
+
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 16, paddingVertical: 11 },
+  list: { padding: 16, paddingTop: 8 },
+  tile: { borderRadius: 20, borderWidth: BORDER, overflow: 'hidden' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 64, paddingHorizontal: 16, paddingVertical: 12 },
+  edge: { borderLeftWidth: BORDER, borderRightWidth: BORDER },
+  first: { borderTopWidth: BORDER, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  last: { borderBottomWidth: BORDER, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
+  hairline: { position: 'absolute', top: 0, left: 0, right: 0, height: StyleSheet.hairlineWidth },
   separator: DIVIDER,
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  code: { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' },
+  more: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   footer: { padding: 16, gap: 8, borderTopWidth: StyleSheet.hairlineWidth },
 })

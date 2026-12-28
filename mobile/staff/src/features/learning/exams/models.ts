@@ -511,3 +511,65 @@ export class ExamModels {
     this.entries.clear()
   }
 }
+
+/**
+ * One student's exam marking read ahead of navigation (from the profile's Needs action list), so the pushed sheet
+ * opens on data. An entry not taken within a minute is dropped with its workspace hold; a route takes it once.
+ */
+export class ExamSheetPrefetch {
+  static readonly TTL = 60_000
+  /** Older than this when taken, the sheet shows what it has and reads again. */
+  static readonly FRESH = 10_000
+  private readonly entries = new Map<string, { sheet: ExamSheetModel; release: () => void; timer: ReturnType<typeof setTimeout>; at: number }>()
+  private readonly exams: ExamModels
+  private readonly deps: TeachingDeps
+
+  constructor(exams: ExamModels, deps: TeachingDeps) {
+    this.exams = exams
+    this.deps = deps
+  }
+
+  /** Starts (or keeps fresh) reads for these exams' sheets of one record. */
+  warm(examIds: readonly string[], recordId: string) {
+    for (const examId of examIds) {
+      const key = `${examId}:${recordId}`
+      if (this.entries.has(key)) continue
+      const handle = this.exams.acquire(examId)
+      const sheet = new ExamSheetModel(handle.model, recordId, this.deps)
+      if (!handle.model.exam && handle.model.state.kind !== 'loading') void handle.model.load()
+      void sheet.load()
+      const timer = setTimeout(() => this.drop(key), ExamSheetPrefetch.TTL)
+      this.entries.set(key, { sheet, release: handle.release, timer, at: Date.now() })
+    }
+  }
+
+  /** The prefetched sheet with its workspace hold, now owned by the caller; null when none is waiting. */
+  take(examId: string, recordId: string): { sheet: ExamSheetModel; release: () => void } | null {
+    const key = `${examId}:${recordId}`
+    const entry = this.entries.get(key)
+    if (!entry) return null
+    clearTimeout(entry.timer)
+    this.entries.delete(key)
+    // A read that failed is retried by a fresh sheet.
+    if (entry.sheet.state.kind === 'failed') {
+      entry.sheet.dispose()
+      entry.release()
+      return null
+    }
+    if (Date.now() - entry.at > ExamSheetPrefetch.FRESH && entry.sheet.state.kind !== 'loading') void entry.sheet.load()
+    return { sheet: entry.sheet, release: entry.release }
+  }
+
+  private drop(key: string) {
+    const entry = this.entries.get(key)
+    if (!entry) return
+    clearTimeout(entry.timer)
+    this.entries.delete(key)
+    entry.sheet.dispose()
+    entry.release()
+  }
+
+  dispose() {
+    for (const key of [...this.entries.keys()]) this.drop(key)
+  }
+}

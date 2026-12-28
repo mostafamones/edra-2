@@ -120,6 +120,20 @@ export interface LessonDetail extends ArtworkFields {
 export interface LessonHistory {
   drafts: { kind: 'created' | 'saved' | 'version'; at: string; by: { id: string; name: string | null } | null; title: string | null }[]
   revisions: { revision: number; at: string; by: { id: string; name: string | null } | null; saved_at: string | null; title: string | null }[]
+  /** The web's timeline (newer servers): publications own the saves before them, with what changed. */
+  entries?: HistoryEntry[]
+}
+
+export interface HistoryEntry {
+  key: string
+  kind: 'published' | 'draft'
+  at: string
+  /** Null for an unrecorded author. `avatar_url` is a short-lived signed URL. */
+  creators: ({ id: string; name: string | null; avatar_url: string | null } | null)[]
+  saves: number
+  version: boolean
+  scheduled: boolean
+  summary: { headline: string; fields: string[]; lines: string[]; details: string[] } | null
 }
 
 export interface Publication {

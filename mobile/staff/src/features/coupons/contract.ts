@@ -6,7 +6,16 @@ export type CouponType = Readonly<{
   name: string
   prefix: string
   is_default: boolean
+  /** The manager's chosen palette color; null keeps the alternating default (green, lilac). */
+  color: CouponColor | null
+  /** Unused codes (not redeemed or revoked). */
+  unused: number
+  /** Unused codes not yet copied in the current distribution round. */
+  available: number
 }>
+
+export const COUPON_COLORS = ['green', 'lilac', 'blue', 'amber', 'rose', 'teal'] as const
+export type CouponColor = (typeof COUPON_COLORS)[number]
 
 export type CouponTypes = Readonly<{
   /** Presentation hint for type management and revocation; the server decides. */
@@ -43,9 +52,16 @@ export type Coupon = Readonly<{
   redeemed_at: string | null
   student_name: string | null
   lesson_title: string | null
+  /** When staff last copied or shared it for distribution; it stays redeemable. */
+  copied_at: string | null
 }>
 
 export type CouponBatchCodes = Readonly<{ manager: boolean; codes: readonly Coupon[] }>
 
 export type GenerateBody = Readonly<{ year_id: string; type_id: string | null; quantity: number }>
 export type GenerateReceipt = Readonly<{ batch_id: string; quantity: number }>
+
+/** The next code of a type from the shared rotation, or a request to confirm reusing an already copied code. */
+export type IssueReceipt =
+  | Readonly<{ reuse_required: true; unused: number }>
+  | Readonly<{ reuse_required: false; coupon: Readonly<{ id: string; batch_id: string; display_code: string; reused: boolean }> }>

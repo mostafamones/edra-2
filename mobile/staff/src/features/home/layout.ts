@@ -19,6 +19,7 @@ export function stackShortcuts(screenWidth: number, fontScale: number): boolean 
   return fontScale > 1.05 && screenWidth < 224 * fontScale + 100
 }
 
+/** Wide enough that the longest title ("Live Sessions") stays on one line; the third card peeks in further. */
 export function shortcutCardWidth(screenWidth: number): number {
-  return Math.max(148, Math.floor((screenWidth - 78) / 2))
+  return Math.max(150, Math.floor((screenWidth - 72) / 2))
 }

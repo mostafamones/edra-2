@@ -1,6 +1,8 @@
 // Pure Home presentation rules, kept beside the screen so tests run under plain Node.
-import type { LiveSession } from '../sessions/contract.ts'
+import type { LiveSession, StartableSchedule } from '../sessions/contract.ts'
+import { occurrenceName, occurrences } from '../teaching/calendar.ts'
 import type { AttentionKind, Chat, MarkedAssignment, Person, PlannedToday, StaffHome, Watched, Week } from './api.ts'
+import { wallClock } from '../../core/clock.ts'
 
 // --- Academy overview: a port of web `src/modules/home/components/stats.tsx` (same figures, periods and copy).
 
@@ -17,7 +19,7 @@ const average = (items: readonly MarkedAssignment[]) => {
   const marked = items.reduce((total, item) => total + item.marked, 0)
   return marked ? Math.round(items.reduce((total, item) => total + item.average * item.marked, 0) / marked) : null
 }
-const sum = (weeks: readonly Week[], key: 'sessions' | 'added') => weeks.reduce((total, week) => total + week[key], 0)
+const sum = (weeks: readonly Week[], key: 'added') => weeks.reduce((total, week) => total + week[key], 0)
 const tone = (delta: number): Tone => (delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat')
 const signed = (delta: number) => `${delta > 0 ? '+' : ''}${delta}`
 const WEEKS = 'vs prior 4 weeks'
@@ -28,25 +30,24 @@ export function homeStats(data: StaffHome): Stat[] {
   const last = weeks?.slice(-4) ?? [], before = weeks?.slice(-8, -4) ?? []
   const now = rate(last), then = rate(before)
   const marks = data.assignments, recent = average(marks?.slice(-4) ?? []), earlier = average(marks?.slice(-8, -4) ?? [])
+  // Performance, attendance, then students (owner order); the web's Sessions card is not shown on mobile.
   const stats: Stat[] = []
+  if (marks) {
+    stats.push({
+      label: 'Performance', value: recent === null ? '—' : `${recent}%`, versus: 'vs prior 4 assignments', spark: marks.map((item) => item.average),
+      ...(recent !== null && earlier !== null ? { change: `${signed(recent - earlier)} pts`, tone: tone(recent - earlier) } : { change: null, tone: 'flat' as const }),
+    })
+  }
   if (weeks) {
     stats.push({
-      label: 'Attendance · 4 weeks', value: now === null ? '—' : `${now}%`, versus: WEEKS, spark: weeks.map((week) => rate([week])),
+      label: 'Attendance', value: now === null ? '—' : `${now}%`, versus: WEEKS, spark: weeks.map((week) => rate([week])),
       ...(now !== null && then !== null ? { change: `${signed(now - then)} pts`, tone: tone(now - then) } : { change: null, tone: 'flat' as const }),
     })
-    const sessions = sum(last, 'sessions') - sum(before, 'sessions')
-    stats.push({ label: 'Sessions · 4 weeks', value: String(sum(last, 'sessions')), change: signed(sessions), tone: tone(sessions), spark: weeks.map((week) => week.sessions), versus: WEEKS })
   }
   stats.push({
     label: 'Active students', value: String(data.studentsTotal), versus: WEEKS,
     change: weeks ? `${signed(sum(last, 'added'))} new` : null, tone: weeks ? tone(sum(last, 'added')) : 'flat', spark: weeks?.map((week) => week.added) ?? null,
   })
-  if (marks) {
-    stats.push({
-      label: 'Assignment average', value: recent === null ? '—' : `${recent}%`, versus: 'vs prior 4 assignments', spark: marks.map((item) => item.average),
-      ...(recent !== null && earlier !== null ? { change: `${signed(recent - earlier)} pts`, tone: tone(recent - earlier) } : { change: null, tone: 'flat' as const }),
-    })
-  }
   return stats
 }
 
@@ -145,14 +146,37 @@ export function upcoming(today: readonly PlannedToday[], live: readonly LiveSess
   return today.filter((item) => !running.has(item.id) && item.endsAt.slice(0, 8) > now)
 }
 
-/** `HH:MM` from a wall time. */
-export const clock = (time: string) => time.slice(0, 5)
+/** A wall time as shown, in the account's time format. */
+export const clock = (time: string) => wallClock(time)
+
+// --- Tomorrow and Recently marked.
+
+export type PlannedRow = Readonly<{ id: string; title: string; location: string | null; startsAt: string; endsAt: string; level?: string | null }>
+
+/** A day's planned meetings from the timetable (as Teaching's agenda lists them), in time order. */
+export function plannedOn(schedules: readonly StartableSchedule[], day: string): PlannedRow[] {
+  return occurrences(schedules, day).map(({ schedule, startsAt, endsAt }) => ({
+    id: `${schedule.id}:${startsAt}`, title: occurrenceName(schedule, day) ?? schedule.title, location: schedule.location, startsAt, endsAt, level: schedule.level_name,
+  }))
+}
+
+/** "115/156 marked", or the marked count alone when the server doesn't send recipients. */
+export const markedLine = (item: MarkedAssignment) => (item.recipients ? `${item.marked}/${item.recipients} marked` : `${item.marked} marked`)
+
+/** Today's planned rows with their schedule's level from the timetable (the `/home` projection carries none). */
+export function withLevels(rows: readonly PlannedToday[], schedules: readonly StartableSchedule[]): PlannedRow[] {
+  const levels = new Map(schedules.map((schedule) => [schedule.id, schedule.level_name]))
+  return rows.map((row) => ({ ...row, level: levels.get(row.id) ?? null }))
+}
+
+/** The latest marked assignments, newest first (`staff_home` lists them oldest first). */
+export const recentlyMarked = (marks: readonly MarkedAssignment[], limit = 4): MarkedAssignment[] => marks.slice(-limit).reverse()
 
 // --- Needs attention and Students to watch (web `alerts.tsx` and `watch.tsx`).
 
 export const ATTENTION_LABELS: Record<AttentionKind, string> = {
   attendance: 'Finalize attendance',
-  review: 'Lesson awaiting publication',
+  review: 'Awaiting publication',
   assignment: 'Online assignment submissions to mark',
 }
 

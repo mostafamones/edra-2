@@ -1,12 +1,18 @@
 import { useRef, useState } from 'react'
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Bone, BoneLine, InlineBone } from '../../../design/components.tsx'
+import { ScrollEdge } from '../../../platform/chrome/StatusBarBlur'
+import { SHEET_TOP_EDGE } from '../../../platform/chrome/scrollEdgeLayout.ts'
 import type { StartableSchedule } from '../contract.ts'
 import { sameContext, type AcademyContext } from '../port.ts'
 import type { SchedulesModel } from '../schedules.ts'
 import type { StartSessionModel } from '../start.ts'
-import { deviceTimeZone, groupSchedules, planLines, scheduleDetails } from './format.ts'
+import { deviceTimeZone, groupSchedules } from './format.ts'
+import { academyNow } from '../../teaching/calendar.ts'
+import { scheduleMeta, scheduleRowLabel, timesOn, timing } from '../../teaching/schedules.ts'
+import { LiveBadge, Row, ScheduleMeta, SectionTitle, Tile } from '../../teaching/ui.tsx'
 import { useDebounced, useModel } from './hooks.ts'
-import { Badge, Section, Unavailable } from './parts.tsx'
+import { Unavailable } from './parts.tsx'
 import type { Dialog, IconName, SessionsPlatform } from './platform.ts'
 import { useRefresh } from './SessionsHomeScreen.tsx'
 import { type, useColors } from './theme.ts'
@@ -25,9 +31,6 @@ export function startDialog(schedule: StartableSchedule, academyName: string, on
   return {
     style: 'actionSheet',
     title: live ? `“${schedule.title}” is live` : `Start “${schedule.title}”?`,
-    message: live
-      ? "Staff already started this session. You'll join the same live session."
-      : `Starts a live session for ${academyName} and captures its roster now. Planned times don't restrict starting.`,
     actions: [{ title: live ? 'Open live session' : 'Start session', onPress: onConfirm }],
   }
 }
@@ -83,37 +86,45 @@ export function StartSessionScreen({ academy, context, platform, ...models }: St
   } else if (state.kind === 'loaded' || (state.kind === 'loading' && schedules.schedules.length)) {
     // Rows prefetched before the picker opened stay visible while they refresh.
     const zone = schedules.timeZone
+    const today = zone ? academyNow(zone, new Date()).day : null
     body = (
       <>
-        {groupSchedules(schedules.schedules).map((section) => (
-          <Section key={section.title} header={section.title}>
-            {section.data.map((s) => (
-              <ScheduleRow key={s.id} schedule={s} onPress={() => confirm(s)} />
-            ))}
-          </Section>
+        {groupSchedules(schedules.schedules).map((section, index) => (
+          <View key={section.title}>
+            {/* Like Schedules: the first section sits tight under the search. */}
+            <SectionTitle top={index === 0 && !notice ? 0 : undefined} title={section.title} detail={`${section.data.length}`} />
+            <Tile>
+              {section.data.map((s) => (
+                <ScheduleRow key={s.id} schedule={s} today={s.meets_today ? today : null} onPress={() => confirm(s)} />
+              ))}
+            </Tile>
+          </View>
         ))}
-        <Section footer={zone && zone !== deviceTimeZone() ? `Times are in academy time (${zone}).` : undefined}>
-          {schedules.isLoadingMore ? (
-            <ActivityIndicator style={styles.pager} />
-          ) : schedules.loadMoreError ? (
-            <Pressable accessibilityRole="button" accessibilityHint={schedules.loadMoreError} onPress={() => void schedules.loadMore()} style={styles.row}>
-              <Text style={[type.body, { color: colors.accentText }]}>Couldn't load more. Retry</Text>
-            </Pressable>
-          ) : null}
-        </Section>
+        {schedules.isLoadingMore ? (
+          <StartSchedulesSkeleton rows={2} compact label="Loading more schedules" />
+        ) : schedules.loadMoreError ? (
+          <Pressable accessibilityRole="button" accessibilityHint={schedules.loadMoreError} onPress={() => void schedules.loadMore()} style={styles.retry}>
+            <Text style={[type.body, { color: colors.accentText }]}>Couldn't load more. Retry</Text>
+          </Pressable>
+        ) : null}
+        {zone && zone !== deviceTimeZone() && (
+          <Text style={[type.footnote, styles.footer, { color: colors.secondary }]}>Times are in academy time ({zone}).</Text>
+        )}
       </>
     )
   } else {
-    body = <ActivityIndicator style={styles.pager} accessibilityLabel="Loading schedules…" />
+    body = <StartSchedulesSkeleton rows={4} label="Loading schedules…" />
   }
 
+  // Transparent, so the sheet's own surface runs behind the header and the list alike.
   return (
-    <View style={{ flex: 1, backgroundColor: colors.grouped }}>
+    <View style={{ flex: 1 }}>
       <platform.Header
         title="Start session"
         leading={{ title: 'Close', role: 'cancel', onPress: () => start.dismissPicker() }}
         search={{ value: search, onChange: setSearch, placeholder: 'Search schedules' }}
       />
+      <View style={{ flex: 1 }}>
       <ScrollView
         pointerEvents={start.isStarting ? 'none' : 'auto'}
         contentInsetAdjustmentBehavior="automatic"
@@ -127,26 +138,26 @@ export function StartSessionScreen({ academy, context, platform, ...models }: St
         }}
         onContentSizeChange={(_, height) => viewport.current > 0 && height <= viewport.current + 200 && loadMore()}
         scrollEventThrottle={100}
-        contentContainerStyle={{ paddingBottom: 32 }}
+        contentContainerStyle={styles.content}
       >
-        <Section>
-          <View style={styles.row} accessible accessibilityLabel={`Academy: ${academy.name}`}>
-            <platform.Icon name={academy.icon} size={22} color={colors.accentText as string} />
-            <Text style={[type.body, { color: colors.label, flex: 1 }]}>{academy.name}</Text>
-          </View>
-          {notice && <Text style={[type.subheadline, styles.row, { color: colors.red }]} accessibilityLiveRegion="polite">{notice}</Text>}
-          {notice && retry && (
-            <Pressable accessibilityRole="button" onPress={() => begin(retry)} style={styles.row}>
-              <Text style={[type.body, { color: colors.accentText }]}>Retry starting “{retry.title}”</Text>
-            </Pressable>
-          )}
-        </Section>
+        {notice && (
+          <Tile>
+            <Text style={[type.subheadline, styles.row, { color: colors.red }]} accessibilityLiveRegion="polite">{notice}</Text>
+            {retry && (
+              <Pressable accessibilityRole="button" onPress={() => begin(retry)} style={styles.row}>
+                <Text style={[type.body, { color: colors.accentText }]}>Retry starting “{retry.title}”</Text>
+              </Pressable>
+            )}
+          </Tile>
+        )}
         {body}
       </ScrollView>
+      <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+      </View>
       {start.isStarting && (
         <View style={styles.overlay} pointerEvents="none" accessibilityLiveRegion="polite">
           <View style={[styles.starting, { backgroundColor: colors.material }]}>
-            <ActivityIndicator />
+            <InlineBone width={20} height={20} radius={10} />
             <Text style={[type.body, { color: colors.secondary }]}>Starting…</Text>
           </View>
         </View>
@@ -155,39 +166,60 @@ export function StartSessionScreen({ academy, context, platform, ...models }: St
   )
 }
 
-function ScheduleRow({ schedule, onPress }: { schedule: StartableSchedule; onPress: () => void }) {
-  const colors = useColors()
-  const details = scheduleDetails(schedule)
-  const lines = planLines(schedule)
+/** Like a Schedules row: title, then level and group badges with when it meets (today's times when planned today). */
+function ScheduleRow({ schedule, today, onPress }: { schedule: StartableSchedule; today: string | null; onPress: () => void }) {
   const live = schedule.live_session_id !== null
+  const { when, times } = timing(schedule)
+  const todayTimes = today ? timesOn(schedule, today) : ''
+  const meta = todayTimes ? scheduleMeta(schedule, todayTimes) : scheduleMeta(schedule, times, when)
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[schedule.title, live ? 'Live' : null, details, ...lines, schedule.mandatory ? null : 'Optional'].filter(Boolean).join(', ')}
-      accessibilityHint={live ? 'Opens the live session' : 'Starts a session'}
-      accessibilityState={{ disabled: !schedule.can_start }}
-      disabled={!schedule.can_start}
-      onPress={onPress}
-      style={({ pressed }) => [styles.scheduleRow, { opacity: !schedule.can_start ? 0.4 : pressed ? 0.6 : 1 }]}
-    >
-      <View style={styles.titleLine}>
-        <Text style={[type.headline, { color: colors.label, flex: 1 }]}>{schedule.title}</Text>
-        {live && <Badge text="Live" tint={colors.accentText} />}
-      </View>
-      {!!details && <Text style={[type.subheadline, { color: colors.secondary }]}>{details}</Text>}
-      {lines.map((line, i) => (
-        <Text key={i} style={[type.footnote, { color: colors.secondary }]}>{line}</Text>
-      ))}
-      {!schedule.mandatory && <Text style={[type.footnote, { color: colors.secondary }]}>Optional</Text>}
-    </Pressable>
+    <View style={{ opacity: schedule.can_start ? 1 : 0.4 }}>
+      <Row title={schedule.title} meta={<ScheduleMeta {...meta} />} trailing={live ? <LiveBadge /> : null}
+        label={scheduleRowLabel(schedule, { when: todayTimes ? 'Today' : when, times: todayTimes || times, live })}
+        onPress={schedule.can_start ? onPress : undefined} />
+    </View>
+  )
+}
+
+/** Matches StartSessionScreen section header + grouped ScheduleRow tile. */
+function StartSchedulesSkeleton({ rows, label, compact }: { rows: number; label: string; compact?: boolean }) {
+  const widths = ['64%', '50%', '72%', '56%'] as const
+  return (
+    <View accessible accessibilityLabel={label} style={compact ? styles.skeletonPager : styles.skeletonSection}>
+      {!compact && (
+        <View style={styles.skeletonHeading}>
+          <BoneLine height={22} size={14} width={96} />
+          <BoneLine height={16} size={11} width={18} />
+        </View>
+      )}
+      <Tile>
+        {Array.from({ length: rows }).map((_, i) => (
+          <View key={i} style={styles.skeletonRow}>
+            <BoneLine height={20} size={14} width={widths[i % widths.length]} />
+            <View style={styles.skeletonMeta}>
+              <Bone style={styles.skeletonBadge} />
+              <Bone style={styles.skeletonBadgeWide} />
+            </View>
+          </View>
+        ))}
+      </Tile>
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
+  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 32 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingHorizontal: 16, paddingVertical: 11 },
-  scheduleRow: { gap: 4, paddingHorizontal: 16, paddingVertical: 11 },
-  titleLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  retry: { alignItems: 'center', paddingVertical: 14 },
+  footer: { textAlign: 'center', marginTop: 12 },
   pager: { padding: 24 },
   overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   starting: { padding: 20, borderRadius: 16, alignItems: 'center', gap: 8 },
+  skeletonSection: { gap: 8 },
+  skeletonPager: { paddingTop: 12 },
+  skeletonHeading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 4 },
+  skeletonRow: { paddingHorizontal: 16, paddingVertical: 12, minHeight: 56, gap: 6 },
+  skeletonMeta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  skeletonBadge: { width: 48, height: 22, borderRadius: 11 },
+  skeletonBadgeWide: { width: 88, height: 22, borderRadius: 11 },
 })

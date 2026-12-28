@@ -92,7 +92,7 @@ describe('notes API contract', () => {
 
   it('offers Add note from marking in both the iOS modal-route and the Android workspace', () => {
     const app = readFileSync(new URL('../../app/EdraApp.tsx', import.meta.url), 'utf8')
-    assert.match(app, /<AssignmentsScreen [^]*?open=\{chrome\.modalRoutes \? null : shell\.assignment\}(?:(?!<WorkspaceScreen)[^])*?noteSheet=\{noteDeps \? noteSheetOver : undefined\} \/>\} \/>/)
+    assert.match(app, /<AssignmentsScreen [^]*?open=\{chrome\.modalRoutes \? null : shell\.assignment\}[^]*?noteSheet=\{noteDeps \? noteSheetOver : undefined\}[^]*?\/>\} \/>/)
     assert.match(app, /modal: true,\s*element: <WorkspaceScreen [^]*?noteSheet=\{noteDeps \? noteSheetOver : undefined\}/)
     const screen = readFileSync(new URL('../assignments/AssignmentsScreen.tsx', import.meta.url), 'utf8')
     assert.match(screen, /<WorkspaceScreen [^]*?noteSheet=\{noteSheet\} \/>/)

@@ -168,8 +168,33 @@ export class ScheduleCommands extends Model {
     return this.run((api, base) => api.patch<{ id: string }>(`${base}/schedules/${scheduleId}`, input, { structuredErrors: true, idempotencyKey: newKey() }))
   }
 
+  /** Names one occurrence (an academy-local `YYYY-MM-DD`); an empty name clears it. */
+  nameOccurrence(scheduleId: string, date: string, name: string) {
+    return this.run((api, base) => api.patch<{ name: string | null }>(`${base}/schedules/${scheduleId}/occurrences/${date}`, { name }, { structuredErrors: true, idempotencyKey: newKey() }))
+  }
+
   archive(scheduleId: string) {
     return this.run((api, base) => api.post<{ id: string }>(`${base}/schedules/${scheduleId}/archive`, {}, { structuredErrors: true }))
+  }
+
+  /**
+   * Archives or restores an ended session (Owner, Head Admin, Admin; the server decides). Reads its current
+   * `metadata_version` first; a version that changed in between (`outcome: conflict`) is read again and sent once more
+   * with the same Idempotency-Key, so a retry never acts twice.
+   */
+  changeSessionArchive(sessionId: string, action: 'archive' | 'restore') {
+    const key = newKey()
+    return this.run(async (api) => {
+      const path = `api/v1/sessions/${sessionId}`
+      let attempt = 0
+      for (;;) {
+        const current = await api.get<{ session: { metadata_version: number } }>(path, { structuredErrors: true })
+        if (!current.ok) return current
+        const result = await api.post<{ outcome: string }>(`${path}/${action}`, { expected_version: current.value.session.metadata_version },
+          { structuredErrors: true, idempotencyKey: key })
+        if (!result.ok || result.value.outcome !== 'conflict' || attempt++ > 0) return result
+      }
+    })
   }
 
   private async run(send: (api: RequestPort, base: string) => ReturnType<RequestPort['post']>): Promise<CommandOutcome | null> {

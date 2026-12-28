@@ -8,8 +8,8 @@ import { LearningNavigator } from '../learning/navigation.ts'
 import { DEFAULT_DIRECTORY, LessonAccessModel, mergeHistory, StudentAssessments, StudentCommands, StudentProfileModel, StudentsDirectory } from './models.ts'
 import { StudentsNavigator } from './navigation.ts'
 import {
-  activityRows, assessmentHistoryRow, decimalText, durationLabel, draftFrom, extensionHours, extensionPreview, grantPreview, shortenedHours, draftProblems, domesticPhone, EMPTY_DRAFT, fieldErrors, filterLessons, formatScore, initials, inputFrom, isGroupCompatible,
-  normalizePhone, onlineAccess, placementLine, studentAssessmentRecord, yearStats,
+  accessCountdown, accessEventLine, activityRows, assessmentHistoryRow, grantElapsed, assessmentStatus, scoreColor, assessmentVisual, needsActionFirst, decimalText, durationLabel, draftFrom, extensionHours, extensionPreview, grantPreview, shortenedHours, draftProblems, domesticPhone, EMPTY_DRAFT, fieldErrors, filterLessons, formatScore, initials, inputFrom, isGroupCompatible,
+  normalizePhone, onlineAccess, callUrl, placementLine, shortLevel, standingSummary, whatsappUrl, studentAssessmentRecord, yearStats,
 } from './present.ts'
 
 const context = { academyId: 'a', epoch: 1 }
@@ -123,7 +123,7 @@ test('record edits send the expected version with a key; refusals and lost answe
   assert.equal((calls[0]!.body as { expected_version: number }).expected_version, 2)
   assert.ok(calls[0]!.key)
   answer = { ok: false, error: { kind: 'rejected', failure: { status: 409, code: 'STALE_RECORD', message: 'Someone changed this student.' } } }
-  assert.deepEqual(await commands.setArchived('y', { id: 'r1', version: 3 }, true), { ok: false, message: 'Someone changed this student.', uncertain: false, details: undefined, code: 'STALE_RECORD' })
+  assert.deepEqual(await commands.setArchived('y', [{ id: 'r1', version: 3 }], true), { ok: false, message: 'Someone changed this student.', uncertain: false, details: undefined, code: 'STALE_RECORD' })
   answer = { ok: false, error: { kind: 'network' } }
   const lost = await commands.replaceLink('r1')
   assert.equal(lost?.ok === false && lost.uncertain, true)
@@ -243,6 +243,35 @@ test('assessment history keeps private marking, the announced result and correct
   assert.equal(pending.work, 'Submitted late')
   assert.equal(pending.correction, true)
   assert.equal(assessmentHistoryRow(historyItem({ work: 'needs_review' })).work, 'needs review')
+  // The visual: announced percentage first; private marking only before announcement or with a pending correction.
+  const shown = assessmentVisual(historyItem())
+  assert.deepEqual([shown.announced, shown.marking, shown.marks, shown.value, shown.max], [90, null, '9 / 10', '9', '10'])
+  // Solid bands with short blends: red when failing, yellow through the middle, green from 80%; no hard step.
+  assert.equal(scoreColor(20, false), 'hsl(0, 75%, 38%)')
+  assert.equal(scoreColor(64, false), 'hsl(48, 75%, 38%)')
+  assert.equal(scoreColor(83, false), 'hsl(134, 75%, 38%)')
+  assert.equal(scoreColor(100, true), 'hsl(142, 70%, 60%)')
+  const hue = (p: number) => Number(/hsl\((\d+)/.exec(scoreColor(p, false))![1])
+  assert.ok(hue(76) - hue(75) < 15)
+  assert.equal(assessmentVisual(historyItem({ publication_state: 'pending_correction' })).marking, 85)
+  const unannounced = assessmentVisual(historyItem({ publication: null, publication_state: null }))
+  assert.deepEqual([unannounced.announced, unannounced.marking, unannounced.marks], [null, 85, '8.5 / 10'])
+  assert.equal(assessmentVisual(historyItem({ publication: null, score: null })).marks, null)
+  // Statuses: needs action (to mark, to announce, re-announce) apart from done (announced) and the student's side.
+  const status = (over: Record<string, unknown>) => assessmentStatus(historyItem(over))
+  assert.deepEqual(status({}), { label: 'Announced', tone: 'done', action: null, chips: [] })
+  assert.deepEqual(status({ publication_state: 'pending_correction' }), { label: 'Re-announce', tone: 'announce', action: 'announce', chips: [] })
+  assert.deepEqual(status({ publication: null, publication_state: 'unpublished', score: null }), { label: 'To mark', tone: 'mark', action: 'mark', chips: [] })
+  assert.deepEqual(status({ publication: null, publication_state: 'unpublished', work: 'late', complete: false }), { label: 'To mark', tone: 'mark', action: 'mark', chips: ['Late', 'Partly marked'] })
+  assert.deepEqual(status({ publication: null, publication_state: 'unpublished' }), { label: 'To announce', tone: 'announce', action: 'announce', chips: [] })
+  // A zero given to missing work still has to be announced.
+  assert.equal(status({ publication: null, publication_state: 'unpublished', work: 'missing', score: '0' }).label, 'To announce')
+  assert.equal(status({ publication: null, publication_state: 'unpublished', score: null, work: 'expected' }).label, 'Not submitted')
+  assert.equal(status({ publication: null, publication_state: 'unpublished', score: null, work: 'missing' }).label, 'Missing')
+  // The server's action wins when sent.
+  assert.equal(status({ action: null, publication: null, publication_state: 'unpublished', score: null }).action, null)
+  const ordered = needsActionFirst([historyItem({ id: 'a', publication: null, publication_state: 'unpublished' }), historyItem({ id: 'b', publication: null, publication_state: 'unpublished', score: null })])
+  assert.deepEqual(ordered.map((i) => i.id), ['b', 'a'])
 })
 
 test('assessment history pages deliberately, ignores stale answers and keeps a failed page retryable', async () => {
@@ -254,7 +283,7 @@ test('assessment history pages deliberately, ignores stale answers and keeps a f
   let current = true
   const model = new StudentAssessments(context, 'r1', { api, isCurrent: () => current, owner })
   await model.load()
-  assert.equal(calls[0]!.path, 'api/v1/academies/a/students/r1/assessments?offset=0')
+  assert.equal(calls[0]!.path, 'api/v1/academies/a/students/r1/assessments?offset=0&limit=8')
   assert.deepEqual(model.items.map((i) => i.id), ['a', 'b'])
   assert.equal(model.done, false)
   await model.loadMore()
@@ -274,7 +303,7 @@ test('assessment history pages deliberately, ignores stale answers and keeps a f
 
 test('assessment paging advances past a completely overlapping page', async () => {
   const { api, calls } = port((_method, path) => {
-    const offset = Number(path.split('offset=')[1])
+    const offset = Number(/offset=(\d+)/.exec(path)![1])
     const ids = offset === 4 ? ['c'] : ['a', 'b']
     return { ok: true, value: { offset, total: 5, items: ids.map((id) => historyItem({ id })) } }
   })
@@ -283,9 +312,47 @@ test('assessment paging advances past a completely overlapping page', async () =
   await model.loadMore()
   assert.equal(model.done, false)
   await model.loadMore()
-  assert.deepEqual(calls.map((c) => c.path.split('offset=')[1]), ['0', '2', '4'])
+  assert.deepEqual(calls.map((c) => c.path.split('offset=')[1]), ['0&limit=8', '2&limit=20', '4&limit=20'])
   assert.deepEqual(model.items.map((item) => item.id), ['a', 'b', 'c'])
   assert.equal(model.done, true)
+})
+
+test('needs action comes complete from the first page, and announcing one result reloads it into the history', async () => {
+  const toAnnounce = historyItem({ id: 'e1', kind: 'exam', publication: null, publication_state: 'unpublished', action: 'announce', version: 4, scoring_revision: 2 })
+  const announced = historyItem({ id: 'e1', kind: 'exam', action: null, version: 5, scoring_revision: 2 })
+  let first = { offset: 0, total: 30, counts: { mark: 0, announce: 1, announced: 7 }, needs_action: [toAnnounce], items: [toAnnounce] }
+  const { api, calls } = port((method, path) => {
+    if (method === 'POST') return { ok: true, value: { outcome: 'announced' } }
+    return { ok: true, value: first }
+  })
+  const model = new StudentAssessments(context, 'r1', { api, isCurrent: () => true, owner })
+  await model.load()
+  assert.deepEqual(model.needsAction.map((i) => i.id), ['e1'])
+  assert.deepEqual(model.counts, { mark: 0, announce: 1, announced: 7 })
+  first = { offset: 0, total: 30, counts: { mark: 0, announce: 0, announced: 8 }, needs_action: [], items: [announced] }
+  assert.deepEqual(await model.announce(model.needsAction[0]!), { ok: true })
+  const post = calls.find((c) => c.method === 'POST')!
+  assert.equal(post.path, 'api/v1/exams/e1/results/publications')
+  assert.deepEqual(post.body, { expected_scoring_revision: 2, items: [{ annual_student_record_id: 'r1', expected_version: 4 }] })
+  assert.ok(post.key)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.deepEqual(model.needsAction, [])
+  assert.deepEqual(model.items.map((i) => i.action), [null])
+})
+
+test('an unanswered announcement keeps its key for Retry; an assignment sends only the version', async () => {
+  const item = historyItem({ id: 'as1', publication: null, publication_state: 'unpublished', action: 'announce', version: 3 })
+  let answer: Result<unknown> = { ok: false, error: { kind: 'network' } as never }
+  const { api, calls } = port((method) => method === 'POST' ? answer : { ok: true, value: { offset: 0, total: 1, items: [item], needs_action: [item] } })
+  const model = new StudentAssessments(context, 'r1', { api, isCurrent: () => true, owner })
+  await model.load()
+  const failed = await model.announce(item)
+  assert.equal(failed && !failed.ok && failed.uncertain, true)
+  answer = { ok: true, value: {} }
+  await model.announce(item)
+  const posts = calls.filter((c) => c.method === 'POST')
+  assert.deepEqual(posts[0]!.body, { items: [{ annual_student_record_id: 'r1', expected_version: 3 }] })
+  assert.equal(posts[0]!.key, posts[1]!.key)
 })
 
 test('history merging keeps one row per assessment across and within pages', () => {
@@ -299,14 +366,14 @@ test('history merging keeps one row per assessment across and within pages', () 
 
 test('a first page with repeated rows still pages from the server offset', async () => {
   const { api, calls } = port((_m, path) => {
-    const offset = Number(path.split('offset=')[1])
+    const offset = Number(/offset=(\d+)/.exec(path)![1])
     return { ok: true, value: { offset, total: 3, items: offset === 0 ? [historyItem({ id: 'a' }), historyItem({ id: 'a' })] : [historyItem({ id: 'b' })] } }
   })
   const model = new StudentAssessments(context, 'r1', { api, isCurrent: () => true, owner })
   await model.load()
   assert.deepEqual(model.items.map((i) => i.id), ['a'])
   await model.loadMore()
-  assert.deepEqual(calls.map((c) => c.path.split('offset=')[1]), ['0', '2'])
+  assert.deepEqual(calls.map((c) => c.path.split('offset=')[1]), ['0&limit=8', '2&limit=20'])
   assert.deepEqual(model.items.map((i) => i.id), ['a', 'b'])
   assert.equal(model.done, true)
 })
@@ -327,7 +394,7 @@ test('history rows open the exam with this student or the assignment workspace t
   const exam = route()
   assert.equal(openRecord(studentAssessmentRecord({ kind: 'exam', id: 'ex1', title: 'Midterm' }, 'rec1'), exam.targets), true)
   assert.equal(exam.learning.segment, 'exams')
-  assert.deepEqual(exam.learning.path.map((r) => r.kind === 'examStudent' ? [r.kind, r.examId, r.recordId] : [r.kind]), [['exam'], ['examStudent', 'ex1', 'rec1']])
+  assert.deepEqual(exam.learning.path.map((r) => r.kind === 'exam' ? [r.kind, r.examId, r.recordId] : [r.kind]), [['exam', 'ex1', 'rec1']])
   assert.deepEqual(exam.calls, [['tab', 'assessments']])
 
   // Assignments have no per-student route: the workspace opens (which also selects its tab).
@@ -342,4 +409,85 @@ test('history rows open the exam with this student or the assignment workspace t
     assert.equal(blocked.learning.path.length, 0)
     assert.equal(blocked.calls.length, 0)
   }
+})
+
+test('school levels read as their short form; other names stay whole', () => {
+  assert.equal(shortLevel('First Preparatory'), 'Prep 1')
+  assert.equal(shortLevel('Second Secondary'), 'Sec 2')
+  assert.equal(shortLevel('Third Preparatory'), 'Prep 3')
+  assert.equal(shortLevel('Secondary 2'), 'Sec 2')
+  assert.equal(shortLevel('KG 1'), 'KG 1')
+  assert.equal(shortLevel('Advanced group'), 'Advanced group')
+  assert.equal(shortLevel('الصف الثاني الثانوي'), 'الصف الثاني الثانوي')
+})
+
+test('Recently viewed clears', () => {
+  const navigator = new StudentsNavigator()
+  navigator.viewed({ id: 's1', name: 'Mona Adel' })
+  navigator.clearRecent()
+  assert.deepEqual(navigator.recent, [])
+})
+
+test('standing reads as the web badge', () => {
+  const base = { previous_score: null, score: null, result_count: 2 }
+  assert.equal(standingSummary({ ...base, tier: null, previous_tier: null, trend: 'steady' }), 'Standing in progress, 2 of 4 results')
+  assert.equal(standingSummary({ ...base, tier: 'A', previous_tier: 'B', trend: 'up' }), 'A Student, rising from B Student')
+  assert.equal(standingSummary({ ...base, tier: 'C', previous_tier: 'C', trend: 'steady' }), 'C Student')
+})
+
+test('phones open as call and WhatsApp links', () => {
+  assert.equal(callUrl('+201012345678'), 'tel:+201012345678')
+  assert.equal(whatsappUrl('+201012345678'), 'https://wa.me/201012345678')
+})
+
+test('select mode toggles and clears the selection on exit', () => {
+  const navigator = new StudentsNavigator()
+  const version = navigator.version
+  const selection = navigator.selection
+  selection.setSelecting(true)
+  selection.toggleSelected('a')
+  selection.toggleSelected('b')
+  selection.toggleSelected('a')
+  assert.deepEqual([...selection.selected], ['b'])
+  selection.setSelecting(false)
+  assert.equal(selection.selecting, false)
+  assert.equal(selection.selected.size, 0)
+  // The shell follows the navigator's version; selecting never changes it.
+  assert.equal(navigator.version, version)
+})
+
+test('another academy keeps Coupons open with its key; record pages and recents close', () => {
+  const nav = new StudentsNavigator()
+  nav.openProfile({ id: 's1', name: 'Sara' })
+  nav.openCoupons()
+  nav.openCouponBatch({ id: 'b1', typeName: 'Month', prefix: 'M' })
+  const coupons = nav.path[1]!
+  const next = StudentsNavigator.continuing(nav)
+  assert.deepEqual(next.path, [coupons])
+  assert.deepEqual(next.recent, [])
+  next.openProfile({ id: 's2', name: 'Omar' })
+  assert.equal(new Set(next.path.map((r) => r.key)).size, 2)
+  assert.deepEqual(StudentsNavigator.continuing(null).path, [])
+})
+
+test('lesson access counts down to and since the expiry and places now in the grant window', () => {
+  const now = new Date('2026-11-10T08:00:00Z')
+  assert.deepEqual(accessCountdown('2026-11-22T10:00:00Z', now), { figure: '12 days left', past: false })
+  assert.deepEqual(accessCountdown('2026-11-10T13:30:00Z', now), { figure: '5 hours left', past: false })
+  assert.deepEqual(accessCountdown('2026-11-10T08:20:00Z', now), { figure: 'Under an hour left', past: false })
+  assert.deepEqual(accessCountdown('2026-11-09T08:00:00Z', now), { figure: '1 day ago', past: true })
+  assert.deepEqual(accessCountdown('2026-11-10T07:50:00Z', now), { figure: 'Just now', past: true })
+  assert.equal(grantElapsed('2026-11-01T08:00:00Z', '2026-11-19T08:00:00Z', now), 0.5)
+  assert.equal(grantElapsed('2026-10-26T09:00:00Z', '2026-11-09T08:00:00Z', now), 1)
+  assert.equal(grantElapsed('2026-11-09T08:00:00Z', '2026-11-09T08:00:00Z', now), null)
+})
+
+test('access history reads as what happened, for how long, and when', () => {
+  const at = (iso: string) => iso.slice(0, 10)
+  const base = { issued_at: '2026-10-27T09:00:00Z', starts_at: '2026-10-27T09:00:00Z', expires_at: '2026-11-10T08:00:00Z', previous_expiry: null }
+  assert.deepEqual(accessEventLine({ ...base, kind: 'staff' }, at), { title: 'Granted 14 days', detail: '2026-10-27' })
+  assert.deepEqual(accessEventLine({ ...base, kind: 'code' }, at).title, 'Code redeemed · 14 days')
+  assert.deepEqual(accessEventLine({ ...base, kind: 'staff_extension', previous_expiry: '2026-11-08T08:00:00Z' }, at).title, 'Extended 2 days')
+  assert.deepEqual(accessEventLine({ ...base, kind: 'student_extension', expires_at: '2026-10-27T15:00:00Z' }, at).title, 'Student extended 6 hours')
+  assert.deepEqual(accessEventLine({ ...base, kind: 'something_new' }, at).title, 'Something new')
 })

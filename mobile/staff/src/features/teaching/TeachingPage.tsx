@@ -1,12 +1,13 @@
+import type { ComponentProps } from 'react'
 import { View } from 'react-native'
-import type { LiveSession } from '../sessions/contract.ts'
+import { useEditorGuard } from '../../design/useEditorGuard.ts'
 import type { LiveSessionsModel } from '../sessions/live.ts'
 import type { AcademyContext } from '../sessions/port.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import type { StartSessionModel } from '../sessions/start.ts'
-import type { PastSession } from './contract.ts'
 import { StudentForm } from '../students/StudentForm.tsx'
+import type { StudentIntentPrefetch } from '../students/intentPrefetch.ts'
 import { StudentProfile } from '../students/StudentProfile.tsx'
 import { GroupEditor } from './GroupEditor.tsx'
 import { GroupScreen } from './GroupScreen.tsx'
@@ -16,18 +17,12 @@ import { ScheduleScreen } from './ScheduleScreen.tsx'
 import type { TimetableModel } from './timetable.ts'
 import { Empty } from './ui.tsx'
 
-/** A page pushed on the Teaching stack above the landing screen. Session screens are separate routes. */
-export type TeachingPage =
-  | Readonly<{ kind: 'group'; groupId: string; name: string }>
-  | Readonly<{ kind: 'schedule'; scheduleId: string; title: string }>
-  | Readonly<{ kind: 'editor'; scheduleId: string | null }>
-  | Readonly<{ kind: 'groupEditor'; groupId: string | null; levelId?: string | null }>
-  /** A student opened from a group roster; their form stays on the Teaching stack too. */
-  | Readonly<{ kind: 'student'; student: { id: string; name: string } }>
-  | Readonly<{ kind: 'studentForm'; recordId: string }>
+import type { TeachingPage } from './pages.ts'
 
-/** Editors protect unsaved changes, so their routes leave through the editor's own Cancel, not the back gesture. */
-export const isEditorPage = (page: TeachingPage | undefined) => page?.kind === 'editor' || page?.kind === 'groupEditor' || page?.kind === 'studentForm'
+export { isEditorPage, pastAsSession, type TeachingPage } from './pages.ts'
+
+/** What a profile needs from the app beyond its record: notes, assessment navigation and read-ahead, and focus. */
+export type StudentProfileExtras = Pick<ComponentProps<typeof StudentProfile>, 'focused' | 'notes' | 'onOpenAssessment' | 'opensInStack' | 'onWarmAssessments'>
 
 export type TeachingPageProps = Readonly<{
   page: TeachingPage
@@ -40,13 +35,16 @@ export type TeachingPageProps = Readonly<{
   start: StartSessionModel
   openPage: (page: TeachingPage) => void
   onViewedStudent?: (student: { id: string; name: string }) => void
+  intentPrefetch?: StudentIntentPrefetch
+  /** The same profile wiring as the Students tab, so a student opened from a group roster has notes and assessments too. */
+  studentProfile?: StudentProfileExtras
   /** Pops this page (and anything above it), plus `below` pages under it. */
   close: (below?: number) => void
   platform: SessionsPlatform
 }>
 
 export function TeachingPageScreen(props: TeachingPageProps) {
-  const { page, context, academy, deps, directory, timetable, sessions, start, openPage, onViewedStudent, close, platform } = props
+  const { page, context, academy, deps, directory, timetable, sessions, start, openPage, onViewedStudent, intentPrefetch, studentProfile, close, platform } = props
   useModel(sessions)
   useModel(directory)
   const changed = () => void timetable.load(context)
@@ -65,7 +63,7 @@ export function TeachingPageScreen(props: TeachingPageProps) {
       }} />
   }
   if (page.kind === 'student') {
-    return <StudentProfile context={context} deps={deps} student={page.student} timeZone={timetable.timeZone} platform={platform}
+    return <StudentProfile {...studentProfile} context={context} deps={deps} student={page.student} timeZone={timetable.timeZone} intentPrefetch={intentPrefetch} platform={platform}
       onEdit={(recordId) => openPage({ kind: 'studentForm', recordId })} />
   }
   if (page.kind === 'studentForm') {
@@ -84,9 +82,7 @@ export function TeachingPageScreen(props: TeachingPageProps) {
       onChanged={changed} start={start} platform={platform} onEdit={(schedule) => openPage({ kind: 'editor', scheduleId: schedule.id })} />
   }
   const schedule = page.scheduleId ? directory.schedules.find((s) => s.id === page.scheduleId) ?? null : null
-  if (page.scheduleId && !schedule) {
-    return <View style={{ flex: 1 }}><platform.Header title="Edit schedule" /><Empty text="This schedule is no longer available." /></View>
-  }
+  if (page.scheduleId && !schedule) return <UnavailableEditor platform={platform} onClose={() => close()} />
   return <ScheduleEditor context={context} deps={deps} role={academy.role} schedule={schedule} directory={directory} onChanged={changed} platform={platform}
     onDone={(createdId) => {
       close()
@@ -96,9 +92,15 @@ export function TeachingPageScreen(props: TeachingPageProps) {
 }
 
 /**
- * A History row as the session the attendance screen opens. The screen reads the session's real state, archive and
- * permissions from the server by id; these fields only title it until then.
+ * A schedule that left the directory while its editor was opening. The route is guarded (no back button or swipe), so
+ * it keeps its own Close, and Android's back leaves as well: nothing is unsaved here.
  */
-export function pastAsSession(session: PastSession): LiveSession {
-  return { ...session, state: 'ended' }
+function UnavailableEditor({ platform, onClose }: { platform: SessionsPlatform; onClose: () => void }) {
+  useEditorGuard({ dirty: false, onLeave: onClose, present: platform.present })
+  return (
+    <View style={{ flex: 1 }}>
+      <platform.Header title="Edit schedule" leading={{ title: 'Close', role: 'cancel', onPress: onClose }} />
+      <Empty text="This schedule is no longer available." />
+    </View>
+  )
 }

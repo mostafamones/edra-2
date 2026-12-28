@@ -1,8 +1,9 @@
 import { DIVIDER } from '../../design/divider.ts'
 // Small building blocks shared by the Assessments screens, matching the SwiftUI pieces they replace.
 import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
-import type { Observable } from './environment.ts'
+import { Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native'
+import { InlineBone, SkeletonRows, Text as DesignText } from '../../design/components.tsx'
+import { useTheme } from '../../design/theme.ts'
 import { systemConfirm, type AssessmentPlatform, type IconName } from './platform.ts'
 import { displayScore } from './score.ts'
 import { digits, font, useColors } from './theme.ts'
@@ -10,8 +11,10 @@ import { digits, font, useColors } from './theme.ts'
 const unobserved = () => () => {}
 const never = () => 0
 
+type Observed = Readonly<{ subscribe: (listener: () => void) => () => void; getVersion: () => number }>
+
 /** Re-renders when the model (if any) commits a change; read its getters directly. */
-export function useModel<T extends Observable | null>(model: T): T {
+export function useModel<T extends Observed | null>(model: T): T {
   useSyncExternalStore(model?.subscribe ?? unobserved, model?.getVersion ?? never)
   return model
 }
@@ -27,11 +30,7 @@ export function useRefresh(reload: () => Promise<void>): [boolean, () => void] {
 }
 
 export function Spinner() {
-  return (
-    <View style={styles.fill}>
-      <ActivityIndicator />
-    </View>
-  )
+  return <SkeletonRows rows={4} label="Loading" />
 }
 
 /** ContentUnavailableView: optional icon, title, message and a prominent action. */
@@ -101,7 +100,7 @@ export type PillOption<T extends string> = Readonly<{ value: T; title: string; d
 
 /** A compact selection pill: the current choice and a chevron; tapping opens a menu that ticks the current choice. */
 export function MenuPill<T extends string>(props: { platform: AssessmentPlatform; label: string; value: T; options: readonly PillOption<T>[]; onSelect: (value: T) => void }) {
-  const colors = useColors()
+  const theme = useTheme()
   const { platform, label, value, options, onSelect } = props
   const title = options.find((o) => o.value === value)?.title ?? ''
   if (platform.PillMenu) {
@@ -115,11 +114,11 @@ export function MenuPill<T extends string>(props: { platform: AssessmentPlatform
     })
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${title}`} onPress={open}
-      style={({ pressed }) => [styles.pill, { backgroundColor: colors.secondaryFill, opacity: pressed ? 0.7 : 1 }]}>
-      <Text numberOfLines={1} style={[font.subheadlineMedium, styles.pillText, { color: colors.label }]}>{title}</Text>
+      style={({ pressed }) => [styles.pill, { backgroundColor: theme.fill, opacity: pressed ? 0.7 : 1 }]}>
+      <DesignText variant="callout" numberOfLines={1} style={styles.pillText}>{title}</DesignText>
       {/* No chevron-down asset is bundled; the right chevron turned down is the same glyph. */}
       <View style={styles.chevron}>
-        <platform.Icon name="chevron-right" size={14} color={colors.secondaryLabel} />
+        <platform.Icon name="chevron-right" size={14} color={theme.muted} />
       </View>
     </Pressable>
   )
@@ -169,7 +168,7 @@ export function LoadMoreRow(props: { isLoading: boolean; failed: boolean; shown:
   const colors = useColors()
   return (
     <Row style={styles.loadMore}>
-      {props.isLoading ? <ActivityIndicator /> : <TextButton title={props.failed ? 'Retry loading more' : 'Load more'} onPress={props.onPress} />}
+      {props.isLoading ? <InlineBone width={68} height={14} radius={7} label="Loading more" /> : <TextButton title={props.failed ? 'Retry loading more' : 'Load more'} onPress={props.onPress} />}
       <Text style={[font.body, { color: colors.secondaryLabel }]}>{`${props.shown} of ${props.total}`}</Text>
     </Row>
   )

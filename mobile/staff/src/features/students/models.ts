@@ -1,3 +1,4 @@
+import type { ArtworkFields } from '../../design/artwork/resolve.ts'
 // Student records models over the bearer API. Every read and command belongs to the academy selection it was
 // created in (`isCurrent`); a stale answer never commits. Commands are never retried automatically.
 import { newKey } from '../../core/key.ts'
@@ -5,9 +6,10 @@ import { Model, UNREADABLE_RESPONSE, type AcademyContext, type APIError, type Re
 import type { LoadState } from '../sessions/live.ts'
 import { failure, type TeachingDeps } from '../teaching/models.ts'
 import type {
-  AccessEvent, AccessFilter, AssessmentHistoryItem, AssessmentHistoryPage, DirectoryPage, DirectoryRow, LearningPage, LessonAccessPage, ParentReport, Participation, RecordStatus,
+  AccessEvent, AccessFilter, AssessmentHistoryItem, AssessmentHistoryPage, DirectoryPage, DirectoryRow, Label, LearningPage, LessonAccessPage, ParentReport, Participation, RecordStatus,
   ReportAttendanceRow, ReportLink, StudentInput, StudentRecord,
 } from './contract.ts'
+import { assessmentAction, needsActionFirst } from './present.ts'
 
 export type DirectoryFilter = Readonly<{
   search: string
@@ -88,6 +90,34 @@ export class StudentsDirectory extends Model {
       this.state = message === null ? { kind: this.rows.length ? 'loaded' : 'idle' } : { kind: 'failed', message }
     }
     this.changed()
+  }
+
+  /** The academy's student labels; empty until loaded or on servers without the catalog route. */
+  labels: readonly Label[] = []
+
+  async loadLabels(): Promise<void> {
+    const result = await this.deps.api.get<{ labels: Label[] }>(`api/v1/academies/${this.context.academyId}/labels?domain=students`, { structuredErrors: true })
+    if (!this.deps.isCurrent(this.context) || !result.ok) return
+    this.labels = result.value.labels
+    this.changed()
+  }
+
+  /** Applies or removes one label on these records (all or nothing); loaded rows update in place. */
+  async setLabel(recordIds: readonly string[], labelId: string, applied: boolean): Promise<string | null> {
+    const result = await this.deps.api.post(`api/v1/academies/${this.context.academyId}/students/labels`,
+      { record_ids: recordIds, label_id: labelId, applied }, { structuredErrors: true })
+    if (!this.deps.isCurrent(this.context)) return null
+    if (!result.ok) return (await failure(this.deps.owner, result.error)) ?? null
+    const ids = new Set(recordIds)
+    this.rows = this.rows.map((row) => {
+      if (!ids.has(row.id)) return row
+      const current = new Set(row.label_ids ?? [])
+      if (applied) current.add(labelId)
+      else current.delete(labelId)
+      return { ...row, label_ids: [...current] }
+    })
+    this.changed()
+    return null
   }
 
   async loadMore(): Promise<void> {
@@ -195,6 +225,18 @@ export class StudentProfileModel extends Model {
     }
     this.changed()
   }
+
+  /** Applies a prefetched first page of older attendance when none has loaded yet. */
+  applyPrefetchedAttendance(items: readonly ReportAttendanceRow[]): boolean {
+    if (this.attendanceDone || this.attendanceLoading || this.olderAttendance.length > 0) return false
+    const seen = new Set((this.report.value?.attendance?.history ?? []).map((r) => r.session_id))
+    const fresh = items.filter((r) => !seen.has(r.session_id))
+    this.olderAttendance = fresh
+    this.attendanceDone = items.length < 20
+    this.attendanceError = null
+    this.changed()
+    return true
+  }
 }
 
 export type Outcome<T = unknown> = { ok: true; value: T } | { ok: false; message: string; uncertain: boolean; details?: unknown; code?: string }
@@ -230,12 +272,13 @@ export class StudentCommands extends Model {
       api.patch(`${this.base}/${recordId}`, { ...input, expected_version: expectedVersion }, { structuredErrors: true, idempotencyKey: newKey() }))
   }
 
-  setArchived(academicYearId: string, record: { id: string; version: number }, archived: boolean) {
-    return this.run((api) => api.post(`${this.base}/archive`, { academic_year_id: academicYearId, records: [record], archived }, { structuredErrors: true }))
+  /** One or more records of the same year (the list's bulk actions send several). */
+  setArchived(academicYearId: string, records: readonly { id: string; version: number }[], archived: boolean) {
+    return this.run((api) => api.post(`${this.base}/archive`, { academic_year_id: academicYearId, records, archived }, { structuredErrors: true }))
   }
 
-  setSuspended(record: { id: string; revision: number }, suspended: boolean, reason: string | null) {
-    return this.run((api) => api.post(`${this.base}/suspension`, { records: [record], suspended, reason }, { structuredErrors: true }))
+  setSuspended(records: readonly { id: string; revision: number }[], suspended: boolean, reason: string | null) {
+    return this.run((api) => api.post(`${this.base}/suspension`, { records, suspended, reason }, { structuredErrors: true }))
   }
 
   /** Reads (creating on first read) the private parent link; managers only. */
@@ -302,9 +345,13 @@ export class StudentLearning extends Model {
     this.deps = deps
   }
 
+  cancel(): void {
+    this.generation++
+  }
+
   async load(): Promise<void> {
     const generation = ++this.generation
-    this.state = { kind: 'loading' }
+    if (this.state.kind !== 'loaded') this.state = { kind: 'loading' }
     this.changed()
     const lessons: LearningPage['lessons'] = []
     for (let page = 0; page < 20; page++) {
@@ -340,17 +387,33 @@ export function mergeHistory(items: readonly AssessmentHistoryItem[], page: read
   return merged
 }
 
+const FIRST_PAGE = 8
+const NEXT_PAGE = 20
+
+export type AnnounceOutcome = { ok: true } | { ok: false; message: string; uncertain: boolean }
+
 /**
- * The record's assessment history, newest pages loaded deliberately ("Show more"). A reload starts over; answers
- * from an older load or another academy selection never commit.
+ * The record's assessment history: a small first page with the year's Needs action list and counts, then larger
+ * pages as the list scrolls. A reload starts over; answers from an older load or another academy selection never
+ * commit. One row's result can be announced from here (the publication commands, all or nothing, keyed until
+ * answered); the history reloads after, so an announced item leaves Needs action for its place in the list.
  */
 export class StudentAssessments extends Model {
   state: LoadState = { kind: 'idle' }
   items: AssessmentHistoryItem[] = []
+  /** Every item that needs action this year (server list; on older servers, those among the loaded pages). */
+  needsAction: AssessmentHistoryItem[] = []
+  counts: { mark: number; announce: number; announced: number } | null = null
   total = 0
   more: LoadState = { kind: 'idle' }
+  /** The row being announced (`kind:id`). */
+  announcing: string | null = null
+  /** Where the sheet's list was scrolled, restored when it reopens (view state; not observed). */
+  offset = 0
   private nextOffset = 0
   private generation = 0
+  private serverNeeds = false
+  private readonly keys = new Map<string, string>()
 
   readonly context: AcademyContext
   readonly recordId: string
@@ -365,18 +428,25 @@ export class StudentAssessments extends Model {
 
   get done() { return this.state.kind === 'loaded' && this.nextOffset >= this.total }
 
+  cancel(): void {
+    this.generation++
+  }
+
   async load(): Promise<void> {
     const generation = ++this.generation
-    this.state = { kind: 'loading' }
+    if (this.state.kind !== 'loaded') this.state = { kind: 'loading' }
     this.more = { kind: 'idle' }
     this.changed()
-    const page = await this.page(0, generation)
+    const page = await this.page(0, FIRST_PAGE, generation)
     if (!page) return
     if (!page.ok) {
       this.state = page.message === null ? { kind: 'idle' } : { kind: 'failed', message: page.message }
       return this.changed()
     }
     this.items = mergeHistory([], page.value.items)
+    this.serverNeeds = Array.isArray(page.value.needs_action)
+    this.counts = page.value.counts ?? null
+    this.needsAction = this.serverNeeds ? page.value.needs_action! : needsActionFirst(this.items.filter((i) => assessmentAction(i) !== null))
     // Count server rows, not distinct ones, so the next page starts after everything this one covered.
     this.nextOffset = page.value.items.length
     this.total = this.nextOffset ? page.value.total : 0
@@ -389,7 +459,7 @@ export class StudentAssessments extends Model {
     const generation = this.generation
     this.more = { kind: 'loading' }
     this.changed()
-    const page = await this.page(this.nextOffset, generation)
+    const page = await this.page(this.nextOffset, NEXT_PAGE, generation)
     if (!page) return
     if (!page.ok) {
       this.more = page.message === null ? { kind: 'idle' } : { kind: 'failed', message: page.message }
@@ -398,6 +468,7 @@ export class StudentAssessments extends Model {
     // Count server rows even when a shifting page overlaps the previous one.
     this.nextOffset += page.value.items.length
     this.items = mergeHistory(this.items, page.value.items)
+    if (!this.serverNeeds) this.needsAction = needsActionFirst(this.items.filter((i) => assessmentAction(i) !== null))
     this.total = page.value.total
     // An empty page ends paging even if the total says otherwise (the history changed meanwhile).
     if (!page.value.items.length) this.total = this.items.length
@@ -405,9 +476,52 @@ export class StudentAssessments extends Model {
     this.changed()
   }
 
+  /**
+   * Announces this student's result for one assessment against the versions the history showed (the exam's scoring
+   * revision too). An unanswered attempt keeps its key for Retry; any answer reloads the history.
+   */
+  async announce(item: AssessmentHistoryItem): Promise<AnnounceOutcome | null> {
+    if (this.announcing || item.version == null || (item.kind === 'exam' && item.scoring_revision == null)) {
+      return this.announcing ? null : { ok: false, message: 'Refresh to announce this result.', uncertain: false }
+    }
+    const row = `${item.kind}:${item.id}`
+    const entry = { annual_student_record_id: this.recordId, expected_version: item.version }
+    const body = item.kind === 'exam' ? { expected_scoring_revision: item.scoring_revision, items: [entry] } : { items: [entry] }
+    const path = `api/v1/${item.kind === 'exam' ? 'exams' : 'assignments'}/${encodeURIComponent(item.id)}/results/publications`
+    const signature = `${path}:${JSON.stringify(body)}`
+    let key = this.keys.get(signature)
+    if (!key) this.keys.set(signature, (key = newKey()))
+    const generation = this.generation
+    this.announcing = row
+    this.changed()
+    const result = await this.deps.api.post<unknown>(path, body, { idempotencyKey: key, structuredErrors: true })
+    if (this.announcing === row) this.announcing = null
+    if (generation !== this.generation || !this.deps.isCurrent(this.context)) return null
+    if (result.ok) {
+      this.keys.delete(signature)
+      void this.load()
+      return { ok: true }
+    }
+    const error = result.error
+    const uncertain = error.kind === 'network' || error.kind === 'cancelled'
+      || (error.kind === 'rejected' && (error.failure.status === 429 || error.failure.status >= 500 || error.failure.code === UNREADABLE_RESPONSE))
+    if (!uncertain) {
+      this.keys.delete(signature)
+      void this.load()
+    }
+    this.changed()
+    if (uncertain) return { ok: false, message: "Couldn't confirm the announcement. Retry sends the same request.", uncertain }
+    if (error.kind === 'rejected') {
+      const message = error.failure.code === 'PUBLICATION_REJECTED' ? "This result can't be announced yet. The list has been refreshed." : error.failure.message
+      return { ok: false, message, uncertain }
+    }
+    if (error.kind === 'forbidden') return { ok: false, message: "You can't announce this result.", uncertain }
+    return { ok: false, message: (await failure(this.deps.owner, error)) ?? "Couldn't announce.", uncertain }
+  }
+
   /** One page, or null when the answer is stale. */
-  private async page(offset: number, generation: number): Promise<{ ok: true; value: AssessmentHistoryPage } | { ok: false; message: string | null } | null> {
-    const result = await this.deps.api.get<AssessmentHistoryPage>(`api/v1/academies/${this.context.academyId}/students/${this.recordId}/assessments?offset=${offset}`)
+  private async page(offset: number, limit: number, generation: number): Promise<{ ok: true; value: AssessmentHistoryPage } | { ok: false; message: string | null } | null> {
+    const result = await this.deps.api.get<AssessmentHistoryPage>(`api/v1/academies/${this.context.academyId}/students/${this.recordId}/assessments?offset=${offset}&limit=${limit}`)
     const stale = () => generation !== this.generation || !this.deps.isCurrent(this.context)
     if (stale()) return null
     if (result.ok) return { ok: true, value: { ...result.value, items: result.value.items ?? [] } }
@@ -426,6 +540,8 @@ export class LessonAccessModel extends Model {
   row: LessonAccessPage['records'][number] | null = null
   page: Omit<LessonAccessPage, 'records'> | null = null
   events: readonly AccessEvent[] = []
+  /** The lesson's banner art; null until loaded or when the lesson can't be read. */
+  artwork: ArtworkFields | null = null
   busy = false
   /** The unanswered action and its key, reused by Retry. */
   pending: { action: 'grant' | 'extend' | 'revoke'; key: string; body: unknown } | null = null
@@ -448,13 +564,19 @@ export class LessonAccessModel extends Model {
     return `api/v1/academies/${this.context.academyId}/lessons/${this.lessonId}/access`
   }
 
+  cancel(): void {
+    this.generation++
+  }
+
   async load(): Promise<void> {
     const generation = ++this.generation
-    this.state = { kind: 'loading' }
+    if (this.state.kind !== 'loaded') this.state = { kind: 'loading' }
     this.changed()
     const q = encodeURIComponent(this.record.name.trim().slice(0, 100))
     let found: LessonAccessPage['records'][number] | null = null
     let meta: LessonAccessPage | null = null
+    // The banner is decoration: read alongside the access and never fail the page over it.
+    const detail = this.artwork ? null : this.deps.api.get<ArtworkFields>(`api/v1/academies/${this.context.academyId}/lessons/${this.lessonId}`)
     for (let page = 0; page < 10 && !found; page++) {
       const result = await this.deps.api.get<LessonAccessPage>(`${this.base}?q=${q}&page=${page}`)
       if (generation !== this.generation || !this.deps.isCurrent(this.context)) return
@@ -476,6 +598,9 @@ export class LessonAccessModel extends Model {
       this.page = rest
     }
     this.events = history?.ok ? history.value.events : []
+    const art = detail ? await detail : null
+    if (generation !== this.generation || !this.deps.isCurrent(this.context)) return
+    if (art?.ok) this.artwork = { artwork: art.value.artwork ?? null, artwork_color: art.value.artwork_color ?? null }
     this.state = { kind: 'loaded' }
     this.changed()
   }

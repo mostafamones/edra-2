@@ -17,7 +17,8 @@ test('quick actions stay side-by-side at normal scales and stack at 1.75x to pre
   assert.equal(stackShortcuts(411, 1.75), true)
 })
 
-test('shortcut cards size two across with the third card peeking and a 148 pt floor', () => {
-  assert.equal(shortcutCardWidth(390), 156)
-  assert.equal(shortcutCardWidth(320), 148)
+test('shortcut cards size two across with the third card peeking and a 150 pt floor', () => {
+  assert.equal(shortcutCardWidth(390), 159)
+  assert.equal(shortcutCardWidth(430), 179)
+  assert.equal(shortcutCardWidth(320), 150)
 })

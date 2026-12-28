@@ -69,3 +69,35 @@ export const unusedIds = (codes: readonly Coupon[]) => codes.filter((c) => c.sta
 export function spokenCode(displayCode: string): string {
   return displayCode.split('-').map((group) => group.split('').join(' ')).join(', ')
 }
+
+/** Unused codes of a batch row (neither redeemed nor revoked). */
+export const batchUnused = (batch: Pick<CouponBatch, 'quantity' | 'redeemed' | 'revoked'>) => Math.max(0, batch.quantity - batch.redeemed - batch.revoked)
+
+/** The copy half of a type's ticket: its glyph, label and whether it can be tapped. */
+export function ticketState(type: Pick<CouponType, 'id' | 'unused' | 'available'>, flashing: boolean): { icon: string; hint: string; disabled: boolean } {
+  if (flashing) return { icon: 'tick-02', hint: 'Copied', disabled: false }
+  if (!type.id || !type.unused) return { icon: 'copy-01', hint: 'No unused codes', disabled: true }
+  if (!type.available) return { icon: 'repeat', hint: 'Review reuse', disabled: false }
+  return { icon: 'copy-01', hint: 'Copy next', disabled: false }
+}
+
+/** Codes are compared without spaces or hyphens, case-insensitively. */
+const normalizeCode = (value: string) => value.replace(/[\s-]/g, '').toLowerCase()
+
+/** A batch's codes for a status filter and a search over codes and the students who redeemed them. */
+export function searchCodes(codes: readonly Coupon[], filter: CodeFilter, query: string): readonly Coupon[] {
+  const needle = normalizeCode(query)
+  const name = query.trim().toLowerCase()
+  return filterCodes(codes, filter).filter((c) => !needle || normalizeCode(c.display_code).includes(needle)
+    || (c.status === 'redeemed' && !!name && !!c.student_name?.toLowerCase().includes(name)))
+}
+
+/** Unused codes already copied or shared for distribution. */
+export const copiedCount = (codes: readonly Coupon[]) => codes.filter((c) => c.status === 'unused' && !!c.copied_at).length
+
+/** A batch's codes as the web's CSV export (`coupon,status`, CRLF) and its file name. */
+export function couponsCsv(codes: readonly Coupon[]): string {
+  return ['coupon,status', ...codes.map((c) => `${c.display_code},${c.status}`)].join('\r\n')
+}
+
+export const csvName = (prefix: string, createdAt?: string) => `coupons-${prefix.toLowerCase()}${createdAt ? `-${createdAt.slice(0, 10)}` : ''}.csv`

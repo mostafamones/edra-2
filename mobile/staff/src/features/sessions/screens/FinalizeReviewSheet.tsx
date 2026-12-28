@@ -1,11 +1,16 @@
 import { useEffect } from 'react'
-import { Pressable, ScrollView, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, View } from 'react-native'
+import { Notice, Text } from '../../../design/components.tsx'
+import { SheetIdentity } from '../../../design/SheetIdentity.tsx'
+import { useTheme } from '../../../design/theme.ts'
+import { ScrollEdge } from '../../../platform/chrome/StatusBarBlur'
+import { SHEET_TOP_EDGE } from '../../../platform/chrome/scrollEdgeLayout.ts'
 import type { SessionDetailModel } from '../detail.ts'
 import { correctionCount, officialLabel, shortDateTime, statusLabel } from './format.ts'
 import { useModel } from './hooks.ts'
-import { LabeledRow, Section, styles } from './parts.tsx'
+import { attendanceStats, checkedInLine } from './attendance.ts'
+import { ActionRow, GroupTile, GroupTitle, InfoRow, TileSkeleton, useToneColor } from './attendanceUi.tsx'
 import type { SessionsPlatform } from './platform.ts'
-import { type, useColors } from './theme.ts'
 
 /**
  * Reviews the draft values captured when the sheet opened and finalizes exactly that revision. A save that
@@ -14,7 +19,7 @@ import { type, useColors } from './theme.ts'
  */
 export function FinalizeReviewSheet({ onClose, platform, ...props }: { model: SessionDetailModel; onClose: () => void; platform: SessionsPlatform }) {
   const model = useModel(props.model)
-  const colors = useColors()
+  const tone = useToneColor()
   useEffect(() => {
     model.beginFinalizeReview()
     return () => model.endFinalizeReview()
@@ -35,70 +40,87 @@ export function FinalizeReviewSheet({ onClose, platform, ...props }: { model: Se
         onPress: () => void finalize(),
       }
 
+  const theme = useTheme()
+  const title = (sheet?.publication_count ?? 0) > 0 ? 'Finalize corrections' : 'Finalize attendance'
+  const confirmMarkAbsent = () => {
+    model.beginAbsenceReview()
+    const retrying = model.absenceCommand !== null
+    platform.present({
+      style: 'actionSheet',
+      title: retrying ? 'Retry marking the rest absent?' : `Mark ${model.unrecordedCount} absent?`,
+      message: 'Expected students who are not recorded become Absent in the draft. Nothing is official until you finalize.',
+      actions: [
+        { title: retrying ? 'Retry' : `Mark ${model.unrecordedCount} absent`, role: 'destructive', onPress: () => void model.markRestAbsent() },
+        ...(retrying ? [{ title: 'Discard', onPress: () => model.discardAbsenceCommand() }] : []),
+      ],
+    })
+  }
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.grouped }}>
+    <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       <platform.Header
-        title={(sheet?.publication_count ?? 0) > 0 ? 'Finalize corrections' : 'Finalize attendance'}
+        title={title}
         leading={{ title: 'Cancel', role: 'cancel', onPress: onClose, disabled: model.isPublishing }}
         trailing={trailing}
       />
-      {sheet && (
-        <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ paddingBottom: 32 }}>
-          <Section>
-            <LabeledRow label="Official" value={officialLabel(model.official ?? 'notFinalized')} />
-            {sheet.last_published_at ? <LabeledRow label="Last finalized" value={shortDateTime(sheet.last_published_at)} /> : null}
-            {model.official === 'correctionsPending' ? <LabeledRow label="Corrections" value={String(correctionCount(sheet))} /> : null}
-          </Section>
-          {model.official === 'correctionsPending' && (
-            <Section header="Pending corrections">
-              {sheet.entries.filter((e) => e.correction_pending).map((e) => (
-                <LabeledRow key={e.annual_student_record_id} label={e.full_name}
-                  value={`${statusLabel(e.published_status ?? 'unknown')} → ${statusLabel(e.status)}`} />
-              ))}
-            </Section>
-          )}
-          <Section header="Draft">
-            <LabeledRow label="Present" value={String(sheet.counts.present)} />
-            <LabeledRow label="Late" value={String(sheet.counts.late)} />
-            <LabeledRow label="Absent" value={String(sheet.counts.absent)} />
-            <LabeledRow label="Excused" value={String(sheet.counts.excused)} />
-            <LabeledRow label="Unknown" value={String(sheet.counts.unknown)} />
-          </Section>
-          {sheet.session.mandatory && (model.unrecordedCount > 0 || model.absenceCommand) ? (
-            <Section>
-              <Pressable accessibilityRole="button" disabled={!model.canMarkRestAbsent || model.isPublishing} onPress={() => {
-                model.beginAbsenceReview()
-                const retrying = model.absenceCommand !== null
-                platform.present({
-                  style: 'actionSheet',
-                  title: retrying ? 'Retry marking the rest absent?' : `Mark ${model.unrecordedCount} absent?`,
-                  message: 'Expected students who are not recorded become Absent in the draft. Nothing is official until you finalize.',
-                  actions: [
-                    { title: retrying ? 'Retry' : `Mark ${model.unrecordedCount} absent`, role: 'destructive', onPress: () => void model.markRestAbsent() },
-                    ...(retrying ? [{ title: 'Discard', onPress: () => model.discardAbsenceCommand() }] : []),
-                  ],
-                })
-              }} style={[styles.row, { opacity: model.canMarkRestAbsent ? 1 : 0.4 }]}>
-                <Text style={[type.body, { color: colors.red }]}>
-                  {model.absenceCommand ? 'Retry marking the rest absent' : `Mark ${model.unrecordedCount} not recorded absent`}
-                </Text>
-              </Pressable>
-            </Section>
-          ) : null}
-          {model.publishCommand && model.publishMessage ? (
-            <Section>
-              <Text accessibilityLiveRegion="polite" style={[type.body, styles.row, { color: colors.red }]}>{model.publishMessage}</Text>
-            </Section>
-          ) : null}
-          {model.finalizeReviewIsStale ? (
-            <Section>
-              <Text accessibilityLiveRegion="polite" style={[type.body, styles.row, { color: colors.secondary }]}>
-                Attendance changed while you were reviewing. The values above are the latest.
-              </Text>
-            </Section>
-          ) : null}
-        </ScrollView>
-      )}
+      <View style={styles.flex}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+        <SheetIdentity title={title} name={model.session.schedule_title} />
+        {!sheet ? <TileSkeleton rows={5} label="Loading attendance" /> : (
+          <>
+            <GroupTile>
+              <InfoRow label="Official" value={officialLabel(model.official ?? 'notFinalized')} />
+              {sheet.last_published_at ? <InfoRow label="Last finalized" value={shortDateTime(sheet.last_published_at)} /> : null}
+              {model.official === 'correctionsPending' ? <InfoRow label="Corrections" value={String(correctionCount(sheet))} /> : null}
+            </GroupTile>
+            {model.official === 'correctionsPending' && (
+              <View>
+                <GroupTitle title="Pending corrections" />
+                <GroupTile>
+                  {sheet.entries.filter((e) => e.correction_pending).map((e) => (
+                    <InfoRow key={e.annual_student_record_id} label={e.full_name}
+                      value={`${statusLabel(e.published_status ?? 'unknown')} → ${statusLabel(e.status)}`} />
+                  ))}
+                </GroupTile>
+              </View>
+            )}
+            <View>
+              <GroupTitle title="Draft" detail={checkedInLine(sheet.counts)} />
+              <GroupTile>
+                {attendanceStats(sheet.counts).map((s) => (
+                  <View key={s.status} style={styles.countRow} accessible accessibilityLabel={`${s.status === 'unknown' ? 'Unknown' : s.label}, ${s.count}`}>
+                    <View style={[styles.dot, { backgroundColor: tone(s.tone) }]} />
+                    <Text variant="body" style={styles.flex}>{s.status === 'unknown' ? 'Unknown' : s.label}</Text>
+                    <Text variant="title" color={s.count > 0 ? theme.text : theme.muted} style={styles.digits}>{String(s.count)}</Text>
+                  </View>
+                ))}
+              </GroupTile>
+            </View>
+            {sheet.session.mandatory && (model.unrecordedCount > 0 || model.absenceCommand) ? (
+              <GroupTile>
+                <ActionRow destructive disabled={!model.canMarkRestAbsent || model.isPublishing} onPress={confirmMarkAbsent}
+                  title={model.absenceCommand ? 'Retry marking the rest absent' : `Mark ${model.unrecordedCount} not recorded absent`} />
+              </GroupTile>
+            ) : null}
+            {model.publishCommand && model.publishMessage ? (
+              <Notice icon="alert-02" tone="warning" title={model.publishMessage} />
+            ) : null}
+            {model.finalizeReviewIsStale ? (
+              <Notice icon="clock-01" title="Attendance changed while you were reviewing. The values above are the latest." />
+            ) : null}
+          </>
+        )}
+      </ScrollView>
+      <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+      </View>
     </View>
   )
 }
+
+const styles = StyleSheet.create({
+  content: { padding: 16, paddingBottom: 32, gap: 16 },
+  flex: { flex: 1, minWidth: 0 },
+  digits: { fontVariant: ['tabular-nums'] },
+  countRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, paddingHorizontal: 16, paddingVertical: 10 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+})

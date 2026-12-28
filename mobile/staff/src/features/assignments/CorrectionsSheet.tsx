@@ -1,10 +1,14 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native'
-import { useModel } from '../sessions/screens/hooks.ts'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Notice, Text } from '../../design/components.tsx'
+import { DIVIDER } from '../../design/divider.ts'
+import { SheetIdentity } from '../../design/SheetIdentity.tsx'
+import { useTheme } from '../../design/theme.ts'
+import { ScrollEdge } from '../../platform/chrome/StatusBarBlur'
+import { SHEET_TOP_EDGE } from '../../platform/chrome/scrollEdgeLayout.ts'
 import { RECHECK_FAILED_MESSAGE, STALE_MESSAGE, type CorrectionModel, type CorrectionQuestion } from '../learning/corrections.ts'
+import { useModel } from '../sessions/screens/hooks.ts'
 import { systemConfirm, type AssessmentPlatform, type BarItem } from './platform.ts'
 import { displayScore } from './score.ts'
-import { font, useColors } from './theme.ts'
-import { Row, Section, TextButton } from './ui.tsx'
 
 function byPart(questions: readonly CorrectionQuestion[]) {
   const parts: { id: string; title: string; questions: CorrectionQuestion[] }[] = []
@@ -22,8 +26,10 @@ function byPart(questions: readonly CorrectionQuestion[]) {
  * impact first. Structure, wording and choices never change here. While a correction sends nothing closes the sheet;
  * an unconfirmed one closes only through an explicit choice (Retry, Close without confirming, Keep open).
  */
-export function CorrectionsSheet({ model, platform, onClose }: { model: CorrectionModel; platform: AssessmentPlatform; onClose: () => void }) {
-  const colors = useColors()
+export function CorrectionsSheet({ model, platform, assessmentTitle, onClose }: {
+  model: CorrectionModel; platform: AssessmentPlatform; assessmentTitle?: string; onClose: () => void
+}) {
+  const theme = useTheme()
   useModel(model)
   const confirm = platform.confirm ?? systemConfirm
   const q = model.question
@@ -47,28 +53,13 @@ export function CorrectionsSheet({ model, platform, onClose }: { model: Correcti
   const statusRows = (
     <>
       {model.stale && q && (
-        <Section>
-          <Row>
-            <Text style={[font.body, { color: colors.orange }]}>{STALE_MESSAGE}</Text>
-            <View style={styles.action}><TextButton title="Review latest" onPress={() => model.review()} /></View>
-          </Row>
-        </Section>
+        <Notice icon="alert-02" tone="warning" title={STALE_MESSAGE} action="Review latest" onAction={() => model.review()} />
       )}
       {model.recheck === 'failed' && (
-        <Section>
-          <Row>
-            <Text style={[font.body, { color: colors.orange }]}>{RECHECK_FAILED_MESSAGE}</Text>
-            <View style={styles.action}><TextButton title="Retry" onPress={() => void model.refresh()} /></View>
-          </Row>
-        </Section>
+        <Notice icon="wifi-off-01" tone="warning" title={RECHECK_FAILED_MESSAGE} action="Retry" onAction={() => void model.refresh()} />
       )}
       {message !== null && (
-        <Section>
-          <Row>
-            <Text style={[font.body, { color: colors.red }]}>{message}</Text>
-            {status.kind === 'uncertain' && <View style={styles.action}><TextButton title="Retry" onPress={() => void model.retry()} /></View>}
-          </Row>
-        </Section>
+        <Notice icon="alert-02" tone="warning" title={message} action={status.kind === 'uncertain' ? 'Retry' : undefined} onAction={status.kind === 'uncertain' ? () => void model.retry() : undefined} />
       )}
     </>
   )
@@ -77,30 +68,43 @@ export function CorrectionsSheet({ model, platform, onClose }: { model: Correcti
     return (
       <platform.NavigationBar title="Answer key" leading={{ kind: 'icon', icon: 'cancel-01', label: 'Close', disabled: model.busy, onPress: () => leave(onClose) }}
         trailing={model.busy || model.recheck === 'loading' ? { kind: 'progress' } : null}>
-        <ScrollView style={{ backgroundColor: colors.groupedBackground }} contentContainerStyle={styles.content}>
-          {model.notice !== null && (
-            <Section>
-              <Row><Text style={[font.body, { color: colors.green }]}>{model.notice}</Text></Row>
-            </Section>
-          )}
-          {statusRows}
-          {byPart(model.basis.questions).map((part) => (
-            <Section key={part.id} header={part.title}>
-              {part.questions.map((x) => {
-                const key = x.choices.find((c) => c.correct)
-                const detail = x.excluded ? 'Excluded' : x.choice ? `Key ${key?.letter ?? '–'}` : `${displayScore(x.maxScore)} marks`
-                return (
-                  <Row key={x.id} style={[styles.row, x.excluded && styles.faded]} accessibilityLabel={`Question ${x.number}, ${detail}`}
-                    onPress={x.excluded || model.locked ? undefined : () => model.select(x.id)}>
-                    <Text style={[font.body, styles.grow, { color: colors.label }]}>{`Question ${x.number}`}</Text>
-                    <Text style={[font.body, { color: colors.secondaryLabel }]}>{detail}</Text>
-                    {!x.excluded && <platform.Icon name="chevron-right" size={14} color={colors.secondaryLabel} />}
-                  </Row>
-                )
-              })}
-            </Section>
-          ))}
-        </ScrollView>
+        <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
+          <ScrollView style={{ backgroundColor: theme.canvas }} contentContainerStyle={styles.content}>
+            <SheetIdentity title="Answer key" name={assessmentTitle} />
+            {model.notice !== null && <Notice icon="checkmark-circle-02" tone="success" title={model.notice} />}
+            {statusRows}
+            {byPart(model.basis.questions).map((part) => (
+              <View key={part.id} style={styles.section}>
+                <Text variant="section" color={theme.heading} accessibilityRole="header" style={styles.sectionHeader}>{part.title}</Text>
+                <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                  {part.questions.map((x, index) => {
+                    const key = x.choices.find((c) => c.correct)
+                    const detail = x.excluded ? 'Excluded' : x.choice ? `Key ${key?.letter ?? '–'}` : `${displayScore(x.maxScore)} marks`
+                    const disabled = x.excluded || model.locked
+                    return (
+                      <View key={x.id}>
+                        {index > 0 && <View style={[styles.hairline, { backgroundColor: theme.border }]} />}
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Question ${x.number}, ${detail}`}
+                          accessibilityState={{ disabled }}
+                          disabled={disabled}
+                          onPress={() => model.select(x.id)}
+                          style={({ pressed }) => [styles.row, x.excluded && styles.faded, pressed && { backgroundColor: theme.fill }]}
+                        >
+                          <Text variant="title" style={styles.grow}>{`Question ${x.number}`}</Text>
+                          <Text variant="callout" color={theme.muted}>{detail}</Text>
+                          {!x.excluded && <platform.Icon name="chevron-right" size={15} color={theme.muted} />}
+                        </Pressable>
+                      </View>
+                    )
+                  })}
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+          <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+        </View>
       </platform.NavigationBar>
     )
   }
@@ -117,49 +121,83 @@ export function CorrectionsSheet({ model, platform, onClose }: { model: Correcti
   const trailing: BarItem | null = model.busy || model.recheck === 'loading'
     ? { kind: 'progress' }
     : model.choice ? { kind: 'text', title: 'Correct', prominent: true, disabled: model.locked || model.stale || model.unsettled, onPress: correct } : null
+  const excludeDisabled = Boolean(blocker || model.locked || model.stale || model.unsettled)
   // Back from an unconfirmed correction offers the same explicit exit as Close.
   return (
     <platform.NavigationBar title={`Question ${q.number}`} leading={{ kind: 'icon', icon: 'chevron-left', label: 'Questions', disabled: model.busy, onPress: () => leave(() => model.select(null)) }} trailing={trailing}>
-      <ScrollView style={{ backgroundColor: colors.groupedBackground }} contentContainerStyle={styles.content}>
-        {statusRows}
-        {q.excluded ? (
-          <Section header={q.partTitle}>
-            <Row><Text style={[font.body, { color: colors.secondaryLabel }]}>Excluded. Its number, answers and marks are kept.</Text></Row>
-          </Section>
-        ) : (
-          <>
-            {q.choice && (
-              <Section header={`${q.partTitle} · correct answer`}>
-                {q.choices.map((c) => {
-                  const on = model.choice ? c.id === model.choice : c.correct
-                  return (
-                    <Row key={c.id} style={styles.row} accessibilityLabel={`Choice ${c.letter}${c.correct ? ', current key' : ''}`} selected={on}
-                      onPress={model.locked ? undefined : () => model.choose(c.id)}>
-                      <Text style={[font.body, styles.grow, { color: colors.label }]}>{c.label ? `${c.letter}. ${c.label}` : c.letter}</Text>
-                      {c.correct && model.choice !== null && <Text style={[font.footnote, { color: colors.secondaryLabel }]}>Current key</Text>}
-                      {on && <platform.Icon name="tick-02" size={18} color={colors.accentText} />}
-                    </Row>
-                  )
-                })}
-              </Section>
-            )}
-            <Section header={q.choice ? undefined : q.partTitle}>
-              <Row style={styles.row} accessibilityLabel="Exclude question" onPress={blocker || model.locked || model.stale || model.unsettled ? undefined : exclude}>
-                <Text style={[font.body, styles.grow, { color: blocker ? colors.secondaryLabel : colors.red }]}>Exclude question</Text>
-                {blocker !== null && <Text style={[font.footnote, { color: colors.secondaryLabel }]}>{blocker}</Text>}
-              </Row>
-            </Section>
-          </>
-        )}
-      </ScrollView>
+      <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
+        <ScrollView style={{ backgroundColor: theme.canvas }} contentContainerStyle={styles.content}>
+          <SheetIdentity title={`Question ${q.number}`} name={assessmentTitle} />
+          {statusRows}
+          {q.excluded ? (
+            <View style={styles.section}>
+              <Text variant="section" color={theme.heading} accessibilityRole="header" style={styles.sectionHeader}>{q.partTitle}</Text>
+              <View style={[styles.card, styles.row, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                <Text variant="body" color={theme.muted}>Excluded. Its number, answers and marks are kept.</Text>
+              </View>
+            </View>
+          ) : (
+            <>
+              {q.choice && (
+                <View style={styles.section}>
+                  <Text variant="section" color={theme.heading} accessibilityRole="header" style={styles.sectionHeader}>{`${q.partTitle} · correct answer`}</Text>
+                  <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                    {q.choices.map((c, index) => {
+                      const on = model.choice ? c.id === model.choice : c.correct
+                      return (
+                        <View key={c.id}>
+                          {index > 0 && <View style={[styles.hairline, { backgroundColor: theme.border }]} />}
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Choice ${c.letter}${c.correct ? ', current key' : ''}`}
+                            accessibilityState={{ selected: on, disabled: model.locked }}
+                            disabled={model.locked}
+                            onPress={() => model.choose(c.id)}
+                            style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.fill }]}
+                          >
+                            <Text variant="title" style={styles.grow}>{c.label ? `${c.letter}. ${c.label}` : c.letter}</Text>
+                            {c.correct && model.choice !== null && <Text variant="caption" color={theme.muted}>Current key</Text>}
+                            {on && <platform.Icon name="tick-02" size={18} color={theme.accentText} />}
+                          </Pressable>
+                        </View>
+                      )
+                    })}
+                  </View>
+                </View>
+              )}
+              <View style={styles.section}>
+                {!q.choice && <Text variant="section" color={theme.heading} accessibilityRole="header" style={styles.sectionHeader}>{q.partTitle}</Text>}
+                <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Exclude question"
+                    accessibilityState={{ disabled: excludeDisabled }}
+                    disabled={excludeDisabled}
+                    onPress={exclude}
+                    style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.fill }]}
+                  >
+                    <Text variant="title" color={blocker ? theme.muted : theme.danger} style={styles.grow}>Exclude question</Text>
+                    {blocker !== null && <Text variant="caption" color={theme.muted}>{blocker}</Text>}
+                  </Pressable>
+                </View>
+              </View>
+            </>
+          )}
+        </ScrollView>
+        <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+      </View>
     </platform.NavigationBar>
   )
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 16, paddingBottom: 32 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  grow: { flex: 1 },
+  fill: { flex: 1 },
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 14 },
+  section: { gap: 8 },
+  sectionHeader: { paddingHorizontal: 4 },
+  card: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth * 2, overflow: 'hidden' },
+  hairline: DIVIDER,
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, paddingHorizontal: 16, paddingVertical: 12 },
+  grow: { flex: 1, minWidth: 0 },
   faded: { opacity: 0.45 },
-  action: { alignItems: 'flex-start', marginTop: 6 },
 })

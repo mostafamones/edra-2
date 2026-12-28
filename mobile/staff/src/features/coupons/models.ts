@@ -7,7 +7,7 @@ import { Model, UNREADABLE_RESPONSE, type AcademyContext, type APIError, type Re
 import type { LoadState } from '../sessions/live.ts'
 import { failure, type TeachingDeps } from '../teaching/models.ts'
 import { prefixTabs } from './present.ts'
-import type { Coupon, CouponBatch, CouponBatchCodes, CouponBatchPage, CouponType, CouponTypes, GenerateBody, GenerateReceipt } from './contract.ts'
+import type { Coupon, CouponBatch, CouponColor, CouponBatchCodes, CouponBatchPage, CouponType, CouponTypes, GenerateBody, GenerateReceipt, IssueReceipt } from './contract.ts'
 
 export type Outcome<T = unknown> = { ok: true; value: T } | { ok: false; message: string; uncertain: boolean; code?: string }
 
@@ -96,6 +96,9 @@ export const DEFAULT_BATCH_FILTER: BatchFilter = Object.freeze({ search: '', pre
 /** The batch a generation created: the type's name and the prefix it was issued with (its route and title). */
 export type GeneratedBatch = Readonly<{ batch_id: string; quantity: number; type_name: string; prefix: string }>
 
+/** The code this device copied last from the rotation (session only, never stored): reopens it in its batch. */
+export type CopiedCoupon = Readonly<{ id: string; batch_id: string; display_code: string; type_name: string; prefix: string }>
+
 /**
  * The academy Coupons screen: the open year's types, the academy-wide batch pages (search and prefix filter on the
  * server, 25 per page) and the type and generation commands. Made per academy selection.
@@ -109,7 +112,11 @@ export class CouponsModel extends Model {
   hasMore = false
   isLoadingMore = false
   loadMoreError: string | null = null
+  /** The last code copied from the rotation on this screen. */
+  lastCopied: CopiedCoupon | null = null
   private page = 0
+  /** The type an unconfirmed copy names, as it was when sent. */
+  issuing: CouponType | null = null
   /** `batches` is a valid answer for `filter` (possibly empty), kept through a cancelled refresh. */
   private batchesLoaded = false
   /** The type an unconfirmed generation names, as it was when sent (its batch keeps that prefix). */
@@ -269,10 +276,49 @@ export class CouponsModel extends Model {
     return this.generated(await this.commands.send<GenerateReceipt>(command))
   }
 
-  createType(name: string, prefix: string) {
+  /**
+   * Copies the next code of a type from the rotation shared by every staff member. `reuse` confirms reusing a code
+   * already copied this round (the server asks first). A copy keeps its key until answered, so Retry answers the same
+   * code; a definitive answer refreshes the types' counts.
+   */
+  async issue(type: CouponType, reuse = false): Promise<Outcome<IssueReceipt> | null> {
+    if (!type.id) return null
+    const command = { kind: 'issue', label: `Copy ${type.name} code`, method: 'post', path: `${this.base}/types/${type.id}/issue`, body: { reuse } } as const
+    if (this.commands.busy || this.commands.pending) {
+      const refused = await this.commands.send<IssueReceipt>(command)
+      return refused && !refused.ok ? refused : null
+    }
+    this.issuing = type
+    return this.issued(await this.commands.send<IssueReceipt>(command))
+  }
+
+  createType(name: string, prefix: string, color: CouponColor) {
     const year = this.types?.year
     if (!year) return Promise.resolve(null)
-    return this.typeCommand({ kind: 'create', label: 'New type', method: 'post', path: `${this.base}/types`, body: { year_id: year.id, name, prefix } })
+    return this.typeCommand({ kind: 'create', label: 'New type', method: 'post', path: `${this.base}/types`, body: { year_id: year.id, name, prefix, color } })
+  }
+
+  /** The year's not-yet-created Regular changes through `default` with the year, as a prefix change. */
+  changeColor(type: CouponType, color: CouponColor) {
+    const year = this.types?.year
+    if (!type.id && !year) return Promise.resolve(null)
+    const body = type.id ? { color } : { color, year_id: year!.id }
+    return this.typeCommand({ kind: 'color', label: 'Change color', method: 'patch', path: `${this.base}/types/${type.id ?? 'default'}`, body })
+  }
+
+  /**
+   * Saves the type form: one command per changed field (name, prefix, color), in order, stopping at the first that is
+   * refused or unconfirmed. Types reload after each definitive answer.
+   */
+  async saveType(type: CouponType, change: { name: string; prefix: string; color: CouponColor }): Promise<Outcome | null> {
+    let last: Outcome | null = { ok: true, value: null }
+    if (type.id && change.name !== type.name) last = await this.rename(type, change.name)
+    if (last?.ok && change.prefix !== type.prefix) last = await this.changePrefix(type, change.prefix)
+    if (last?.ok && change.color !== type.color) {
+      const current = this.types?.types.find((t) => t.id === type.id) ?? type
+      last = await this.changeColor(current, change.color)
+    }
+    return last
   }
 
   rename(type: CouponType, name: string) {
@@ -298,13 +344,27 @@ export class CouponsModel extends Model {
     const pending = this.commands.pending
     if (!pending) return null
     if (pending.kind === 'generate') return this.generated(await this.commands.retry<GenerateReceipt>())
+    if (pending.kind === 'issue') return this.issued(await this.commands.retry<IssueReceipt>())
     return this.typesChanged(await this.commands.retry())
   }
 
   discardPending() {
     if (this.commands.busy) return
     this.generating = null
+    this.issuing = null
     this.commands.discard()
+  }
+
+  private issued(outcome: Outcome<IssueReceipt> | null): Outcome<IssueReceipt> | null {
+    if (!outcome || (!outcome.ok && outcome.uncertain)) return outcome
+    const type = this.issuing
+    this.issuing = null
+    if (outcome.ok && !outcome.value.reuse_required && type) {
+      const { coupon } = outcome.value
+      this.lastCopied = { id: coupon.id, batch_id: coupon.batch_id, display_code: coupon.display_code, type_name: type.name, prefix: type.prefix }
+    }
+    void this.loadTypes()
+    return outcome
   }
 
   private async typeCommand(command: Omit<PendingCommand, 'key'>) {
@@ -398,6 +458,20 @@ export class CouponBatchModel extends Model {
   async revoke(coupon: Pick<Coupon, 'id' | 'status'>): Promise<Outcome | null> {
     if (coupon.status !== 'unused') return null
     return this.finish(await this.commands.send({ kind: 'revoke', label: 'Revoke coupon', method: 'post', path: `${this.base}/codes/${coupon.id}/revoke`, body: {} }))
+  }
+
+  /**
+   * Records codes copied or shared outside the rotation (unused ones only), so every staff member's rotation skips
+   * them. They show as copied at once; the batch reloads after the server answers.
+   */
+  async markCopied(ids: readonly string[]): Promise<Outcome | null> {
+    const unused = new Set(this.codes.filter((c) => c.status === 'unused').map((c) => c.id))
+    const marked = ids.filter((id) => unused.has(id))
+    if (!marked.length) return null
+    const now = new Date().toISOString()
+    this.codes = this.codes.map((c) => unused.has(c.id) && marked.includes(c.id) ? { ...c, copied_at: now } : c)
+    this.changed()
+    return this.finish(await this.commands.send({ kind: 'copied', label: 'Record copied codes', method: 'post', path: `${this.base}/codes/copied`, body: { coupon_ids: marked } }))
   }
 
   async retry() {

@@ -2,6 +2,7 @@
 // stale answers never commit, 401 signs out, 403 FORBIDDEN drops access (NOT_PERMITTED is a role refusal).
 import { ApiError, UNREADABLE_RESPONSE, type ApiClient } from '../../core/api.ts'
 import { Model } from '../../core/model.ts'
+import type { ConcernLive } from '../../platform/services/realtime.ts'
 import type { AcademyContext, AccountScope } from '../../core/ownership.ts'
 import { recordKey, toRecordRef, type ConcernLinkRecord, type ConcernLinkRef, type ConcernRecord } from '../records/contract.ts'
 import { createCombinedConcernRecordSource, type RecordSearchSource } from '../records/sources.ts'
@@ -22,7 +23,15 @@ export type ConcernDeps = Readonly<{
   userId: string
   /** Device uploads/downloads; null where attachments aren't available (tests, an older build). */
   media?: ConcernMedia | null
+  /** Realtime hints for open threads; without it (tests, missing configuration) threads catch up on foreground. */
+  live?: ConcernLive | null
 }>
+
+/** Rejoining re-runs channel authorization, so removed or suspended staff stop receiving hints (as on the web). */
+const LIVE_REJOIN_MS = 20 * 60_000
+/** Without a live channel, catch up on this interval instead. */
+const LIVE_FALLBACK_MS = 15_000
+const LIVE_COALESCE_MS = 150
 
 export type Load = { kind: 'idle' | 'loading' | 'loaded' } | { kind: 'failed'; message: string }
 
@@ -311,6 +320,8 @@ export class ThreadModel extends Owned {
   sendError: { message: string; uncertain: boolean } | null = null
   /** A definitively refused message, returned to the composer once (stored body with `<@id>` tokens). */
   returned: Readonly<{ body: string; mentions: readonly string[] }> | null = null
+  /** A voice note uploading to be sent on its own: its bubble shows (with the reply) before the message exists. */
+  voiceDraft: Readonly<{ id: string; file: LocalFile; replyToId: string | null }> | null = null
   pending: readonly Pending[] = []
   pendingRecords: readonly ConcernLinkRecord[] = []
   busy = false
@@ -406,16 +417,20 @@ export class ThreadModel extends Owned {
     this.generation++
     this.linksGeneration++
     this.lost = true
+    this.stopLive()
     this.stopTransfers()
     for (const p of this.pending) this.deps.media?.release(p.file)
     this.messages = []
     this.detail = null
     this.links = []
     this.linksState = { kind: 'idle' }
+    this.cachedHistory = null
+    this.cachedStaff = null
     this.pending = []
     this.pendingRecords = []
     this.outgoing = null
     this.returned = null
+    this.voiceDraft = null
     this.sendError = null
     this.hasMore = false
     this.sending = this.busy = this.refreshing = this.loadingEarlier = false
@@ -445,20 +460,11 @@ export class ThreadModel extends Owned {
         this.deps.api.get(this.path, this.opts(decodeDetail)),
       ])
       if (generation !== this.generation || !this.current) return
-      this.messages = merge(window.messages, [])
-      this.hasMore = window.hasMore
-      this.cursor = window.cursor
-      this.detail = detail
-      if (detail.direct) {
-        this.links = []
-        this.linksState = { kind: 'idle' }
-      }
-      // The server's receipt for this person: opening a conversation already read posts nothing.
-      const own = detail.participants.find((p) => p.userId === this.deps.userId)
-      if (own) this.readSeq = Math.max(this.readSeq, own.lastReadSeq)
-      this.state = { kind: 'loaded' }
+      this.adoptFirst(window, detail)
       void this.markRead()
       if (this.isFormal) void this.loadLinks()
+      this.startLive()
+      void this.prefetchDetails()
     } catch (error) {
       if (generation !== this.generation || !this.current) return
       const message = this.failure(error)
@@ -468,9 +474,119 @@ export class ThreadModel extends Owned {
     this.changed()
   }
 
+  private adoptFirst(window: Awaited<ReturnType<typeof decodeWindow>>, detail: Detail) {
+    this.messages = merge(window.messages, [])
+    this.hasMore = window.hasMore
+    this.cursor = window.cursor
+    this.detail = detail
+    if (detail.direct) {
+      this.links = []
+      this.linksState = { kind: 'idle' }
+    }
+    // The server's receipt for this person: opening a conversation already read posts nothing.
+    const own = detail.participants.find((p) => p.userId === this.deps.userId)
+    if (own) this.readSeq = Math.max(this.readSeq, own.lastReadSeq)
+    this.state = { kind: 'loaded' }
+  }
+
+  /**
+   * Reads the newest messages, the detail and (for concerns) the linked records ahead of opening, with no side
+   * effects: nothing is marked read and no live channel joins. A failure leaves the model as new, so opening loads
+   * normally.
+   */
+  async preload(): Promise<void> {
+    if (this.lost || this.messages.length) return
+    this.observeAccess()
+    const generation = ++this.generation
+    try {
+      const [window, detail] = await Promise.all([
+        this.deps.api.get(`${this.path}/messages`, this.opts(decodeWindow)),
+        this.deps.api.get(this.path, this.opts(decodeDetail)),
+      ])
+      if (generation !== this.generation || !this.current) return
+      this.adoptFirst(window, detail)
+      this.changed()
+      // Linked records too: the header's "participants · attachments" line and the details sheet need them.
+      if (this.isFormal) await this.loadLinks()
+    } catch {
+      // Silent: the conversation loads (and reports) when opened.
+    }
+  }
+
   /** Applies new, edited and deleted messages and reactions since the cursor, then the detail (foreground, pull). */
   async catchUp(): Promise<void> {
     if (this.state.kind !== 'loaded') return this.load()
+    // One catch-up at a time: a hint arriving mid-way runs one more pass after it (nothing is missed or doubled).
+    if (this.catchingUp) {
+      this.catchUpAgain = true
+      return
+    }
+    this.catchingUp = true
+    try {
+      await this.catchUpOnce()
+    } finally {
+      this.catchingUp = false
+      if (this.catchUpAgain && this.current && !this.lost) {
+        this.catchUpAgain = false
+        void this.catchUp()
+      }
+    }
+  }
+
+  private catchingUp = false
+  private catchUpAgain = false
+  private live: { leave: () => void; rejoin: ReturnType<typeof setTimeout> } | null = null
+  private poll: ReturnType<typeof setInterval> | null = null
+  private liveSync: ReturnType<typeof setTimeout> | null = null
+
+  /**
+   * Joins the conversation's private channel (the web's live thread): commit hints catch up from the change feed,
+   * a dropped channel polls until it is back, and rejoining periodically re-runs the server's channel authorization.
+   */
+  private startLive() {
+    if (this.live || !this.deps.live || this.lost || !this.current) return
+    const leave = this.deps.live.join({ academyId: this.deps.context.academyId, concernId: this.concernId, userId: this.deps.userId }, {
+      changed: (revision) => { if (revision === null || revision > this.cursor) this.syncSoon() },
+      refresh: () => this.syncSoon(),
+      status: (live) => {
+        if (!live) return this.startPolling()
+        this.stopPolling()
+        this.syncSoon() // anything committed while disconnected
+      },
+    })
+    const rejoin = setTimeout(() => { this.stopLive(); this.startLive() }, LIVE_REJOIN_MS)
+    this.live = { leave, rejoin }
+  }
+
+  private stopLive() {
+    if (this.live) {
+      clearTimeout(this.live.rejoin)
+      this.live.leave()
+      this.live = null
+    }
+    this.stopPolling()
+    if (this.liveSync) clearTimeout(this.liveSync)
+    this.liveSync = null
+  }
+
+  private syncSoon() {
+    if (this.liveSync) return
+    this.liveSync = setTimeout(() => {
+      this.liveSync = null
+      if (this.current && !this.lost) void this.catchUp()
+    }, LIVE_COALESCE_MS)
+  }
+
+  private startPolling() {
+    this.poll ??= setInterval(() => { if (this.current && !this.lost) void this.catchUp() }, LIVE_FALLBACK_MS)
+  }
+
+  private stopPolling() {
+    if (this.poll) clearInterval(this.poll)
+    this.poll = null
+  }
+
+  private async catchUpOnce(): Promise<void> {
     const generation = this.generation
     const token = ++this.refreshToken
     this.refreshing = true
@@ -549,7 +665,9 @@ export class ThreadModel extends Owned {
     if (this.lost || !this.isFormal || !this.current) return
     const generation = this.generation
     const linksGen = ++this.linksGeneration
-    if (!this.links.length) this.linksState = { kind: 'loading' }
+    // A refresh keeps what was read (none is an answer too), so the header never drops back to loading.
+    const had = this.linksState.kind === 'loaded'
+    if (!had) this.linksState = { kind: 'loading' }
     this.changed()
     try {
       const items = await this.deps.api.get(`${this.path}/links`, this.opts(decodeLinks))
@@ -561,7 +679,7 @@ export class ThreadModel extends Owned {
       const message = this.failure(error)
       if (this.lost) return
       this.linksState = message === null
-        ? { kind: this.links.length ? 'loaded' : 'idle' }
+        ? { kind: had ? 'loaded' : 'idle' }
         : { kind: 'failed', message }
     }
     this.changed()
@@ -690,9 +808,20 @@ export class ThreadModel extends Owned {
     const refused = await this.attach(file)
     if (refused) return refused
     const id = this.pending.at(-1)!.id
-    await this.inflight.get(id)
-    if (this.pending.find((p) => p.id === id)?.state !== 'ready') return 'ignored'
-    return this.send({ body: '', mentions: [], replyToId })
+    const generation = this.generation
+    this.voiceDraft = { id, file, replyToId }
+    this.changed()
+    try {
+      await this.inflight.get(id)
+      if (this.pending.find((p) => p.id === id)?.state !== 'ready') return 'ignored'
+      return await this.send({ body: '', mentions: [], replyToId })
+    } finally {
+      // The outgoing message (or, after a failed upload, the composer's Retry row) takes over from the draft.
+      if (generation === this.generation && this.voiceDraft?.id === id) {
+        this.voiceDraft = null
+        this.changed()
+      }
+    }
   }
 
   private track(id: string) {
@@ -958,17 +1087,38 @@ export class ThreadModel extends Owned {
     }
   }
 
+  /** The last history read, shown at once when the History page opens (it reads again behind it). */
+  cachedHistory: readonly HistoryItem[] | null = null
+  /** The last staff read, shown at once when Add participants opens (it reads again behind it). */
+  cachedStaff: readonly StaffMember[] | null = null
+
   async history(): Promise<readonly HistoryItem[] | string> {
     try {
-      return await this.deps.api.get(`${this.path}/history`, this.opts(decodeHistory))
+      const items = await this.deps.api.get(`${this.path}/history`, this.opts(decodeHistory))
+      if (this.current && !this.lost) this.cachedHistory = items
+      return items
     } catch (error) {
       return this.failure(error) ?? "Couldn't load history."
     }
   }
 
+  override async staff(): Promise<readonly StaffMember[] | string> {
+    const staff = await super.staff()
+    if (typeof staff !== 'string' && this.current && !this.lost) this.cachedStaff = staff
+    return staff
+  }
+
+  /** Reads what the details sheet's pages show (history; staff for managers), once per opening, so they open on data. */
+  private async prefetchDetails() {
+    if (this.lost || !this.detail || this.detail.direct) return
+    if (this.isFormal && !this.cachedHistory) await this.history()
+    if (this.detail?.canManage && this.detail.status === 'ongoing' && !this.cachedStaff) await this.staff()
+  }
+
   /** Releases device copies of unsent attachments (the conversation closed). Server reservations expire. */
   dispose() {
     this.stopObservingAccess()
+    this.stopLive()
     this.generation++
     this.linksGeneration++
     const unsent = this.pending.filter((p) => !this.isLocked(p.id)).map((p) => [p.id, this.inflight.get(p.id)] as const)
@@ -1168,4 +1318,77 @@ export function merge(incoming: readonly Message[], existing: readonly Message[]
     if (!old || m.revision >= old.revision) byId.set(m.id, m)
   }
   return Object.freeze([...byId.values()].sort((a, b) => a.seq - b.seq))
+}
+
+/** A chat to read ahead: what its route would construct its thread with. */
+export type ThreadSeed = Readonly<{ id: string; lastReadSeq: number; formal: boolean }>
+
+/**
+ * Conversations read ahead from Home's chat row and the inbox, so opening one shows its messages at once (the
+ * route still reloads, marks read and goes live). A few at a time; one not opened within two minutes is dropped,
+ * and a route takes each once.
+ */
+export class ThreadPrefetch {
+  static readonly LIMIT = 6
+  static readonly PARALLEL = 2
+  static readonly TTL = 120_000
+  private readonly entries = new Map<string, { model: ThreadModel; timer: ReturnType<typeof setTimeout> }>()
+  private queue: ThreadModel[] = []
+  private running = 0
+  private readonly deps: ConcernDeps
+
+  constructor(deps: ConcernDeps) {
+    this.deps = deps
+  }
+
+  /** Reads ahead the first few of these chats (in the order shown), keeping any already waiting. */
+  warm(seeds: readonly ThreadSeed[]) {
+    for (const seed of seeds.slice(0, ThreadPrefetch.LIMIT)) {
+      if (this.entries.has(seed.id)) continue
+      const model = new ThreadModel(this.deps, seed.id, seed.lastReadSeq, { formal: seed.formal })
+      this.entries.set(seed.id, { model, timer: setTimeout(() => this.drop(seed.id), ThreadPrefetch.TTL) })
+      this.queue.push(model)
+    }
+    this.pump()
+  }
+
+  private pump() {
+    while (this.running < ThreadPrefetch.PARALLEL && this.queue.length) {
+      const model = this.queue.shift()!
+      this.running++
+      void model.preload().finally(() => {
+        this.running--
+        this.pump()
+      })
+    }
+  }
+
+  /** The waiting conversation, now owned by the caller (whose screen loads and disposes it); null when none. */
+  take(concernId: string): ThreadModel | null {
+    const entry = this.entries.get(concernId)
+    if (!entry) return null
+    clearTimeout(entry.timer)
+    this.entries.delete(concernId)
+    this.queue = this.queue.filter((m) => m !== entry.model)
+    return entry.model
+  }
+
+  private drop(concernId: string) {
+    const entry = this.take(concernId)
+    entry?.dispose()
+  }
+
+  /** Drops everything waiting (the selection ended); reads already sent are discarded when they land. */
+  dispose() {
+    for (const id of [...this.entries.keys()]) this.drop(id)
+  }
+}
+
+const prefetches = new WeakMap<ConcernDeps, ThreadPrefetch>()
+
+/** The read-ahead cache of one academy selection's concern models. */
+export function threadPrefetch(deps: ConcernDeps): ThreadPrefetch {
+  let prefetch = prefetches.get(deps)
+  if (!prefetch) prefetches.set(deps, (prefetch = new ThreadPrefetch(deps)))
+  return prefetch
 }

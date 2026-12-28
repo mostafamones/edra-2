@@ -6,7 +6,10 @@ import { FONTS } from '../../design/fonts.ts'
 import { useTheme } from '../../design/theme.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import { recordKey, type NormalizedRecord } from './contract.ts'
+import { shortLevel } from '../students/present.ts'
+import { LevelBadge } from '../students/ui.tsx'
 import {
+  formatRecordDetail,
   formatRecordMeta,
   recordAccessibilityLabel,
   recordIconName,
@@ -64,6 +67,12 @@ export function RecordCard({
   const isBubble = surface === 'bubble' || isOwnBubble
   const useChatTitleFont = strip || isBubble
   const stripSubtitle = strip ? recordStripSubtitle(record) : null
+  // Search results carry a record's level in `info` (sent messages carry it in `level`): read it from either, so a
+  // staged or pending card matches the sent one.
+  const info = record.info?.trim() || null
+  const levelName = record.level?.trim() || (info && shortLevel(info) !== info ? info : null)
+  const bubbleLevel = isBubble && levelName ? shortLevel(levelName) : null
+  const bubbleDetail = isBubble ? formatRecordDetail(record, levelName) : null
 
   const mode: 'remove' | 'add' | 'select' | 'open' | 'preview' = onRemove
     ? 'remove'
@@ -125,6 +134,7 @@ export function RecordCard({
         <Artwork
           artwork={record.artwork}
           artwork_color={record.artworkColor}
+          radius={tileRadius}
           size={tileSize}
           fallback={fallbackIcon}
         />
@@ -135,12 +145,22 @@ export function RecordCard({
         <Text
           variant="callout"
           color={unavailable ? mutedColor : theme.text}
-          numberOfLines={strip || compact ? 1 : 2}
-          style={useChatTitleFont ? styles.chatTitle : styles.title}
+          numberOfLines={strip || compact || isBubble ? 1 : 2}
+          style={isBubble ? styles.bubbleTitle : useChatTitleFont ? styles.chatTitle : styles.title}
         >
           {unavailable ? 'Unavailable' : record.label}
         </Text>
-        {strip ? (
+        {isBubble ? (
+          !unavailable && (!!bubbleLevel || !!bubbleDetail) && (
+            // Chat bubbles: one line of meta, the level as a badge before the details.
+            <View style={styles.bubbleMeta}>
+              {bubbleLevel && <LevelBadge name={bubbleLevel} />}
+              {!!bubbleDetail && (
+                <Text variant="caption" color={mutedColor} numberOfLines={1} style={styles.bubbleDetail}>{bubbleDetail}</Text>
+              )}
+            </View>
+          )
+        ) : strip ? (
           !!stripSubtitle && (
             <Text variant="caption" color={mutedColor} numberOfLines={1}>
               {stripSubtitle}
@@ -288,8 +308,9 @@ export function RecordCardList({
       </View>
     )
   }
+  const isBubble = surface === 'bubble' || surface === 'bubble-own'
   return (
-    <View style={[styles.stack, variant === 'compact' && styles.stackCompact]}>
+    <View style={[styles.stack, variant === 'compact' && styles.stackCompact, isBubble && styles.stackBubble]}>
       {records.map((record) => (
         <RecordCard
           key={recordKey(record)}
@@ -370,6 +391,21 @@ const styles = StyleSheet.create({
   title: {
     fontWeight: '600',
   },
+  bubbleTitle: {
+    fontFamily: FONTS.pageTitle,
+    includeFontPadding: false,
+    fontSize: 15,
+    lineHeight: 20,
+  },
+  bubbleMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minWidth: 0,
+  },
+  bubbleDetail: {
+    flexShrink: 1,
+  },
   chatTitle: {
     fontFamily: FONTS.pageTitle,
     includeFontPadding: false,
@@ -396,5 +432,8 @@ const styles = StyleSheet.create({
   },
   stackCompact: {
     gap: 6,
+  },
+  stackBubble: {
+    gap: 4,
   },
 })

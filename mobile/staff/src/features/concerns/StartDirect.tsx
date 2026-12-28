@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
-import { Notice, Text } from '../../design/components.tsx'
+import { Bone, BoneLine, Notice, Text } from '../../design/components.tsx'
 import { DIVIDER } from '../../design/divider.ts'
 import { useKeyboardInset } from '../../platform/chrome/useKeyboardInset.ts'
 import { useTheme } from '../../design/theme.ts'
@@ -8,9 +8,11 @@ import { type } from '../../design/type.ts'
 import { useEditorGuard } from '../../design/useEditorGuard.ts'
 import { GlassCapsule } from '../../platform/chrome/Controls'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
+import { ScrollEdge } from '../../platform/chrome/StatusBarBlur'
+import { SHEET_BOTTOM_EDGE_BASE, SHEET_TOP_EDGE } from '../../platform/chrome/scrollEdgeLayout.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
-import { Pending, SearchField } from '../teaching/ui.tsx'
+import { SearchField } from '../teaching/ui.tsx'
 import type { StaffMember } from './api.ts'
 import { Face } from './Faces.tsx'
 import type { DirectModel } from './models.ts'
@@ -49,6 +51,7 @@ export function StartDirect({ model, userId, onStarted, onCancel, platform }: {
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       <platform.Header title="New message" leading={{ title: 'Cancel', role: 'cancel', disabled: model.busy, onPress: cancel }} />
       <View ref={viewport} collapsable={false} style={{ flex: 1, paddingBottom: keyboard }}>
+        <View style={styles.flex}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {model.error && <Notice icon="alert-02" tone="warning" title={model.error} />}
           {chosen ? (
@@ -59,7 +62,7 @@ export function StartDirect({ model, userId, onStarted, onCancel, platform }: {
                 <FeatureIcon name="cancel-01" size={18} color={theme.muted} />
               </Pressable>
             </View>
-          ) : staff === null ? <Pending label="Loading staff" /> : typeof staff === 'string'
+          ) : staff === null ? <StaffListSkeleton /> : typeof staff === 'string'
             ? <Notice icon="cloud-off" title={staff} action="Retry" onAction={() => { setStaff(null); void model.staff().then(setStaff) }} /> : (
             <>
               <SearchField value={filter} onChange={setFilter} label="Search staff" />
@@ -79,6 +82,9 @@ export function StartDirect({ model, userId, onStarted, onCancel, platform }: {
             </>
           )}
         </ScrollView>
+        <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+        {chosen && <ScrollEdge edge="bottom" height={SHEET_BOTTOM_EDGE_BASE} />}
+        </View>
         {chosen && (
           <View style={[styles.composer, { paddingBottom: bottom + 8 }]}>
             <GlassCapsule style={styles.field}>
@@ -96,6 +102,24 @@ export function StartDirect({ model, userId, onStarted, onCancel, platform }: {
   )
 }
 
+/** Matches StartDirect's grouped staff rows: 30pt face circle and name line. */
+function StaffListSkeleton() {
+  const theme = useTheme()
+  return (
+    <View accessible accessibilityLabel="Loading staff" style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      {(['56%', '44%', '66%', '50%', '60%'] as const).map((w, i) => (
+        <View key={i}>
+          {i > 0 && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}
+          <View style={styles.line}>
+            <Bone style={styles.skeletonFace} />
+            <BoneLine height={20} size={14} width={w} />
+          </View>
+        </View>
+      ))}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 12 },
   card: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth * 2, overflow: 'hidden' },
@@ -105,4 +129,5 @@ const styles = StyleSheet.create({
   field: { flexDirection: 'row', alignItems: 'flex-end', borderRadius: 24, paddingLeft: 15, paddingRight: 4, minHeight: 46 },
   message: { flex: 1, alignSelf: 'center', maxHeight: 140, paddingVertical: 10 },
   send: { width: 38, height: 38, borderRadius: 19, marginBottom: 4, alignItems: 'center', justifyContent: 'center' },
+  skeletonFace: { width: 30, height: 30, borderRadius: 15 },
 })

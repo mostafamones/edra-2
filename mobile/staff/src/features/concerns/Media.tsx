@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Image, Pressable, StyleSheet, View } from 'react-native'
-import { Text } from '../../design/components.tsx'
+import { Image, Pressable, StyleSheet, View } from 'react-native'
+import { InlineBone, Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import { createVoicePlayer, mediaAvailable, openFile, type VoicePlayer } from '../../platform/services/media.ts'
@@ -47,7 +47,7 @@ export function AttachmentRow({ attachment: a, onOpen }: { attachment: Attachmen
   const kind = kindLabel(a)
   const content = (
     <>
-      {busy ? <ActivityIndicator style={styles.fileIcon} /> : <FeatureIcon name={kind === 'Image' ? 'image-01' : 'file-02'} size={24} color={kind === 'Image' ? theme.accentText : theme.danger} />}
+      {busy ? <InlineBone width={24} height={24} radius={6} label={`Opening ${a.name}`} style={styles.fileIcon} /> : <FeatureIcon name={kind === 'Image' ? 'image-01' : 'file-02'} size={24} color={kind === 'Image' ? theme.accentText : theme.danger} />}
       <View style={styles.flex}>
         <Text variant="callout" numberOfLines={1}>{a.name}</Text>
         <Text variant="caption" color={theme.muted}>{`${kind} · ${formatBytes(a.bytes)}`}</Text>
@@ -140,12 +140,13 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, release, 
   }
 
   return (
-    <View style={width ? { width } : styles.flex}>
+    // Stretched to fill the composer's preview bar: the line sits in its middle, not at the top.
+    <View style={width ? { width } : [styles.flex, styles.centered]}>
       <View style={styles.voiceLine}>
         {available ? (
           <Pressable accessibilityRole="button" accessibilityLabel={state.playing ? 'Pause voice note' : 'Play voice note'} hitSlop={8}
             disabled={state.loading} onPress={() => void toggle()} style={styles.play}>
-            {state.loading ? <ActivityIndicator size="small" /> : <FeatureIcon name={state.playing ? 'pause' : 'play'} size={state.playing ? 20 : 22} color={state.playing ? theme.text : theme.muted} />}
+            {state.loading ? <InlineBone width={18} height={18} radius={9} label="Loading voice note" /> : <FeatureIcon name={state.playing ? 'pause' : 'play'} size={state.playing ? 20 : 22} color={state.playing ? theme.text : theme.muted} />}
           </Pressable>
         ) : <View style={styles.play} accessible accessibilityLabel="Voice playback unavailable" accessibilityState={{ disabled: true }}><FeatureIcon name="play" size={22} color={theme.muted} /></View>}
         {preview && durationLabel}
@@ -163,7 +164,7 @@ export function VoiceNote({ id, durationSeconds, time, playback, load, release, 
         </Pressable>
         {available && (
           <Pressable accessibilityRole="button" accessibilityLabel={`Playback speed ${rate} times`} hitSlop={6} onPress={() => playback.cycleRate(id)}
-            style={[styles.speed, { backgroundColor: theme.fill }]}>
+            style={[styles.speed, { backgroundColor: theme.dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.07)' }]}>
             <Text variant="caption" style={styles.tabular}>{`${rate}×`}</Text>
           </Pressable>
         )}
@@ -199,6 +200,7 @@ export function ImageViewer({ uri, attachment, platform, onClose, onNotice, onRe
 
 const styles = StyleSheet.create({
   flex: { flex: 1, minWidth: 0 },
+  centered: { justifyContent: 'center' },
   file: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 8, marginBottom: 5, minWidth: 200 },
   fileIcon: { width: 24 },
   voiceLine: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 30 },

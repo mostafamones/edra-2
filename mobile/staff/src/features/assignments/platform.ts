@@ -28,7 +28,7 @@ export type AssessmentPlatform = Readonly<{
   /** Long-press menu (UIContextMenuInteraction on iOS). With no actions, renders children only. */
   ContextMenu: ComponentType<ContextMenuProps>
   /** Glass capsule on iOS 26 (`interactive` = glassEffect(.regular.interactive())), ultraThinMaterial before, a plain surface on Android. */
-  GlassCapsule: ComponentType<{ interactive?: boolean; style?: StyleProp<ViewStyle>; children: ReactNode }>
+  GlassCapsule: ComponentType<{ interactive?: boolean; tintColor?: string; style?: StyleProp<ViewStyle>; children: ReactNode }>
   /**
    * Barcode/QR preview with the app's camera controls (torch, 1×/2×/4× zoom, pinch). Reports every code
    * currently visible on each frame (empty array when none). Stops when unmounted.

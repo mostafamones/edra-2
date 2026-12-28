@@ -7,7 +7,7 @@ import { MarkingModel, type Mode } from './marking.ts'
 import { ScanFilter } from './scan.ts'
 import { displayScore, formatScore, hundredths } from './score.ts'
 import { DETAIL, Harness, page, saved, student, summary } from './testing.ts'
-import { WorkspaceModel } from './workspace.ts'
+import { WorkspaceModel, workspacePrefetch } from './workspace.ts'
 
 describe('score', () => {
   test('parses exact hundredths', () => {
@@ -758,5 +758,43 @@ describe('scan filter', () => {
     assert.equal(scan.recognized(['0001'], false), '0001')
     assert.equal(scan.recognized(['00012'], false), '00012') // leading zeros and length kept
     assert.equal(scan.recognized([' ', 'x'.repeat(41)], false), null)
+  })
+})
+
+describe('workspace prefetch', () => {
+  test('one read per assignment, handed over once for the same academy only', async () => {
+    const h = new Harness()
+    const parent = new AssignmentsModel(h.env)
+    const prefetch = workspacePrefetch(parent)
+    assert.equal(workspacePrefetch(parent), prefetch)
+    prefetch.warm([summary], h.context)
+    prefetch.warm([summary], h.context)
+    await h.fetch.waitFor(1)
+    h.fetch.respond(0, 200, DETAIL)
+    await h.fetch.waitFor(2)
+    h.fetch.respond(1, 200, page([student()]))
+    await new Promise((r) => setTimeout(r, 0))
+    assert.equal(h.fetch.calls.length, 2)
+    assert.equal(prefetch.take(summary.id, { ...h.context, epoch: h.context.epoch + 1 }), null)
+    const model = prefetch.take(summary.id, h.context)!
+    assert.equal(model.state.status, 'loaded')
+    assert.equal(model.students.length, 1)
+    assert.equal(prefetch.take(summary.id, h.context), null)
+    prefetch.dispose()
+  })
+  test('disposing on an academy or account change cancels reads still in flight, and the cache starts over', async () => {
+    const h = new Harness()
+    const parent = new AssignmentsModel(h.env)
+    const prefetch = workspacePrefetch(parent)
+    prefetch.warm([summary], h.context)
+    await h.fetch.waitFor(1)
+    prefetch.dispose()
+    assert.equal(h.fetch.call(0).init.signal?.aborted, true, 'the stale read is cancelled, not left to its timeout')
+    assert.equal(prefetch.take(summary.id, h.context), null)
+    // The same cache serves the next selection.
+    prefetch.warm([summary], h.context)
+    await h.fetch.waitFor(2)
+    assert.equal(h.fetch.calls.length, 2)
+    prefetch.dispose()
   })
 })

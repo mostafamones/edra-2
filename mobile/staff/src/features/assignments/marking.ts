@@ -186,6 +186,14 @@ export class MarkingModel extends Observable {
   get isSaving(): boolean { return this._saveState.status === 'saving' }
   get isUncertain(): boolean { return this._saveState.status === 'uncertain' }
   get canEdit(): boolean { return this.assignment.actions.mark && this.pending === null && this.workPending === null && !this.isConflict }
+  get canEditFeedback(): boolean { return this.canEdit }
+  get workTitle(): string { return WORK_TITLES[this._student.workStatus as WorkStatus] ?? this._student.workStatus }
+  /** Assignments announce from the workspace selection only. */
+  readonly announceSelf = null
+  partScore(partId: string): string | null {
+    const mark = markFor(this._student, partId)
+    return mark ? mark.score : null
+  }
 
   /** Modes the selected part supports. */
   get modes(): Mode[] {

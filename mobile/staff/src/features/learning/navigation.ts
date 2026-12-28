@@ -9,8 +9,22 @@ export type LearningRoute =
   | Readonly<{ key: string; kind: 'access'; lessonId: string; title: string }>
   | Readonly<{ key: string; kind: 'accessRecord'; lessonId: string; title: string; record: Readonly<{ id: string; full_name: string }> }>
   | Readonly<{ key: string; kind: 'create' }>
-  | Readonly<{ key: string; kind: 'exam'; examId: string; title: string }>
-  | Readonly<{ key: string; kind: 'examStudent'; examId: string; recordId: string; title: string }>
+  /** One exam's workspace; `recordId` opens that student's marking sheet once the roster arrives. */
+  | Readonly<{ key: string; kind: 'exam'; examId: string; title: string; recordId?: string }>
+
+/**
+ * A Learning route's stack options, known before its screen's code loads: lessons draw under a transparent bar, the
+ * editors are guarded (their own Done/Cancel decide leaving) and an exam's workspace is presented full screen.
+ */
+export function learningRouteOptions(route: LearningRoute): Readonly<{ overlayHeader?: boolean; guarded?: boolean; modal?: boolean }> {
+  switch (route.kind) {
+    case 'lesson': return { overlayHeader: true }
+    case 'editor': return { guarded: true, overlayHeader: true }
+    case 'create': return { guarded: true }
+    case 'exam': return { modal: true }
+    default: return {}
+  }
+}
 
 type Without<T> = T extends unknown ? Omit<T, 'key'> : never
 
@@ -20,9 +34,14 @@ type Without<T> = T extends unknown ? Omit<T, 'key'> : never
  * delivery shows.
  */
 export class LearningNavigator extends Model {
-  segment: LearningSegment = 'lessons'
+  segment: LearningSegment
   path: readonly LearningRoute[] = []
   private next = 0
+
+  constructor(initialSegment: LearningSegment = 'lessons') {
+    super()
+    this.segment = initialSegment
+  }
 
   show(segment: LearningSegment) {
     if (this.segment === segment) return
@@ -31,6 +50,8 @@ export class LearningNavigator extends Model {
   }
 
   push(route: Without<LearningRoute>) {
+    // A lesson has one editor: a repeated Edit (a double tap, a bar button firing twice) never stacks another.
+    if (route.kind === 'editor' && this.path.some((r) => r.kind === 'editor' && r.lessonId === route.lessonId)) return
     this.path = [...this.path, { ...route, key: `${route.kind}:${++this.next}` } as LearningRoute]
     this.changed()
   }

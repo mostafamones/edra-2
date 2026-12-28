@@ -3,6 +3,9 @@ import type { StartableSchedule } from '../sessions/contract.ts'
 import type { ScheduleInput } from './contract.ts'
 import { hm, WEEKDAYS_SHORT } from './format.ts'
 import { shortDate } from './groups.ts'
+import { addDays, agendaTitle, isoWeekday, WEEKDAYS } from './calendar.ts'
+import { shortLevel } from '../students/present.ts'
+import { wallRange } from '../../core/clock.ts'
 
 export type ScheduleFilter = Readonly<{
   search: string
@@ -28,14 +31,28 @@ const titleMatchesGroup = (s: StartableSchedule) => {
 
 const rowAudience = (s: StartableSchedule) => (titleMatchesGroup(s) ? s.level_name?.trim() || null : audienceText(s) || null)
 
-/** Second line on a schedule row: `level_name` alone (no repeated group/track) when title matches group, plus location. */
-export function scheduleDetail(s: StartableSchedule): string | null {
-  return [rowAudience(s), s.location?.trim() || null].filter(Boolean).join(' · ') || null
+/** Beside the level badge, who a schedule is for: one group, or a whole track. Whole-grade schedules have only the level. */
+export type ScheduleAudience = Readonly<{ kind: 'group' | 'track'; name: string | null }> | null
+
+/** The group (named unless the title already names it) or the track; null for a whole grade. */
+export function scheduleAudience(s: Pick<StartableSchedule, 'audience' | 'title' | 'group_name' | 'track_name'>): ScheduleAudience {
+  if (s.group_name?.trim()) return { kind: 'group', name: titleMatchesGroup(s as StartableSchedule) ? null : s.group_name.trim() }
+  if (s.audience === 'program' && s.track_name?.trim()) return { kind: 'track', name: s.track_name.trim() }
+  return null
+}
+
+/**
+ * A schedule row's meta line: the level (shortened, for its badge), the group or track badge, and beside them the
+ * date (one-off rows, which have no leading column), the times and Optional. The location stays on the schedule page.
+ */
+export function scheduleMeta(s: StartableSchedule, times: string, date?: string | null): { level: string | null; audience: ScheduleAudience; text: string | null } {
+  const level = s.level_name?.trim() ? shortLevel(s.level_name.trim()) : null
+  return { level, audience: scheduleAudience(s), text: [date || null, times || null, s.mandatory ? null : 'Optional'].filter(Boolean).join(' · ') || null }
 }
 
 /** Accessible row label without repeating a group name that already serves as the schedule title. */
 export function scheduleRowLabel(s: StartableSchedule, opts: { when: string; times: string; live: boolean }): string {
-  return [s.title, opts.live ? 'Live' : null, opts.when, opts.times, rowAudience(s), s.location?.trim() || null, s.mandatory ? 'Mandatory' : 'Optional']
+  return [s.title, opts.live ? 'Live' : null, opts.when, opts.times, rowAudience(s), s.mandatory ? 'Mandatory' : 'Optional']
     .filter(Boolean)
     .join(', ')
 }
@@ -62,17 +79,66 @@ const firstMeeting = (s: StartableSchedule) => (s.meetings[0] ? `${s.meetings[0]
 /** Leading column lines (one distinct weekday per line for weekly, date for one-off), readable `when`, and `times`. */
 export function timing(s: StartableSchedule): { when: string; lines: string[]; times: string } {
   const items = s.kind === 'recurring' ? s.slots : s.meetings
-  const times = new Set(items.map((m) => `${hm(m.starts_at)}–${hm(m.ends_at)}`))
+  const times = new Set(items.map((m) => wallRange(m.starts_at, m.ends_at)))
   const lines = s.kind === 'recurring'
     ? [...new Set(s.slots.map((slot) => slot.weekday))].sort((a, b) => a - b).map((d) => WEEKDAYS_SHORT[d - 1]).filter(Boolean)
     : s.meetings.length ? [`${shortDate(s.meetings[0].occurs_on)}${s.meetings.length > 1 ? ` +${s.meetings.length - 1}` : ''}`] : []
   return { when: lines.join(', '), lines, times: times.size === 1 ? [...times][0] : times.size ? 'Multiple times' : '' }
 }
 
+/** The times a schedule meets on one academy day: "15:00–16:30", comma-joined when it meets more than once. */
+export function timesOn(s: StartableSchedule, day: string): string {
+  const items = s.kind === 'recurring' ? s.slots.filter((x) => x.weekday === isoWeekday(day)) : s.meetings.filter((m) => m.occurs_on === day)
+  return [...new Set(items.map((m) => wallRange(m.starts_at, m.ends_at)))].join(', ')
+}
+
 /** Every meeting as a line: "Sun 09:00–10:15" or "18 Dec 2026 14:00–15:30". */
 export function meetingLines(s: StartableSchedule): string[] {
-  if (s.kind === 'recurring') return s.slots.map((slot) => `${WEEKDAYS_SHORT[slot.weekday - 1]} · ${hm(slot.starts_at)}–${hm(slot.ends_at)}`)
-  return s.meetings.map((m) => `${shortDate(m.occurs_on)} ${m.occurs_on.slice(0, 4)} · ${hm(m.starts_at)}–${hm(m.ends_at)}`)
+  if (s.kind === 'recurring') return s.slots.map((slot) => `${WEEKDAYS_SHORT[slot.weekday - 1]} · ${wallRange(slot.starts_at, slot.ends_at)}`)
+  return s.meetings.map((m) => `${shortDate(m.occurs_on)} ${m.occurs_on.slice(0, 4)} · ${wallRange(m.starts_at, m.ends_at)}`)
+}
+
+export type MeetingRow = Readonly<{ key: string; day: string; detail: string | null; time: string; next: boolean; past: boolean }>
+export type NextMeeting = Readonly<{ day: string; time: string; now: boolean }>
+
+/**
+ * The schedule page's meetings: weekly slots by weekday, one-offs by date (past ones flagged), and the next meeting
+ * from the academy's `now` (`null` until the timetable knows its time zone). A meeting under way counts as next.
+ */
+export function scheduleMeetings(s: StartableSchedule, now: { day: string; time: string } | null): { rows: MeetingRow[]; next: NextMeeting | null } {
+  const span = (a: string, b: string) => wallRange(a, b)
+  if (s.kind === 'recurring') {
+    const slots = [...s.slots].sort((a, b) => a.weekday - b.weekday || a.starts_at.localeCompare(b.starts_at))
+    let found: { day: string; slot: (typeof slots)[number] } | null = null
+    for (let i = 0; now && !found && i <= 7; i++) {
+      const day = addDays(now.day, i)
+      const slot = slots.find((x) => x.weekday === isoWeekday(day) && (i > 0 || x.ends_at > now.time))
+      if (slot) found = { day, slot }
+    }
+    return {
+      rows: slots.map((slot) => ({
+        key: `${slot.weekday}-${slot.starts_at}`, day: WEEKDAYS[slot.weekday - 1] ?? '', detail: null, time: span(slot.starts_at, slot.ends_at),
+        next: found?.slot === slot, past: false,
+      })),
+      next: found && now ? {
+        day: agendaTitle(found.day, now.day), time: span(found.slot.starts_at, found.slot.ends_at),
+        now: found.day === now.day && found.slot.starts_at <= now.time,
+      } : null,
+    }
+  }
+  const meetings = [...s.meetings].sort((a, b) => a.occurs_on.localeCompare(b.occurs_on) || a.starts_at.localeCompare(b.starts_at))
+  const isPast = (m: (typeof meetings)[number]) => !!now && (m.occurs_on < now.day || (m.occurs_on === now.day && m.ends_at <= now.time))
+  const upcoming = now ? meetings.find((m) => !isPast(m)) ?? null : null
+  return {
+    rows: meetings.map((m) => ({
+      key: `${m.occurs_on}-${m.starts_at}`, day: shortDate(m.occurs_on), detail: `${WEEKDAYS[isoWeekday(m.occurs_on) - 1]} ${m.occurs_on.slice(0, 4)}`,
+      time: span(m.starts_at, m.ends_at), next: m === upcoming, past: isPast(m),
+    })),
+    next: upcoming && now ? {
+      day: agendaTitle(upcoming.occurs_on, now.day), time: span(upcoming.starts_at, upcoming.ends_at),
+      now: upcoming.occurs_on === now.day && upcoming.starts_at <= now.time,
+    } : null,
+  }
 }
 
 const MANAGERS = new Set(['owner', 'head_admin', 'admin'])

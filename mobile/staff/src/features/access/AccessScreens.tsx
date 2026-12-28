@@ -1,9 +1,11 @@
 // Android screen bodies: React Native views that follow the iOS layout and copy with the shared semantic theme.
 import { useRef, useState, type ComponentRef } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
+import { Bone, InlineBone } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
 import { webTokens } from '../../design/tokens.generated.ts'
+import { LaunchScreen } from '../../design/LaunchScreen.tsx'
 import { NETWORK_MESSAGE } from './auth.ts'
 import { SETUP_INSTRUCTION, type AccessScreenProps } from './platformTypes.ts'
 
@@ -101,7 +103,11 @@ export function SignInScreen({ auth }: AccessScreenProps['SignIn']) {
           android_ripple={{ color: '#ffffff33' }}
           style={[styles.button, { backgroundColor: palette.accent }]}
         >
-          {signingIn ? <ActivityIndicator color={palette.onAccent} /> : <Text style={[styles.buttonText, { color: palette.onAccent }]}>Sign in</Text>}
+          {signingIn ? (
+            <View accessible accessibilityLabel="Signing in">
+              <Bone style={{ width: 56, height: 14, borderRadius: 7, backgroundColor: palette.onAccent }} />
+            </View>
+          ) : <Text style={[styles.buttonText, { color: palette.onAccent }]}>Sign in</Text>}
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -112,13 +118,13 @@ function Progress({ label }: { label: string }) {
   const palette = useAccessPalette()
   return (
     <SafeAreaView style={[styles.screen, styles.center, { backgroundColor: palette.background }]}>
-      <ActivityIndicator color={palette.spinner} size="large" />
+      <InlineBone width={44} height={44} radius={22} label={label} />
       <Text style={[styles.progressLabel, { color: palette.secondaryLabel }]}>{label}</Text>
     </SafeAreaView>
   )
 }
 
-export const RestoringScreen = () => <Progress label="Loading…" />
+export const RestoringScreen = () => <LaunchScreen />
 export const SigningOutScreen = () => <Progress label="Signing out…" />
 
 export function RestoreFailedScreen({ onRetry }: AccessScreenProps['RestoreFailed']) {

@@ -45,6 +45,8 @@ export interface StartableSchedule {
   /** ISO weekday 1 = Monday; academy-local HH:mm:ss wall-clock times. */
   slots: { weekday: number; starts_at: string; ends_at: string }[]
   meetings: { occurs_on: string; starts_at: string; ends_at: string }[]
+  /** Staff names of single occurrences (academy-local day), shown instead of `title` that day; absent on older servers. */
+  occurrence_names?: { occurs_on: string; name: string }[]
   /** Grouping hint only, never an eligibility filter. */
   meets_today: boolean
   /** Starting opens this live session instead of creating another. */
