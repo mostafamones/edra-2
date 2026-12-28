@@ -51,6 +51,23 @@ Configuration: `SUPABASE_SERVICE_ROLE_KEY`, `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PU
 the browser (`loadPushPublicKey` server function). Without them push shows "Unavailable" and nothing
 is sent; in-app notifications are unaffected.
 
+## Staff app native push (migration `20270112130000_staff_native_push.sql`)
+
+`staff_push_devices` (one per account + installation, unique per provider token; registered through
+`/api/v1/account/push-devices`, `staff-v1.ts`/`staff.server.ts`) and the `staff_notification_deliveries`
+outbox, filled by an `after insert` trigger on `notifications` in the concern action's transaction.
+`claim_staff_notification_deliveries(limit, providers)` applies the browser claim's current-state rule
+(unread, active participant with the same membership identity, message not deleted, ordinary messages
+not muted and not focused) plus `staff_preferences` (`push_messages`, `push_mentions`, `push_added`;
+settled/reopened always) and returns `notification_json`. `staff-dispatch.server.ts` formats the same
+title and line as `pushMessage` and sends through `native-push.server.ts` (`createStaffPushSenderFromEnv`:
+student APNs key with topic `STAFF_PUSH_APNS_BUNDLE_ID`, default `com.mostafamones.edra`, and
+`STAFF_PUSH_APNS_ENV`; student FCM project, channel `edra-staff-default`); outcomes mirror the student
+outbox (`gone` deletes the device). `runNotificationDispatch` in `server.ts` runs browser and staff
+native dispatch independently, so the existing after-response hook and cron cover both. Global sign-out
+(`forget_push_subscriptions`) also deletes staff devices. Unconfigured providers send nothing. Payload
+contract: [Staff Account API](../../../docs/api/staff-account.md#staff-native-push).
+
 ## Browser
 
 - `NotificationCenter` (public, mounted inside `ConcernPanelProvider` in the academy layout, keyed by

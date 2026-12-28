@@ -3,7 +3,7 @@ export {
   listExams, listStudents, previewAudience, examAcademy, saveMarks, savePhysicalDraft, updateExam,
 } from "./data";
 export {
-  archiveResponse, availabilityResponse, confirmationResponse, createExamResponse, examCorrectionResponse, examMarksResponse, examPublicationResponse, examResponse, examStudentResponse, examStudentsResponse, examsResponse,
+  archiveResponse, availabilityResponse, confirmationResponse, createExamResponse, examCorrectionResponse, examMarksResponse, examPublicationResponse, examResolutionResponse, examResponse, examStudentResponse, examStudentsResponse, examsResponse,
   physicalAnswersResponse, updateExamResponse, withExamAcademy,
 } from "./v1";
 

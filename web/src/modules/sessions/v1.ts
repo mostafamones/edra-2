@@ -6,6 +6,7 @@ import type { StaffApiContext } from "@/lib/api/handler";
 import { apiError, apiJson, readJson, snakeKeys, type ApiErrorCode } from "@/lib/api/http";
 import { decodeCursor, MAX_PAGE_SIZE } from "./cursor";
 import { getSession, listLiveSessions, listSessionHistory, readSessionHistoryQuery, sessionAcademy } from "./data";
+import { archiveSession, restoreSession } from "./actions.server";
 import { runStartSession } from "./start";
 import type { SessionDetail, SessionErrorCode } from "./types";
 
@@ -42,7 +43,8 @@ export async function liveSessionsResponse(context: StaffApiContext, academyId: 
 
 /**
  * Session snapshot, lifecycle and archival state without roster contact details; attendance has its
- * own endpoint. Archive management is web-only, so its trail and capabilities are not included.
+ * own endpoint. Archiving and restoring have their own endpoints; the archive trail and the web's
+ * capability flags are not included.
  */
 const WEB_ONLY = new Set<string>(["roster", "archiveEvents", "archiveImpact", "permittedActions", "yearOpen"] satisfies (keyof SessionDetail)[]);
 
@@ -97,4 +99,30 @@ export async function startSessionResponse(context: StaffApiContext, request: Re
     { outcome: result.outcome, replayed: result.outcome === "replayed", session: sessionV1(detail.data) },
     result.outcome === "started" ? 201 : 200,
   );
+}
+
+const ARCHIVE_CODES: Record<SessionErrorCode, ApiErrorCode> = { ...START_CODES, year_unavailable: "YEAR_CLOSED" };
+const archiveBody = z.object({ expected_version: z.number().int().min(1), note: z.string().trim().max(500).optional() }).strict();
+const restoreBody = archiveBody.omit({ note: true });
+
+/**
+ * POST /api/v1/sessions/{sessionId}/archive and /restore — the web's session archival (Owner, Head Admin or Admin;
+ * open year): archiving a live session ends it too; nothing is deleted and the session stops counting. Send the
+ * session's `metadata_version` as `expected_version` (a stale one answers `outcome: "conflict"` with the current
+ * session) and an `Idempotency-Key` UUID, reused when retrying. Repeats answer `already_archived` / `not_archived`.
+ */
+export async function archiveSessionResponse(context: StaffApiContext, request: Request, sessionId: string, action: "archive" | "restore") {
+  const key = request.headers.get("idempotency-key")?.trim() ?? "";
+  if (!z.guid().safeParse(key).success) {
+    return apiError(context, "INVALID_REQUEST", { message: "Send an Idempotency-Key header containing a UUID; reuse it when retrying." });
+  }
+  if (!z.guid().safeParse(sessionId).success) return apiError(context, "NOT_FOUND");
+  const body = (action === "archive" ? archiveBody : restoreBody).safeParse(await readJson(request));
+  if (!body.success) return apiError(context, "INVALID_REQUEST", { message: "Send { \"expected_version\": <session metadata_version> }." });
+  return withSessionAcademy(context, sessionId, async (academyId) => {
+    const input = { academyId, sessionId, expectedVersion: body.data.expected_version, idempotencyKey: key, ...("note" in body.data && body.data.note ? { note: body.data.note } : {}) };
+    const result = action === "archive" ? await archiveSession(input, context.authority) : await restoreSession(input, context.authority);
+    if (!result.ok) return apiError(context, ARCHIVE_CODES[result.code]);
+    return apiJson(context, snakeKeys({ outcome: result.outcome, replayed: result.replayed, endedLive: result.endedLive, session: result.session }));
+  });
 }

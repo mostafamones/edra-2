@@ -192,3 +192,96 @@ export async function saveStudentPreferencesFor(authority: Authority, patch: Stu
   if (error) throw error;
   return mapPreferences(timeFormat, data);
 }
+
+/** Staff app preferences: the shared time format plus concern push choices (a missing row means on). */
+export type AccountPreferences = {
+  timeFormat: TimeFormat;
+  pushMessages: boolean;
+  pushMentions: boolean;
+  pushAdded: boolean;
+};
+
+export type AccountSnapshot = {
+  userId: string;
+  fullName: string | null;
+  displayName: string | null;
+  name: string | null;
+  avatarUrl: string | null;
+  avatarExpiresAt: string | null;
+  avatarVersion: string | null;
+  loginPhone: string | null;
+  preferences: AccountPreferences;
+};
+
+const STAFF_PREFERENCE_COLUMNS = "push_messages, push_mentions, push_added";
+
+function mapAccountPreferences(
+  timeFormat: unknown,
+  row: { push_messages: boolean; push_mentions: boolean; push_added: boolean } | null,
+): AccountPreferences {
+  return {
+    timeFormat: parseTimeFormat(timeFormat),
+    pushMessages: row?.push_messages ?? true,
+    pushMentions: row?.push_mentions ?? true,
+    pushAdded: row?.push_added ?? true,
+  };
+}
+
+/** Reads the verified caller's global account profile and staff app preferences (no academy needed). */
+export async function readAccount(authority: Authority, now = Date.now()): Promise<AccountSnapshot> {
+  const { db, userId } = authority;
+  const [profileRes, prefsRes] = await Promise.all([
+    db.from("profiles").select("full_name, display_name, avatar_path, phone, time_format").eq("id", userId).maybeSingle(),
+    db.from("staff_preferences").select(STAFF_PREFERENCE_COLUMNS).eq("user_id", userId).maybeSingle(),
+  ]);
+  if (profileRes.error) throw profileRes.error;
+  if (prefsRes.error) throw prefsRes.error;
+
+  const profile = profileRes.data;
+  const signed = await signAvatar(authority, profile?.avatar_path ?? null, now);
+  return {
+    userId,
+    fullName: profile?.full_name ?? null,
+    displayName: profile?.display_name ?? null,
+    name: accountName(profile),
+    ...signed,
+    avatarVersion: avatarVersion(profile?.avatar_path ?? null),
+    loginPhone: profile?.phone ?? null,
+    preferences: mapAccountPreferences(profile?.time_format, prefsRes.data),
+  };
+}
+
+export type AccountPreferencesPatch = Partial<AccountPreferences>;
+
+/** Updates any subset of the caller's time format and staff push preferences, per table. */
+export async function saveAccountPreferencesFor(authority: Authority, patch: AccountPreferencesPatch): Promise<AccountPreferences> {
+  const { db, userId } = authority;
+  let timeFormat: TimeFormat;
+  if (patch.timeFormat !== undefined) {
+    const { data, error } = await db.from("profiles").update({ time_format: patch.timeFormat }).eq("id", userId).select("time_format").maybeSingle();
+    if (error || !data) throw error ?? new Error("profile_unavailable");
+    timeFormat = parseTimeFormat(data.time_format);
+  } else {
+    const { data, error } = await db.from("profiles").select("time_format").eq("id", userId).maybeSingle();
+    if (error) throw error;
+    timeFormat = parseTimeFormat(data?.time_format);
+  }
+
+  const rowPatch: { push_messages?: boolean; push_mentions?: boolean; push_added?: boolean } = {};
+  if (patch.pushMessages !== undefined) rowPatch.push_messages = patch.pushMessages;
+  if (patch.pushMentions !== undefined) rowPatch.push_mentions = patch.pushMentions;
+  if (patch.pushAdded !== undefined) rowPatch.push_added = patch.pushAdded;
+
+  if (Object.keys(rowPatch).length > 0) {
+    const { data, error } = await db.from("staff_preferences")
+      .upsert({ user_id: userId, ...rowPatch, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
+      .select(STAFF_PREFERENCE_COLUMNS)
+      .single();
+    if (error || !data) throw error ?? new Error("preferences_unavailable");
+    return mapAccountPreferences(timeFormat, data);
+  }
+
+  const { data, error } = await db.from("staff_preferences").select(STAFF_PREFERENCE_COLUMNS).eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return mapAccountPreferences(timeFormat, data);
+}

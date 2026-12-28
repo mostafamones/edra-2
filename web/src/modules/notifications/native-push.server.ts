@@ -6,9 +6,10 @@ import type {
   StudentPushProvider,
   StudentPushSender,
 } from "./student-dispatch.server";
+import type { StaffPushMessage, StaffPushSender } from "./staff-dispatch.server";
 
 /**
- * Worker-compatible native push transport for Edra Student:
+ * Worker-compatible native push transport for Edra Student and the staff app:
  * - iOS APNs HTTP/2 token-based authentication (ES256 JWT via WebCrypto)
  * - Android FCM HTTP v1 API (RS256 service-account JWT -> OAuth2 access token via WebCrypto)
  *
@@ -18,6 +19,8 @@ import type {
 
 export const STUDENT_APNS_DEFAULT_BUNDLE_ID = "com.mostafamones.edra.student";
 export const STUDENT_ANDROID_NOTIFICATION_CHANNEL = "edra-student-default";
+export const STAFF_APNS_DEFAULT_BUNDLE_ID = "com.mostafamones.edra";
+export const STAFF_ANDROID_NOTIFICATION_CHANNEL = "edra-staff-default";
 
 const APNS_HOSTS = {
   production: "https://api.push.apple.com",
@@ -122,18 +125,39 @@ export function decodePkcs8PrivateKey(raw: string | undefined): { pem: string; d
   return { pem, der };
 }
 
-export function readApnsConfig(env: Record<string, string | undefined> = process.env): ApnsConfig | null {
+/**
+ * Which app an APNs configuration targets. Both apps share the Apple team and auth key
+ * (`STUDENT_PUSH_APNS_TEAM_ID`/`KEY_ID`/`PRIVATE_KEY`); the topic and environment are per app.
+ */
+export type ApnsApp = { bundleIdVar: string; envVar: string; defaultBundleId: string };
+
+const STUDENT_APNS_APP: ApnsApp = {
+  bundleIdVar: "STUDENT_PUSH_APNS_BUNDLE_ID",
+  envVar: "STUDENT_PUSH_APNS_ENV",
+  defaultBundleId: STUDENT_APNS_DEFAULT_BUNDLE_ID,
+};
+
+export const STAFF_APNS_APP: ApnsApp = {
+  bundleIdVar: "STAFF_PUSH_APNS_BUNDLE_ID",
+  envVar: "STAFF_PUSH_APNS_ENV",
+  defaultBundleId: STAFF_APNS_DEFAULT_BUNDLE_ID,
+};
+
+export function readApnsConfig(
+  env: Record<string, string | undefined> = process.env,
+  app: ApnsApp = STUDENT_APNS_APP,
+): ApnsConfig | null {
   const teamId = env.STUDENT_PUSH_APNS_TEAM_ID?.trim() ?? "";
   const keyId = env.STUDENT_PUSH_APNS_KEY_ID?.trim() ?? "";
   const key = decodePkcs8PrivateKey(env.STUDENT_PUSH_APNS_PRIVATE_KEY);
-  const rawBundleId = env.STUDENT_PUSH_APNS_BUNDLE_ID?.trim() ?? "";
-  const rawEnv = env.STUDENT_PUSH_APNS_ENV?.trim().toLowerCase() ?? "";
+  const rawBundleId = env[app.bundleIdVar]?.trim() ?? "";
+  const rawEnv = env[app.envVar]?.trim().toLowerCase() ?? "";
 
   if (!/^[A-Z0-9]{10}$/i.test(teamId)) return null;
   if (!/^[A-Z0-9]{10}$/i.test(keyId)) return null;
   if (!key) return null;
 
-  const bundleId = rawBundleId || STUDENT_APNS_DEFAULT_BUNDLE_ID;
+  const bundleId = rawBundleId || app.defaultBundleId;
   if (!/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(bundleId)) return null;
 
   let environment: ApnsEnvironment;
@@ -168,9 +192,12 @@ export function readFcmConfig(env: Record<string, string | undefined> = process.
   };
 }
 
-export function readNativePushConfig(env: Record<string, string | undefined> = process.env): NativePushConfig {
+export function readNativePushConfig(
+  env: Record<string, string | undefined> = process.env,
+  app: ApnsApp = STUDENT_APNS_APP,
+): NativePushConfig {
   return {
-    apns: readApnsConfig(env),
+    apns: readApnsConfig(env, app),
     fcm: readFcmConfig(env),
   };
 }
@@ -355,8 +382,12 @@ async function getFcmAccessToken(
   return promise;
 }
 
+/** What the transport needs besides the provider payload. */
+type NativeTarget = { token: string; collapseId: string };
+
 async function sendApnsDelivery(
-  delivery: ClaimedStudentDelivery,
+  delivery: NativeTarget,
+  payload: object,
   config: ApnsConfig,
   cache: NativePushTokenCache,
   send: typeof fetch,
@@ -388,10 +419,10 @@ async function sendApnsDelivery(
         "apns-push-type": "alert",
         "apns-priority": "10",
         "apns-expiration": String(expiration),
-        "apns-collapse-id": delivery.deliveryId,
+        "apns-collapse-id": delivery.collapseId,
         "content-type": "application/json",
       },
-      body: JSON.stringify(buildApnsPayload(delivery)),
+      body: JSON.stringify(payload),
     });
 
     const status = response.status;
@@ -443,7 +474,7 @@ function extractFcmError(payload: FcmErrorPayload | null): { code: string | null
 }
 
 async function sendFcmDelivery(
-  delivery: ClaimedStudentDelivery,
+  payload: object,
   config: FcmConfig,
   cache: NativePushTokenCache,
   send: typeof fetch,
@@ -463,7 +494,7 @@ async function sendFcmDelivery(
         authorization: `Bearer ${auth.token}`,
         "content-type": "application/json; charset=utf-8",
       },
-      body: JSON.stringify(buildFcmPayload(delivery)),
+      body: JSON.stringify(payload),
     });
 
     const status = response.status;
@@ -522,13 +553,13 @@ export function createNativeStudentPushSender(
         if (delivery.platform !== "ios" || !config.apns) {
           return { outcome: "skipped", status: null, retryAfter: null };
         }
-        return sendApnsDelivery(delivery, config.apns, cache, send, now);
+        return sendApnsDelivery({ token: delivery.token, collapseId: delivery.deliveryId }, buildApnsPayload(delivery), config.apns, cache, send, now);
       }
       if (delivery.provider === "fcm") {
         if (delivery.platform !== "android" || !config.fcm) {
           return { outcome: "skipped", status: null, retryAfter: null };
         }
-        return sendFcmDelivery(delivery, config.fcm, cache, send, now);
+        return sendFcmDelivery(buildFcmPayload(delivery), config.fcm, cache, send, now);
       }
       return { outcome: "skipped", status: null, retryAfter: null };
     },
@@ -555,4 +586,90 @@ export function clearNativePushTokenCache(): void {
   sharedProcessCache.apns = undefined;
   sharedProcessCache.fcm = undefined;
   sharedProcessCache.fcmInFlight = undefined;
+}
+
+/** Opening data for a staff app notification: the app opens the concern after rechecking access. */
+function staffData(message: StaffPushMessage): Record<string, string> {
+  return {
+    type: "concern",
+    kind: message.kind,
+    academyId: message.academyId,
+    concernId: message.concernId,
+    notificationId: message.notificationId,
+    ...(message.messageId ? { messageId: message.messageId } : {}),
+  };
+}
+
+/** One notification per concern on the device, replaced by newer activity (the web push `tag`). */
+function staffCollapseKey(message: StaffPushMessage): string {
+  return `concern:${message.concernId}`;
+}
+
+export function buildStaffApnsPayload(message: StaffPushMessage) {
+  return {
+    aps: {
+      alert: { title: message.title, body: message.body },
+      sound: "default",
+      "thread-id": staffCollapseKey(message),
+    },
+    ...staffData(message),
+  };
+}
+
+export function buildStaffFcmPayload(message: StaffPushMessage) {
+  return {
+    message: {
+      token: message.token,
+      notification: { title: message.title, body: message.body },
+      data: staffData(message),
+      android: {
+        priority: "HIGH" as const,
+        ttl: `${DELIVERY_TTL_SECONDS}s`,
+        notification: {
+          channel_id: STAFF_ANDROID_NOTIFICATION_CHANNEL,
+          tag: staffCollapseKey(message),
+        },
+      },
+    },
+  };
+}
+
+/** Staff app sender over the same APNs/FCM transport (topic `STAFF_PUSH_APNS_BUNDLE_ID`, channel `edra-staff-default`). */
+export function createNativeStaffPushSender(config: NativePushConfig, options: NativePushOptions = {}): StaffPushSender {
+  const providers: StudentPushProvider[] = [
+    ...(config.apns ? (["apns"] as const) : []),
+    ...(config.fcm ? (["fcm"] as const) : []),
+  ];
+  const send = options.fetch ?? fetch;
+  const now = options.now ?? Date.now;
+  const cache = options.cache ?? {};
+
+  return {
+    configured: providers.length > 0,
+    providers,
+    async send(message: StaffPushMessage): Promise<StudentPushOutcome> {
+      if (message.provider === "apns" && message.platform === "ios" && config.apns) {
+        return sendApnsDelivery({ token: message.token, collapseId: staffCollapseKey(message) }, buildStaffApnsPayload(message), config.apns, cache, send, now);
+      }
+      if (message.provider === "fcm" && message.platform === "android" && config.fcm) {
+        return sendFcmDelivery(buildStaffFcmPayload(message), config.fcm, cache, send, now);
+      }
+      return { outcome: "skipped", status: null, retryAfter: null };
+    },
+  };
+}
+
+/**
+ * Production staff sender from server-only bindings: the student APNs team/key and FCM service account,
+ * with `STAFF_PUSH_APNS_BUNDLE_ID`/`STAFF_PUSH_APNS_ENV`. Shares the process token cache (APNs provider
+ * JWTs are per team and key, not per topic). Unconfigured providers fail closed.
+ */
+export function createStaffPushSenderFromEnv(
+  env: Record<string, string | undefined> = process.env,
+  options: Omit<NativePushOptions, "cache"> = {},
+): StaffPushSender {
+  return createNativeStaffPushSender(readNativePushConfig(env, STAFF_APNS_APP), {
+    ...options,
+    cache: env === process.env ? sharedProcessCache : {},
+  });
 }

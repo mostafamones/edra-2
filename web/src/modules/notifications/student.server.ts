@@ -6,6 +6,8 @@ import type { Authority, Db } from "@/lib/supabase/authority";
 import { setMyReaction } from "@/modules/announcements/server";
 import { reactionsSchema, studentEmojiSchema, type ReactionSummary } from "@/modules/announcements/validation";
 
+import { pushDeviceRegistrationSchema } from "./devices";
+
 /**
  * Student notifications, announcements, and shared academic notes domain operations for the
  * bearer `/api/v1/student/*` contract.
@@ -103,12 +105,7 @@ export const markAllReadSchema = z.object({
   unread: z.number().int().min(0),
 });
 
-export const pushDeviceRegistrationSchema = z.object({
-  id: z.guid(),
-  platform: z.enum(["ios", "android"]),
-  provider: z.enum(["apns", "fcm", "expo"]),
-  registeredAt: z.string(),
-});
+export { pushDeviceRegistrationSchema };
 
 export type StudentNotificationsError =
   | "validation"

@@ -14,6 +14,8 @@ import { profileModel } from "./profiles.mjs";
 import { FAMILY_NAMES, FATHER_NAMES, FIRST_NAMES } from "./names.mjs";
 import { normalizeEgyptianPhone, validateScenario } from "./validate.mjs";
 import { TIMEZONE, addDays, cairoDate, cairoToUtcMs, cairoWeekday, iso, isCalendarDate, weekdayOf } from "./time.mjs";
+import { compileV9Fixture, loadDefaultV9Fixture, resolveV9Horizon } from "./v9/compiler.mjs";
+import { V9_RECIPE_VERSION } from "./v9/schema.mjs";
 
 export { validateScenario };
 
@@ -126,25 +128,41 @@ function patternModel(rand, weeks) {
 }
 
 // A registered run is rebuilt with its own recipe; unknown versions are refused, never approximated.
-const RECIPES = { "edra-dev-v8": (rand, weeks) => profileModel(rand, weeks, { repeat: true }), "edra-dev-v1": patternModel, "edra-dev-v2": profileModel, "edra-dev-v3": profileModel, "edra-dev-v4": (rand, weeks) => profileModel(rand, weeks, { repeat: true }), "edra-dev-v5": (rand, weeks) => profileModel(rand, weeks, { repeat: true }), "edra-dev-v6": (rand, weeks) => profileModel(rand, weeks, { repeat: true }), "edra-dev-v7": (rand, weeks) => profileModel(rand, weeks, { repeat: true }) };
+const RECIPES = {
+  "edra-dev-v9": (rand, weeks) => profileModel(rand, weeks, { repeat: true }),
+  "edra-dev-v8": (rand, weeks) => profileModel(rand, weeks, { repeat: true }),
+  "edra-dev-v1": patternModel,
+  "edra-dev-v2": profileModel,
+  "edra-dev-v3": profileModel,
+  "edra-dev-v4": (rand, weeks) => profileModel(rand, weeks, { repeat: true }),
+  "edra-dev-v5": (rand, weeks) => profileModel(rand, weeks, { repeat: true }),
+  "edra-dev-v6": (rand, weeks) => profileModel(rand, weeks, { repeat: true }),
+  "edra-dev-v7": (rand, weeks) => profileModel(rand, weeks, { repeat: true }),
+};
 // Recipes without content keep the generic placeholder assessments of v1 and v2.
-const CONTENT = { "edra-dev-v8": answerContent, "edra-dev-v7": answerContent, "edra-dev-v6": answerContent, "edra-dev-v5": answerContent, "edra-dev-v4": programmingContent, "edra-dev-v3": programmingContent };
+const CONTENT = { "edra-dev-v9": answerContent, "edra-dev-v8": answerContent, "edra-dev-v7": answerContent, "edra-dev-v6": answerContent, "edra-dev-v5": answerContent, "edra-dev-v4": programmingContent, "edra-dev-v3": programmingContent };
 export const RECIPE_VERSIONS = Object.freeze(Object.keys(RECIPES).sort());
-// v8 can keep the people (names, logins, parent contacts and student total) of an earlier registered run, so a
+// v8 and v9 can keep the people (names, logins, parent contacts and student total) of an earlier registered run, so a
 // refreshed academy keeps its existing accounts. Only recipes with 280-320 or 300 students qualify.
-export const IDENTITY_RECIPES = Object.freeze(["edra-dev-v4", "edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8"]);
-const CURRICULUM = "edra-dev-v8";
+export const IDENTITY_RECIPES = Object.freeze(["edra-dev-v4", "edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8", "edra-dev-v9"]);
+const CURRICULUM_RECIPES = new Set(["edra-dev-v8", V9_RECIPE_VERSION]);
 
 export function buildScenario(options = {}) {
-  const { recipeVersion, seed, referenceDate } = { ...DEFAULTS, ...options };
-  const curriculum = recipeVersion === CURRICULUM;
-  const learning = ["edra-dev-v6", "edra-dev-v7", CURRICULUM].includes(recipeVersion);
-  const rich = ["edra-dev-v4", "edra-dev-v5", "edra-dev-v6", "edra-dev-v7", CURRICULUM].includes(recipeVersion);
-  // v7: Sunday-Saturday weeks through the day before the reference date, one hall, make-ups and revisions.
+  const recipeVersion = options.recipeVersion ?? DEFAULTS.recipeVersion;
+  const isV9 = recipeVersion === V9_RECIPE_VERSION;
+  const v9Horizon = isV9
+    ? resolveV9Horizon({ referenceDate: options.referenceDate ?? null, now: options.now ?? new Date() })
+    : null;
+  const seed = options.seed ?? DEFAULTS.seed;
+  const referenceDate = isV9 ? v9Horizon.referenceDate : (options.referenceDate ?? DEFAULTS.referenceDate);
+  const curriculum = CURRICULUM_RECIPES.has(recipeVersion);
+  const learning = ["edra-dev-v6", "edra-dev-v7", "edra-dev-v8", V9_RECIPE_VERSION].includes(recipeVersion);
+  const rich = ["edra-dev-v4", "edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8", V9_RECIPE_VERSION].includes(recipeVersion);
+  // v7+: Sunday-Saturday weeks through the day before the reference date, one hall, make-ups and revisions.
   const calendar = recipeVersion === "edra-dev-v7" || curriculum;
   const identity = curriculum ? options.identity ?? recipeVersion : recipeVersion;
   if (options.identity !== undefined && (!curriculum || !IDENTITY_RECIPES.includes(identity))) {
-    throw new RangeError(`An identity basis needs ${CURRICULUM} and one of ${IDENTITY_RECIPES.join(", ")}, got ${options.identity}`);
+    throw new RangeError(`An identity basis needs edra-dev-v8 or edra-dev-v9 and one of ${IDENTITY_RECIPES.join(", ")}, got ${options.identity}`);
   }
   const identityLearning = !["edra-dev-v4", "edra-dev-v5"].includes(identity);
   const studentCount = options.students ?? (learning ? (identityLearning ? 280 + Math.floor(keyedRandom(identity, seed).unit("student-count") * 41) : 300) : rich ? 300 : STUDENT_COUNT);
@@ -521,11 +539,36 @@ export function buildScenario(options = {}) {
   };
 
   if (curriculum) scenario.config.identityRecipe = identity;
+  if (isV9) {
+    // Horizon metadata recorded deterministically per referenceDate so reruns on the same horizon stay idempotent.
+    scenario.config.horizon = {
+      referenceDate: v9Horizon.referenceDate,
+      referenceCutoffAt: v9Horizon.referenceCutoffAt,
+      historyThroughDate: v9Horizon.historyThroughDate,
+      timezone: v9Horizon.timezone,
+      source: options.horizonSource ?? v9Horizon.source,
+    };
+  }
   if (learning && !curriculum) addOnlineAssessments(scenario, rand, assessmentWeeks, content);
   if (curriculum) addCurriculum(scenario, rand, content);
-  if (["edra-dev-v5", "edra-dev-v6", "edra-dev-v7", CURRICULUM].includes(recipeVersion)) populateAnswers(scenario, rand);
+  if (["edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8", V9_RECIPE_VERSION].includes(recipeVersion)) populateAnswers(scenario, rand);
   if (learning && !curriculum) populateLearningContent(scenario, rand);
   if (curriculum) populateProgress(scenario, rand);
+  if (isV9) {
+    const v9Result = compileV9Fixture({
+      fixture: options.fixture ?? loadDefaultV9Fixture(),
+      scenario,
+      textPayload: options.textPayload ?? null,
+      recipeVersion,
+      seed,
+      referenceDate,
+      now: options.now ?? new Date(),
+    });
+    if (!v9Result.valid) {
+      throw new Error(`V9 fixture compilation failed: ${v9Result.errors.slice(0, 5).map((e) => `${e.path}: ${e.message}`).join("; ")}`);
+    }
+    scenario.v9 = v9Result.compiled;
+  }
   if (calendar) {
     const kindOf = new Map(schedules.map((sc) => [sc.id, sc.kind]));
     const problems = calendarProblems(sessions.map((x) => ({ ...x, recurring: kindOf.get(x.scheduleId) === "recurring" })), cairoWeekday);

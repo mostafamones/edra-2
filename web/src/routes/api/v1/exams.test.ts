@@ -15,6 +15,7 @@ const KEY = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const state = vi.hoisted(() => ({
   role: "instructor" as string | null,
   examAcademy: null as string | null,
+  codes: false,
   rpc: {} as Record<string, { data: unknown; error: unknown }>,
   calls: [] as [string, unknown][],
 }));
@@ -35,7 +36,8 @@ vi.mock("@/lib/supabase/authority", () => ({
         for (const name of ["select", "eq", "is"]) chain[name] = () => chain;
         chain.maybeSingle = async () => ({
           data: table === "exams" ? (state.examAcademy ? { academy_id: state.examAcademy } : null)
-            : table === "academy_memberships" ? (state.role ? { role: state.role } : null) : null,
+            : table === "academy_memberships" ? (state.role ? { role: state.role } : null)
+            : table === "student_code_settings" ? { enabled: state.codes } : null,
           error: null,
         });
         return chain;
@@ -66,6 +68,7 @@ const row = (extra: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   state.role = "instructor";
   state.examAcademy = ACADEMY;
+  state.codes = false;
   state.rpc = {};
   state.calls = [];
 });
@@ -169,6 +172,55 @@ const draft = {
 };
 const academyRequest = (method: string, body: unknown) => new Request(`http://app.edra.localhost:3000/api/v1/academies/${ACADEMY}/exams`, {
   method, body: JSON.stringify(body), headers: { authorization: "Bearer aaa.bbb.ccc", "content-type": "application/json" },
+});
+
+describe("staff exam code resolution over bearer tokens", () => {
+  const resolve = (body: unknown) => work.resolution.POST(send("POST", "/student-resolution", body, null), { examId: EXAM });
+
+  it("resolves a code to the student's marking document without an Idempotency-Key", async () => {
+    state.rpc.resolve_exam_student = { data: { student: row(), detail: { questions: [], departures: [], publications: [] } }, error: null };
+    const response = await resolve({ student_id: " 0042 " });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ student: { annual_student_record_id: RECORD, student_code: "0042" }, detail: { questions: [] } });
+    expect(args("resolve_exam_student")).toEqual({ p_academy_id: ACADEMY, p_exam_id: EXAM, p_code: " 0042 " });
+  });
+
+  it("maps code refusals and students outside the roster, and refuses invalid bodies before any call", async () => {
+    const cases: [string, number, string][] = [
+      ["student_code_not_found", 404, "STUDENT_CODE_NOT_FOUND"], ["student_code_retired", 409, "STUDENT_CODE_RETIRED"],
+      ["student_code_ambiguous", 409, "STUDENT_CODE_AMBIGUOUS"], ["student_codes_disabled", 409, "STUDENT_CODES_DISABLED"], ["not_eligible", 422, "NOT_A_RECIPIENT"],
+    ];
+    for (const [message, status, code] of cases) {
+      state.rpc.resolve_exam_student = raise(message);
+      const response = await resolve({ student_id: "0042" });
+      expect(response.status).toBe(status);
+      expect((await response.json()).error.code).toBe(code);
+    }
+    state.calls = [];
+    expect((await resolve({ student_id: "" })).status).toBe(400);
+    expect((await resolve({ student_id: "0042", extra: 1 })).status).toBe(400);
+    expect(state.calls).toEqual([]);
+  });
+
+  it("hides foreign exams and refuses non-members", async () => {
+    state.examAcademy = null;
+    expect((await resolve({ student_id: "0042" })).status).toBe(404);
+    state.examAcademy = ACADEMY;
+    state.role = null;
+    expect((await resolve({ student_id: "0042" })).status).toBe(403);
+    expect(state.calls).toEqual([]);
+  });
+
+  it("reports marking actions and whether codes are issued on the exam read", async () => {
+    state.rpc.get_exam = { data: examDoc(), error: null };
+    const read = async () => (await examRoute.GET(new Request(base, { headers: { authorization: "Bearer aaa.bbb.ccc" } }), { params: Promise.resolve({ examId: EXAM }) })).json();
+    expect(await read()).toMatchObject({ student_codes_enabled: false, actions: { correct: false, mark: true, record_work: true, announce: true } });
+    state.codes = true;
+    state.rpc.get_exam = { data: examDoc({ phase: "closed" }), error: null };
+    expect(await read()).toMatchObject({ student_codes_enabled: true, actions: { mark: true, record_work: false, announce: true } });
+    state.rpc.get_exam = { data: examDoc({ archived_at: "2026-12-16T10:00:00Z" }), error: null };
+    expect(await read()).toMatchObject({ actions: { correct: false, mark: false, record_work: false, announce: false } });
+  });
 });
 
 describe("staff exam preparation over bearer tokens", () => {

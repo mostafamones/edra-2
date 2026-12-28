@@ -48,7 +48,7 @@ set local role authenticated;
 select pg_temp.check((public.staff_home(pg_temp.id('academy'))->>'attentionCount')::int=1,'manager review queue');
 select pg_temp.check((public.staff_home(pg_temp.id('academy'))#>>'{students,total}')::int=0,'empty year is zero, not historical records');
 select pg_temp.check((public.staff_home(pg_temp.id('academy'))#>>'{attention,0,id}')=pg_temp.id('lesson')::text,'exact destination identity');
-select pg_temp.check((public.staff_home(pg_temp.id('academy'))#>>'{attention,0,level}')=(select name from public.global_levels where id='preparatory-3'),'a lesson task names its program level');
+select pg_temp.check((public.staff_home(pg_temp.id('academy'))#>>'{attention,0,level}')='preparatory-3','a lesson task names its program level');
 select pg_temp.check(public.staff_home(pg_temp.id('academy'))#>'{attention,0,artwork}'='null'::jsonb,'a lesson without own or section artwork has none');
 select public.create_student_record(pg_temp.id('academy'),pg_temp.id('year'),'Home online student','01012345678','01112223333','preparatory-3',null,null,'online_only');
 select public.create_student_record(pg_temp.id('academy'),pg_temp.id('year'),'Home physical student','01012345679','01112223333','preparatory-3',null,null,'in_person');
@@ -92,7 +92,7 @@ select pg_temp.check(jsonb_array_length(public.staff_home(pg_temp.id('academy'))
 select pg_temp.check(public.staff_home(pg_temp.id('academy'))#>>'{watch,0,score}'='30.0','assignment-only score does not treat missing attendance as zero');
 select pg_temp.check(jsonb_array_length(public.staff_home(pg_temp.id('academy'))#>'{watch,0,trend}')=8,'eight weekly points preserve gaps');
 select pg_temp.check(public.staff_home(pg_temp.id('academy'))#>'{watch,0,change}'='null'::jsonb,'missing prior evidence is unknown');
-select pg_temp.check(public.staff_home(pg_temp.id('academy'))#>>'{assignments,0,level}'=(select name from public.global_levels where id='preparatory-3'),'a marked assignment names its level');
+select pg_temp.check(public.staff_home(pg_temp.id('academy'))#>>'{assignments,0,level}'='preparatory-3','a marked assignment names its level');
 reset role;
 rollback to savepoint watch_fixture;
 -- The staff student projection reuses real lesson progress and never accepts a foreign record.
@@ -105,10 +105,12 @@ select pg_temp.check((public.staff_student_learning(pg_temp.id('academy'),(selec
 select pg_temp.expect_error(format('select public.staff_student_learning(%L,%L,0)',pg_temp.id('other'),gen_random_uuid()),'forbidden');
 select pg_temp.check((public.staff_student_assessments(pg_temp.id('academy'),(select id from public.annual_student_records where full_name='Home online student' and academy_id=pg_temp.id('academy')),0)->>'total')::int=0,'empty assessment history is scoped');
 select pg_temp.expect_error(format('select public.staff_student_assessments(%L,%L,0)',pg_temp.id('other'),gen_random_uuid()),'forbidden');
+select pg_temp.check(public.staff_student_assessments(pg_temp.id('academy'),(select id from public.annual_student_records where full_name='Home online student' and academy_id=pg_temp.id('academy')),0,5)->'counts'='{"mark":0,"announce":0,"announced":0}'::jsonb,'first page counts the year');
+select pg_temp.check(jsonb_typeof(public.staff_student_assessments(pg_temp.id('academy'),(select id from public.annual_student_records where full_name='Home online student' and academy_id=pg_temp.id('academy')),5,5)->'counts')='null','later pages carry no counts');
 select pg_temp.act('student');
 select pg_temp.expect_error(format('select public.staff_student_learning(%L,%L,0)',pg_temp.id('academy'),gen_random_uuid()),'forbidden');
 reset role;
 select pg_temp.check(not has_function_privilege('anon','public.staff_home(uuid)','execute'),'anonymous execution denied');
 select pg_temp.check(not has_function_privilege('anon','public.staff_student_learning(uuid,uuid,integer)','execute'),'anonymous student learning denied');
-select pg_temp.check(not has_function_privilege('anon','public.staff_student_assessments(uuid,uuid,integer)','execute'),'anonymous assessment summary denied');
+select pg_temp.check(not has_function_privilege('anon','public.staff_student_assessments(uuid,uuid,integer,integer)','execute'),'anonymous assessment summary denied');
 rollback;

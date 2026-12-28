@@ -127,6 +127,21 @@ describe("refresh plan", () => {
     assert.deepEqual((await planWith({ guard: { developer_role: "admin", developer_suspended: true } })).refusals, []);
   });
 
+  it("allows refreshing a primary run whose students are legitimately shared, while refusing a secondary run with shared accounts", async () => {
+    assert.deepEqual(
+      (await planWith({ impact: { outside_student_profiles: 1, shared_student_dependents: 1 }, guard: { shared_accounts: 0, outside_unregistered_student_profiles: 0 } })).refusals,
+      [],
+    );
+    assert.match(
+      (await planWith({ impact: { outside_student_profiles: 1 }, guard: { shared_accounts: 0, outside_unregistered_student_profiles: 1 } })).refusals.join(),
+      /generated students participate in other academies/,
+    );
+    assert.match(
+      (await planWith({ guard: { shared_accounts: 1, outside_unregistered_student_profiles: 0 } })).refusals.join(),
+      /1 shared synthetic student account\(s\) are linked/,
+    );
+  });
+
   it("recognizes a run that already has the target scenario", async () => {
     const plan = await planWith({ runs: [{ ...run, scenario_hash: scenarioHash(plan0) }] });
     assert.equal(plan.current, true);

@@ -9,7 +9,7 @@ import type { Json } from "@/lib/supabase/database.types";
 import { failure, failureFromDatabase } from "./errors";
 import { toAnnounce, toCorrection, toExam, toExamPage, toStudentCommand, toStudentDetail, toStudentList } from "./mapper";
 import {
-  EXAM_AUDIENCES, EXAM_PHASES, type AnnounceResult, type Exam, type ExamDraft, type ExamResult, type ExamStudent, type ExamSummary,
+  EXAM_AUDIENCES, EXAM_PHASES, type AnnounceResult, type Exam, type ExamDraft, type ExamFailure, type ExamResult, type ExamStudent, type ExamSummary,
   type ReadResult, type StudentDetail, type StudentWorkResult,
 } from "./types";
 import { MAX_AUDIENCE_GROUPS, examDraftSchema } from "./validation";
@@ -342,6 +342,34 @@ export async function getStudent(academyId: string, examId: string, recordId: st
   } catch {
     return { ok: false, status: 500 };
   }
+}
+
+const resolveInput = z.object({ academyId: z.guid(), examId: z.guid(), code: z.string().min(1).max(40) });
+
+/** Identifies one student of the exam's roster from a typed or scanned code (read-only); answers getStudent's document. */
+export async function resolveStudent(
+  input: { academyId: string; examId: string; code: string }, authority?: Authority | null,
+): Promise<{ ok: true; data: { student: ExamStudent; detail: StudentDetail } } | ExamFailure> {
+  const parsed = resolveInput.safeParse(input);
+  if (!parsed.success) return failure("validation");
+  const { academyId, examId, code } = parsed.data;
+  const caller = await academyMember(academyId, authority);
+  if (!caller) return failure("forbidden");
+  try {
+    const { data, error } = await caller.db.rpc("resolve_exam_student", { p_academy_id: academyId, p_exam_id: examId, p_code: code });
+    if (error) return failureFromDatabase(error);
+    return { ok: true, data: toStudentDetail(data) };
+  } catch {
+    return failure("unavailable");
+  }
+}
+
+/** Whether the academy issues student codes (code entry and scanning). False when unknown. */
+export async function studentCodesEnabled(academyId: string, authority?: Authority | null): Promise<boolean> {
+  const caller = await academyMember(academyId, authority);
+  if (!caller) return false;
+  const { data } = await caller.db.from("student_code_settings").select("enabled").eq("academy_id", academyId).maybeSingle();
+  return data?.enabled ?? false;
 }
 
 const previewInput = z.object({

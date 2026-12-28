@@ -146,6 +146,15 @@ describe("student directory and record", () => {
     expect(json.items[0]).toMatchObject({ score: "7", publication: { total: "6" }, publication_state: "pending_corrections" });
     expect((await students.assessments.GET(get(`/students/${RECORD}/assessments?offset=-1`), p)).status).toBe(400);
   });
+
+  it("pages the assessment history by limit and passes counts, needs action and announce versions through", async () => {
+    const item = { id: "e1", title: "Midterm", kind: "exam", work: "submitted", complete: true, score: "18", maximum: "20", publicationState: "unpublished", publication: null, action: "announce", version: 3, scoringRevision: 2 };
+    state.rpc.staff_student_assessments = { data: { total: 30, counts: { mark: 0, announce: 1, announced: 4 }, needsAction: [item], items: [item] }, error: null };
+    const json = await (await students.assessments.GET(get(`/students/${RECORD}/assessments?offset=0&limit=8`), p)).json();
+    expect(state.calls.find((c) => c[1] === "staff_student_assessments")![2]).toMatchObject({ p_offset: 0, p_limit: 8 });
+    expect(json).toMatchObject({ counts: { announce: 1 }, needs_action: [{ action: "announce", version: 3, scoring_revision: 2 }], items: [{ id: "e1" }] });
+    expect((await students.assessments.GET(get(`/students/${RECORD}/assessments?limit=51`), p)).status).toBe(400);
+  });
 });
 
 describe("student commands", () => {

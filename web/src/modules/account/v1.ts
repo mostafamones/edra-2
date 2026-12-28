@@ -2,7 +2,7 @@ import "@tanstack/react-start/server-only";
 
 import { z } from "zod";
 
-import { withStudentApi, type StaffApiContext } from "@/lib/api/handler";
+import { withStaffApi, withStudentApi, type StaffApiContext } from "@/lib/api/handler";
 import { apiError, apiJson, preflight, readJson, snakeKeys, type ApiErrorCode } from "@/lib/api/http";
 
 import { deleteAccountFor, removeAvatarFor, saveProfileFor, uploadAvatarFor } from "./operations.server";
@@ -10,7 +10,9 @@ import { callAccountEdge } from "./edge.server";
 import {
   PLAYBACK_SPEEDS,
   REMINDER_MINUTES,
+  readAccount,
   readStudentAccount,
+  saveAccountPreferencesFor,
   saveStudentPreferencesFor,
   signAvatarFor,
 } from "./server";
@@ -52,13 +54,25 @@ const preferencesBody = z.object({
 
 const codeString = z.string().regex(/^\d{6}$/);
 
-const contactActionBody = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("start"), purpose: z.enum(["login_phone", "parent_phone"]), phone: z.string().min(1).max(40) }).strict(),
+const contactActionBody = <P extends [string, ...string[]]>(purposes: P) => z.discriminatedUnion("action", [
+  z.object({ action: z.literal("start"), purpose: z.enum(purposes), phone: z.string().min(1).max(40) }).strict(),
   z.object({ action: z.literal("resend"), operation_id: z.guid() }).strict(),
   z.object({ action: z.literal("verify"), operation_id: z.guid(), code: codeString }).strict(),
   z.object({ action: z.literal("complete"), operation_id: z.guid() }).strict(),
   z.object({ action: z.literal("cancel"), operation_id: z.guid() }).strict(),
 ]);
+const studentContactBody = contactActionBody(["login_phone", "parent_phone"]);
+/** Staff accounts have no parent phone. */
+const accountContactBody = contactActionBody(["login_phone"]);
+
+const accountPreferencesBody = z.object({
+  time_format: z.enum(["12h", "24h"]).optional(),
+  push_messages: z.boolean().optional(),
+  push_mentions: z.boolean().optional(),
+  push_added: z.boolean().optional(),
+}).strict().refine((value) => Object.keys(value).length > 0, "empty_patch");
+
+type ApiWrapper = typeof withStaffApi;
 
 const passwordActionBody = z.discriminatedUnion("action", [
   z.object({ action: z.literal("request") }).strict(),
@@ -135,17 +149,8 @@ function retryAfterSeconds(iso: string | null): number | null {
   return Number.isFinite(ms) && ms > 0 ? Math.max(1, Math.ceil(ms / 1000)) : null;
 }
 
-/** GET & PATCH /api/v1/student/account — read global student profile + preferences, or update names. */
-export const studentAccount = {
-  GET: (request: Request) => withStudentApi(request, READ_PATCH, "read", async (context) => {
-    try {
-      const snapshot = await readStudentAccount(context.authority);
-      return apiJson(context, snakeKeys(snapshot));
-    } catch (error) {
-      return mapDbError(context, error);
-    }
-  }),
-  PATCH: (request: Request) => withStudentApi(request, READ_PATCH, "write", async (context) => {
+function saveNames(wrap: ApiWrapper) {
+  return (request: Request) => wrap(request, READ_PATCH, "write", async (context) => {
     const parsed = namesBody.safeParse(await readJson(request, 8 * 1024));
     if (!parsed.success) return apiError(context, "INVALID_REQUEST");
     const result = await saveProfileFor(context.authority, {
@@ -166,7 +171,113 @@ export const studentAccount = {
       displayName: result.displayName,
       name: accountName({ full_name: result.fullName, display_name: result.displayName }),
     }));
+  });
+}
+
+/** Square cropped avatar upload/removal, identical for every bearer account surface. */
+function avatarHandlers(wrap: ApiWrapper) {
+  return {
+    POST: (request: Request) => wrap(request, POST_DELETE, "write", async (context) => {
+      const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
+      if (!contentType.startsWith("multipart/form-data")) return apiError(context, "UNSUPPORTED_MEDIA");
+      let form: FormData;
+      try {
+        form = await request.formData();
+      } catch {
+        return apiError(context, "INVALID_REQUEST");
+      }
+      const file = form.get("file");
+      const expectedRaw = form.get("expected");
+      if (!(file instanceof Blob) || (expectedRaw !== null && typeof expectedRaw !== "string")) {
+        return apiError(context, "INVALID_REQUEST", { message: "Choose an image to upload." });
+      }
+      if (file.size === 0 || file.size > MAX_AVATAR_BYTES) {
+        return apiError(context, "ATTACHMENT_TOO_LARGE", { message: "Image must be 900 KB or smaller." });
+      }
+      const expected = expectedRaw && expectedRaw.length > 0 ? expectedRaw : null;
+      if (expected !== null && !AVATAR_VERSION.test(expected)) {
+        return apiError(context, "INVALID_REQUEST");
+      }
+
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const result = await uploadAvatarFor(context.authority, bytes, expected, { matchByVersion: true });
+      if (!result.ok) {
+        if (result.unauthenticated) return apiError(context, "UNAUTHENTICATED");
+        if (result.conflict) {
+          const current = await signAvatarFor(context.authority, result.avatarPath ?? null);
+          return apiError(context, "ACCOUNT_CONFLICT", {
+            message: result.message,
+            details: { reason: "avatar_conflict", current: snakeKeys(current) },
+          });
+        }
+        if (result.message.includes("JPEG, PNG or WebP")) {
+          return apiError(context, "UNSUPPORTED_MEDIA", { message: result.message });
+        }
+        return apiError(context, "SERVICE_UNAVAILABLE", { message: result.message });
+      }
+      const signed = await signAvatarFor(context.authority, result.avatarPath);
+      return apiJson(context, snakeKeys(signed));
+    }),
+    DELETE: (request: Request) => wrap(request, POST_DELETE, "write", async (context) => {
+      const expectedParam = new URL(request.url).searchParams.get("expected");
+      const expected = expectedParam && expectedParam.length > 0 ? expectedParam : null;
+      if (expected !== null && !AVATAR_VERSION.test(expected)) return apiError(context, "INVALID_REQUEST");
+      const result = await removeAvatarFor(context.authority, expected, { matchByVersion: true });
+      if (!result.ok) {
+        if (result.unauthenticated) return apiError(context, "UNAUTHENTICATED");
+        if (result.conflict) {
+          const current = await signAvatarFor(context.authority, result.avatarPath ?? null);
+          return apiError(context, "ACCOUNT_CONFLICT", {
+            message: result.message,
+            details: { reason: "avatar_conflict", current: snakeKeys(current) },
+          });
+        }
+        return apiError(context, "SERVICE_UNAVAILABLE", { message: result.message });
+      }
+      return apiJson(context, { avatar_url: null, avatar_expires_at: null, avatar_version: null });
+    }),
+    OPTIONS: (request: Request) => preflight(request, POST_DELETE),
+  };
+}
+
+/** Verified phone changes through `account-contact`; `body` limits which purposes the surface accepts. */
+function contactHandlers(wrap: ApiWrapper, body: typeof studentContactBody | typeof accountContactBody) {
+  return {
+    GET: (request: Request) => wrap(request, GET_POST, "read", (context) =>
+      forwardEdge(context, "account-contact", { action: "status" }),
+    ),
+    POST: (request: Request) => wrap(request, GET_POST, "write", async (context) => {
+      const parsed = body.safeParse(await readJson(request, 4 * 1024));
+      if (!parsed.success) return apiError(context, "INVALID_REQUEST");
+      const data = parsed.data;
+      switch (data.action) {
+        case "start":
+          return forwardEdge(context, "account-contact", { action: "start", purpose: data.purpose, phone: data.phone });
+        case "resend":
+          return forwardEdge(context, "account-contact", { action: "resend", operationId: data.operation_id });
+        case "verify":
+          return forwardEdge(context, "account-contact", { action: "verify", operationId: data.operation_id, code: data.code });
+        case "complete":
+          return forwardEdge(context, "account-contact", { action: "complete", operationId: data.operation_id });
+        case "cancel":
+          return forwardEdge(context, "account-contact", { action: "cancel", operationId: data.operation_id });
+      }
+    }),
+    OPTIONS: (request: Request) => preflight(request, GET_POST),
+  };
+}
+
+/** GET & PATCH /api/v1/student/account — read global student profile + preferences, or update names. */
+export const studentAccount = {
+  GET: (request: Request) => withStudentApi(request, READ_PATCH, "read", async (context) => {
+    try {
+      const snapshot = await readStudentAccount(context.authority);
+      return apiJson(context, snakeKeys(snapshot));
+    } catch (error) {
+      return mapDbError(context, error);
+    }
   }),
+  PATCH: saveNames(withStudentApi),
   OPTIONS: (request: Request) => preflight(request, READ_PATCH),
 };
 
@@ -191,68 +302,7 @@ export const studentAccountDeletion = {
 };
 
 /** POST & DELETE /api/v1/student/account/avatar — upload a square cropped avatar or remove the current one. */
-export const studentAccountAvatar = {
-  POST: (request: Request) => withStudentApi(request, POST_DELETE, "write", async (context) => {
-    const contentType = (request.headers.get("content-type") ?? "").toLowerCase();
-    if (!contentType.startsWith("multipart/form-data")) return apiError(context, "UNSUPPORTED_MEDIA");
-    let form: FormData;
-    try {
-      form = await request.formData();
-    } catch {
-      return apiError(context, "INVALID_REQUEST");
-    }
-    const file = form.get("file");
-    const expectedRaw = form.get("expected");
-    if (!(file instanceof Blob) || (expectedRaw !== null && typeof expectedRaw !== "string")) {
-      return apiError(context, "INVALID_REQUEST", { message: "Choose an image to upload." });
-    }
-    if (file.size === 0 || file.size > MAX_AVATAR_BYTES) {
-      return apiError(context, "ATTACHMENT_TOO_LARGE", { message: "Image must be 900 KB or smaller." });
-    }
-    const expected = expectedRaw && expectedRaw.length > 0 ? expectedRaw : null;
-    if (expected !== null && !AVATAR_VERSION.test(expected)) {
-      return apiError(context, "INVALID_REQUEST");
-    }
-
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const result = await uploadAvatarFor(context.authority, bytes, expected, { matchByVersion: true });
-    if (!result.ok) {
-      if (result.unauthenticated) return apiError(context, "UNAUTHENTICATED");
-      if (result.conflict) {
-        const current = await signAvatarFor(context.authority, result.avatarPath ?? null);
-        return apiError(context, "ACCOUNT_CONFLICT", {
-          message: result.message,
-          details: { reason: "avatar_conflict", current: snakeKeys(current) },
-        });
-      }
-      if (result.message.includes("JPEG, PNG or WebP")) {
-        return apiError(context, "UNSUPPORTED_MEDIA", { message: result.message });
-      }
-      return apiError(context, "SERVICE_UNAVAILABLE", { message: result.message });
-    }
-    const signed = await signAvatarFor(context.authority, result.avatarPath);
-    return apiJson(context, snakeKeys(signed));
-  }),
-  DELETE: (request: Request) => withStudentApi(request, POST_DELETE, "write", async (context) => {
-    const expectedParam = new URL(request.url).searchParams.get("expected");
-    const expected = expectedParam && expectedParam.length > 0 ? expectedParam : null;
-    if (expected !== null && !AVATAR_VERSION.test(expected)) return apiError(context, "INVALID_REQUEST");
-    const result = await removeAvatarFor(context.authority, expected, { matchByVersion: true });
-    if (!result.ok) {
-      if (result.unauthenticated) return apiError(context, "UNAUTHENTICATED");
-      if (result.conflict) {
-        const current = await signAvatarFor(context.authority, result.avatarPath ?? null);
-        return apiError(context, "ACCOUNT_CONFLICT", {
-          message: result.message,
-          details: { reason: "avatar_conflict", current: snakeKeys(current) },
-        });
-      }
-      return apiError(context, "SERVICE_UNAVAILABLE", { message: result.message });
-    }
-    return apiJson(context, { avatar_url: null, avatar_expires_at: null, avatar_version: null });
-  }),
-  OPTIONS: (request: Request) => preflight(request, POST_DELETE),
-};
+export const studentAccountAvatar = avatarHandlers(withStudentApi);
 
 /** PATCH /api/v1/student/account/preferences — update time format and student app preferences. */
 export const studentAccountPreferences = {
@@ -280,29 +330,7 @@ export const studentAccountPreferences = {
 };
 
 /** GET & POST /api/v1/student/account/contacts — verified login/parent phone changes via account-contact. */
-export const studentAccountContacts = {
-  GET: (request: Request) => withStudentApi(request, GET_POST, "read", (context) =>
-    forwardEdge(context, "account-contact", { action: "status" }),
-  ),
-  POST: (request: Request) => withStudentApi(request, GET_POST, "write", async (context) => {
-    const parsed = contactActionBody.safeParse(await readJson(request, 4 * 1024));
-    if (!parsed.success) return apiError(context, "INVALID_REQUEST");
-    const data = parsed.data;
-    switch (data.action) {
-      case "start":
-        return forwardEdge(context, "account-contact", { action: "start", purpose: data.purpose, phone: data.phone });
-      case "resend":
-        return forwardEdge(context, "account-contact", { action: "resend", operationId: data.operation_id });
-      case "verify":
-        return forwardEdge(context, "account-contact", { action: "verify", operationId: data.operation_id, code: data.code });
-      case "complete":
-        return forwardEdge(context, "account-contact", { action: "complete", operationId: data.operation_id });
-      case "cancel":
-        return forwardEdge(context, "account-contact", { action: "cancel", operationId: data.operation_id });
-    }
-  }),
-  OPTIONS: (request: Request) => preflight(request, GET_POST),
-};
+export const studentAccountContacts = contactHandlers(withStudentApi, studentContactBody);
 
 /** POST /api/v1/student/account/password — verified password change via account-password (keeps current session). */
 export const studentAccountPassword = {
@@ -322,4 +350,49 @@ export const studentAccountPassword = {
     }
   }),
   OPTIONS: (request: Request) => preflight(request, POST_ONLY),
+};
+
+/*
+ * Staff app account settings (`/api/v1/account*`): any signed-in account, no academy needed. Same
+ * profile, avatar and contact rules as the student surface; preferences are the shared time format
+ * plus concern push choices.
+ */
+
+/** GET & PATCH /api/v1/account — read the caller's global profile + staff preferences, or update names. */
+export const account = {
+  GET: (request: Request) => withStaffApi(request, READ_PATCH, "read", async (context) => {
+    try {
+      return apiJson(context, snakeKeys(await readAccount(context.authority)));
+    } catch (error) {
+      return mapDbError(context, error);
+    }
+  }),
+  PATCH: saveNames(withStaffApi),
+  OPTIONS: (request: Request) => preflight(request, READ_PATCH),
+};
+
+/** POST & DELETE /api/v1/account/avatar — same behaviour as the student avatar endpoints. */
+export const accountAvatar = avatarHandlers(withStaffApi);
+
+/** GET & POST /api/v1/account/contacts — verified login phone change via account-contact. */
+export const accountContacts = contactHandlers(withStaffApi, accountContactBody);
+
+/** PATCH /api/v1/account/preferences — time format and staff concern push preferences. */
+export const accountPreferences = {
+  PATCH: (request: Request) => withStaffApi(request, PATCH_ONLY, "write", async (context) => {
+    const parsed = accountPreferencesBody.safeParse(await readJson(request, 4 * 1024));
+    if (!parsed.success) return apiError(context, "INVALID_REQUEST");
+    try {
+      const preferences = await saveAccountPreferencesFor(context.authority, {
+        timeFormat: parsed.data.time_format,
+        pushMessages: parsed.data.push_messages,
+        pushMentions: parsed.data.push_mentions,
+        pushAdded: parsed.data.push_added,
+      });
+      return apiJson(context, { preferences: snakeKeys(preferences) });
+    } catch (error) {
+      return mapDbError(context, error);
+    }
+  }),
+  OPTIONS: (request: Request) => preflight(request, PATCH_ONLY),
 };

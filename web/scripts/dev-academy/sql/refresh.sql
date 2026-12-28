@@ -15,6 +15,7 @@ declare
   s jsonb := d->'scenario';
   r edra_private.dev_runs%rowtype;
   academy uuid;
+  converting boolean := false;
   scoped regclass;
   leftover boolean;
   ref record;
@@ -35,6 +36,32 @@ begin
     raise exception 'dev-academy: the run academy does not have the requested slug';
   end if;
 
+  -- Opt-in conversion for the owner-reviewed fixture only. Match the exact old media inventory
+  -- captured by the CLI so an intervening upload cannot be silently discarded.
+  if d ? 'conversion' then
+    if r.id <> 'aa0f29a1-cb4d-41f2-b44a-57211cc38e8a' or academy <> 'c6c6d388-e7e1-7e94-e2ec-60219c2bc597'
+       or r.project_ref <> 'fgbcjlibwgxylfwmocgx' or d->>'academySlug' <> 'code-camp'
+       or s->'config'->>'recipeVersion' is distinct from 'edra-dev-v9'
+       or (s->'config'->>'studentCount')::int <> 280
+       or r.recipe_version not in ('edra-dev-v3','edra-dev-v9')
+       or exists (select 1 from edra_private.dev_agent_sessions where run_id=r.id and ended_at is null and expires_at>now())
+       or (select jsonb_agg(id order by id) from storage.objects where position(academy::text in name)>0)
+          is distinct from d->'conversion'->'objects'
+       or (select jsonb_agg(id order by id) from public.content_assets where academy_id=academy and not placeholder)
+          is distinct from d->'conversion'->'media'
+       or (select count(*) from edra_private.dev_accounts where run_id=r.id and source_run_id is not null) <> 1
+       or not exists (select 1 from edra_private.dev_accounts where run_id=r.id and logical_id='account:student:shared-01'
+          and source_run_id='61bc040c-1c49-496a-a13b-5445b19e6493' and user_id='e027c994-1707-c0d5-faea-c647ef9380cc'
+          and annual_student_record_id='2c3fffac-c41b-bd17-e999-e1b4590a4db6')
+    then raise exception 'Code Camp conversion inputs changed'; end if;
+    converting := true;
+    -- Match edited profile names without changing Auth or a shared profile.
+    update edra_private.dev_accounts a set display_name=p.full_name from public.profiles p
+      where a.run_id=r.id and a.source_run_id is null and a.user_id=p.id and p.full_name is distinct from a.display_name;
+  end if;
+  if not converting and exists (select 1 from edra_private.dev_accounts a where a.run_id = r.id and a.source_run_id is not null) then
+    raise exception 'dev-academy: shared synthetic student accounts are linked to this academy';
+  end if;
   -- The scenario's people are exactly the registered accounts, with the same logins, names and parent contacts.
   create temp table fx_refresh_people on commit drop as
   select x->>'accountKey' as logical_id, x->>'phone' as phone, x->>'displayName' as name, x->>'parentPhone' as parent_phone
@@ -43,7 +70,10 @@ begin
       where a.user_id is null or a.phone <> p.phone or a.display_name <> p.name or a.state not in ('created', 'loaded'))
     or (select count(*) from edra_private.dev_accounts a where a.run_id = r.id) <> (select count(*) from fx_refresh_people)
     or exists (select 1 from fx_refresh_people p where p.parent_phone is not null and not exists (
-      select 1 from edra_private.dev_contacts c where c.phone = p.parent_phone and c.run_id = r.id and c.logical_id = p.logical_id
+      select 1 from edra_private.dev_contacts c where c.phone = p.parent_phone and ((c.run_id = r.id and c.logical_id = p.logical_id) or (converting and exists (
+          select 1 from edra_private.dev_accounts a join edra_private.dev_accounts src
+            on src.run_id=a.source_run_id and src.user_id=a.user_id
+          where a.run_id=r.id and a.logical_id=p.logical_id and c.run_id=src.run_id and c.logical_id=src.logical_id)))
         and c.purpose = 'parent' and c.released_at is null)) then
     raise exception 'dev-academy: registered accounts differ from the refreshed scenario';
   end if;
@@ -71,9 +101,18 @@ begin
   if exists (select 1 from public.academy_memberships m join edra_private.dev_accounts a on a.user_id = m.user_id
       where a.run_id = r.id and m.academy_id <> academy)
     or exists (select 1 from public.academy_student_profiles p join edra_private.dev_accounts a on a.user_id = p.user_id
-      where a.run_id = r.id and p.academy_id <> academy) then
+      where a.run_id = r.id and p.academy_id <> academy and not (
+        a.kind = 'student' and exists (
+          select 1 from edra_private.dev_accounts o join edra_private.dev_runs orun on orun.id = o.run_id
+          where o.user_id = a.user_id and o.kind = 'student' and o.state = 'loaded'
+            and orun.academy_id = p.academy_id and orun.state = 'ready'
+            and orun.developer_id = r.developer_id and orun.project_ref = r.project_ref
+            and coalesce(o.source_run_id, o.run_id) = coalesce(a.source_run_id, a.run_id)
+        )
+      )) then
     raise exception 'dev-academy: generated accounts belong to other academies';
   end if;
+  if not converting then
   if exists (select 1 from storage.objects o where position(academy::text in o.name) > 0) then
     raise exception 'dev-academy: storage objects reference this academy';
   end if;
@@ -86,6 +125,7 @@ begin
   end if;
   if exists (select 1 from public.content_assets x where x.academy_id = academy and not x.placeholder and x.youtube_id is null) then
     raise exception 'dev-academy: uploaded or provider-managed media exists in this academy';
+  end if;
   end if;
   -- An external YouTube reference is only a link; it goes only when the reviewed apply named exactly these.
   if exists (select 1 from public.content_assets x where x.academy_id = academy and x.youtube_id is not null

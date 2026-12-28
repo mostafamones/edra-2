@@ -216,9 +216,13 @@ async function rpcPage(
   name: "staff_student_assessments" | "staff_student_learning", schema: z.ZodType,
 ) {
   const offset = intParam(params.get("offset"), 0, 0, 100000);
-  if (offset === null) return apiError(context, "INVALID_REQUEST");
+  // Only the assessment history pages by `limit` (1–50, default 24); learning keeps its fixed page.
+  const limit = name === "staff_student_assessments" ? intParam(params.get("limit"), 24, 1, 50) : 24;
+  if (offset === null || limit === null) return apiError(context, "INVALID_REQUEST");
   return withRecord(context, academyId, recordId, async () => {
-    const { data, error } = await context.authority.db.rpc(name, { p_academy_id: academyId, p_record_id: recordId, p_offset: offset });
+    const { data, error } = name === "staff_student_assessments"
+      ? await context.authority.db.rpc(name, { p_academy_id: academyId, p_record_id: recordId, p_offset: offset, p_limit: limit })
+      : await context.authority.db.rpc(name, { p_academy_id: academyId, p_record_id: recordId, p_offset: offset });
     if (error) return apiError(context, error.message === "forbidden" ? "FORBIDDEN" : error.message === "not_found" ? "NOT_FOUND" : "INTERNAL");
     const parsed = schema.safeParse(data);
     return parsed.success ? apiJson(context, snakeKeys({ offset, ...(parsed.data as object) })) : apiError(context, "INTERNAL");
@@ -226,19 +230,26 @@ async function rpcPage(
 }
 
 const score = z.union([z.string(), z.number()]).transform(String);
+const assessmentItem = z.object({
+  id: z.string(), title: z.string(), kind: z.enum(["assignment", "exam"]), work: z.string().nullable(), complete: z.boolean(),
+  score: score.nullable(), maximum: score.nullable(), publicationState: z.string().nullable(),
+  publication: z.object({ total: score, max_score: score.optional(), published_at: z.string() }).nullable(),
+  action: z.enum(["mark", "announce"]).nullable().default(null), version: z.number().nullable().default(null),
+  scoringRevision: z.number().nullable().default(null),
+});
 const assessmentsSchema = z.object({
   total: z.number(),
-  items: z.array(z.object({
-    id: z.string(), title: z.string(), kind: z.enum(["assignment", "exam"]), work: z.string().nullable(), complete: z.boolean(),
-    score: score.nullable(), maximum: score.nullable(), publicationState: z.string().nullable(),
-    publication: z.object({ total: score, max_score: score.optional(), published_at: z.string() }).nullable(),
-  })),
+  /** First page only: the year's counts and every item that needs action (marking first). */
+  counts: z.object({ mark: z.number(), announce: z.number(), announced: z.number() }).nullable().default(null),
+  needsAction: z.array(assessmentItem).nullable().default(null),
+  items: z.array(assessmentItem),
 });
 
 /**
- * GET .../students/{recordId}/assessments?offset= — the web student page's assessment history
+ * GET .../students/{recordId}/assessments?offset=&limit= — the web student page's assessment history
  * (`staff_student_assessments`): private marking (`score`/`maximum`) and the announced result (`publication`)
- * stay separate, so a pending correction never replaces the official result.
+ * stay separate, so a pending correction never replaces the official result. Each item names its `action`
+ * (mark / announce) and the versions an announcement sends; the first page adds the year's `counts` and `needs_action`.
  */
 export const studentAssessmentsResponse = (context: StaffApiContext, academyId: string, recordId: string, params: URLSearchParams) =>
   rpcPage(context, academyId, recordId, params, "staff_student_assessments", assessmentsSchema);

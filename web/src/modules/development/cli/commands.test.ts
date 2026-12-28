@@ -57,7 +57,7 @@ describe("catalogue", () => {
     }
     expect(entries.filter((entry) => entry.writes).map((entry) => entry.name).sort())
       .toEqual(["announcement-activity.set", "announcement-as.apply", "announcement-scope.set", "announcement.correct", "announcement.save", "announcement.withdraw",
-        "assignment.create", "assignment.work", "concern.message", "fixture.apply", "lesson.create", "marks.save", "note.create", "progress-retime.set", "progress-timeline.apply", "progress.set", "section-artwork.set", "shared-student.link"]);
+        "assignment.create", "assignment.work", "avatar.set", "concern.message", "fixture.apply", "lesson.create", "marks.save", "note.create", "progress-retime.set", "progress-timeline.apply", "progress.set", "section-artwork.set", "shared-student.link"]);
   });
 });
 
@@ -89,6 +89,15 @@ describe("runCommand", () => {
     api.examAcademy.mockResolvedValueOnce(null);
     expect(await runCommand(context, "exam.student", { examId: assignment, studentRecordId: student }, false)).toMatchObject({ ok: false, error: "not_found" });
     expect(api.saveMarks).not.toHaveBeenCalled();
+  });
+
+  it("previews a registered synthetic avatar target and requires apply for the write", async () => {
+    api.rpc.mockResolvedValueOnce({ user_id: student, kind: "student" });
+    api.adminRpc.mockResolvedValueOnce({ data: { outcome: "preview", account: "account:student:amal" }, error: null });
+    expect(await runCommand(context, "avatar.preview", { account: "account:student:amal", imageBase64: null }, false))
+      .toMatchObject({ ok: true, data: { outcome: "preview" } });
+    expect(await runCommand(context, "avatar.set", { account: "account:student:amal", imageBase64: null, key }, false))
+      .toMatchObject({ ok: false, error: "apply_required" });
   });
 
   it("requires explicit intent before a part mark replaces question-level entries", async () => {
