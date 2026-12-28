@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View, useWindowDimensions, type AccessibilityActionEvent } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { Button, FONT_FAMILIES, Icon, LIGHT_COLORS, Text, useTheme, type IconName } from "../../design/index.ts";
+import { ArtworkBanner, Button, FONT_FAMILIES, Icon, LIGHT_COLORS, Text, useTheme, type IconName } from "../../design/index.ts";
 
 /**
  * Native exam overview and receipt pieces from the Dec 15 Edra Student prototype (`examPage`, `cube`, `pending`,
@@ -57,38 +57,97 @@ export function BackHeader({ label, onPress }: { label: string; onPress: () => v
 }
 
 /** The always-dark exam hero with the cube artwork, academy, exam title and status. */
-export function ExamHero({ academy, title, status, live }: { academy: string; title: string; status: string; live: boolean }) {
+export function ExamHero({
+  academy,
+  title,
+  status,
+  live,
+  tone,
+  artwork,
+  artworkColor,
+}: {
+  academy: string;
+  title: string;
+  status: string;
+  live: boolean;
+  tone?: "default" | "danger";
+  artwork?: string | null;
+  artworkColor?: string | null;
+}) {
+  const isDanger = tone === "danger" || status.toLowerCase().includes("closed");
+  const statusColor = isDanger ? "#f87171" : live ? "#9df4bb" : "#c2ebd5";
+  const body = (
+    <View style={styles.heroText}>
+      <View style={styles.heroHeader}>
+        <Text variant="caption" style={styles.heroAcademy} numberOfLines={1}>
+          {academy}
+        </Text>
+        <Text
+          variant="title"
+          style={styles.heroTitle}
+          numberOfLines={2}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}
+        >
+          {title}
+        </Text>
+      </View>
+      <View style={styles.status}>
+        <View style={[styles.dot, { backgroundColor: statusColor }]} />
+        <Text variant="label" style={{ color: statusColor }}>
+          {status}
+        </Text>
+      </View>
+    </View>
+  );
+  if (artwork) {
+    return (
+      <View style={styles.heroWrap} accessible accessibilityRole="header" accessibilityLabel={`${title}, ${academy}, ${status}`}>
+        <ArtworkBanner
+          artwork={artwork}
+          color={artworkColor}
+          variant="banner"
+          minHeight={128}
+          contentStyle={styles.heroBannerContent}
+          accessibilityLabel={title}
+        >
+          {body}
+        </ArtworkBanner>
+      </View>
+    );
+  }
   return (
     <View style={styles.hero} accessible accessibilityRole="header" accessibilityLabel={`${title}, ${academy}, ${status}`}>
       <LinearGradient colors={["#102720", "#104432"]} start={{ x: 0, y: 0.23 }} end={{ x: 1, y: 0.77 }} style={StyleSheet.absoluteFill} />
       <Image source={CUBE} accessible={false} resizeMode="contain" style={styles.cube} />
-      <View style={styles.heroText}>
-        <Text variant="caption" style={styles.heroAcademy} numberOfLines={1}>
-          {academy}
-        </Text>
-        <Text variant="title" style={styles.heroTitle} numberOfLines={3}>
-          {title}
-        </Text>
-        <View style={styles.status}>
-          <View style={[styles.dot, { backgroundColor: live ? "#9df4bb" : "#c2ebd5" }]} />
-          <Text variant="label" style={{ color: live ? "#9df4bb" : "#c2ebd5" }}>
-            {status}
-          </Text>
-        </View>
-      </View>
+      {body}
     </View>
   );
 }
 
 /** An icon-led fact row: `[icon] Label ........ Value`, divided by hairlines. */
-export function FactRow({ icon, label, value, detail, top }: { icon: IconName; label: string; value?: string; detail?: string; top?: boolean }) {
+export function FactRow({
+  icon,
+  label,
+  value,
+  detail,
+  trailing,
+  top,
+  singleLineValue,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  value?: string;
+  detail?: string;
+  trailing?: ReactNode;
+  top?: boolean;
+  singleLineValue?: boolean;
+  onPress?: () => void;
+}) {
   const { colors } = useTheme();
-  return (
-    <View
-      accessible
-      accessibilityLabel={[label, value, detail].filter(Boolean).join(", ")}
-      style={[styles.row, top && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline }]}
-    >
+  const content = (
+    <>
       <Icon name={icon} size={20} color={colors.mutedForeground} />
       <View style={styles.rowText}>
         <Text variant="bodyMedium">
@@ -100,11 +159,37 @@ export function FactRow({ icon, label, value, detail, top }: { icon: IconName; l
           </Text>
         )}
       </View>
-      {!!value && (
-        <Text variant="bodyStrong" style={styles.rowValue}>
-          {value}
-        </Text>
+      {trailing ?? (
+        !!value && (
+          <Text
+            variant="bodyStrong"
+            numberOfLines={singleLineValue || onPress ? 1 : undefined}
+            style={styles.rowValue}
+          >
+            {value}
+          </Text>
+        )
       )}
+      {onPress ? <Icon name="chevron-right" size={16} color={colors.mutedForeground} /> : null}
+    </>
+  );
+  const borderStyle = top ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline } : undefined;
+  const a11yLabel = [label, value, detail].filter(Boolean).join(", ");
+  if (onPress) {
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={a11yLabel}
+        style={({ pressed }) => [styles.row, borderStyle, pressed && { backgroundColor: colors.surfaceMuted }]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+  return (
+    <View accessible accessibilityLabel={a11yLabel} style={[styles.row, borderStyle]}>
+      {content}
     </View>
   );
 }
@@ -284,10 +369,33 @@ export function FooterButton({
   label: string;
   onPress: () => void;
   trailingIcon?: IconName;
-  variant?: "primary" | "outline";
+  variant?: "primary" | "secondary" | "outline";
   disabled?: boolean;
 }) {
+  const { colors } = useTheme();
   if (variant === "outline") return <Button fullWidth style={styles.cta} label={label} onPress={onPress} variant="outline" disabled={disabled} />;
+  if (variant === "secondary") {
+    return (
+      <Pressable
+        onPress={onPress}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled }}
+        style={({ pressed }) => [
+          styles.cta,
+          styles.emerald,
+          { backgroundColor: pressed ? colors.surfaceElevated : colors.surfaceMuted },
+          disabled && { opacity: 0.5 },
+        ]}
+      >
+        <Text variant="bodyStrong" style={{ color: colors.foreground }}>
+          {label}
+        </Text>
+        {trailingIcon && <Icon name={trailingIcon} size={18} color={colors.foreground} />}
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       onPress={onPress}
@@ -309,21 +417,31 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 18, paddingVertical: 6, flexDirection: "row" },
   back: { flexDirection: "row", alignItems: "center", gap: 15, minHeight: 44 },
   backLabel: { fontSize: 18, lineHeight: 24 },
+  heroWrap: {
+    marginHorizontal: 14,
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  heroBannerContent: {
+    flexGrow: 1,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+    maxWidth: "100%",
+  },
   hero: {
-    marginHorizontal: 18,
+    marginHorizontal: 14,
     marginTop: 4,
     marginBottom: 12,
     borderRadius: 20,
     overflow: "hidden",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.125)",
-    minHeight: 126,
+    minHeight: 128,
     justifyContent: "center",
   },
-  cube: { position: "absolute", top: 0, bottom: 0, right: -5, width: "46%", height: "100%" },
-  heroText: { paddingVertical: 24, paddingHorizontal: 17, maxWidth: "62%" },
-  heroAcademy: { color: "#c2ebd5", opacity: 0.88 },
-  heroTitle: { color: "#FFFFFF", fontSize: 25, lineHeight: 31, marginVertical: 7 },
+  cube: { position: "absolute", top: 0, bottom: 0, right: -4, width: "39%", height: "100%" },
+  heroText: { flexGrow: 1, justifyContent: "space-between", paddingVertical: 16, paddingHorizontal: 18, maxWidth: "70%", gap: 8 },
+  heroHeader: { flexGrow: 1, justifyContent: "center" },
+  heroAcademy: { color: "#c2ebd5", opacity: 0.62, lineHeight: 16 },
+  heroTitle: { color: "#FFFFFF", fontFamily: FONT_FAMILIES.headingBold, fontSize: 22, lineHeight: 26, letterSpacing: -0.3, marginTop: 1 },
   status: { flexDirection: "row", alignItems: "center", gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3 },
   row: { flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 13, paddingHorizontal: INSET, minHeight: 50 },
@@ -354,10 +472,10 @@ const styles = StyleSheet.create({
   ringCircle: { position: "absolute", top: 0, width: RING, height: RING, borderRadius: RING / 2, borderWidth: STROKE },
   halfClip: { position: "absolute", top: 0, width: RING / 2, height: RING, overflow: "hidden" },
   cap: { position: "absolute", width: STROKE, height: STROKE, borderRadius: STROKE / 2 },
-  ringText: { alignItems: "center" },
-  percent: { fontFamily: FONT_FAMILIES.headingSemiBold, fontSize: 55, lineHeight: 61, letterSpacing: -2 },
+  ringText: { alignItems: "center", marginTop: -2 },
+  percent: { fontFamily: FONT_FAMILIES.headingSemiBold, fontSize: 55, lineHeight: 64, letterSpacing: -2 },
   percentSign: { fontFamily: FONT_FAMILIES.headingSemiBold, fontSize: 33, letterSpacing: -1 },
-  points: { fontSize: 16, marginTop: 8 },
+  points: { fontSize: 16, lineHeight: 20, marginTop: -10 },
   corrected: { marginTop: 14, textAlign: "center" },
   footer: { paddingTop: 12, paddingHorizontal: 20, paddingBottom: 12, borderTopWidth: StyleSheet.hairlineWidth },
   cta: { minHeight: 49 },

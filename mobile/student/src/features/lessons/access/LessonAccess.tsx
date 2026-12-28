@@ -23,7 +23,7 @@ import {
 import { useHour12 } from "../../../services.tsx";
 import { LessonAccessFlow, type LessonAccessCallbacks } from "./accessFlow.ts";
 import { accessTime, COUPON_MAX_LENGTH, type LessonAccessInput, type LessonPrerequisite } from "./accessModel.ts";
-import { ACCESS_MESSAGES, extensionTerms, extensionUsedMessage, grantedMessage, prerequisiteLabel, revokedMessage } from "./messages.ts";
+import { ACCESS_MESSAGES, extensionTerms, grantedMessage, prerequisiteLabel, revokedMessage } from "./messages.ts";
 
 export type LessonAccessProps = Readonly<{
   /** The lesson page's latest lesson answer, mapped to the access facts. */
@@ -37,6 +37,8 @@ export type LessonAccessProps = Readonly<{
   onReread?: LessonAccessCallbacks["onReread"];
   /** Opens a required lesson or assessment; rows have no press action when absent. */
   onOpenPrerequisite?: (item: LessonPrerequisite) => void;
+  /** Suppresses the panel's own status header when the host page already renders it. */
+  hideStatus?: boolean;
   clock?: Clock;
 }>;
 
@@ -46,9 +48,9 @@ export type LessonAccessProps = Readonly<{
  * Renders nothing while access is active, the lesson is upcoming or the academy can't learn (the page shows
  * the academy state). Key the component by account, academy and lesson.
  */
-export function LessonAccess({ input, service, scope, onGranted, onReread, onOpenPrerequisite, clock }: LessonAccessProps) {
+export function LessonAccess({ input, service, scope, onGranted, onReread, onOpenPrerequisite, hideStatus = false, clock }: LessonAccessProps) {
   const flow = useLessonAccessFlow({ input, service, scope, clock, callbacks: { onGranted, onReread } });
-  return <LessonAccessPanel flow={flow} onOpenPrerequisite={onOpenPrerequisite} />;
+  return <LessonAccessPanel flow={flow} onOpenPrerequisite={onOpenPrerequisite} hideStatus={hideStatus} />;
 }
 
 /**
@@ -86,10 +88,11 @@ export function useLessonAccessFlow({
 export type LessonAccessPanelProps = Readonly<{
   flow: LessonAccessFlow;
   onOpenPrerequisite?: (item: LessonPrerequisite) => void;
+  hideStatus?: boolean;
 }>;
 
 /** The presentation of a `LessonAccessFlow`, for pages that own the flow themselves. */
-export function LessonAccessPanel({ flow, onOpenPrerequisite }: LessonAccessPanelProps) {
+export function LessonAccessPanel({ flow, onOpenPrerequisite, hideStatus = false }: LessonAccessPanelProps) {
   useSyncExternalStore(flow.subscribe, () => flow.version);
   const hour12 = useHour12();
   const { offer, input, granted } = flow;
@@ -109,26 +112,22 @@ export function LessonAccessPanel({ flow, onOpenPrerequisite }: LessonAccessPane
     case "academy":
       return null;
     case "revoked":
+      if (hideStatus && !coupon) return null;
       return (
         <View style={styles.stack}>
-          <AccessStatus tone="danger" icon="alert-circle" title={ACCESS_MESSAGES.revoked} detail={revokedMessage(input.academyName)} />
+          {hideStatus ? null : <AccessStatus tone="danger" icon="alert-circle" title={ACCESS_MESSAGES.revoked} detail={revokedMessage(input.academyName)} />}
           {coupon}
         </View>
       );
     case "locked":
-      return <AccessStatus tone="neutral" icon="lock-password" title={ACCESS_MESSAGES.locked} />;
+      return hideStatus ? null : <AccessStatus tone="neutral" icon="lock-password" title={ACCESS_MESSAGES.locked} />;
     case "extension_used":
-      return (
-        <View style={styles.stack}>
-          <ExpiredStatus expiredAt={offer.expiredAt} />
-          <Note icon="calendar-03" message={extensionUsedMessage(input.academyName)} />
-          {coupon}
-        </View>
-      );
+      return hideStatus ? null : <ExpiredStatus expiredAt={offer.expiredAt} />;
     case "prerequisites":
+      if (hideStatus && !offer.missing.length) return null;
       return (
         <View style={styles.stack}>
-          {offer.expiredAt !== null || input.state === "expired" ? (
+          {hideStatus ? null : offer.expiredAt !== null || input.state === "expired" ? (
             <ExpiredStatus expiredAt={offer.expiredAt} />
           ) : (
             <AccessStatus tone="neutral" icon="lock-password" title={ACCESS_MESSAGES.locked} />
@@ -136,21 +135,24 @@ export function LessonAccessPanel({ flow, onOpenPrerequisite }: LessonAccessPane
           <Prerequisites items={offer.missing} onOpen={onOpenPrerequisite} />
         </View>
       );
-    case "extension":
+    case "extension": {
+      const canExtend = flow.canOpen("extension");
+      if (hideStatus && !canExtend) return null;
       return (
         <View style={styles.stack}>
-          <ExpiredStatus expiredAt={offer.expiredAt} />
-          {flow.canOpen("extension") ? (
+          {hideStatus ? null : <ExpiredStatus expiredAt={offer.expiredAt} />}
+          {canExtend ? (
             <Button label={ACCESS_MESSAGES.extend} leadingIcon="calendar-03" variant="secondary" fullWidth onPress={() => flow.openExtension()} />
           ) : null}
-          {coupon}
           <ExtensionSheet flow={flow} />
         </View>
       );
+    }
     case "coupon":
+      if (hideStatus && !coupon) return null;
       return (
         <View style={styles.stack}>
-          <AccessStatus tone="neutral" icon="lock-password" title={ACCESS_MESSAGES.locked} />
+          {hideStatus ? null : <AccessStatus tone="neutral" icon="lock-password" title={ACCESS_MESSAGES.locked} />}
           {coupon}
         </View>
       );
@@ -279,18 +281,6 @@ function AccessStatus({ tone, icon, title, detail }: Readonly<{ tone: StatusTone
   );
 }
 
-function Note({ icon, message }: Readonly<{ icon: IconName; message: string }>) {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.note, { backgroundColor: colors.surfaceMuted }]} accessible accessibilityRole="text" accessibilityLabel={message}>
-      <Icon name={icon} size={20} color={colors.mutedForeground} />
-      <Text variant="body" tone="muted" style={styles.noteText}>
-        {message}
-      </Text>
-    </View>
-  );
-}
-
 function Prerequisites({ items, onOpen }: Readonly<{ items: readonly LessonPrerequisite[]; onOpen?: (item: LessonPrerequisite) => void }>) {
   if (!items.length) return null;
   return (
@@ -323,8 +313,6 @@ const styles = StyleSheet.create({
   status: { flexDirection: "row", alignItems: "center", gap: SPACING.sm, minHeight: LAYOUT.minTapTarget },
   statusTile: { width: 40, height: 40, borderRadius: RADII.sm, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
   statusBody: { flex: 1, gap: 2 },
-  note: { flexDirection: "row", alignItems: "flex-start", gap: SPACING.sm, padding: SPACING.md, borderRadius: RADII.md },
-  noteText: { flex: 1 },
   sectionLabel: { paddingBottom: SPACING.xs },
   sheetBody: { gap: SPACING.md },
   terms: { gap: SPACING.xs },

@@ -94,17 +94,6 @@ export function ExamQuestions(props: Props) {
         automaticallyAdjustKeyboardInsets
       >
         {props.details}
-        <View style={styles.row}>
-          <Text tone="muted">{props.solution ? "Answer review" : `${questions.length - missing.length} of ${questions.length} answered`}</Text>
-          {question && (
-            <Button
-              variant="ghost"
-              size="sm"
-              label={showList ? `Back to Q${question.number}` : `Questions · ${index + 1}/${questions.length}`}
-              onPress={() => setScreen(showList ? "question" : "navigator")}
-            />
-          )}
-        </View>
         {showList ? (
           <>
             <Text variant="section">{reviewing ? "Review answers" : "Questions"}</Text>
@@ -119,7 +108,6 @@ export function ExamQuestions(props: Props) {
               </View>
             )}
             {props.parts.map((group) => {
-              const last = lastIn(group);
               return (
                 <View key={group.id} style={styles.block}>
                   <View style={styles.row}>
@@ -127,7 +115,6 @@ export function ExamQuestions(props: Props) {
                       {group.title}
                       {group === part ? " · Current" : ""}
                     </Text>
-                    {last && <Button size="sm" variant="ghost" label={`Go to Q${last.number}`} onPress={() => show(last.id)} />}
                   </View>
                   {group.questions.map((item) => {
                     const value = props.value(item.id);
@@ -155,7 +142,14 @@ export function ExamQuestions(props: Props) {
                             {props.issue(item.id)}
                           </Text>
                         )}
-                        {!item.excluded && props.flagged?.has(item.id) && <Text variant="label">Flagged</Text>}
+                        {!item.excluded && props.flagged?.has(item.id) && (
+                          <View style={styles.flaggedBadge}>
+                            <Icon name="bookmark-02" size={14} color={colors.status.warning.foreground} />
+                            <Text variant="label" style={{ color: colors.status.warning.foreground }}>
+                              Flagged
+                            </Text>
+                          </View>
+                        )}
                       </Pressable>
                     );
                   })}
@@ -166,7 +160,12 @@ export function ExamQuestions(props: Props) {
               (reviewing ? (
                 <>
                   {props.reviewStatus}
-                  <Button label="Submit exam" disabled={!props.submit} onPress={confirm} />
+                  <View style={styles.reviewActions}>
+                    {question ? (
+                      <Button variant="secondary" label="Back" onPress={() => setScreen("question")} />
+                    ) : null}
+                    <Button label="Submit exam" disabled={!props.submit} onPress={confirm} />
+                  </View>
                 </>
               ) : (
                 <Button label="Review answers" onPress={() => setScreen("review")} />
@@ -207,12 +206,26 @@ export function ExamQuestions(props: Props) {
                 </Text>
               )}
               {!solution && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  label={props.flagged?.has(question.id) ? "Unflag" : "Flag"}
+                <Pressable
                   onPress={() => props.toggleFlag?.(question.id)}
-                />
+                  accessibilityRole="button"
+                  accessibilityLabel={props.flagged?.has(question.id) ? "Remove bookmark" : "Bookmark question"}
+                  accessibilityState={{ selected: Boolean(props.flagged?.has(question.id)) }}
+                  hitSlop={6}
+                  style={({ pressed }) => [
+                    styles.flagButton,
+                    {
+                      backgroundColor: props.flagged?.has(question.id) ? colors.status.warning.background : colors.surfaceMuted,
+                      opacity: pressed ? 0.7 : 1,
+                    },
+                  ]}
+                >
+                  <Icon
+                    name="bookmark-02"
+                    size={18}
+                    color={props.flagged?.has(question.id) ? colors.status.warning.foreground : colors.mutedForeground}
+                  />
+                </Pressable>
               )}
             </View>
             {part.questions.length > 1 && (
@@ -252,8 +265,12 @@ export function ExamQuestions(props: Props) {
                         style={{ textDecorationLine: item.excluded ? "line-through" : "none" }}
                       >
                         {item.number}
-                        {marked ? " •" : ""}
                       </Text>
+                      {marked && (
+                        <View style={styles.bookmarkMark} pointerEvents="none">
+                          <Icon name="bookmark-02" size={12} color={colors.status.warning.foreground} />
+                        </View>
+                      )}
                       {correct != null && (
                         <Icon name={correct ? "tick-02" : "cancel-01"} size={14} color={correct ? colors.primary : colors.destructive} />
                       )}
@@ -369,7 +386,7 @@ export function ExamQuestions(props: Props) {
         <>
           <Hairline />
           <View style={[styles.row, styles.footer]}>
-            <Button variant="ghost" label="Previous" disabled={!index} onPress={() => show(questions[index - 1]!.id)} />
+            <Button variant="secondary" label="Previous" disabled={!index} onPress={() => show(questions[index - 1]!.id)} />
             <Button
               label={questions[index + 1] ? "Next" : props.solution ? "Done" : "Review"}
               onPress={() => (questions[index + 1] ? show(questions[index + 1]!.id) : props.solution ? props.done() : setScreen("review"))}
@@ -397,6 +414,10 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  reviewActions: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 4 },
+  flagButton: { width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center" },
+  flaggedBadge: { flexDirection: "row", alignItems: "center", gap: 4 },
+  bookmarkMark: { position: "absolute", top: 3, right: 3 },
   grow: { flex: 1 },
   choice: { flexDirection: "row", alignItems: "center", minHeight: 50, gap: 12, padding: 14, borderRadius: 16, borderWidth: 1 },
   input: { borderWidth: 1, borderRadius: 14, padding: 12, minHeight: 160, textAlignVertical: "top", fontSize: 17 },

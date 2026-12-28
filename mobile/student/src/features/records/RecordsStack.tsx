@@ -25,6 +25,7 @@ export type RecordsServices = Readonly<{
 
 type RecordsNavigation = Pick<HomeNavigation, "openResults" | "openAttendance" | "openClass"> & {
   openNotifications?: () => void;
+  openLesson?: (target: LessonTarget) => void;
 };
 type ListTarget = { academyId: string | null };
 type NotificationsParams = {
@@ -91,6 +92,11 @@ export function RecordsStack({
               openNotifications: notifications ? () => {
                 const academyId = available.selection.kind === "academy" ? available.selection.academyId : null;
                 navigation.navigate("Notifications", { academyId, initialAnnouncement: null });
+              } : undefined,
+              openLesson: Lesson && lessonPages ? (target) => {
+                if (canFollowRecordsLink(available, target.academyId)) {
+                  navigation.push("ClassLesson", target);
+                }
               } : undefined,
             } : {})}
           </>

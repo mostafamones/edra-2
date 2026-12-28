@@ -177,7 +177,7 @@ function UnitView({
                   <LessonLine
                     row={row}
                     isContinue={row.row.id === page.unit.continueLessonId}
-                    onPress={openLesson && row.openable ? () => openLesson(lessonTarget(page.academy.id, row.row)) : undefined}
+                    onPress={openLesson && row.openable ? () => openLesson(lessonTarget(page.academy.id, row.row, page.unit.artwork ?? page.academy.artwork)) : undefined}
                   />
                 )}
                 <Hairline />

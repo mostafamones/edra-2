@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 
-import type { LessonScope } from "../../api/studentLessons.ts";
+import type { CurriculumArtwork, LessonScope } from "../../api/studentLessons.ts";
 import type { HomeContext } from "../home/seams.ts";
 
 /**
@@ -23,7 +23,7 @@ export type UnitTarget = Readonly<{
 }>;
 
 /** A lesson's page. Lesson detail has no scope parameter. */
-export type LessonTarget = Readonly<{ academyId: string; lessonId: string; title: string }>;
+export type LessonTarget = Readonly<{ academyId: string; lessonId: string; title: string; artwork?: CurriculumArtwork }>;
 
 /** The Lessons tab's own native stack. `Unit` and `Lesson` are registered only when bound. */
 export type LessonsStackParamList = {

@@ -1,3 +1,4 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Modal,
@@ -17,7 +18,7 @@ import type { AccountScope } from "../../core/scope.ts";
 import {
   ArtworkBanner,
   EmptyState,
-  Hairline,
+  FONT_FAMILIES,
   Icon,
   InlineFeedback,
   LAYOUT,
@@ -27,15 +28,15 @@ import {
   Sheet,
   SkeletonBlock,
   Text,
+  resolveArtwork,
   useTheme,
   type IconName,
 } from "../../design/index.ts";
 import { useModel } from "../../services.tsx";
 import { useAnnounce } from "../registration/hooks.ts";
 import { accessStatus } from "../academy/messages.ts";
-import { initials } from "../home/selection.ts";
 import { StudentIdModel } from "./idModel.ts";
-import { ID_MESSAGES, cardHeaderLabel, cardYear, detailRows } from "./messages.ts";
+import { ID_MESSAGES, detailRows } from "./messages.ts";
 import { QrCode } from "./QrCode.tsx";
 
 const INSET = SPACING.lg;
@@ -228,68 +229,72 @@ function Pager({
   );
 }
 
-/** The card face: artwork with academy name and year, the record name with the level beneath, the QR and code. */
+/** Full-gradient Student ID pass: academy meta + student name with artwork, fused white QR, and student code. */
 function IdCard({ id, onEnlarge }: { id: StudentId; onEnlarge: () => void }) {
-  const { colors } = useTheme();
   const { width } = useWindowDimensions();
-  const year = cardYear(id);
-  const letters = initials(id.record.fullName);
-  const qrSize = Math.min(CARD_QR_MAX, width - INSET * 2 - SPACING.xxl * 2);
+  const resolved = resolveArtwork(id.academy.bannerArtwork, id.academy.bannerColor);
+  const qrSize = Math.min(CARD_QR_MAX, width - INSET * 2 - SPACING.xl * 2);
+  const headerLabel = [id.record.fullName, id.academy.name].filter(Boolean).join(", ");
   return (
-    <View style={[styles.card, { backgroundColor: colors.surfaceElevated, borderColor: colors.border }]}>
-      <ArtworkBanner artwork={id.academy.bannerArtwork} color={id.academy.bannerColor} variant="banner" minHeight={128} style={styles.cardBanner}>
-        <View accessible accessibilityRole="header" accessibilityLabel={cardHeaderLabel(id)} style={styles.bannerText}>
-          <Text variant="title" tone="onBanner" numberOfLines={3}>
+    <View style={styles.card}>
+      <LinearGradient
+        colors={[resolved.palette.bgFrom, resolved.palette.bgTo]}
+        start={{ x: 0.05, y: 0.05 }}
+        end={{ x: 0.95, y: 0.95 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <ArtworkBanner
+        artwork={id.academy.bannerArtwork}
+        color={id.academy.bannerColor}
+        variant="banner"
+        minHeight={122}
+        showGradient={false}
+        artworkOpacity={0.55}
+        style={styles.cardBanner}
+        contentStyle={styles.bannerContent}
+      >
+        <View accessible accessibilityRole="header" accessibilityLabel={headerLabel} style={styles.bannerText}>
+          <Text variant="caption" tone="onBanner" style={styles.academyMeta} numberOfLines={1}>
             {id.academy.name}
           </Text>
-          {year ? (
-            <Text variant="caption" tone="onBanner">
-              {year}
-            </Text>
-          ) : null}
-        </View>
-      </ArtworkBanner>
-      <View style={styles.person} accessible accessibilityLabel={[id.record.fullName, id.record.levelName].filter(Boolean).join(", ")}>
-        <View style={[styles.avatar, { backgroundColor: colors.primaryTint }]}>
-          {letters ? (
-            <Text variant="label" style={{ color: colors.primaryTintForeground }} maxFontSizeMultiplier={1.4}>
-              {letters}
-            </Text>
-          ) : (
-            <Icon name="user-circle" size={24} color={colors.primaryTintForeground} />
-          )}
-        </View>
-        <View style={styles.personText}>
-          <Text variant="cardTitle" style={styles.natural}>
+          <Text
+            variant="title"
+            tone="onBanner"
+            style={[styles.natural, styles.studentName]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.72}
+          >
             {id.record.fullName}
           </Text>
-          {id.record.levelName ? (
-            <Text variant="body" tone="muted">
-              {id.record.levelName}
-            </Text>
-          ) : null}
         </View>
-      </View>
+      </ArtworkBanner>
       {id.qrPayload && id.studentCode ? (
         <>
-          <Hairline />
+          <View style={styles.cardDivider} />
           <View style={styles.codeBlock}>
-            <Pressable
-              onPress={onEnlarge}
-              accessibilityRole="button"
-              accessibilityLabel={ID_MESSAGES.enlarge}
-              style={({ pressed }) => [styles.qrFrame, { opacity: pressed ? 0.85 : 1 }]}
-            >
-              <QrCode payload={id.qrPayload} size={qrSize} />
-            </Pressable>
-            <View accessible accessibilityLabel={`${ID_MESSAGES.studentCode}, ${spell(id.studentCode)}`} style={styles.codeText}>
-              <Text variant="caption" tone="muted">
-                {ID_MESSAGES.studentCode}
-              </Text>
-              <Text variant="title" style={styles.code} selectable={false}>
-                {id.studentCode}
-              </Text>
-            </View>
+          <Pressable
+            onPress={onEnlarge}
+            accessibilityRole="button"
+            accessibilityLabel={ID_MESSAGES.enlarge}
+            style={({ pressed }) => [styles.qrFrame, { opacity: pressed ? 0.8 : 1 }]}
+          >
+            <QrCode
+              payload={id.qrPayload}
+              size={qrSize}
+              darkColor="rgba(255, 255, 255, 0.96)"
+              lightColor="transparent"
+              quietZone={1}
+            />
+          </Pressable>
+          <View accessible accessibilityLabel={`${ID_MESSAGES.studentCode}, ${spell(id.studentCode)}`} style={styles.codeText}>
+            <Text variant="caption" tone="onBanner" style={styles.codeLabel}>
+              {ID_MESSAGES.studentCode}
+            </Text>
+            <Text variant="title" tone="onBanner" style={styles.code} selectable={false}>
+              {id.studentCode}
+            </Text>
+          </View>
           </View>
         </>
       ) : null}
@@ -325,15 +330,18 @@ function AccessLine({ id }: { id: StudentId }) {
 }
 
 function DetailRows({ id }: { id: StudentId }) {
+  const { colors } = useTheme();
   const rows = detailRows(id);
   return (
-    <View>
+    <View style={styles.detailsWrap}>
       <Text variant="section" style={styles.detailsTitle}>
         {id.academy.name}
       </Text>
-      {rows.map(([title, value], position) => (
-        <ListRow key={title} title={title} trailingTitle={value} showDivider={position < rows.length - 1} />
-      ))}
+      <View style={[styles.detailsCard, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+        {rows.map(([title, value], position) => (
+          <ListRow key={title} title={title} trailingTitle={value} showDivider={position < rows.length - 1} />
+        ))}
+      </View>
     </View>
   );
 }
@@ -401,22 +409,31 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: "row", flexGrow: 1, borderRadius: RADII.pill, padding: SPACING.xxs, gap: SPACING.xxs },
   tab: { flexGrow: 1, minHeight: LAYOUT.minTapTarget, paddingHorizontal: SPACING.md, borderRadius: RADII.pill, alignItems: "center", justifyContent: "center" },
   page: { paddingHorizontal: INSET, gap: SPACING.md },
-  card: { borderRadius: RADII.xl, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
+  card: { borderRadius: RADII.xl, overflow: "hidden", position: "relative" },
   cardBanner: { borderRadius: 0 },
-  bannerText: { gap: SPACING.xxs },
-  person: { flexDirection: "row", alignItems: "center", gap: SPACING.sm, padding: SPACING.lg },
-  avatar: { width: 48, height: 48, borderRadius: RADII.pill, alignItems: "center", justifyContent: "center" },
-  personText: { flex: 1, gap: 2 },
+  bannerContent: { paddingHorizontal: SPACING.lg, paddingVertical: SPACING.md, maxWidth: "100%", justifyContent: "center" },
+  bannerText: { gap: 1 },
+  academyMeta: { opacity: 0.65 },
+  studentName: { fontSize: 22, lineHeight: 27 },
   // Arabic and Latin record names keep their natural direction.
   natural: { writingDirection: "auto" },
-  codeBlock: { alignItems: "center", gap: SPACING.md, padding: SPACING.xl },
-  qrFrame: { borderRadius: RADII.md, overflow: "hidden" },
+  cardDivider: { height: StyleSheet.hairlineWidth, backgroundColor: "rgba(255, 255, 255, 0.14)" },
+  codeBlock: { alignItems: "center", gap: SPACING.md, paddingHorizontal: SPACING.lg, paddingTop: SPACING.xl, paddingBottom: SPACING.xl },
+  qrFrame: {
+    borderRadius: RADII.lg,
+    padding: SPACING.sm,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    overflow: "hidden",
+  },
   codeText: { alignItems: "center", gap: 2 },
-  code: { writingDirection: "ltr", letterSpacing: 2, fontVariant: ["tabular-nums"] },
+  codeLabel: { opacity: 0.62 },
+  code: { fontFamily: FONT_FAMILIES.headingBold, writingDirection: "ltr", letterSpacing: 2.5, fontVariant: ["tabular-nums"] },
   status: { flexDirection: "row", alignItems: "center", gap: SPACING.sm, paddingVertical: SPACING.xs },
   statusIcon: { width: 32, height: 32, borderRadius: RADII.sm, alignItems: "center", justifyContent: "center" },
   statusText: { flex: 1 },
-  detailsTitle: { paddingHorizontal: INSET, paddingBottom: SPACING.xs },
+  detailsWrap: { gap: SPACING.xs },
+  detailsTitle: { paddingBottom: 2 },
+  detailsCard: { borderRadius: RADII.lg, borderWidth: StyleSheet.hairlineWidth, overflow: "hidden" },
   enlarged: { flex: 1, backgroundColor: "#FFFFFF" },
   close: { alignSelf: "flex-end", width: 44, height: 44, marginEnd: SPACING.sm, alignItems: "center", justifyContent: "center" },
   enlargedBody: { flexGrow: 1, alignItems: "center", justifyContent: "center", gap: SPACING.lg, paddingHorizontal: SPACING.xl },

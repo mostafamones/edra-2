@@ -42,8 +42,38 @@ export const dateLabel = (date: string, hour12 = true) =>
     minute: "2-digit",
     ...(hour12 ? { hour12: true } : { hourCycle: "h23" }),
   });
-const day = (date: number) =>
-  new Date(date).toLocaleDateString("en-GB", { timeZone: zone, weekday: "long", day: "numeric", month: "short", year: "numeric" });
+const weekdayLong = new Intl.DateTimeFormat("en-US", { timeZone: zone, weekday: "long" });
+const dayMonth = new Intl.DateTimeFormat("en-GB", { timeZone: zone, day: "numeric", month: "short" });
+const WEEK_MS = 7 * 86_400_000;
+const DAY_MS = 86_400_000;
+
+function utcDayMs(instant: number): number {
+  return Date.parse(calendarDay.format(instant));
+}
+
+function workGroup(date: string | null, now: number, overdue: boolean, inPersonOnly: boolean): string {
+  if (!date) return inPersonOnly ? "In-person work only" : "No date";
+  if (overdue) return "Overdue";
+  const todayMs = utcDayMs(now);
+  const targetMs = utcDayMs(Date.parse(date));
+  const deltaDays = Math.round((targetMs - todayMs) / DAY_MS);
+  if (deltaDays === 0) return "Today";
+  if (deltaDays === 1) return "Tomorrow";
+  if (deltaDays > 1 && deltaDays < 7) return weekdayLong.format(targetMs);
+  if (deltaDays >= 7 && deltaDays < 14) return "Next week";
+  if (deltaDays >= 14) {
+    const bucket = Math.floor(deltaDays / 7);
+    const startMs = todayMs + bucket * WEEK_MS;
+    const endMs = startMs + 6 * DAY_MS;
+    return `${dayMonth.format(startMs)} - ${dayMonth.format(endMs)}`;
+  }
+  // Past dates: group into rolling 7-day ranges like "28 Nov - 21 Nov".
+  const weeksAgo = Math.floor((todayMs - targetMs - 1) / WEEK_MS) + 1;
+  const endMs = todayMs - (weeksAgo - 1) * WEEK_MS - DAY_MS;
+  const startMs = endMs - 6 * DAY_MS;
+  return `${dayMonth.format(endMs)} - ${dayMonth.format(startMs)}`;
+}
+
 /** Show a date only when there is a start window to act on. */
 export function examDate(e: Pick<WorkPage["exams"][number], "action" | "opensAt" | "closesAt">, hour12 = true) {
   const opening = e.action === "not_yet_open",
@@ -65,13 +95,19 @@ export async function allWork(service: WorkService, call: Call) {
   throw Error("Incomplete Work list");
 }
 export function workRows(academy: { id: string; name: string }, page: Omit<WorkPage, "hasMore">, now: number, hour12 = true) {
-  const group = (date: string | null, overdue: boolean) =>
-    !date ? "No date" : overdue ? "Overdue" : day(Date.parse(date)) === day(now) ? "Today" : day(Date.parse(date));
   return [
-    ...page.assignments.map((a) => {
+    ...page.assignments
+      .filter((a) => {
+        const submitted = !!(a.receipt || a.result);
+        // Omit unsubmitted assignments that are closed and can no longer be solved.
+        if (!submitted && a.blockedReason === "assignment_closed") return false;
+        return true;
+      })
+      .map((a) => {
       const date = a.receipt?.submittedAt ?? a.result?.publishedAt ?? a.dueAt,
         submitted = !!(a.receipt || a.result),
-        late = !!a.dueAt && Date.parse(a.dueAt) < now && !submitted && a.canEdit;
+        late = !!a.dueAt && Date.parse(a.dueAt) < now && !submitted && a.canEdit,
+        inPersonOnly = !date && a.blockedReason === "in_person_disabled";
       const status = a.result
         ? `${a.result.total} / ${a.result.maxScore}`
         : a.receipt
@@ -89,8 +125,9 @@ export function workRows(academy: { id: string; name: string }, page: Omit<WorkP
         title: a.title,
         submitted,
         date,
-        group: group(date, late),
-        stamp: date ? workStamp(date, now, hour12) : status || "No deadline",
+        inPersonOnly,
+        group: workGroup(date, now, late, inPersonOnly),
+        stamp: date ? workStamp(date, now, hour12) : inPersonOnly ? "" : status || "No deadline",
         academy: academy.name,
         info: [status, date && `${submitted ? "" : "Due "}${dateLabel(date, hour12)}`].filter(Boolean).join(" · "),
       };
@@ -104,7 +141,8 @@ export function workRows(academy: { id: string; name: string }, page: Omit<WorkP
         title: e.title,
         submitted,
         date,
-        group: group(date, false),
+        inPersonOnly: false,
+        group: workGroup(date, now, false, false),
         stamp: date ? workStamp(date, now, hour12) : availability[e.action],
         academy: academy.name,
         info: [availability[e.action], label].filter(Boolean).join(" · "),
@@ -119,7 +157,7 @@ export function sorted(rows: Row[], submitted: boolean, type: string) {
     .sort(
       (a, b) =>
         Number(b.group === "Overdue") - Number(a.group === "Overdue") ||
-        (!a.date ? Number(!!b.date) : !b.date ? -1 : (Date.parse(a.date) - Date.parse(b.date)) * (submitted ? -1 : 1)),
+        (!a.date ? Number(!!b.date) : !b.date ? -1 : Date.parse(b.date) - Date.parse(a.date)),
     );
 }
 export function mode(p: Part) {

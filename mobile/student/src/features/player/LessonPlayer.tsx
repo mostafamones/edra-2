@@ -310,6 +310,7 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
                 model={model}
                 source={source as typeof source & { material: StreamMaterial }}
                 title={props.title}
+                referer={props.youtubeOrigin}
                 stageLayout={stageLayout}
                 fullscreen={fullscreen}
                 onVideoSize={(size) => setVideoSize(size)}
@@ -427,15 +428,17 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={model.playing ? PLAYER_MESSAGES.pause : model.finished ? PLAYER_MESSAGES.replay : PLAYER_MESSAGES.play}
+                    hitSlop={{ top: 0, bottom: 0, left: 4, right: 4 }}
                     style={({ pressed }) => [styles.playButton, pressed && styles.pressed]}
                   >
-                    <Icon name={model.playing ? "pause" : "play"} size={22} color="#000000" style={model.playing ? undefined : TOOLBAR_PLAY_GLYPH_OPTICAL_STYLE} />
+                    <Icon name={model.playing ? "pause" : "play"} size={24} color="#FFFFFF" style={model.playing ? undefined : TOOLBAR_PLAY_GLYPH_OPTICAL_STYLE} />
                   </Pressable>
                   <View style={styles.skipGroup}>
                     <ControlButton
                       icon="go-backward-10-sec"
                       label={PLAYER_MESSAGES.back10}
                       compact
+                      iconSize={20}
                       hitSlop={SKIP_BACKWARD_HIT_SLOP}
                       onPress={() => {
                         noteControlInteraction();
@@ -446,6 +449,7 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
                       icon="go-forward-10-sec"
                       label={PLAYER_MESSAGES.forward10}
                       compact
+                      iconSize={20}
                       hitSlop={SKIP_FORWARD_HIT_SLOP}
                       onPress={() => {
                         noteControlInteraction();
@@ -474,6 +478,8 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
                   <ControlButton
                     icon="full-screen"
                     label={PLAYER_MESSAGES.fullscreen}
+                    compact
+                    hitSlop={TOOLBAR_CONTROL_HIT_SLOP}
                     onPress={() => {
                       noteControlInteraction();
                       fullscreen.current?.enter();
@@ -512,9 +518,10 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
           {props.resources ? <View accessibilityRole="tablist" style={styles.tabList}>
             {(["Lesson", "Resources"] as const).map((label) => {
               const selected = (label === "Resources") === resources;
+              const edraGreen = colors.scheme === "dark" ? "#026630" : "#008236";
               return <Pressable key={label} accessibilityRole="tab" accessibilityState={{ selected }}
                 onPress={() => setResources(label === "Resources")}
-                style={[styles.tab, { borderBottomColor: selected ? colors.primary : "transparent" }]}>
+                style={[styles.tab, { borderBottomColor: selected ? edraGreen : "transparent" }]}>
                 <Text variant="bodyStrong" tone={selected ? "default" : "muted"}>{label}</Text>
               </Pressable>;
             })}
@@ -583,12 +590,14 @@ function ControlButton({
   icon,
   label,
   compact = false,
+  iconSize = 24,
   hitSlop,
   onPress,
 }: {
   icon: IconName;
   label: string;
   compact?: boolean;
+  iconSize?: number;
   hitSlop?: HitSlopInsets | number;
   onPress: () => void;
 }) {
@@ -600,7 +609,7 @@ function ControlButton({
       hitSlop={hitSlop ?? TOOLBAR_CONTROL_HIT_SLOP}
       style={({ pressed }) => [compact ? styles.skipControl : styles.control, pressed && styles.pressed]}
     >
-      <Icon name={icon} size={24} color="#FFFFFF" />
+      <Icon name={icon} size={iconSize} color="#FFFFFF" />
     </Pressable>
   );
 }
@@ -643,7 +652,7 @@ function StageMessage({ icon, title, message, action, onAction }: { icon: IconNa
           {message}
         </Text>
       ) : null}
-      {action && onAction ? <Button label={action} variant="banner" size="sm" onPress={onAction} /> : null}
+      {action && onAction ? <Button label={action} variant="banner" size="sm" style={styles.stageAction} onPress={onAction} /> : null}
     </View>
   );
 }
@@ -718,6 +727,7 @@ const styles = StyleSheet.create({
   upNext: { backgroundColor: "rgba(0,0,0,0.82)" },
   upNextActions: { flexDirection: "row", alignItems: "center", gap: SPACING.xs, marginTop: SPACING.xs },
   overlayAction: { minHeight: LAYOUT.minTapTarget, paddingHorizontal: SPACING.md, justifyContent: "center" },
+  stageAction: { alignSelf: "center", minHeight: 34, paddingHorizontal: SPACING.md, marginTop: SPACING.xxs },
   controlsOverlay: {
     position: "absolute",
     left: 0,
@@ -734,11 +744,11 @@ const styles = StyleSheet.create({
     columnGap: SPACING.xs,
     rowGap: SPACING.xxs,
   },
-  skipGroup: { flexDirection: "row", alignItems: "center", gap: SKIP_CONTROL_GAP },
-  playButton: { width: LAYOUT.minTapTarget - 4, height: LAYOUT.minTapTarget - 4, borderRadius: 20, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  skipGroup: { flexDirection: "row", alignItems: "center", gap: SKIP_CONTROL_GAP, marginLeft: -6 },
+  playButton: { width: SKIP_CONTROL_WIDTH, height: LAYOUT.minTapTarget, alignItems: "center", justifyContent: "center" },
   control: { width: LAYOUT.minTapTarget, height: LAYOUT.minTapTarget, alignItems: "center", justifyContent: "center" },
   skipControl: { width: SKIP_CONTROL_WIDTH, height: LAYOUT.minTapTarget, alignItems: "center", justifyContent: "center" },
-  speed: { minWidth: LAYOUT.minTapTarget, height: LAYOUT.minTapTarget, alignItems: "center", justifyContent: "center" },
+  speed: { minWidth: SKIP_CONTROL_WIDTH, height: LAYOUT.minTapTarget, paddingHorizontal: 4, marginRight: -6, alignItems: "center", justifyContent: "center" },
   time: { color: "#FFFFFF", fontVariant: ["tabular-nums"], flexShrink: 1 },
   spacer: { flex: 1 },
   pressed: { opacity: 0.6 },

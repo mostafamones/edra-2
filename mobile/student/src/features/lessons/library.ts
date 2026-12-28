@@ -1,4 +1,4 @@
-import type { LessonCounts, LessonRow, LessonScope, LibraryAcademy, LibraryEntry } from "../../api/studentLessons.ts";
+import type { CurriculumArtwork, LessonCounts, LessonRow, LessonScope, LibraryAcademy, LibraryEntry } from "../../api/studentLessons.ts";
 import type { IconName } from "../../design/icons/Icon.tsx";
 import type { StatusTone } from "../../design/components/Feedback.tsx";
 import { accessStatus } from "../academy/messages.ts";
@@ -90,12 +90,24 @@ export function canOpenLesson(row: LessonRow): boolean {
   return row.state !== "upcoming";
 }
 
+/** True ONLY when access has ended AND the lesson has incomplete items (not completed). */
+export function isExpiredIncomplete(row: LessonRow): boolean {
+  if (row.state !== "expired") return false;
+  if (row.progress && row.progress.total > 0 && row.progress.completed >= row.progress.total) return false;
+  return true;
+}
+
 export function unitTarget(academyId: string, unit: Readonly<{ id: string; title: string }>, show: LessonScope): UnitTarget {
   return { academyId, unitId: unit.id, show, title: unit.title };
 }
 
-export function lessonTarget(academyId: string, lesson: Readonly<{ id: string; title: string }>): LessonTarget {
-  return { academyId, lessonId: lesson.id, title: lesson.title };
+export function lessonTarget(
+  academyId: string,
+  lesson: Readonly<{ id: string; title: string; artwork?: CurriculumArtwork }>,
+  fallbackArtwork?: CurriculumArtwork,
+): LessonTarget {
+  const artwork = lesson.artwork ?? fallbackArtwork;
+  return { academyId, lessonId: lesson.id, title: lesson.title, ...(artwork !== undefined ? { artwork } : {}) };
 }
 
 export type GroupBody =

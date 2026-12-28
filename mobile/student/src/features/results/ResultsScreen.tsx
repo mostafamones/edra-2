@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import type { PublishedResult, ResultAcademy, ResultItem, ResultKind, ResultsPeriod, ResultsService, StudentResults } from "../../api/results.ts";
 import type { AccountScope } from "../../core/scope.ts";
-import { EmptyState, Icon, InlineFeedback, LAYOUT, RADII, SkeletonBlock, Text, useTheme } from "../../design/index.ts";
+import { EmptyState, Icon, InlineFeedback, LAYOUT, RADII, SPACING, SkeletonBlock, Text, useTheme } from "../../design/index.ts";
 import { useHour12 } from "../../services.tsx";
 import { BackHeader, ExamHero, FactRow, Footer, FooterButton, ResultRing } from "../exams/ExamSummary.tsx";
 import { points } from "../exams/overview.ts";
@@ -118,15 +118,14 @@ export function ResultsScreen({ context, academyId, service, close, openWork }: 
           close={close}
         />
         <View style={styles.filters} accessibilityRole="tablist">
-          <View pointerEvents="none" style={[styles.filterTrack, { backgroundColor: colors.scheme === "dark" ? colors.surface : colors.surfaceMuted }]} />
+          <View pointerEvents="none" style={[styles.filterTrack, { backgroundColor: colors.surfaceMuted }]} />
           {TYPES.map((type) => (
             <Pressable
               key={type.label}
               accessibilityRole="tab"
-              hitSlop={{ top: 6, bottom: 6 }}
               accessibilityState={{ selected: filter.kind === type.kind }}
               onPress={() => filter.kind !== type.kind && update({ kind: type.kind })}
-              style={({ pressed }) => [styles.filter, { backgroundColor: filter.kind === type.kind ? colors.background : "transparent", opacity: pressed ? 0.65 : 1 }]}
+              style={({ pressed }) => [styles.filter, { backgroundColor: filter.kind === type.kind ? colors.background : "transparent", opacity: pressed ? 0.7 : 1 }]}
             >
               <Text variant="label" tone={filter.kind === type.kind ? "default" : "muted"} style={styles.filterText}>{type.label}</Text>
             </Pressable>
@@ -298,7 +297,12 @@ function ResultDetail({ item, academy, timeZone, close, error, refresh, refreshi
         )}
       </ScrollView>
       <Footer>
-        <FooterButton label={onOpenWork ? `Open ${itemType(item).toLowerCase()}` : "Back to Results"} onPress={onOpenWork ?? close} disabled={!!onOpenWork && workDisabled} />
+        <FooterButton
+          label={onOpenWork ? `Open ${itemType(item).toLowerCase()}` : "Back to Results"}
+          variant={onOpenWork ? "primary" : "secondary"}
+          onPress={onOpenWork ?? close}
+          disabled={!!onOpenWork && workDisabled}
+        />
       </Footer>
     </>
   );
@@ -320,9 +324,9 @@ function ResultsSkeleton() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   inset: { marginHorizontal: LAYOUT.screenInset },
-  filters: { marginHorizontal: LAYOUT.screenInset, flexDirection: "row", paddingHorizontal: 4, paddingVertical: Platform.OS === "ios" ? 6 : 4, marginBottom: 8 },
-  filterTrack: { ...StyleSheet.absoluteFill, marginVertical: Platform.OS === "ios" ? 2 : 0, borderRadius: RADII.md },
-  filter: { flex: 1, minHeight: Platform.OS === "ios" ? 32 : LAYOUT.minTapTarget, justifyContent: "center", alignItems: "center", borderRadius: RADII.sm, paddingHorizontal: 2 },
+  filters: { marginHorizontal: LAYOUT.screenInset, flexDirection: "row", padding: SPACING.xxs, gap: SPACING.xxs, marginBottom: SPACING.xs },
+  filterTrack: { ...StyleSheet.absoluteFill, borderRadius: RADII.pill },
+  filter: { flex: 1, minHeight: LAYOUT.minTapTarget, justifyContent: "center", alignItems: "center", borderRadius: RADII.pill, paddingHorizontal: SPACING.xs },
   filterText: { textAlign: "center" },
   summary: { paddingTop: 10, paddingBottom: 13, gap: 5 },
   summaryLine: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", gap: 8 },

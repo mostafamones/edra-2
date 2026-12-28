@@ -29,6 +29,7 @@ import type {
 import {
   ArtworkBanner,
   Button,
+  FilterPill,
   Hairline,
   Icon,
   InlineFeedback,
@@ -38,12 +39,13 @@ import {
   SkeletonBlock,
   Text,
   useTheme,
+  type FilterPillItem,
   type IconName,
 } from "../../design/index.ts";
 import { useHour12, useModel, useServices } from "../../services.tsx";
-import { AcademiesSheet, HOME_INSET } from "../home/HomeChrome.tsx";
+import { HOME_INSET } from "../home/HomeChrome.tsx";
 import type { HomeContext } from "../home/seams.ts";
-import { selectionLabel } from "../home/selection.ts";
+import { ALL_ACADEMIES, academySelection, sameSelection, selectionLabel } from "../home/selection.ts";
 import type { LessonTarget, UnitTarget } from "../lessons/destinations.ts";
 import { AcademicNoteSheet } from "../notes/AcademicNoteSheet.tsx";
 import { AcademicNoteDetailModel } from "../notes/academicNoteDetailModel.ts";
@@ -52,7 +54,7 @@ import { AnnouncementDetailModel } from "../notifications/announcementModel.ts";
 import { useAnnounce } from "../registration/hooks.ts";
 import type { SearchHistoryEntry, SearchHistoryStore } from "../settings/searchHistory.ts";
 import { highlightSegments } from "./highlight.ts";
-import { hasHorizontalOverflow, hasLeadingOverflow, SEARCH_FILTER_ROW_SEGMENTS, SearchModel } from "./searchModel.ts";
+import { defaultSearchSelection, hasHorizontalOverflow, hasLeadingOverflow, SEARCH_FILTER_ROW_SEGMENTS, SearchModel } from "./searchModel.ts";
 
 const FILTER_OPTIONS: readonly { key: SearchType; label: string }[] = [
   { key: "all", label: "All" },
@@ -104,12 +106,13 @@ export function SearchScreen({
   const saveHistoryRef = useRef(saveHistory);
   saveHistoryRef.current = saveHistory;
 
+  const defaultSelection = defaultSearchSelection(context.academies, context.selection);
   const [model] = useState(
     () =>
       new SearchModel({
         service,
         scope: context.scope,
-        selection: context.selection,
+        selection: defaultSelection,
         academies: context.academies,
         history,
         shouldSaveHistory: () => saveHistoryRef.current,
@@ -124,8 +127,8 @@ export function SearchScreen({
   }, [model, initialQuery]);
 
   useEffect(() => {
-    model.setContext(context.academies, context.selection, context.refreshCount);
-  }, [model, context.academies, context.selection, context.refreshCount]);
+    model.setContext(context.academies, defaultSelection, context.refreshCount);
+  }, [model, context.academies, defaultSelection, context.refreshCount]);
 
   // Android hardware back closes global search when onClose is provided.
   useEffect(() => {
@@ -177,9 +180,8 @@ function SearchView({
   tabbed: boolean;
 }) {
   const state = useModel(model);
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const [choosingAcademy, setChoosingAcademy] = useState(false);
   const [chipMetrics, setChipMetrics] = useState({ viewportWidth: 0, contentWidth: 0, scrollX: 0 });
   const chipScrollRef = useRef<ScrollViewInstance>(null);
   const selectionKey = state.selection.kind === "academy" ? state.selection.academyId : "all";
@@ -200,13 +202,15 @@ function SearchView({
     navigation.setOptions({
       headerShown: true,
       title: "Search",
-      headerLargeTitleEnabled: true,
+      headerTitle: "",
+      headerLargeTitleEnabled: false,
+      headerTransparent: true,
       headerSearchBarOptions: {
         ref: searchBarRef,
         placeholder: "Search",
         autoCapitalize: "none",
         hideWhenScrolling: false,
-        hideNavigationBar: false,
+        hideNavigationBar: true,
         tintColor: colors.primary,
         onChangeText: ({ nativeEvent: { text } }: { nativeEvent: { text: string } }) => {
           if (!activeSearchRef.current || text === nativeTextRef.current) return;
@@ -281,7 +285,33 @@ function SearchView({
   }, [selectionKey]);
 
   const label = selectionLabel(state.selection, context.academies) ?? "All academies";
-  const academyScoped = state.selection.kind === "academy";
+  const activeFilterLabel = FILTER_OPTIONS.find((option) => option.key === state.filter)?.label ?? "All";
+  const filterItems: FilterPillItem[] = FILTER_OPTIONS.map((option) => ({
+    key: option.key,
+    title: option.label,
+    checked: state.filter === option.key,
+    onPress: () => model.setFilter(option.key),
+  }));
+  const academyItems: FilterPillItem[] = [
+    ...(context.shell.offersAll
+      ? [
+          {
+            key: "all",
+            title: "All academies",
+            icon: "home-07" as const,
+            checked: sameSelection(state.selection, ALL_ACADEMIES),
+            onPress: () => model.setSelection(ALL_ACADEMIES),
+          },
+        ]
+      : []),
+    ...context.academies.map((a) => ({
+      key: a.id,
+      title: a.name,
+      icon: "school-01" as const,
+      checked: sameSelection(state.selection, academySelection(a.id)),
+      onPress: () => model.setSelection(academySelection(a.id)),
+    })),
+  ];
   const showLeadingFade = hasLeadingOverflow(
     chipMetrics.contentWidth,
     chipMetrics.viewportWidth,
@@ -501,21 +531,19 @@ function SearchView({
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: useNativeIosSearch ? SPACING.xs : isAndroid ? SPACING.sm : insets.top + SPACING.sm,
+            paddingTop: useNativeIosSearch ? insets.top + SPACING.md : isAndroid ? SPACING.xs : insets.top + SPACING.md,
             paddingBottom: (isAndroid ? insets.bottom : 0) + SPACING.xl,
           },
         ]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentInsetAdjustmentBehavior={useNativeIosSearch ? "automatic" : "never"}
+        contentInsetAdjustmentBehavior="never"
       >
-        {!useNativeIosSearch ? (
-          <View style={styles.titleRow}>
-            <Text variant="display" accessibilityRole="header" style={styles.titleText}>
-              Search
-            </Text>
-          </View>
-        ) : null}
+        <View style={styles.titleRow}>
+          <Text variant="display" accessibilityRole="header" style={styles.titleText}>
+            Search
+          </Text>
+        </View>
 
         {/* Academy switcher + divider + filter chips (All / Lessons / Work / Notes) */}
         <View style={styles.filterScrollWrap}>
@@ -551,35 +579,13 @@ function SearchView({
             {SEARCH_FILTER_ROW_SEGMENTS.map((segment) => {
               if (segment === "academy") {
                 return (
-                  <Pressable
+                  <FilterPill
                     key={segment}
-                    onPress={() => setChoosingAcademy(true)}
-                    accessibilityRole="button"
+                    title={label}
+                    icon="school-01"
                     accessibilityLabel={`${label}, change academy`}
-                    hitSlop={{ top: 4, bottom: 4 }}
-                    style={({ pressed }) => [
-                      styles.academyChip,
-                      {
-                        backgroundColor: academyScoped ? colors.primaryTint : colors.surfaceMuted,
-                        borderColor: academyScoped ? colors.primary : colors.border,
-                        opacity: pressed ? 0.75 : 1,
-                      },
-                    ]}
-                  >
-                    <Icon name="school-01" size={16} color={academyScoped ? colors.primaryTintForeground : colors.foreground} />
-                    <Text
-                      variant="label"
-                      numberOfLines={1}
-                      style={[styles.academyChipLabel, { color: academyScoped ? colors.primaryTintForeground : colors.foreground }]}
-                    >
-                      {label}
-                    </Text>
-                    <Icon
-                      name="arrow-down-01"
-                      size={16}
-                      color={academyScoped ? colors.primaryTintForeground : colors.mutedForeground}
-                    />
-                  </Pressable>
+                    items={academyItems}
+                  />
                 );
               }
               if (segment === "divider") {
@@ -593,34 +599,12 @@ function SearchView({
                 );
               }
               return (
-                <View key={segment} accessibilityRole="tablist" style={styles.filterTabs}>
-                  {FILTER_OPTIONS.map((option) => {
-                    const active = state.filter === option.key;
-                    const activeBg = scheme === "dark" ? colors.foreground : colors.primary;
-                    const activeFg = scheme === "dark" ? colors.background : colors.primaryForeground;
-                    return (
-                      <Pressable
-                        key={option.key}
-                        onPress={() => model.setFilter(option.key)}
-                        accessibilityRole="tab"
-                        accessibilityState={{ selected: active }}
-                        accessibilityLabel={option.label}
-                        hitSlop={{ top: 4, bottom: 4 }}
-                        style={({ pressed }) => [
-                          styles.filterPill,
-                          {
-                            backgroundColor: active ? activeBg : colors.surfaceMuted,
-                            opacity: pressed ? 0.75 : 1,
-                          },
-                        ]}
-                      >
-                        <Text variant="label" style={{ color: active ? activeFg : colors.foreground }}>
-                          {option.label}
-                        </Text>
-                      </Pressable>
-                    );
-                  })}
-                </View>
+                <FilterPill
+                  key={segment}
+                  title={activeFilterLabel}
+                  accessibilityLabel={`Filter, ${activeFilterLabel}`}
+                  items={filterItems}
+                />
               );
             })}
           </ScrollView>
@@ -865,7 +849,7 @@ function SearchView({
                             >
                               <ViewedTile itemType={entry.itemType} />
                               <View style={styles.resultBody}>
-                                <Text variant="bodyStrong" numberOfLines={2}>
+                                <Text variant="bodyStrong" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.84} ellipsizeMode="tail">
                                   {entry.title}
                                 </Text>
                                 <Text variant="caption" tone="muted" numberOfLines={1}>
@@ -970,17 +954,6 @@ function SearchView({
         </View>
       ) : null}
 
-      <AcademiesSheet
-        visible={choosingAcademy}
-        onClose={() => setChoosingAcademy(false)}
-        academies={context.academies}
-        selection={state.selection}
-        offersAll={context.shell.offersAll}
-        onSelect={(selection) => model.setSelection(selection)}
-        onScan={context.shell.openScanner}
-        onPaste={context.shell.openPaste}
-      />
-
       {announcementDetail ? (
         <AnnouncementSheet
           visible={annSheetOpen}
@@ -1012,7 +985,7 @@ function HighlightedText({ text, query, variant = "bodyStrong" }: { text: string
   const { colors } = useTheme();
   const segments = highlightSegments(text, query);
   return (
-    <Text variant={variant} numberOfLines={2}>
+    <Text variant={variant} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.84} ellipsizeMode="tail">
       {segments.map((seg, i) => (
         <Text
           key={i}
@@ -1302,6 +1275,7 @@ const styles = StyleSheet.create({
   titleText: { flexShrink: 1 },
   filterScrollWrap: {
     marginHorizontal: -HOME_INSET,
+    marginTop: -(SPACING.md - SPACING.xxs),
     position: "relative",
   },
   filterScroll: {
@@ -1312,6 +1286,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: HOME_INSET,
+    paddingTop: 2,
+    paddingBottom: 4,
     gap: 6,
   },
   filterTabs: {
@@ -1319,32 +1295,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
   },
-  filterPill: {
-    minHeight: 36,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 6,
-    borderRadius: RADII.pill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   filterDivider: {
-    width: 1,
+    width: StyleSheet.hairlineWidth,
     height: 20,
     marginHorizontal: 2,
-  },
-  academyChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 36,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 6,
-    borderRadius: RADII.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    gap: 6,
-    maxWidth: 220,
-  },
-  academyChipLabel: {
-    flexShrink: 1,
   },
   filterLeadingFade: {
     position: "absolute",
