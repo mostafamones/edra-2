@@ -64,7 +64,7 @@ $$;
 
 create temp table fx_people on commit drop as
 select x->>'id' as sid, x->>'key' as key, x->>'accountKey' as account_key, x->>'role' as role, x->>'displayName' as name, x->>'phone' as phone,
-  x->>'parentPhone' as parent_phone, a.user_id, x ? 'pattern' as is_student
+  x->>'parentPhone' as parent_phone, a.user_id, a.source_run_id, x ? 'pattern' as is_student
 from pg_temp.fx, jsonb_array_elements((fx.doc->'scenario'->'staff') || (fx.doc->'scenario'->'students')) x
 join edra_private.dev_accounts a on a.run_id = current_setting('edra.dev_run')::uuid and a.logical_id = x->>'accountKey';
 
@@ -111,7 +111,7 @@ begin
 
   -- Student learning is gated per year; the synthetic academy has started it so students can use the app.
   update public.academic_years set student_learning_started_at = year_start, student_learning_started_by = owner_id,
-    student_learning_start_source = 'manager' where id = year_id;
+    student_learning_start_source = 'manager' where id = year_id and student_learning_started_at is null;
 
   insert into public.academy_memberships (academy_id, user_id, role, created_by, created_at)
   select academy, p.user_id, p.role::public.academy_role, owner_id, year_start from fx_people p where not p.is_student
@@ -137,7 +137,7 @@ begin
   -- record and academy profile IDs the registered account had (refresh.sql), so student URLs stay valid.
   create temp table if not exists fx_kept_records (logical_id text primary key, record_id uuid not null, profile_id uuid not null) on commit drop;
   create temp table fx_students on commit drop as
-  select p.sid, p.user_id, p.name, p.phone, p.parent_phone,
+  select p.sid, p.user_id, p.source_run_id, p.name, p.phone, p.parent_phone,
     coalesce(k.record_id, pg_temp.rid(pl->>'id')) as record_id, coalesce(k.profile_id, pg_temp.rid(p.sid || ':academy-profile')) as profile_id,
     pg_temp.rid(pl->>'groupId') as group_id, pl->>'levelKey' as level_id,
     pg_temp.track(pl->>'levelKey', pl->>'track') as track_id, (pl->>'enrolledAt')::timestamptz as enrolled_at,
@@ -147,11 +147,15 @@ begin
   where p.is_student;
   if (select count(*) from fx_students) <> (s->'config'->>'studentCount')::integer then raise exception 'dev-academy: placed student count differs from scenario'; end if;
 
-  -- Account-level profiles survive a refresh (they are not academy rows), so they are brought up to date.
+  -- Account-level profiles survive a refresh (they are not academy rows), so run-owned ones are brought up to date;
+  -- shared students keep their owning academy's global profile untouched.
   insert into public.student_profiles (user_id, level_id, parent_phone, parent_phone_verified_at, created_at, updated_at)
-  select user_id, level_id, parent_phone, enrolled_at, enrolled_at, enrolled_at from fx_students
+  select user_id, level_id, parent_phone, enrolled_at, enrolled_at, enrolled_at from fx_students where source_run_id is null
   on conflict (user_id) do update set level_id = excluded.level_id, parent_phone = excluded.parent_phone,
     parent_phone_verified_at = excluded.parent_phone_verified_at, updated_at = excluded.updated_at;
+  insert into public.student_profiles (user_id, level_id, parent_phone, parent_phone_verified_at, created_at, updated_at)
+  select user_id, level_id, parent_phone, enrolled_at, enrolled_at, enrolled_at from fx_students where source_run_id is not null
+  on conflict (user_id) do nothing;
   insert into public.academy_student_profiles (id, academy_id, created_at, created_by, user_id, linked_at)
   select profile_id, academy, enrolled_at, owner_id, user_id, enrolled_at from fx_students;
   insert into public.annual_student_records (id, academy_id, academic_year_id, academy_student_profile_id, full_name,

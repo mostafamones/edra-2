@@ -105,10 +105,12 @@ select pg_temp.check((public.staff_student_learning(pg_temp.id('academy'),(selec
 select pg_temp.expect_error(format('select public.staff_student_learning(%L,%L,0)',pg_temp.id('other'),gen_random_uuid()),'forbidden');
 select pg_temp.check((public.staff_student_assessments(pg_temp.id('academy'),(select id from public.annual_student_records where full_name='Home online student' and academy_id=pg_temp.id('academy')),0)->>'total')::int=0,'empty assessment history is scoped');
 select pg_temp.expect_error(format('select public.staff_student_assessments(%L,%L,0)',pg_temp.id('other'),gen_random_uuid()),'forbidden');
+select pg_temp.check(public.staff_student_assessments(pg_temp.id('academy'),(select id from public.annual_student_records where full_name='Home online student' and academy_id=pg_temp.id('academy')),0,5)->'counts'='{"mark":0,"announce":0,"announced":0}'::jsonb,'first page counts the year');
+select pg_temp.check(jsonb_typeof(public.staff_student_assessments(pg_temp.id('academy'),(select id from public.annual_student_records where full_name='Home online student' and academy_id=pg_temp.id('academy')),5,5)->'counts')='null','later pages carry no counts');
 select pg_temp.act('student');
 select pg_temp.expect_error(format('select public.staff_student_learning(%L,%L,0)',pg_temp.id('academy'),gen_random_uuid()),'forbidden');
 reset role;
 select pg_temp.check(not has_function_privilege('anon','public.staff_home(uuid)','execute'),'anonymous execution denied');
 select pg_temp.check(not has_function_privilege('anon','public.staff_student_learning(uuid,uuid,integer)','execute'),'anonymous student learning denied');
-select pg_temp.check(not has_function_privilege('anon','public.staff_student_assessments(uuid,uuid,integer)','execute'),'anonymous assessment summary denied');
+select pg_temp.check(not has_function_privilege('anon','public.staff_student_assessments(uuid,uuid,integer,integer)','execute'),'anonymous assessment summary denied');
 rollback;

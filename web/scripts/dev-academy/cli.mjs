@@ -26,23 +26,27 @@ import { runRowSql, scenarioHash } from "./registry.mjs";
 import { DEFAULTS, IDENTITY_RECIPES, RECIPE_VERSIONS, buildScenario, validateScenario } from "./scenario.mjs";
 import { isCalendarDate } from "./time.mjs";
 import { expectedCounts, MODES, verifyRun } from "./verify.mjs";
+import { runV9Cli } from "./v9/cli.mjs";
+import { resolveV9Horizon } from "./v9/compiler.mjs";
+import { V9_RECIPE_VERSION } from "./v9/schema.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = resolve(HERE, "out");
 const MIGRATIONS = join(HERE, "../../supabase/migrations");
-const ACTIONS = new Set(["dry-run", "create", "inspect", "verify", "reset", "refresh"]);
+const ACTIONS = new Set(["dry-run", "create", "inspect", "verify", "reset", "refresh", "fixture"]);
 const SCENARIO_OPTIONS = ["--recipe", "--reference-date", "--seed", "--students"];
 const ALLOWED = {
-  "dry-run": [...SCENARIO_OPTIONS, "--identity", "--out"],
+  "dry-run": [...SCENARIO_OPTIONS, "--identity", "--out", "--fixture", "--text"],
   create: ["--project", "--run", "--developer", ...SCENARIO_OPTIONS, "--academy-name", "--slug", "--env"],
   inspect: ["--project", "--run", "--env"],
   verify: ["--project", "--run", "--mode", ...SCENARIO_OPTIONS, "--env"],
   reset: ["--project", "--run", "--env", "--dry-run", "--confirm-run", "--impact-hash"],
   refresh: ["--project", "--slug", "--recipe", "--reference-date", "--dry-run", "--apply", "--expect-hash", "--discard-external", "--discard-student-link", "--env"],
+  fixture: [],
 };
 const REQUIRED = {
   create: ["--project", "--run", "--developer"], inspect: ["--project", "--run"], verify: ["--project", "--run", "--mode"], reset: ["--project", "--run"],
-  refresh: ["--project", "--slug", "--reference-date"],
+  refresh: ["--project", "--slug"],
 };
 const KNOWN = new Set(Object.values(ALLOWED).flat());
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -51,13 +55,14 @@ const HEX64 = /^[0-9a-f]{64}$/;
 const RESET_REFUSAL = "Destructive reset is not enabled in this version. It requires a separately approved reset brief with the reviewed child-first table list, trigger exceptions, cyclic pointer handling and encrypted backup location.";
 const USAGE = [
   "Usage: npm run dev:academy -- <action> [options]",
-  "  dry-run  [--recipe ID] [--reference-date YYYY-MM-DD] [--seed TEXT] [--students 20|300] [--identity RECIPE] [--out scripts/dev-academy/out/NAME.json]",
+  "  dry-run  [--recipe ID] [--reference-date YYYY-MM-DD] [--seed TEXT] [--students 20|300] [--identity RECIPE] [--fixture FILE] [--text FILE] [--out scripts/dev-academy/out/NAME.json]",
   "  create   --project REF --run UUID --developer UUID [--recipe ID] [--reference-date YYYY-MM-DD] [--seed TEXT] [--students 20|300] [--academy-name TEXT] [--slug TEXT] [--env FILE]",
   "  inspect  --project REF --run UUID [--env FILE]",
   "  verify   --project REF --run UUID --mode baseline|integrity [--recipe ID] [--reference-date YYYY-MM-DD] [--seed TEXT] [--students 20|300] [--env FILE]",
-  `  recipes: ${RECIPE_VERSIONS.join(", ")} (default ${DEFAULTS.recipeVersion}; create/verify default to a registered run's recipe)`,
+  `  recipes: ${RECIPE_VERSIONS.join(", ")} (default ${DEFAULTS.recipeVersion}; create/verify default to a registered run's recipe; edra-dev-v9 defaults to today's Cairo horizon)`,
   "  reset    --project REF --run UUID --dry-run [--env FILE]",
-  "  refresh  --project REF --slug SLUG --reference-date YYYY-MM-DD (--dry-run | --apply --expect-hash HASH) [--discard-external UUID,...] [--discard-student-link USER_UUID,...] [--recipe ID] [--env FILE]",
+  "  refresh  --project REF --slug SLUG [--reference-date YYYY-MM-DD] (--dry-run | --apply --expect-hash HASH) [--discard-external UUID,...] [--discard-student-link USER_UUID,...] [--recipe ID] [--env FILE]",
+  "  fixture  <validate|preview|generate-text|apply|credentials|rename-slug> [options]  (V9 multi-domain fixture & bounded AI text backfill CLI)",
 ].join("\n");
 
 class UsageError extends Error {}
@@ -65,9 +70,11 @@ class UsageError extends Error {}
 export function parseArgs(argv) {
   const [action, ...rest] = argv;
   if (!ACTIONS.has(action)) throw new UsageError(`Unknown action "${action ?? ""}"`);
+  if (action === "fixture") return { action, options: { args: rest } };
 
   const options = {
-    recipe: null, referenceDate: DEFAULTS.referenceDate, seed: DEFAULTS.seed, students: undefined, out: null,
+    recipe: null, referenceDate: null, referenceDateExplicit: false, seed: DEFAULTS.seed, students: undefined, out: null,
+    fixture: null, text: null,
     academyName: null, slug: null, project: null, run: null, developer: null, mode: null, envFile: null,
     dryRun: false, confirmRun: null, impactHash: null, identity: null, apply: false, expectHash: null,
   };
@@ -94,6 +101,13 @@ export function parseArgs(argv) {
       case "--reference-date":
         if (!isCalendarDate(value)) throw new UsageError(`--reference-date must be a real YYYY-MM-DD date, got "${value}"`);
         options.referenceDate = value;
+        options.referenceDateExplicit = true;
+        break;
+      case "--fixture":
+        options.fixture = value;
+        break;
+      case "--text":
+        options.text = value;
         break;
       case "--seed":
         options.seed = value;
@@ -175,8 +189,19 @@ export function parseArgs(argv) {
     if (options.dryRun === options.apply) throw new UsageError("refresh needs exactly one of --dry-run or --apply");
     if (options.apply !== Boolean(options.expectHash)) throw new UsageError("--apply needs --expect-hash (the registered hash the dry-run printed), and only --apply takes it");
     if (options.recipe && !REFRESH_RECIPES.includes(options.recipe)) throw new UsageError(`refresh supports --recipe ${REFRESH_RECIPES.join(", ")} only`);
+    if (!options.referenceDateExplicit && options.recipe !== V9_RECIPE_VERSION) {
+      throw new UsageError("--reference-date is required for refresh");
+    }
   }
-  if (options.identity && (options.recipe ?? DEFAULTS.recipeVersion) !== "edra-dev-v8") throw new UsageError("--identity needs --recipe edra-dev-v8");
+  if (!options.referenceDateExplicit) {
+    options.referenceDate = options.recipe === V9_RECIPE_VERSION ? resolveV9Horizon().referenceDate : DEFAULTS.referenceDate;
+  }
+  if ((options.fixture || options.text) && options.recipe !== V9_RECIPE_VERSION) {
+    throw new UsageError("--fixture and --text need --recipe edra-dev-v9");
+  }
+  if (options.identity && !["edra-dev-v8", V9_RECIPE_VERSION].includes(options.recipe ?? DEFAULTS.recipeVersion)) {
+    throw new UsageError("--identity needs --recipe edra-dev-v8 or edra-dev-v9");
+  }
   if (action === "reset") {
     if (options.dryRun && (options.confirmRun || options.impactHash)) {
       throw new UsageError("--dry-run cannot be combined with --confirm-run or --impact-hash");
@@ -252,7 +277,7 @@ function summarize(scenario, validation, now) {
     ...scenario.exams.filter((e) => e.kind !== "historical" && e.parts).map((e) => `  ${e.kind}: ${e.title} | ${e.questions.length} questions | ${e.parts.map((p) => p.kind).join(" + ")}`),
     `Patterns: ${tally((s) => s.pattern)}`,
     ...(scenario.students[0].profile ? [`Tiers: ${tally((s) => s.profile.tier)}`] : []),
-    ...(["edra-dev-v4", "edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8"].includes(config.recipeVersion) ? [
+    ...(["edra-dev-v4", "edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8", V9_RECIPE_VERSION].includes(config.recipeVersion) ? [
       `Enrollment months: ${tally2(scenario.placements, (p) => new Intl.DateTimeFormat("sv-SE", { timeZone: config.timezone, year: "numeric", month: "2-digit" }).format(new Date(p.enrolledAt)))}`,
       `Group sizes: ${scenario.groups.map((g) => `${g.name}: ${scenario.placements.filter((p) => p.groupId === g.id).length}`).join(", ")}`,
       `Attendance states: ${tally2(scenario.attendancePublications.flatMap((p) => p.items), (i) => i.status)}`,
@@ -260,13 +285,14 @@ function summarize(scenario, validation, now) {
       `Exam states: ${tally2(scenario.examResults, (r) => r.state)}`,
     ] : []),
     ...(scenario.sessionContent ? curriculumLines(scenario) : []),
-    ...(["edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8"].includes(config.recipeVersion) ? [
+    ...(["edra-dev-v5", "edra-dev-v6", "edra-dev-v7", "edra-dev-v8", V9_RECIPE_VERSION].includes(config.recipeVersion) ? [
       `Choice answers: ${tally2([...scenario.assignmentResults, ...scenario.examResults].flatMap((r) => r.answers ?? []).filter((a) => !a.quality), (a) => a.choice === null ? "blank" : a.score > 0 ? "correct" : "incorrect")}`,
       `Assignment question answers: ${scenario.assignmentResults.reduce((n, r) => n + r.answers.length, 0)}`,
       `Online exam attempts: ${scenario.examResults.filter((r) => r.attempt).length} | answers: ${scenario.examResults.reduce((n, r) => n + (r.answers?.length ?? 0), 0)}`,
       `Online finalization: ${tally2(scenario.examResults.filter((r) => r.attempt), (r) => r.attempt.reason)}`,
       `Online written answers: ${tally2(scenario.examResults.flatMap((r) => r.answers ?? []).filter((a) => a.quality), (a) => a.quality)}`,
     ] : []),
+    ...(scenario.v9 ? v9Lines(scenario.v9) : []),
     "Students (marks are % of each assessment's maximum):",
     ...studentLines(scenario),
     `Validation: ${validation.valid ? "passed" : "failed"} (${validation.errors.length} errors)`,
@@ -294,9 +320,29 @@ export function curriculumLines(scenario) {
   ];
 }
 
+function v9Lines(v9) {
+  const c = v9.counts;
+  const h = v9.metadata.horizon;
+  return [
+    `V9 fixture ${v9.fixtureKey} | horizon ${h.referenceDate} (${h.source}, history through ${h.historyThroughDate}) | text ${v9.metadata.textProvenance.mode}${v9.metadata.textProvenance.model ? ` (${v9.metadata.textProvenance.model})` : ""}`,
+    `V9 domains: shared students ${c.sharedStudents} | grants ${c.accessGrants} + extensions ${c.selfServeExtensions} + parent links ${c.parentReportLinks} | announcements ${c.announcements} + notifications ${c.notifications}`,
+    `V9 domains (cont.): concerns ${c.concerns} (${c.concernMessages} messages) | QB questions ${c.questionBankQuestions} + online exams ${c.onlineExams} | coupons ${c.coupons} (${c.couponRedemptions} redeemed) | suspensions ${c.suspensionEvents} + notes ${c.academicNotes} | staff invites ${c.staffInvitations}`,
+    `V9 planHash ${v9.metadata.planHash} | invocation ${v9.metadata.invocationId} | external delivery suppressed: ${v9.metadata.externalDeliverySuppressed}`,
+  ];
+}
+
 function dryRun(options) {
   try {
-    const scenario = buildScenario({ ...scenarioInputs(options, options.recipe ?? DEFAULTS.recipeVersion), ...(options.identity && { identity: options.identity }) });
+    const fixture = options.fixture ? JSON.parse(readFileSync(resolve(options.fixture), "utf8")) : undefined;
+    const textPayload = options.text ? JSON.parse(readFileSync(resolve(options.text), "utf8")) : undefined;
+    const recipeVersion = options.recipe ?? DEFAULTS.recipeVersion;
+    const scenario = buildScenario({
+      ...scenarioInputs(options, recipeVersion),
+      ...(options.identity && { identity: options.identity }),
+      ...(fixture && { fixture }),
+      ...(textPayload && { textPayload }),
+      ...(recipeVersion === V9_RECIPE_VERSION && { horizonSource: options.referenceDateExplicit ? "explicit" : "execution_clock" }),
+    });
     const validation = validateScenario(scenario);
     console.log(summarize(scenario, validation, Date.now()));
     if (options.out) {
@@ -321,14 +367,19 @@ function loadEnv(envFile) {
   return { ...process.env, ...parseEnv(readFileSync(path, "utf8")) };
 }
 
-const scenarioInputs = (options, recipeVersion) => ({ recipeVersion, referenceDate: options.referenceDate, seed: options.seed, students: options.students });
+const scenarioInputs = (options, recipeVersion) => ({
+  recipeVersion,
+  referenceDate: recipeVersion === V9_RECIPE_VERSION && !options.referenceDateExplicit ? null : options.referenceDate,
+  seed: options.seed,
+  students: options.students,
+});
 const registeredRun = async (runSql, runId) => (await runSql(runRowSql(runId)))[0]?.result ?? null;
 
 // An existing run is rebuilt with the recipe it was registered with unless --recipe says otherwise.
 export function buildChecked(options, run) {
   const recipe = options.recipe ?? run?.recipe_version ?? DEFAULTS.recipeVersion;
   // A refreshed run keeps the people of its identity basis.
-  const identity = recipe === "edra-dev-v8" && run?.identity_recipe
+  const identity = ["edra-dev-v8", V9_RECIPE_VERSION].includes(recipe) && run?.identity_recipe
     ? { identity: run.identity_recipe, students: options.students ?? run.student_count } : {};
   const scenario = buildScenario({ ...scenarioInputs(options, recipe), ...identity });
   const validation = validateScenario(scenario);
@@ -383,7 +434,11 @@ async function inspect(options, runSql) {
 
 async function verify(options, runSql) {
   const row = await registeredRun(runSql, options.run);
-  const scenario = buildChecked(options, row);
+  const { codeCampRunId, codeCampId, restoreCodeCampRoster } = await import("./code-camp-roster.mjs");
+  const converted = row?.id === codeCampRunId && row.academy_id === codeCampId && row.recipe_version === V9_RECIPE_VERSION;
+  const scenario = buildChecked(converted && !options.referenceDateExplicit
+    ? { ...options, referenceDate: row.reference_date, referenceDateExplicit: true } : options, row);
+  if (converted) await restoreCodeCampRoster(runSql, scenario);
   console.log(`Recipe ${scenario.config.recipeVersion}`);
   const result = await verifyRun({ runSql, runId: options.run, scenario }, options.mode);
   // A registered run must have been created from exactly these scenario inputs.
@@ -526,6 +581,7 @@ export async function main(argv) {
     return 2;
   }
   const { action, options } = parsed;
+  if (action === "fixture") return runV9Cli(options.args);
   // Destructive reset stays disabled: refused before any environment, target or network access.
   if (action === "reset" && !options.dryRun) {
     console.error(RESET_REFUSAL);

@@ -5,9 +5,10 @@ import { z } from "zod";
 import type { StaffApiContext } from "@/lib/api/handler";
 import { apiError, apiJson, readJson, snakeKeys, type ApiErrorCode } from "@/lib/api/http";
 import { academyMember } from "@/lib/supabase/membership";
+import { normalizeStudentCode } from "@/modules/students/contract";
 import {
-  announceResults, archiveExam, configureAvailability, confirmPhysical, correctKey, createExam, examAcademy, excludeQuestion, getExam, getStudent, listExams, listStudents, saveMarks,
-  savePhysicalDraft, updateExam,
+  announceResults, archiveExam, configureAvailability, confirmPhysical, correctKey, createExam, examAcademy, excludeQuestion, getExam, getStudent, listExams, listStudents, resolveStudent, saveMarks,
+  savePhysicalDraft, studentCodesEnabled, updateExam,
 } from "./data";
 import { examPermissions } from "./permissions";
 import { EXAM_AUDIENCES, EXAM_PHASES, type ExamDraft, type ExamErrorCode, type ExamFailure, type ExamResult, type ExamStudent, type StudentWorkResult } from "./types";
@@ -66,9 +67,11 @@ export async function examResponse(context: StaffApiContext, academyId: string, 
   const result = await getExam(academyId, examId, context.authority);
   if (!result.ok) return readFail(context, result.status);
   // Key corrections and exclusions: managers, once the structure locks (the database rechecks the live role).
-  const member = await academyMember(academyId, context.authority);
-  const correct = member !== null && examPermissions(member.role, result.data).correct;
-  return apiJson(context, snakeKeys({ ...result.data, actions: { correct } }));
+  // Marking actions follow the web's rules: every staff role marks and announces; new work needs an open window.
+  const [member, codes] = await Promise.all([academyMember(academyId, context.authority), studentCodesEnabled(academyId, context.authority)]);
+  const allowed = member === null ? null : examPermissions(member.role, result.data);
+  const actions = { correct: !!allowed?.correct, mark: !!allowed?.mark, recordWork: !!allowed?.enterWork, announce: !!allowed?.mark };
+  return apiJson(context, snakeKeys({ ...result.data, studentCodesEnabled: codes, actions }));
 }
 
 /** GET /api/v1/exams/{examId}/students — eligible roster and historical participants with work and result state. */
@@ -119,6 +122,27 @@ function studentAnswer(context: StaffApiContext, result: StudentWorkResult) {
 export async function examStudentResponse(context: StaffApiContext, academyId: string, examId: string, recordId: string) {
   const result = await getStudent(academyId, examId, recordId, context.authority);
   if (!result.ok) return readFail(context, result.status);
+  return apiJson(context, { student: studentJson(result.data.student), detail: snakeKeys(result.data.detail) });
+}
+
+const resolutionBody = z.object({ student_id: z.string().max(40) }).strict().refine((body) => normalizeStudentCode(body.student_id) !== null);
+const RESOLUTION_CODES: Partial<Record<ExamErrorCode, ApiErrorCode>> = {
+  student_codes_disabled: "STUDENT_CODES_DISABLED", student_code_not_found: "STUDENT_CODE_NOT_FOUND", student_code_retired: "STUDENT_CODE_RETIRED",
+  student_code_ambiguous: "STUDENT_CODE_AMBIGUOUS", not_eligible: "NOT_A_RECIPIENT",
+};
+
+/**
+ * POST /api/v1/exams/{examId}/student-resolution — identify a roster student from a typed or scanned code
+ * (read-only, no Idempotency-Key). Answers the same {student, detail} document as the student read.
+ */
+export async function examResolutionResponse(context: StaffApiContext, request: Request, academyId: string, examId: string) {
+  const body = resolutionBody.safeParse(await readJson(request));
+  if (!body.success) return apiError(context, "INVALID_REQUEST", { message: "Send student_id: a student code string." });
+  const result = await resolveStudent({ academyId, examId, code: body.data.student_id }, context.authority);
+  if (!result.ok) {
+    const code = RESOLUTION_CODES[result.code];
+    return code ? apiError(context, code, { message: result.message }) : commandFail(context, result);
+  }
   return apiJson(context, { student: studentJson(result.data.student), detail: snakeKeys(result.data.detail) });
 }
 

@@ -248,6 +248,10 @@ export type ExamErrorCode =
   | "exam_work_pending"
   | "student_link_unavailable"
   | "content_unavailable"
+  | "student_codes_disabled"
+  | "student_code_not_found"
+  | "student_code_retired"
+  | "student_code_ambiguous"
   | "idempotency_conflict"
   | "throttled"
   | "unavailable";

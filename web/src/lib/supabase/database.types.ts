@@ -9068,6 +9068,38 @@ export type Database = {
           },
         ]
       }
+      staff_preferences: {
+        Row: {
+          push_added: boolean
+          push_mentions: boolean
+          push_messages: boolean
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          push_added?: boolean
+          push_mentions?: boolean
+          push_messages?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          push_added?: boolean
+          push_mentions?: boolean
+          push_messages?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_preferences_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       student_preferences: {
         Row: {
           auto_advance: boolean
@@ -9551,6 +9583,13 @@ export type Database = {
       register_student_push_device: { Args: { p_device_id: string; p_platform: string; p_provider: string; p_token: string }; Returns: Json }
       student_inbox_unread: { Args: { p_academy_id?: string | null }; Returns: number }
       unregister_student_push_device: { Args: { p_device_id: string }; Returns: boolean }
+      // Provisional handwritten signatures (staff account and native push, migrations 20270112120000/20270112130000)
+      // until the next CI database-types artifact replaces them.
+      can_access_staff_preferences: { Args: { p_user_id: string }; Returns: boolean }
+      claim_staff_notification_deliveries: { Args: { p_limit?: number; p_providers?: string[] }; Returns: Json }
+      complete_staff_notification_delivery: { Args: { p_delivery_id: string; p_outcome: string; p_retry_after?: number | null; p_status?: number | null }; Returns: undefined }
+      register_staff_push_device: { Args: { p_device_id: string; p_platform: string; p_provider: string; p_token: string }; Returns: Json }
+      unregister_staff_push_device: { Args: { p_device_id: string }; Returns: boolean }
       academy_role_for: {
         Args: { target_academy_id: string }
         Returns: Database["public"]["Enums"]["academy_role"]
@@ -11970,6 +12009,10 @@ export type Database = {
         Args: { p_academy_id: string; p_assignment_id: string; p_code: string }
         Returns: Json
       }
+      resolve_exam_student: {
+        Args: { p_academy_id: string; p_code: string; p_exam_id: string }
+        Returns: Json
+      }
       resolve_retired_quiz: {
         Args: { p_academy_id: string; p_quiz_id: string }
         Returns: string
@@ -12504,7 +12547,12 @@ export type Database = {
         Returns: Json
       }
       staff_student_assessments: {
-        Args: { p_academy_id: string; p_offset?: number; p_record_id: string }
+        Args: {
+          p_academy_id: string
+          p_limit?: number
+          p_offset?: number
+          p_record_id: string
+        }
         Returns: Json
       }
       staff_student_learning: {

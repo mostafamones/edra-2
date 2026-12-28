@@ -46,6 +46,7 @@ import { Route as ApiSessionsHistoryRouteImport } from './routes/api/sessions/hi
 import { Route as ApiStudentsIdRouteImport } from './routes/api/students/$id'
 import { Route as ApiStudentsImportsRouteImport } from './routes/api/students/imports'
 import { Route as ApiV1AcademiesRouteImport } from './routes/api/v1/academies'
+import { Route as ApiV1AccountRouteImport } from './routes/api/v1/account'
 import { Route as ApiV1MeRouteImport } from './routes/api/v1/me'
 import { Route as ApiWebhooksBunnyRouteImport } from './routes/api/webhooks/bunny'
 import { Route as ApiWebhooksWhatsappRouteImport } from './routes/api/webhooks/whatsapp'
@@ -77,6 +78,10 @@ import { Route as ApiDevelopmentCliTokenRouteImport } from './routes/api/develop
 import { Route as ApiSessionsIdAttendanceRouteImport } from './routes/api/sessions/$id/attendance'
 import { Route as ApiStudentsImportsIdRouteImport } from './routes/api/students/imports/$id'
 import { Route as ApiStudentsImportsLogsRouteImport } from './routes/api/students/imports/logs'
+import { Route as ApiV1AccountAvatarRouteImport } from './routes/api/v1/account/avatar'
+import { Route as ApiV1AccountContactsRouteImport } from './routes/api/v1/account/contacts'
+import { Route as ApiV1AccountPreferencesRouteImport } from './routes/api/v1/account/preferences'
+import { Route as ApiV1AccountPushDevicesRouteImport } from './routes/api/v1/account/push-devices'
 import { Route as ApiV1AssignmentsAssignmentIdRouteImport } from './routes/api/v1/assignments/$assignmentId'
 import { Route as ApiV1ExamsExamIdRouteImport } from './routes/api/v1/exams/$examId'
 import { Route as ApiV1QuizzesQuizIdRouteImport } from './routes/api/v1/quizzes/$quizId'
@@ -137,11 +142,14 @@ import { Route as ApiV1AuthRecoveryVerificationRouteImport } from './routes/api/
 import { Route as ApiV1ExamsExamIdArchiveRouteImport } from './routes/api/v1/exams/$examId/archive'
 import { Route as ApiV1ExamsExamIdAvailabilityRouteImport } from './routes/api/v1/exams/$examId/availability'
 import { Route as ApiV1ExamsExamIdCorrectionsRouteImport } from './routes/api/v1/exams/$examId/corrections'
+import { Route as ApiV1ExamsExamIdStudentResolutionRouteImport } from './routes/api/v1/exams/$examId/student-resolution'
 import { Route as ApiV1ExamsExamIdStudentsRouteImport } from './routes/api/v1/exams/$examId/students'
 import { Route as ApiV1QuizzesQuizIdStudentsRouteImport } from './routes/api/v1/quizzes/$quizId/students'
+import { Route as ApiV1SessionsSessionIdArchiveRouteImport } from './routes/api/v1/sessions/$sessionId/archive'
 import { Route as ApiV1SessionsSessionIdAttendanceRouteImport } from './routes/api/v1/sessions/$sessionId/attendance'
 import { Route as ApiV1SessionsSessionIdCheckInsRouteImport } from './routes/api/v1/sessions/$sessionId/check-ins'
 import { Route as ApiV1SessionsSessionIdLessonsRouteImport } from './routes/api/v1/sessions/$sessionId/lessons'
+import { Route as ApiV1SessionsSessionIdRestoreRouteImport } from './routes/api/v1/sessions/$sessionId/restore'
 import { Route as ApiV1StudentAcademicNotesNoteIdRouteImport } from './routes/api/v1/student/academic-notes/$noteId'
 import { Route as ApiV1StudentAcademiesAcademyIdRouteImport } from './routes/api/v1/student/academies/$academyId'
 import { Route as ApiV1StudentAccountAvatarRouteImport } from './routes/api/v1/student/account/avatar'
@@ -503,6 +511,11 @@ const ApiV1AcademiesRoute = ApiV1AcademiesRouteImport.update({
   path: '/api/v1/academies',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1AccountRoute = ApiV1AccountRouteImport.update({
+  id: '/api/v1/account',
+  path: '/api/v1/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1MeRoute = ApiV1MeRouteImport.update({
   id: '/api/v1/me',
   path: '/api/v1/me',
@@ -666,6 +679,26 @@ const ApiStudentsImportsLogsRoute = ApiStudentsImportsLogsRouteImport.update({
   id: '/logs',
   path: '/logs',
   getParentRoute: () => ApiStudentsImportsRoute,
+} as any)
+const ApiV1AccountAvatarRoute = ApiV1AccountAvatarRouteImport.update({
+  id: '/avatar',
+  path: '/avatar',
+  getParentRoute: () => ApiV1AccountRoute,
+} as any)
+const ApiV1AccountContactsRoute = ApiV1AccountContactsRouteImport.update({
+  id: '/contacts',
+  path: '/contacts',
+  getParentRoute: () => ApiV1AccountRoute,
+} as any)
+const ApiV1AccountPreferencesRoute = ApiV1AccountPreferencesRouteImport.update({
+  id: '/preferences',
+  path: '/preferences',
+  getParentRoute: () => ApiV1AccountRoute,
+} as any)
+const ApiV1AccountPushDevicesRoute = ApiV1AccountPushDevicesRouteImport.update({
+  id: '/push-devices',
+  path: '/push-devices',
+  getParentRoute: () => ApiV1AccountRoute,
 } as any)
 const ApiV1AssignmentsAssignmentIdRoute =
   ApiV1AssignmentsAssignmentIdRouteImport.update({
@@ -1011,6 +1044,12 @@ const ApiV1ExamsExamIdCorrectionsRoute =
     path: '/corrections',
     getParentRoute: () => ApiV1ExamsExamIdRoute,
   } as any)
+const ApiV1ExamsExamIdStudentResolutionRoute =
+  ApiV1ExamsExamIdStudentResolutionRouteImport.update({
+    id: '/student-resolution',
+    path: '/student-resolution',
+    getParentRoute: () => ApiV1ExamsExamIdRoute,
+  } as any)
 const ApiV1ExamsExamIdStudentsRoute =
   ApiV1ExamsExamIdStudentsRouteImport.update({
     id: '/students',
@@ -1022,6 +1061,12 @@ const ApiV1QuizzesQuizIdStudentsRoute =
     id: '/students',
     path: '/students',
     getParentRoute: () => ApiV1QuizzesQuizIdRoute,
+  } as any)
+const ApiV1SessionsSessionIdArchiveRoute =
+  ApiV1SessionsSessionIdArchiveRouteImport.update({
+    id: '/archive',
+    path: '/archive',
+    getParentRoute: () => ApiV1SessionsSessionIdRoute,
   } as any)
 const ApiV1SessionsSessionIdAttendanceRoute =
   ApiV1SessionsSessionIdAttendanceRouteImport.update({
@@ -1039,6 +1084,12 @@ const ApiV1SessionsSessionIdLessonsRoute =
   ApiV1SessionsSessionIdLessonsRouteImport.update({
     id: '/lessons',
     path: '/lessons',
+    getParentRoute: () => ApiV1SessionsSessionIdRoute,
+  } as any)
+const ApiV1SessionsSessionIdRestoreRoute =
+  ApiV1SessionsSessionIdRestoreRouteImport.update({
+    id: '/restore',
+    path: '/restore',
     getParentRoute: () => ApiV1SessionsSessionIdRoute,
   } as any)
 const ApiV1StudentAcademicNotesNoteIdRoute =
@@ -2172,6 +2223,7 @@ export interface FileRoutesByFullPath {
   '/api/students/$id': typeof ApiStudentsIdRoute
   '/api/students/imports': typeof ApiStudentsImportsRouteWithChildren
   '/api/v1/academies': typeof ApiV1AcademiesRouteWithChildren
+  '/api/v1/account': typeof ApiV1AccountRouteWithChildren
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/webhooks/bunny': typeof ApiWebhooksBunnyRoute
   '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRoute
@@ -2203,6 +2255,10 @@ export interface FileRoutesByFullPath {
   '/api/sessions/$id/attendance': typeof ApiSessionsIdAttendanceRoute
   '/api/students/imports/$id': typeof ApiStudentsImportsIdRouteWithChildren
   '/api/students/imports/logs': typeof ApiStudentsImportsLogsRoute
+  '/api/v1/account/avatar': typeof ApiV1AccountAvatarRoute
+  '/api/v1/account/contacts': typeof ApiV1AccountContactsRoute
+  '/api/v1/account/preferences': typeof ApiV1AccountPreferencesRoute
+  '/api/v1/account/push-devices': typeof ApiV1AccountPushDevicesRoute
   '/api/v1/assignments/$assignmentId': typeof ApiV1AssignmentsAssignmentIdRouteWithChildren
   '/api/v1/exams/$examId': typeof ApiV1ExamsExamIdRouteWithChildren
   '/api/v1/quizzes/$quizId': typeof ApiV1QuizzesQuizIdRouteWithChildren
@@ -2263,11 +2319,14 @@ export interface FileRoutesByFullPath {
   '/api/v1/exams/$examId/archive': typeof ApiV1ExamsExamIdArchiveRoute
   '/api/v1/exams/$examId/availability': typeof ApiV1ExamsExamIdAvailabilityRoute
   '/api/v1/exams/$examId/corrections': typeof ApiV1ExamsExamIdCorrectionsRoute
+  '/api/v1/exams/$examId/student-resolution': typeof ApiV1ExamsExamIdStudentResolutionRoute
   '/api/v1/exams/$examId/students': typeof ApiV1ExamsExamIdStudentsRouteWithChildren
   '/api/v1/quizzes/$quizId/students': typeof ApiV1QuizzesQuizIdStudentsRoute
+  '/api/v1/sessions/$sessionId/archive': typeof ApiV1SessionsSessionIdArchiveRoute
   '/api/v1/sessions/$sessionId/attendance': typeof ApiV1SessionsSessionIdAttendanceRouteWithChildren
   '/api/v1/sessions/$sessionId/check-ins': typeof ApiV1SessionsSessionIdCheckInsRoute
   '/api/v1/sessions/$sessionId/lessons': typeof ApiV1SessionsSessionIdLessonsRoute
+  '/api/v1/sessions/$sessionId/restore': typeof ApiV1SessionsSessionIdRestoreRoute
   '/api/v1/student/academic-notes/$noteId': typeof ApiV1StudentAcademicNotesNoteIdRoute
   '/api/v1/student/academies/$academyId': typeof ApiV1StudentAcademiesAcademyIdRouteWithChildren
   '/api/v1/student/account/avatar': typeof ApiV1StudentAccountAvatarRoute
@@ -2479,6 +2538,7 @@ export interface FileRoutesByTo {
   '/api/students/$id': typeof ApiStudentsIdRoute
   '/api/students/imports': typeof ApiStudentsImportsRouteWithChildren
   '/api/v1/academies': typeof ApiV1AcademiesRouteWithChildren
+  '/api/v1/account': typeof ApiV1AccountRouteWithChildren
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/webhooks/bunny': typeof ApiWebhooksBunnyRoute
   '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRoute
@@ -2510,6 +2570,10 @@ export interface FileRoutesByTo {
   '/api/sessions/$id/attendance': typeof ApiSessionsIdAttendanceRoute
   '/api/students/imports/$id': typeof ApiStudentsImportsIdRouteWithChildren
   '/api/students/imports/logs': typeof ApiStudentsImportsLogsRoute
+  '/api/v1/account/avatar': typeof ApiV1AccountAvatarRoute
+  '/api/v1/account/contacts': typeof ApiV1AccountContactsRoute
+  '/api/v1/account/preferences': typeof ApiV1AccountPreferencesRoute
+  '/api/v1/account/push-devices': typeof ApiV1AccountPushDevicesRoute
   '/api/v1/assignments/$assignmentId': typeof ApiV1AssignmentsAssignmentIdRouteWithChildren
   '/api/v1/exams/$examId': typeof ApiV1ExamsExamIdRouteWithChildren
   '/api/v1/quizzes/$quizId': typeof ApiV1QuizzesQuizIdRouteWithChildren
@@ -2570,11 +2634,14 @@ export interface FileRoutesByTo {
   '/api/v1/exams/$examId/archive': typeof ApiV1ExamsExamIdArchiveRoute
   '/api/v1/exams/$examId/availability': typeof ApiV1ExamsExamIdAvailabilityRoute
   '/api/v1/exams/$examId/corrections': typeof ApiV1ExamsExamIdCorrectionsRoute
+  '/api/v1/exams/$examId/student-resolution': typeof ApiV1ExamsExamIdStudentResolutionRoute
   '/api/v1/exams/$examId/students': typeof ApiV1ExamsExamIdStudentsRouteWithChildren
   '/api/v1/quizzes/$quizId/students': typeof ApiV1QuizzesQuizIdStudentsRoute
+  '/api/v1/sessions/$sessionId/archive': typeof ApiV1SessionsSessionIdArchiveRoute
   '/api/v1/sessions/$sessionId/attendance': typeof ApiV1SessionsSessionIdAttendanceRouteWithChildren
   '/api/v1/sessions/$sessionId/check-ins': typeof ApiV1SessionsSessionIdCheckInsRoute
   '/api/v1/sessions/$sessionId/lessons': typeof ApiV1SessionsSessionIdLessonsRoute
+  '/api/v1/sessions/$sessionId/restore': typeof ApiV1SessionsSessionIdRestoreRoute
   '/api/v1/student/academic-notes/$noteId': typeof ApiV1StudentAcademicNotesNoteIdRoute
   '/api/v1/student/academies/$academyId': typeof ApiV1StudentAcademiesAcademyIdRouteWithChildren
   '/api/v1/student/account/avatar': typeof ApiV1StudentAccountAvatarRoute
@@ -2790,6 +2857,7 @@ export interface FileRoutesById {
   '/api/students/$id': typeof ApiStudentsIdRoute
   '/api/students/imports': typeof ApiStudentsImportsRouteWithChildren
   '/api/v1/academies': typeof ApiV1AcademiesRouteWithChildren
+  '/api/v1/account': typeof ApiV1AccountRouteWithChildren
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/webhooks/bunny': typeof ApiWebhooksBunnyRoute
   '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRoute
@@ -2821,6 +2889,10 @@ export interface FileRoutesById {
   '/api/sessions/$id/attendance': typeof ApiSessionsIdAttendanceRoute
   '/api/students/imports/$id': typeof ApiStudentsImportsIdRouteWithChildren
   '/api/students/imports/logs': typeof ApiStudentsImportsLogsRoute
+  '/api/v1/account/avatar': typeof ApiV1AccountAvatarRoute
+  '/api/v1/account/contacts': typeof ApiV1AccountContactsRoute
+  '/api/v1/account/preferences': typeof ApiV1AccountPreferencesRoute
+  '/api/v1/account/push-devices': typeof ApiV1AccountPushDevicesRoute
   '/api/v1/assignments/$assignmentId': typeof ApiV1AssignmentsAssignmentIdRouteWithChildren
   '/api/v1/exams/$examId': typeof ApiV1ExamsExamIdRouteWithChildren
   '/api/v1/quizzes/$quizId': typeof ApiV1QuizzesQuizIdRouteWithChildren
@@ -2881,11 +2953,14 @@ export interface FileRoutesById {
   '/api/v1/exams/$examId/archive': typeof ApiV1ExamsExamIdArchiveRoute
   '/api/v1/exams/$examId/availability': typeof ApiV1ExamsExamIdAvailabilityRoute
   '/api/v1/exams/$examId/corrections': typeof ApiV1ExamsExamIdCorrectionsRoute
+  '/api/v1/exams/$examId/student-resolution': typeof ApiV1ExamsExamIdStudentResolutionRoute
   '/api/v1/exams/$examId/students': typeof ApiV1ExamsExamIdStudentsRouteWithChildren
   '/api/v1/quizzes/$quizId/students': typeof ApiV1QuizzesQuizIdStudentsRoute
+  '/api/v1/sessions/$sessionId/archive': typeof ApiV1SessionsSessionIdArchiveRoute
   '/api/v1/sessions/$sessionId/attendance': typeof ApiV1SessionsSessionIdAttendanceRouteWithChildren
   '/api/v1/sessions/$sessionId/check-ins': typeof ApiV1SessionsSessionIdCheckInsRoute
   '/api/v1/sessions/$sessionId/lessons': typeof ApiV1SessionsSessionIdLessonsRoute
+  '/api/v1/sessions/$sessionId/restore': typeof ApiV1SessionsSessionIdRestoreRoute
   '/api/v1/student/academic-notes/$noteId': typeof ApiV1StudentAcademicNotesNoteIdRoute
   '/api/v1/student/academies/$academyId': typeof ApiV1StudentAcademiesAcademyIdRouteWithChildren
   '/api/v1/student/account/avatar': typeof ApiV1StudentAccountAvatarRoute
@@ -3102,6 +3177,7 @@ export interface FileRouteTypes {
     | '/api/students/$id'
     | '/api/students/imports'
     | '/api/v1/academies'
+    | '/api/v1/account'
     | '/api/v1/me'
     | '/api/webhooks/bunny'
     | '/api/webhooks/whatsapp'
@@ -3133,6 +3209,10 @@ export interface FileRouteTypes {
     | '/api/sessions/$id/attendance'
     | '/api/students/imports/$id'
     | '/api/students/imports/logs'
+    | '/api/v1/account/avatar'
+    | '/api/v1/account/contacts'
+    | '/api/v1/account/preferences'
+    | '/api/v1/account/push-devices'
     | '/api/v1/assignments/$assignmentId'
     | '/api/v1/exams/$examId'
     | '/api/v1/quizzes/$quizId'
@@ -3193,11 +3273,14 @@ export interface FileRouteTypes {
     | '/api/v1/exams/$examId/archive'
     | '/api/v1/exams/$examId/availability'
     | '/api/v1/exams/$examId/corrections'
+    | '/api/v1/exams/$examId/student-resolution'
     | '/api/v1/exams/$examId/students'
     | '/api/v1/quizzes/$quizId/students'
+    | '/api/v1/sessions/$sessionId/archive'
     | '/api/v1/sessions/$sessionId/attendance'
     | '/api/v1/sessions/$sessionId/check-ins'
     | '/api/v1/sessions/$sessionId/lessons'
+    | '/api/v1/sessions/$sessionId/restore'
     | '/api/v1/student/academic-notes/$noteId'
     | '/api/v1/student/academies/$academyId'
     | '/api/v1/student/account/avatar'
@@ -3409,6 +3492,7 @@ export interface FileRouteTypes {
     | '/api/students/$id'
     | '/api/students/imports'
     | '/api/v1/academies'
+    | '/api/v1/account'
     | '/api/v1/me'
     | '/api/webhooks/bunny'
     | '/api/webhooks/whatsapp'
@@ -3440,6 +3524,10 @@ export interface FileRouteTypes {
     | '/api/sessions/$id/attendance'
     | '/api/students/imports/$id'
     | '/api/students/imports/logs'
+    | '/api/v1/account/avatar'
+    | '/api/v1/account/contacts'
+    | '/api/v1/account/preferences'
+    | '/api/v1/account/push-devices'
     | '/api/v1/assignments/$assignmentId'
     | '/api/v1/exams/$examId'
     | '/api/v1/quizzes/$quizId'
@@ -3500,11 +3588,14 @@ export interface FileRouteTypes {
     | '/api/v1/exams/$examId/archive'
     | '/api/v1/exams/$examId/availability'
     | '/api/v1/exams/$examId/corrections'
+    | '/api/v1/exams/$examId/student-resolution'
     | '/api/v1/exams/$examId/students'
     | '/api/v1/quizzes/$quizId/students'
+    | '/api/v1/sessions/$sessionId/archive'
     | '/api/v1/sessions/$sessionId/attendance'
     | '/api/v1/sessions/$sessionId/check-ins'
     | '/api/v1/sessions/$sessionId/lessons'
+    | '/api/v1/sessions/$sessionId/restore'
     | '/api/v1/student/academic-notes/$noteId'
     | '/api/v1/student/academies/$academyId'
     | '/api/v1/student/account/avatar'
@@ -3719,6 +3810,7 @@ export interface FileRouteTypes {
     | '/api/students/$id'
     | '/api/students/imports'
     | '/api/v1/academies'
+    | '/api/v1/account'
     | '/api/v1/me'
     | '/api/webhooks/bunny'
     | '/api/webhooks/whatsapp'
@@ -3750,6 +3842,10 @@ export interface FileRouteTypes {
     | '/api/sessions/$id/attendance'
     | '/api/students/imports/$id'
     | '/api/students/imports/logs'
+    | '/api/v1/account/avatar'
+    | '/api/v1/account/contacts'
+    | '/api/v1/account/preferences'
+    | '/api/v1/account/push-devices'
     | '/api/v1/assignments/$assignmentId'
     | '/api/v1/exams/$examId'
     | '/api/v1/quizzes/$quizId'
@@ -3810,11 +3906,14 @@ export interface FileRouteTypes {
     | '/api/v1/exams/$examId/archive'
     | '/api/v1/exams/$examId/availability'
     | '/api/v1/exams/$examId/corrections'
+    | '/api/v1/exams/$examId/student-resolution'
     | '/api/v1/exams/$examId/students'
     | '/api/v1/quizzes/$quizId/students'
+    | '/api/v1/sessions/$sessionId/archive'
     | '/api/v1/sessions/$sessionId/attendance'
     | '/api/v1/sessions/$sessionId/check-ins'
     | '/api/v1/sessions/$sessionId/lessons'
+    | '/api/v1/sessions/$sessionId/restore'
     | '/api/v1/student/academic-notes/$noteId'
     | '/api/v1/student/academies/$academyId'
     | '/api/v1/student/account/avatar'
@@ -4011,6 +4110,7 @@ export interface RootRouteChildren {
   ApiDevelopmentStatusRoute: typeof ApiDevelopmentStatusRoute
   ApiDevelopmentSwitchRoute: typeof ApiDevelopmentSwitchRoute
   ApiV1AcademiesRoute: typeof ApiV1AcademiesRouteWithChildren
+  ApiV1AccountRoute: typeof ApiV1AccountRouteWithChildren
   ApiV1MeRoute: typeof ApiV1MeRoute
   ApiWebhooksBunnyRoute: typeof ApiWebhooksBunnyRoute
   ApiWebhooksWhatsappRoute: typeof ApiWebhooksWhatsappRoute
@@ -4321,6 +4421,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AcademiesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/account': {
+      id: '/api/v1/account'
+      path: '/api/v1/account'
+      fullPath: '/api/v1/account'
+      preLoaderRoute: typeof ApiV1AccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/v1/me': {
       id: '/api/v1/me'
       path: '/api/v1/me'
@@ -4537,6 +4644,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/students/imports/logs'
       preLoaderRoute: typeof ApiStudentsImportsLogsRouteImport
       parentRoute: typeof ApiStudentsImportsRoute
+    }
+    '/api/v1/account/avatar': {
+      id: '/api/v1/account/avatar'
+      path: '/avatar'
+      fullPath: '/api/v1/account/avatar'
+      preLoaderRoute: typeof ApiV1AccountAvatarRouteImport
+      parentRoute: typeof ApiV1AccountRoute
+    }
+    '/api/v1/account/contacts': {
+      id: '/api/v1/account/contacts'
+      path: '/contacts'
+      fullPath: '/api/v1/account/contacts'
+      preLoaderRoute: typeof ApiV1AccountContactsRouteImport
+      parentRoute: typeof ApiV1AccountRoute
+    }
+    '/api/v1/account/preferences': {
+      id: '/api/v1/account/preferences'
+      path: '/preferences'
+      fullPath: '/api/v1/account/preferences'
+      preLoaderRoute: typeof ApiV1AccountPreferencesRouteImport
+      parentRoute: typeof ApiV1AccountRoute
+    }
+    '/api/v1/account/push-devices': {
+      id: '/api/v1/account/push-devices'
+      path: '/push-devices'
+      fullPath: '/api/v1/account/push-devices'
+      preLoaderRoute: typeof ApiV1AccountPushDevicesRouteImport
+      parentRoute: typeof ApiV1AccountRoute
     }
     '/api/v1/assignments/$assignmentId': {
       id: '/api/v1/assignments/$assignmentId'
@@ -4958,6 +5093,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1ExamsExamIdCorrectionsRouteImport
       parentRoute: typeof ApiV1ExamsExamIdRoute
     }
+    '/api/v1/exams/$examId/student-resolution': {
+      id: '/api/v1/exams/$examId/student-resolution'
+      path: '/student-resolution'
+      fullPath: '/api/v1/exams/$examId/student-resolution'
+      preLoaderRoute: typeof ApiV1ExamsExamIdStudentResolutionRouteImport
+      parentRoute: typeof ApiV1ExamsExamIdRoute
+    }
     '/api/v1/exams/$examId/students': {
       id: '/api/v1/exams/$examId/students'
       path: '/students'
@@ -4971,6 +5113,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/v1/quizzes/$quizId/students'
       preLoaderRoute: typeof ApiV1QuizzesQuizIdStudentsRouteImport
       parentRoute: typeof ApiV1QuizzesQuizIdRoute
+    }
+    '/api/v1/sessions/$sessionId/archive': {
+      id: '/api/v1/sessions/$sessionId/archive'
+      path: '/archive'
+      fullPath: '/api/v1/sessions/$sessionId/archive'
+      preLoaderRoute: typeof ApiV1SessionsSessionIdArchiveRouteImport
+      parentRoute: typeof ApiV1SessionsSessionIdRoute
     }
     '/api/v1/sessions/$sessionId/attendance': {
       id: '/api/v1/sessions/$sessionId/attendance'
@@ -4991,6 +5140,13 @@ declare module '@tanstack/react-router' {
       path: '/lessons'
       fullPath: '/api/v1/sessions/$sessionId/lessons'
       preLoaderRoute: typeof ApiV1SessionsSessionIdLessonsRouteImport
+      parentRoute: typeof ApiV1SessionsSessionIdRoute
+    }
+    '/api/v1/sessions/$sessionId/restore': {
+      id: '/api/v1/sessions/$sessionId/restore'
+      path: '/restore'
+      fullPath: '/api/v1/sessions/$sessionId/restore'
+      preLoaderRoute: typeof ApiV1SessionsSessionIdRestoreRouteImport
       parentRoute: typeof ApiV1SessionsSessionIdRoute
     }
     '/api/v1/student/academic-notes/$noteId': {
@@ -7115,6 +7271,24 @@ const ApiV1AcademiesRouteWithChildren = ApiV1AcademiesRoute._addFileChildren(
   ApiV1AcademiesRouteChildren,
 )
 
+interface ApiV1AccountRouteChildren {
+  ApiV1AccountAvatarRoute: typeof ApiV1AccountAvatarRoute
+  ApiV1AccountContactsRoute: typeof ApiV1AccountContactsRoute
+  ApiV1AccountPreferencesRoute: typeof ApiV1AccountPreferencesRoute
+  ApiV1AccountPushDevicesRoute: typeof ApiV1AccountPushDevicesRoute
+}
+
+const ApiV1AccountRouteChildren: ApiV1AccountRouteChildren = {
+  ApiV1AccountAvatarRoute: ApiV1AccountAvatarRoute,
+  ApiV1AccountContactsRoute: ApiV1AccountContactsRoute,
+  ApiV1AccountPreferencesRoute: ApiV1AccountPreferencesRoute,
+  ApiV1AccountPushDevicesRoute: ApiV1AccountPushDevicesRoute,
+}
+
+const ApiV1AccountRouteWithChildren = ApiV1AccountRoute._addFileChildren(
+  ApiV1AccountRouteChildren,
+)
+
 interface ApiV1AssignmentsAssignmentIdRouteChildren {
   ApiV1AssignmentsAssignmentIdCorrectionsRoute: typeof ApiV1AssignmentsAssignmentIdCorrectionsRoute
   ApiV1AssignmentsAssignmentIdMarksRoute: typeof ApiV1AssignmentsAssignmentIdMarksRoute
@@ -7191,6 +7365,7 @@ interface ApiV1ExamsExamIdRouteChildren {
   ApiV1ExamsExamIdArchiveRoute: typeof ApiV1ExamsExamIdArchiveRoute
   ApiV1ExamsExamIdAvailabilityRoute: typeof ApiV1ExamsExamIdAvailabilityRoute
   ApiV1ExamsExamIdCorrectionsRoute: typeof ApiV1ExamsExamIdCorrectionsRoute
+  ApiV1ExamsExamIdStudentResolutionRoute: typeof ApiV1ExamsExamIdStudentResolutionRoute
   ApiV1ExamsExamIdStudentsRoute: typeof ApiV1ExamsExamIdStudentsRouteWithChildren
   ApiV1ExamsExamIdResultsPublicationsRoute: typeof ApiV1ExamsExamIdResultsPublicationsRoute
 }
@@ -7199,6 +7374,8 @@ const ApiV1ExamsExamIdRouteChildren: ApiV1ExamsExamIdRouteChildren = {
   ApiV1ExamsExamIdArchiveRoute: ApiV1ExamsExamIdArchiveRoute,
   ApiV1ExamsExamIdAvailabilityRoute: ApiV1ExamsExamIdAvailabilityRoute,
   ApiV1ExamsExamIdCorrectionsRoute: ApiV1ExamsExamIdCorrectionsRoute,
+  ApiV1ExamsExamIdStudentResolutionRoute:
+    ApiV1ExamsExamIdStudentResolutionRoute,
   ApiV1ExamsExamIdStudentsRoute: ApiV1ExamsExamIdStudentsRouteWithChildren,
   ApiV1ExamsExamIdResultsPublicationsRoute:
     ApiV1ExamsExamIdResultsPublicationsRoute,
@@ -7246,17 +7423,21 @@ const ApiV1SessionsSessionIdAttendanceRouteWithChildren =
   )
 
 interface ApiV1SessionsSessionIdRouteChildren {
+  ApiV1SessionsSessionIdArchiveRoute: typeof ApiV1SessionsSessionIdArchiveRoute
   ApiV1SessionsSessionIdAttendanceRoute: typeof ApiV1SessionsSessionIdAttendanceRouteWithChildren
   ApiV1SessionsSessionIdCheckInsRoute: typeof ApiV1SessionsSessionIdCheckInsRoute
   ApiV1SessionsSessionIdLessonsRoute: typeof ApiV1SessionsSessionIdLessonsRoute
+  ApiV1SessionsSessionIdRestoreRoute: typeof ApiV1SessionsSessionIdRestoreRoute
 }
 
 const ApiV1SessionsSessionIdRouteChildren: ApiV1SessionsSessionIdRouteChildren =
   {
+    ApiV1SessionsSessionIdArchiveRoute: ApiV1SessionsSessionIdArchiveRoute,
     ApiV1SessionsSessionIdAttendanceRoute:
       ApiV1SessionsSessionIdAttendanceRouteWithChildren,
     ApiV1SessionsSessionIdCheckInsRoute: ApiV1SessionsSessionIdCheckInsRoute,
     ApiV1SessionsSessionIdLessonsRoute: ApiV1SessionsSessionIdLessonsRoute,
+    ApiV1SessionsSessionIdRestoreRoute: ApiV1SessionsSessionIdRestoreRoute,
   }
 
 const ApiV1SessionsSessionIdRouteWithChildren =
@@ -7572,6 +7753,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDevelopmentStatusRoute: ApiDevelopmentStatusRoute,
   ApiDevelopmentSwitchRoute: ApiDevelopmentSwitchRoute,
   ApiV1AcademiesRoute: ApiV1AcademiesRouteWithChildren,
+  ApiV1AccountRoute: ApiV1AccountRouteWithChildren,
   ApiV1MeRoute: ApiV1MeRoute,
   ApiWebhooksBunnyRoute: ApiWebhooksBunnyRoute,
   ApiWebhooksWhatsappRoute: ApiWebhooksWhatsappRoute,

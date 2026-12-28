@@ -2,6 +2,7 @@ import "@tanstack/react-start/server-only";
 
 import { z } from "zod";
 
+import type { Authority } from "@/lib/supabase/authority";
 import { sessionActor } from "./data";
 import { failure, failureFromDatabase } from "./errors";
 import { runStartSession } from "./start";
@@ -54,12 +55,12 @@ export async function endSession(value: unknown): Promise<EndResult> {
   }
 }
 
-async function changeArchive(action: "archive" | "restore", value: unknown): Promise<ArchiveResult> {
+async function changeArchive(action: "archive" | "restore", value: unknown, authority?: Authority | null): Promise<ArchiveResult> {
   const parsed = (action === "archive" ? archiveSchema : restoreSchema).safeParse(value);
   if (!parsed.success) return failure("validation");
   const { academyId, sessionId, expectedVersion, idempotencyKey } = parsed.data;
   const note = "note" in parsed.data ? (parsed.data.note as string | undefined) || undefined : undefined;
-  const actor = await sessionActor(academyId);
+  const actor = await sessionActor(academyId, authority);
   if (!actor) return failure("forbidden");
   try {
     const { data, error } = action === "archive"
@@ -98,11 +99,11 @@ async function changeArchive(action: "archive" | "restore", value: unknown): Pro
  * archived together. Nothing is deleted; the session stops counting and becomes read-only. Reuse
  * `idempotencyKey` when retrying an uncertain request.
  */
-export async function archiveSession(value: unknown): Promise<ArchiveResult> {
-  return changeArchive("archive", value);
+export async function archiveSession(value: unknown, authority?: Authority | null): Promise<ArchiveResult> {
+  return changeArchive("archive", value, authority);
 }
 
 /** Restores an archived session: it counts again and stays ended. Same roles and retry rules as archiving. */
-export async function restoreSession(value: unknown): Promise<ArchiveResult> {
-  return changeArchive("restore", value);
+export async function restoreSession(value: unknown, authority?: Authority | null): Promise<ArchiveResult> {
+  return changeArchive("restore", value, authority);
 }

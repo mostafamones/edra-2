@@ -179,6 +179,9 @@ set local role authenticated;
 select public.set_concern_reaction(pg_temp.id('academy'),pg_temp.id('thread'),pg_temp.id('m2'),'👍',true);
 select pg_temp.check((public.set_concern_reaction(pg_temp.id('academy'),pg_temp.id('thread'),pg_temp.id('m2'),'👍',true)->'reactions')
   = jsonb_build_array(jsonb_build_object('emoji','👍','userIds',jsonb_build_array(pg_temp.id('admin')))), 'reaction repeat is idempotent');
+select pg_temp.check((public.set_concern_reaction(pg_temp.id('academy'),pg_temp.id('thread'),pg_temp.id('m2'),'❤️',true)->'reactions')
+  = jsonb_build_array(jsonb_build_object('emoji','❤️','userIds',jsonb_build_array(pg_temp.id('admin')))), 'another emoji replaces the reaction');
+select pg_temp.check((select count(*) = 1 from public.concern_reactions where message_id=pg_temp.id('m2') and user_id=pg_temp.id('admin')), 'one reaction per participant');
 select pg_temp.expect_error(format('select public.set_concern_reaction(%s,%s,%s,''a b'',true)',pg_temp.q('academy'),pg_temp.q('thread'),pg_temp.q('m2')), 'validation');
 reset role;
 

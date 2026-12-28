@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-start/server-only", () => ({}));
 vi.mock("@/lib/api/handler", () => ({
+  withStaffApi: vi.fn(),
   withStudentApi: mocks.withStudentApi,
 }));
 vi.mock("./server", async (importOriginal) => {

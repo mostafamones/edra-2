@@ -12,6 +12,7 @@ import { VIDEO_NOT_CONFIGURED } from "@/lib/video/bunny";
 import { contentCallerAs, contentMessage, readContentLesson, readContentWorkspace, readLessonHistory, readLessonPublication } from "./data";
 import { readAssessmentOptions } from "./options.server";
 import { canEditLesson, documentSchema, isLessonInReview, type ContentDocument, type ContentLesson } from "./types";
+import { historyEntries } from "./revisions";
 import { completeDocument, startUpload, videoState } from "./uploads.server";
 
 /**
@@ -280,13 +281,23 @@ export async function lessonHistoryResponse(context: StaffApiContext, academyId:
   if (!actor) return apiError(context, "FORBIDDEN");
   try {
     if (!(await lessonRow(actor, academyId, lessonId))) return apiError(context, "NOT_FOUND");
-    const history = await readLessonHistory(academyId, lessonId, context.authority);
+    const [history, types, fields] = await Promise.all([
+      readLessonHistory(academyId, lessonId, context.authority),
+      actor.db.from("content_types").select("id,name").eq("academy_id", academyId),
+      actor.db.from("content_fields").select("id,name").eq("academy_id", academyId),
+    ]);
+    if (types.error || fields.error) return apiError(context, "INTERNAL");
     const title = (document: unknown) => documentSchema.safeParse(document).data?.title ?? null;
-    // Avatars are signed URLs on the web; the API names people only.
     const person = (by: { id: string; name: string | null } | null) => (by ? { id: by.id, name: by.name } : null);
+    // The web's timeline: publications own the saves before them, with what changed. Avatars are short-lived signed URLs.
+    const names = new Map([...types.data ?? [], ...fields.data ?? []].map((entry) => [entry.id, entry.name]));
+    const entries = historyEntries(history.drafts, history.revisions, names).map((entry) => ({
+      ...entry, creators: entry.creators.map((by) => (by ? { id: by.id, name: by.name, avatarUrl: by.avatarUrl ?? null } : null)),
+    }));
     return apiJson(context, snakeKeys({
       drafts: history.drafts.map((d) => ({ kind: d.kind, at: d.at, by: person(d.by), title: title(d.document) })),
       revisions: history.revisions.map((r) => ({ revision: r.revision, at: r.at, by: person(r.by), savedAt: r.savedAt ?? null, title: title(r.document) })),
+      entries,
     }));
   } catch {
     return apiError(context, "INTERNAL");

@@ -11,6 +11,7 @@ import { CONCERN_RECORD_SEARCH_KINDS, concernLinkKindSchema } from "@/modules/co
 import { saveNote } from "@/modules/notes/server";
 import { examAcademy, getExam, getStudent, listExams } from "@/modules/exams/server";
 import { correctAnnouncement, getAnnouncement, getScope, listAnnouncements, saveAnnouncement, searchAudience, setScope, withdrawAnnouncement } from "@/modules/announcements/server";
+import { encodeAvatar } from "@/modules/account/image.server";
 
 import { adminClient, rpc } from "../service";
 import type { CliContext } from "./grants";
@@ -90,6 +91,10 @@ const sharedStudent = z.object({
   primaryGroupId: guid.nullable().default(null),
   enrolledAt: z.iso.datetime({ offset: true }).nullable().default(null),
 }).strict();
+const avatar = z.object({
+  account: z.string().regex(/^account:(student|staff):[a-z0-9-]+$/).describe("Registered synthetic logical account ID from `students` or `staff`"),
+  imageBase64: z.string().max(1_300_000).nullable().default(null).describe("Source JPEG, PNG or WebP as base64. Null removes the picture."),
+}).strict();
 const key = { key: guid.describe("Idempotency key: a new UUID per intended change, reused for a retry of the same change.") };
 const concernResult = <T>(result: { ok: true; data: T } | { ok: false; code: string }): CliResult => result.ok ? { ok: true, data: result.data } : fail(result.code === "validation" ? "invalid_request" : result.code);
 
@@ -117,7 +122,7 @@ const SCOPED_ERRORS = new Set(["validation", "invalid_marks", "unauthorized", "b
   "not_eligible", "invalid_state", "year_unavailable", "exam_not_closed", "not_paper_exam", "invalid_received_at", "existing_work",
   "invalid_level", "invalid_track", "invalid_group", "invalid_enrolled_at", "same_academy", "academy_unavailable", "existing_student",
   "invalid_assessment", "not_published", "no_videos", "progress_unavailable", "extension_used", "timeline_window_unavailable",
-  "unregistered_account", "existing_announcement", "not_recipient"]);
+  "unregistered_account", "existing_announcement", "not_recipient", "invalid_avatar"]);
 
 /** Calls one scoped private operation for this grant; the database revalidates the grant before anything else. */
 async function scoped(context: CliContext, name: string, args: Record<string, unknown>, apply: boolean): Promise<CliResult> {
@@ -192,6 +197,14 @@ export const OPERATIONS: Record<string, Operation<z.ZodType>> = {
     writes: true, description: "Link a registered primary synthetic student from another academy of this grant into the selected academy, creating their student profile, open-year annual record and shared registry row.",
     input: sharedStudent.extend(key),
     run: (context, input) => runSharedStudent(context, input, input.key, true),
+  }),
+  "avatar.preview": op({
+    writes: false, description: "Preview replacing or removing the picture of a registered synthetic student or staff account. Writes nothing.", input: avatar,
+    run: (context, input) => setSyntheticAvatar(context, input, null, false),
+  }),
+  "avatar.set": op({
+    writes: true, description: "Replace or remove the picture of a registered synthetic student or staff account. imageBase64 is a JPEG, PNG or WebP source, or null to remove it.", input: avatar.extend(key),
+    run: (context, input) => setSyntheticAvatar(context, input, input.key, true),
   }),
   assignments: op({
     writes: false, description: "Assignments of the academy, newest first.",
@@ -553,6 +566,36 @@ function runSharedStudent(context: CliContext, input: z.infer<typeof sharedStude
     p_primary_group_id: input.primaryGroupId,
     p_enrolled_at: input.enrolledAt,
   }, apply);
+}
+
+async function setSyntheticAvatar(context: CliContext, input: z.infer<typeof avatar>, requestKey: string | null, apply: boolean): Promise<CliResult> {
+  const account = await rpc<{ user_id?: string; kind?: string } | null>(context.config, "dev_account", {
+    p_run_id: context.grant.runId, p_logical_id: input.account,
+  });
+  if (!account?.user_id || !account.kind) return fail("unregistered_account");
+  let encoded: Uint8Array | null = null;
+  if (input.imageBase64 !== null) {
+    try { encoded = await encodeAvatar(new Uint8Array(Buffer.from(input.imageBase64, "base64"))); }
+    catch { encoded = null; }
+    if (!encoded) return fail("invalid_avatar");
+  }
+  if (!apply) return scoped(context, "dev_avatar_set", { p_key: null, p_account: input.account, p_avatar_path: input.imageBase64 === null ? null : "preview" }, false);
+  const path = encoded ? `${account.user_id}/${requestKey}.webp` : null;
+  const storage = adminClient(context.config).storage.from("avatars");
+  let uploadedHere = false;
+  if (encoded) {
+    const uploaded = await storage.upload(path!, encoded, { contentType: "image/webp", upsert: false });
+    if (uploaded.error && !/already exists|duplicate/i.test(uploaded.error.message)) return fail("unavailable");
+    uploadedHere = !uploaded.error;
+  }
+  const result = await scoped(context, "dev_avatar_set", { p_key: requestKey, p_account: input.account, p_avatar_path: path }, true);
+  if (!result.ok) {
+    if (path && uploadedHere) await storage.remove([path]);
+    return result;
+  }
+  const previous = (result.data as { previous?: string | null }).previous;
+  if (previous && previous !== path) await storage.remove([previous]);
+  return result;
 }
 
 function announcementResult<T>(result: { ok: true; data: T } | { ok: false; code: string }): CliResult {

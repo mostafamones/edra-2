@@ -88,7 +88,7 @@ describe("legacy recipe compatibility", () => {
   });
 
   it("refuses unknown recipe identifiers", () => {
-    assert.throws(() => buildScenario({ recipeVersion: "edra-dev-v9" }), /Unknown recipe "edra-dev-v9"/);
+    assert.throws(() => buildScenario({ recipeVersion: "edra-dev-v99" }), /Unknown recipe "edra-dev-v99"/);
     assert.throws(() => buildScenario({ recipeVersion: "toString" }), /Unknown recipe/);
   });
 });

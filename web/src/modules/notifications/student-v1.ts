@@ -7,6 +7,7 @@ import { withStudentApi, type StaffApiContext } from "@/lib/api/handler";
 import { apiError, apiJson, preflight, readJson, snakeKeys } from "@/lib/api/http";
 import { studentEmojiSchema } from "@/modules/announcements/validation";
 
+import { deviceDeleteQuery, pushDeviceBody, queryEntries } from "./devices";
 import {
   INBOX_FILTERS,
   listStudentInbox,
@@ -53,27 +54,6 @@ const reactionPutBody = z.object({
   academy_id: z.guid(),
   emoji: studentEmojiSchema,
 }).strict();
-
-const pushDeviceBody = z.object({
-  platform: z.enum(["ios", "android"]),
-  provider: z.enum(["apns", "fcm", "expo"]),
-  token: z.string().min(16).max(512).regex(/^[^\s\p{Cc}]+$/u),
-  device_id: z.string().min(8).max(128).regex(/^[^\s\p{Cc}]+$/u),
-}).strict().refine((value) => (
-  value.provider === "expo"
-  || (value.platform === "ios" && value.provider === "apns")
-  || (value.platform === "android" && value.provider === "fcm")
-));
-
-const deviceDeleteQuery = z.object({
-  device_id: z.string().min(8).max(128).regex(/^[^\s\p{Cc}]+$/u),
-}).strict();
-
-function queryEntries(request: Request): Record<string, string> | null {
-  const entries = [...new URL(request.url).searchParams.entries()];
-  if (new Set(entries.map(([key]) => key)).size !== entries.length) return null;
-  return Object.fromEntries(entries);
-}
 
 function fail(context: StaffApiContext, code: StudentNotificationsError): Response {
   switch (code) {

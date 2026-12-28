@@ -22,7 +22,9 @@ export function cliCatalogueGet(request: Request) {
 /** POST /api/development/cli/commands — one typed operation for the presented grant, in the academy it names. */
 export async function cliCommandsPost(request: Request) {
   if (!cliConfig() || !localRequest(request)) return Response.json({ ok: false, error: "unavailable" }, { status: 404, headers });
-  const parsed = body.safeParse(await readMachineJson(request));
+  // Avatar sources are base64 encoded in the typed JSON request. Keep the bound finite while allowing
+  // the documented 900 KB avatar input plus JSON/base64 overhead.
+  const parsed = body.safeParse(await readMachineJson(request, 2_000_000));
   if (!parsed.success) return reply({ ok: false, error: "invalid_request" });
   const auth = await authenticateCli(request, parsed.data.academy).catch(() => null);
   if (!auth) return reply({ ok: false, error: "unauthorized" });

@@ -1,0 +1,894 @@
+{
+  "schema": "edra-dev-v9-fixture",
+  "schemaVersion": 1,
+  "fixtureKey": "edra-v9-default",
+  "description": "Checked-in deterministic V9 fixture covering all eight Edra domains with logical keys only and two-academy shared student coverage.",
+  "academies": {
+    "primary": {
+      "key": "academy:primary",
+      "slug": "edra-v9-code",
+      "name": "Edra V9 Code Academy",
+      "subject": "Programming",
+      "developerRole": "instructor",
+      "externalDeliverySuppressed": true
+    },
+    "secondary": {
+      "key": "academy:secondary",
+      "slug": "edra-v9-math",
+      "name": "Edra V9 Math Academy",
+      "subject": "Mathematics",
+      "developerRole": "instructor",
+      "externalDeliverySuppressed": true
+    }
+  },
+  "domains": {
+    "sharedMultiAcademyStudent": {
+      "primaryAcademyKey": "academy:primary",
+      "secondaryAcademyKey": "academy:secondary",
+      "enforceSingleAcademyStaff": true,
+      "externalDeliverySuppressed": true,
+      "students": [
+        {
+          "key": "shared-student:01",
+          "personaKey": "shared:karim",
+          "sourceStudentKey": "student:01",
+          "targetLogicalAccountKey": "account:student:shared-01",
+          "targetPlacement": {
+            "academyKey": "academy:secondary",
+            "levelKey": "preparatory-3",
+            "track": null,
+            "participationType": "online_only",
+            "groupKey": null,
+            "enrolledAt": { "dayOffset": -14, "time": "10:00" }
+          },
+          "secondaryActivity": {
+            "lessonStates": [
+              { "lessonKey": "lesson:preparatory-3:w01", "state": "completed" },
+              { "lessonKey": "lesson:preparatory-3:w02", "state": "partial" }
+            ],
+            "noteSlotKey": "note:shared-student-secondary-checkin",
+            "noteVisibility": { "student": true, "parent": true },
+            "recordedAt": { "dayOffset": -2, "time": "15:00" }
+          },
+          "externalDeliverySuppressed": true
+        }
+      ]
+    },
+    "studentAndParentAccess": {
+      "externalDeliverySuppressed": true,
+      "accessGrants": [
+        {
+          "key": "grant:active-staff-01",
+          "academyKey": "academy:primary",
+          "studentKey": "student:01",
+          "lessonKey": "lesson:preparatory-3:w01",
+          "kind": "staff",
+          "state": "active",
+          "actorStaffKey": "staff:admin",
+          "startsAt": { "dayOffset": -2, "time": "10:00" },
+          "durationDays": 14,
+          "revokedAt": null,
+          "reason": null
+        },
+        {
+          "key": "grant:expired-attendance-01",
+          "academyKey": "academy:primary",
+          "studentKey": "student:03",
+          "lessonKey": "lesson:preparatory-3:w02",
+          "kind": "attendance",
+          "state": "expired",
+          "actorStaffKey": "staff:instructor-1",
+          "startsAt": { "dayOffset": -21, "time": "16:00" },
+          "durationDays": 7,
+          "revokedAt": null,
+          "reason": null
+        },
+        {
+          "key": "grant:revoked-staff-01",
+          "academyKey": "academy:primary",
+          "studentKey": "student:05",
+          "lessonKey": "lesson:preparatory-3:w03",
+          "kind": "staff",
+          "state": "revoked",
+          "actorStaffKey": "staff:head-admin",
+          "startsAt": { "dayOffset": -6, "time": "11:00" },
+          "durationDays": 14,
+          "revokedAt": { "dayOffset": -4, "time": "13:30" },
+          "reason": "Granted to the wrong lesson during manual review"
+        }
+      ],
+      "selfServeExtensions": [
+        {
+          "key": "extension:self-serve-01",
+          "academyKey": "academy:primary",
+          "studentKey": "student:03",
+          "lessonKey": "lesson:preparatory-3:w02",
+          "grantedAt": { "dayOffset": -1, "time": "18:00" },
+          "durationHours": 48
+        }
+      ],
+      "parentReportLinks": [
+        {
+          "key": "parent-link:active-01",
+          "academyKey": "academy:primary",
+          "studentKey": "student:01",
+          "state": "active",
+          "createdByStaffKey": "staff:admin",
+          "createdAt": { "dayOffset": -10, "time": "12:00" },
+          "revokedAt": null
+        },
+        {
+          "key": "parent-link:revoked-01",
+          "academyKey": "academy:primary",
+          "studentKey": "student:05",
+          "state": "revoked",
+          "createdByStaffKey": "staff:head-admin",
+          "createdAt": { "dayOffset": -12, "time": "12:00" },
+          "revokedAt": { "dayOffset": -3, "time": "14:00" }
+        },
+        {
+          "key": "parent-link:secondary-active-01",
+          "academyKey": "academy:secondary",
+          "studentKey": "student:01",
+          "state": "active",
+          "createdByStaffKey": "staff:owner",
+          "createdAt": { "dayOffset": -9, "time": "12:00" },
+          "revokedAt": null
+        }
+      ],
+      "parentMessaging": {
+        "academyKey": "academy:primary",
+        "enabled": true,
+        "externalDeliverySuppressed": true,
+        "consentedStudentKeys": ["student:01", "student:03", "student:05"]
+      },
+      "bookingLinks": [
+        {
+          "key": "booking-link:prep-3-active",
+          "academyKey": "academy:primary",
+          "levelKey": "preparatory-3",
+          "active": true,
+          "createdByStaffKey": "staff:owner",
+          "createdAt": { "dayOffset": -5, "time": "10:00" },
+          "expiresAt": { "dayOffset": 14, "time": "23:59" }
+        }
+      ],
+      "studentPreferences": [
+        { "studentKey": "student:01", "locale": "en", "theme": "system", "inAppNotifications": true },
+        { "studentKey": "student:03", "locale": "ar", "theme": "dark", "inAppNotifications": true }
+      ]
+    },
+    "announcementsAndNotifications": {
+      "externalDeliverySuppressed": true,
+      "instructorScopes": [
+        {
+          "academyKey": "academy:primary",
+          "instructorStaffKey": "staff:instructor-1",
+          "assignedByStaffKey": "staff:owner",
+          "items": [{ "kind": "group", "targetKey": "group:prep-3-a-1" }]
+        },
+        {
+          "academyKey": "academy:primary",
+          "instructorStaffKey": "staff:instructor-2",
+          "assignedByStaffKey": "staff:owner",
+          "items": []
+        }
+      ],
+      "announcements": [
+        {
+          "key": "announcement:draft-trip",
+          "academyKey": "academy:primary",
+          "authorStaffKey": "staff:owner",
+          "mode": "students",
+          "delivery": "both",
+          "state": "draft",
+          "targets": [{ "kind": "academy", "targetKey": null }],
+          "linkedRecord": null,
+          "publishedAt": null,
+          "scheduledFor": null,
+          "correctedAt": null,
+          "withdrawnAt": null,
+          "textSlotKey": "announcement:draft-trip",
+          "topicHint": "Draft notice about upcoming term showcase workshop",
+          "activity": []
+        },
+        {
+          "key": "announcement:scheduled-exam",
+          "academyKey": "academy:primary",
+          "authorStaffKey": "staff:head-admin",
+          "mode": "students",
+          "delivery": "both",
+          "state": "scheduled",
+          "targets": [{ "kind": "level", "targetKey": "preparatory-3" }],
+          "linkedRecord": null,
+          "publishedAt": null,
+          "scheduledFor": { "dayOffset": 2, "time": "10:00" },
+          "correctedAt": null,
+          "withdrawnAt": null,
+          "textSlotKey": "announcement:scheduled-exam",
+          "topicHint": "Scheduled exam readiness checklist for Preparatory 3",
+          "activity": []
+        },
+        {
+          "key": "announcement:academy-welcome",
+          "academyKey": "academy:primary",
+          "authorStaffKey": "staff:owner",
+          "mode": "students",
+          "delivery": "both",
+          "state": "published",
+          "targets": [{ "kind": "academy", "targetKey": null }],
+          "linkedRecord": null,
+          "publishedAt": { "dayOffset": -5, "time": "11:00" },
+          "scheduledFor": null,
+          "correctedAt": { "dayOffset": -4, "time": "12:00" },
+          "withdrawnAt": null,
+          "textSlotKey": "announcement:academy-welcome",
+          "topicHint": "Academy-wide weekly schedule update corrected with revised room note",
+          "activity": [
+            { "kind": "student", "recipientKey": "student:01", "read": true, "emoji": "👍" },
+            { "kind": "parent", "recipientKey": "student:01", "read": true, "emoji": "🙏" },
+            { "kind": "student", "recipientKey": "student:03", "read": false, "emoji": null }
+          ]
+        },
+        {
+          "key": "announcement:group-session",
+          "academyKey": "academy:primary",
+          "authorStaffKey": "staff:admin",
+          "mode": "students",
+          "delivery": "students",
+          "state": "published",
+          "targets": [{ "kind": "group", "targetKey": "group:prep-3-a-1" }],
+          "linkedRecord": { "kind": "session", "targetKey": "session:latest:group:prep-3-a-1" },
+          "publishedAt": { "dayOffset": -3, "time": "14:00" },
+          "scheduledFor": null,
+          "correctedAt": null,
+          "withdrawnAt": null,
+          "textSlotKey": "announcement:group-session",
+          "topicHint": "Group practice reminder linked to the latest taught session",
+          "activity": [
+            { "kind": "student", "recipientKey": "student:01", "read": true, "emoji": "❤️" }
+          ]
+        },
+        {
+          "key": "announcement:parent-briefing",
+          "academyKey": "academy:primary",
+          "authorStaffKey": "staff:head-admin",
+          "mode": "students",
+          "delivery": "parents",
+          "state": "published",
+          "targets": [{ "kind": "level", "targetKey": "preparatory-3" }],
+          "linkedRecord": null,
+          "publishedAt": { "dayOffset": -2, "time": "17:00" },
+          "scheduledFor": null,
+          "correctedAt": null,
+          "withdrawnAt": null,
+          "textSlotKey": "announcement:parent-briefing",
+          "topicHint": "Parent progress briefing and report link review",
+          "activity": [
+            { "kind": "parent", "recipientKey": "student:01", "read": true, "emoji": "🙏" }
+          ]
+        },
+        {
+          "key": "announcement:staff-sync",
+          "academyKey": "academy:primary",
+          "authorStaffKey": "staff:owner",
+          "mode": "staff",
+          "delivery": null,
+          "state": "published",
+          "targets": [{ "kind": "staff", "targetKey": null }],
+          "linkedRecord": null,
+          "publishedAt": { "dayOffset": -3, "time": "09:30" },
+          "scheduledFor": null,
+          "correctedAt": null,
+          "withdrawnAt": null,
+          "textSlotKey": "announcement:staff-sync",
+          "topicHint": "Internal staff marking calibration and weekly timetable sync",
+          "activity": [
+            { "kind": "staff", "recipientKey": "staff:instructor-1", "read": true, "emoji": "👍" },
+            { "kind": "staff", "recipientKey": "staff:instructor-2", "read": false, "emoji": null }
+          ]
+        },
+        {
+          "key": "announcement:instructor-scoped",
+          "academyKey": "academy:primary",
+          "authorStaffKey": "staff:instructor-1",
+          "mode": "students",
+          "delivery": "students",
+          "state": "published",
+          "targets": [{ "kind": "group", "targetKey": "group:prep-3-a-1" }],
+          "linkedRecord": null,
+          "publishedAt": { "dayOffset": -1, "time": "16:30" },
+          "scheduledFor": null,
+          "correctedAt": null,
+          "withdrawnAt": null,
+          "textSlotKey": "announcement:instructor-scoped",
+          "topicHint": "Scoped instructor homework preparation tip for Preparatory 3 A 1",
+          "activity": [
+            { "kind": "student", "recipientKey": "student:01", "read": false, "emoji": null }
+          ]
+        },
+        {
+          "key": "announcement:withdrawn-notice",
+          "academyKey": "academy:primary",
+          "authorStaffKey": "staff:admin",
+          "mode": "students",
+          "delivery": "both",
+          "state": "withdrawn",
+          "targets": [{ "kind": "group", "targetKey": "group:prep-3-a-2" }],
+          "linkedRecord": null,
+          "publishedAt": { "dayOffset": -4, "time": "10:00" },
+          "scheduledFor": null,
+          "correctedAt": null,
+          "withdrawnAt": { "dayOffset": -4, "time": "10:45" },
+          "textSlotKey": "announcement:withdrawn-notice",
+          "topicHint": "Withdrawn hall change posted prematurely",
+          "activity": []
+        }
+      ],
+      "notifications": [
+        {
+          "key": "notification:student-01-ann",
+          "academyKey": "academy:primary",
+          "recipientKind": "student",
+          "recipientKey": "student:01",
+          "sourceKind": "announcement",
+          "sourceKey": "announcement:academy-welcome",
+          "read": true,
+          "createdAt": { "dayOffset": -5, "time": "11:01" },
+          "externalDeliverySuppressed": true
+        },
+        {
+          "key": "notification:student-03-ann",
+          "academyKey": "academy:primary",
+          "recipientKind": "student",
+          "recipientKey": "student:03",
+          "sourceKind": "announcement",
+          "sourceKey": "announcement:academy-welcome",
+          "read": false,
+          "createdAt": { "dayOffset": -5, "time": "11:01" },
+          "externalDeliverySuppressed": true
+        },
+        {
+          "key": "notification:staff-inst1-sync",
+          "academyKey": "academy:primary",
+          "recipientKind": "staff",
+          "recipientKey": "staff:instructor-1",
+          "sourceKind": "announcement",
+          "sourceKey": "announcement:staff-sync",
+          "read": true,
+          "createdAt": { "dayOffset": -3, "time": "09:31" },
+          "externalDeliverySuppressed": true
+        }
+      ]
+    },
+    "concernsAndMessaging": {
+      "concerns": [
+        {
+          "key": "concern:staff-room",
+          "academyKey": "academy:primary",
+          "kind": "staff_room",
+          "title": "Staff room",
+          "state": "open",
+          "createdByStaffKey": "staff:owner",
+          "createdAt": { "dayOffset": -10, "time": "09:00" },
+          "participantStaffKeys": ["staff:owner", "staff:head-admin", "staff:admin", "staff:instructor-1", "staff:instructor-2"],
+          "mutedStaffKeys": ["staff:instructor-2"],
+          "linkedRecords": [],
+          "messages": [
+            {
+              "key": "concern-msg:staff-room-01",
+              "seq": 1,
+              "senderStaffKey": "staff:head-admin",
+              "sentAt": { "dayOffset": -4, "time": "11:15" },
+              "textSlotKey": "concern:staff-room:msg-01",
+              "topicHint": "Coordinate lab readiness and check the latest Preparatory 3 A 1 session and weekly lesson",
+              "attachedRecords": [
+                { "kind": "group", "targetKey": "group:prep-3-a-1", "academyKey": "academy:primary" },
+                { "kind": "content_lesson", "targetKey": "lesson:preparatory-3:w01", "academyKey": "academy:primary" }
+              ],
+              "reactions": [{ "staffKey": "staff:instructor-1", "emoji": "👍" }]
+            },
+            {
+              "key": "concern-msg:staff-room-02",
+              "seq": 2,
+              "senderStaffKey": "staff:instructor-1",
+              "sentAt": { "dayOffset": -4, "time": "11:40" },
+              "textSlotKey": "concern:staff-room:msg-02",
+              "topicHint": "Confirm lab setup and note that assignment marking is on schedule",
+              "attachedRecords": [
+                { "kind": "assessment", "targetKey": "assignment:level:preparatory-3:w01:historical", "academyKey": "academy:primary" }
+              ],
+              "reactions": [{ "staffKey": "staff:head-admin", "emoji": "✅" }]
+            }
+          ]
+        },
+        {
+          "key": "concern:formal-attendance-followup",
+          "academyKey": "academy:primary",
+          "kind": "formal",
+          "title": "Attendance and catch-up follow-up",
+          "state": "reopened",
+          "createdByStaffKey": "staff:admin",
+          "createdAt": { "dayOffset": -6, "time": "13:00" },
+          "participantStaffKeys": ["staff:head-admin", "staff:admin", "staff:instructor-1"],
+          "mutedStaffKeys": [],
+          "linkedRecords": [
+            { "kind": "student", "targetKey": "student:03", "academyKey": "academy:primary" },
+            { "kind": "content_lesson", "targetKey": "lesson:preparatory-3:w02", "academyKey": "academy:primary" }
+          ],
+          "messages": [
+            {
+              "key": "concern-msg:formal-01",
+              "seq": 1,
+              "senderStaffKey": "staff:admin",
+              "sentAt": { "dayOffset": -6, "time": "13:05" },
+              "textSlotKey": "concern:formal-followup:msg-01",
+              "topicHint": "Open follow-up after expired lesson access grant for student:03",
+              "attachedRecords": [
+                { "kind": "student", "targetKey": "student:03", "academyKey": "academy:primary" }
+              ],
+              "reactions": []
+            },
+            {
+              "key": "concern-msg:formal-02",
+              "seq": 2,
+              "senderStaffKey": "staff:instructor-1",
+              "sentAt": { "dayOffset": -5, "time": "17:20" },
+              "textSlotKey": "concern:formal-followup:msg-02",
+              "topicHint": "Instructor update confirming replacement lesson review plan",
+              "attachedRecords": [
+                { "kind": "content_lesson", "targetKey": "lesson:preparatory-3:w02", "academyKey": "academy:primary" }
+              ],
+              "reactions": [{ "staffKey": "staff:admin", "emoji": "🙏" }]
+            },
+            {
+              "key": "concern-msg:formal-03",
+              "seq": 3,
+              "senderStaffKey": "staff:head-admin",
+              "sentAt": { "dayOffset": -1, "time": "19:00" },
+              "textSlotKey": "concern:formal-followup:msg-03",
+              "topicHint": "Reopen thread to confirm student used the 48-hour self-serve extension",
+              "attachedRecords": [],
+              "reactions": []
+            }
+          ]
+        },
+        {
+          "key": "concern:direct-marking-sync",
+          "academyKey": "academy:primary",
+          "kind": "direct",
+          "title": "Direct marking check-in",
+          "state": "settled",
+          "createdByStaffKey": "staff:instructor-1",
+          "createdAt": { "dayOffset": -3, "time": "18:00" },
+          "participantStaffKeys": ["staff:instructor-1", "staff:admin"],
+          "mutedStaffKeys": [],
+          "linkedRecords": [],
+          "messages": [
+            {
+              "key": "concern-msg:direct-01",
+              "seq": 1,
+              "senderStaffKey": "staff:instructor-1",
+              "sentAt": { "dayOffset": -3, "time": "18:02" },
+              "textSlotKey": "concern:direct-marking:msg-01",
+              "topicHint": "Ask admin to verify rubric alignment on the open Preparatory 3 exam",
+              "attachedRecords": [
+                { "kind": "assessment", "targetKey": "exam:level:preparatory-3:open", "academyKey": "academy:primary" }
+              ],
+              "reactions": []
+            },
+            {
+              "key": "concern-msg:direct-02",
+              "seq": 2,
+              "senderStaffKey": "staff:admin",
+              "sentAt": { "dayOffset": -3, "time": "18:25" },
+              "textSlotKey": "concern:direct-marking:msg-02",
+              "topicHint": "Confirm rubric checks passed and mark the direct thread settled",
+              "attachedRecords": [],
+              "reactions": [{ "staffKey": "staff:instructor-1", "emoji": "👍" }]
+            }
+          ]
+        }
+      ]
+    },
+    "questionBankAndOnlineExams": {
+      "labels": [
+        { "key": "qb-label:core-concept", "academyKey": "academy:primary", "name": "Core concept", "color": "blue" },
+        { "key": "qb-label:debugging", "academyKey": "academy:primary", "name": "Debugging", "color": "amber" }
+      ],
+      "collections": [
+        {
+          "key": "qb-col:topic-loops",
+          "academyKey": "academy:primary",
+          "kind": "topic",
+          "name": "Control Flow and Loops",
+          "parentKey": null,
+          "firstPage": null,
+          "lastPage": null,
+          "createdByStaffKey": "staff:head-admin"
+        },
+        {
+          "key": "qb-col:doc-workbook",
+          "academyKey": "academy:primary",
+          "kind": "source_document",
+          "name": "Term Programming Workbook.pdf",
+          "parentKey": null,
+          "firstPage": null,
+          "lastPage": null,
+          "createdByStaffKey": "staff:head-admin"
+        },
+        {
+          "key": "qb-col:sec-loops-ch2",
+          "academyKey": "academy:primary",
+          "kind": "source_section",
+          "name": "Chapter 2 Iteration",
+          "parentKey": "qb-col:doc-workbook",
+          "firstPage": 12,
+          "lastPage": 24,
+          "createdByStaffKey": "staff:head-admin"
+        }
+      ],
+      "questions": [
+        {
+          "key": "qb-q:js-loop-count",
+          "academyKey": "academy:primary",
+          "levelKey": "preparatory-3",
+          "lessonKey": "lesson:preparatory-3:w01",
+          "kind": "multiple_choice",
+          "prompt": "How many times does the loop `for (let i = 0; i < 4; i++)` execute its body?",
+          "choices": ["3", "4", "5", "0"],
+          "correctChoice": "B",
+          "modelAnswer": "The counter takes values 0, 1, 2, and 3, so the body executes 4 times.",
+          "maxScore": 5,
+          "collectionKeys": ["qb-col:topic-loops", "qb-col:sec-loops-ch2"],
+          "labelKeys": ["qb-label:core-concept"],
+          "linkedExamKey": "exam:level:preparatory-3:open",
+          "createdByStaffKey": "staff:head-admin"
+        },
+        {
+          "key": "qb-q:js-condition-branch",
+          "academyKey": "academy:primary",
+          "levelKey": "preparatory-3",
+          "lessonKey": "lesson:preparatory-3:w02",
+          "kind": "multiple_choice",
+          "prompt": "Which operator checks both value and type equality in JavaScript?",
+          "choices": ["==", "===", "=", "!="],
+          "correctChoice": "B",
+          "modelAnswer": "Strict equality (`===`) compares without implicit type coercion.",
+          "maxScore": 5,
+          "collectionKeys": ["qb-col:topic-loops"],
+          "labelKeys": ["qb-label:core-concept"],
+          "linkedExamKey": "exam:level:preparatory-3:open",
+          "createdByStaffKey": "staff:head-admin"
+        },
+        {
+          "key": "qb-q:cpp-trace-sum",
+          "academyKey": "academy:primary",
+          "levelKey": "secondary-2",
+          "lessonKey": "lesson:secondary-2:w01",
+          "kind": "written_work",
+          "prompt": "Write a short C++ function `sumEven(int n)` that returns the sum of all even integers from 2 through `n`.",
+          "choices": null,
+          "correctChoice": null,
+          "modelAnswer": "Loop `for (int i = 2; i <= n; i += 2) total += i;` and return `total`.",
+          "maxScore": 10,
+          "collectionKeys": ["qb-col:sec-loops-ch2"],
+          "labelKeys": ["qb-label:debugging"],
+          "linkedExamKey": "exam:level:secondary-2:upcoming",
+          "createdByStaffKey": "staff:head-admin"
+        }
+      ],
+      "onlineExams": [
+        {
+          "key": "exam:v9:prep-3-auto-historical",
+          "academyKey": "academy:primary",
+          "levelKey": "preparatory-3",
+          "mode": "online_auto",
+          "timerMinutes": 45,
+          "opensAt": { "dayOffset": -7, "time": "16:00" },
+          "durationMinutes": 120,
+          "questionKeys": ["qb-q:js-loop-count", "qb-q:js-condition-branch"],
+          "attempts": [
+            { "key": "exam-attempt:auto-01", "studentKey": "student:01", "state": "announced", "departureCount": 0, "gradedByStaffKey": null },
+            { "key": "exam-attempt:auto-03", "studentKey": "student:03", "state": "timer_expired_announced", "departureCount": 2, "gradedByStaffKey": null }
+          ]
+        },
+        {
+          "key": "exam:v9:sec-2-mixed-historical",
+          "academyKey": "academy:primary",
+          "levelKey": "secondary-2",
+          "mode": "online_mixed",
+          "timerMinutes": 60,
+          "opensAt": { "dayOffset": -5, "time": "16:00" },
+          "durationMinutes": 180,
+          "questionKeys": ["qb-q:cpp-trace-sum"],
+          "attempts": [
+            { "key": "exam-attempt:mixed-01", "studentKey": "student:05", "state": "submitted_unmarked", "departureCount": 0, "gradedByStaffKey": null },
+            { "key": "exam-attempt:mixed-02", "studentKey": "student:07", "state": "partially_marked", "departureCount": 1, "gradedByStaffKey": "staff:instructor-1" },
+            { "key": "exam-attempt:mixed-03", "studentKey": "student:09", "state": "marked_private", "departureCount": 0, "gradedByStaffKey": "staff:instructor-1" }
+          ]
+        },
+        {
+          "key": "exam:v9:prep-3-open",
+          "academyKey": "academy:primary",
+          "levelKey": "preparatory-3",
+          "mode": "open",
+          "timerMinutes": 60,
+          "opensAt": { "dayOffset": -1, "time": "16:00" },
+          "durationMinutes": 4320,
+          "questionKeys": ["qb-q:js-loop-count", "qb-q:js-condition-branch"],
+          "attempts": []
+        },
+        {
+          "key": "exam:v9:sec-2-upcoming",
+          "academyKey": "academy:primary",
+          "levelKey": "secondary-2",
+          "mode": "upcoming",
+          "timerMinutes": 60,
+          "opensAt": { "dayOffset": 3, "time": "16:00" },
+          "durationMinutes": 2880,
+          "questionKeys": ["qb-q:cpp-trace-sum"],
+          "attempts": []
+        }
+      ]
+    },
+    "paymentsAndEntitlements": {
+      "couponTypes": [
+        {
+          "key": "coupon-type:prep-3-monthly",
+          "academyKey": "academy:primary",
+          "levelKey": "preparatory-3",
+          "name": "Preparatory 3 Lesson Pass",
+          "createdByStaffKey": "staff:owner"
+        }
+      ],
+      "couponBatches": [
+        {
+          "key": "coupon-batch:prep-3-term-1",
+          "academyKey": "academy:primary",
+          "typeKey": "coupon-type:prep-3-monthly",
+          "quantity": 3,
+          "createdByStaffKey": "staff:admin",
+          "createdAt": { "dayOffset": -10, "time": "10:00" }
+        }
+      ],
+      "coupons": [
+        {
+          "key": "coupon:term-1-001",
+          "academyKey": "academy:primary",
+          "batchKey": "coupon-batch:prep-3-term-1",
+          "code": "EDRA2345",
+          "state": "redeemed",
+          "revokedByStaffKey": null,
+          "revokedAt": null
+        },
+        {
+          "key": "coupon:term-1-002",
+          "academyKey": "academy:primary",
+          "batchKey": "coupon-batch:prep-3-term-1",
+          "code": "EDRA6789",
+          "state": "available",
+          "revokedByStaffKey": null,
+          "revokedAt": null
+        },
+        {
+          "key": "coupon:term-1-003",
+          "academyKey": "academy:primary",
+          "batchKey": "coupon-batch:prep-3-term-1",
+          "code": "EDRAABCD",
+          "state": "revoked",
+          "revokedByStaffKey": "staff:head-admin",
+          "revokedAt": { "dayOffset": -4, "time": "12:00" }
+        }
+      ],
+      "redemptions": [
+        {
+          "key": "redemption:coupon-001",
+          "academyKey": "academy:primary",
+          "couponKey": "coupon:term-1-001",
+          "studentKey": "student:07",
+          "lessonKey": "lesson:preparatory-3:w01",
+          "redeemedAt": { "dayOffset": -5, "time": "19:00" },
+          "grantDurationDays": 14
+        }
+      ],
+      "entitlementChains": [
+        {
+          "key": "entitlement-chain:student-01-w02",
+          "academyKey": "academy:primary",
+          "studentKey": "student:01",
+          "lessonKey": "lesson:preparatory-3:w02",
+          "steps": [
+            {
+              "grantKey": "grant:chain-step-1",
+              "kind": "staff",
+              "actorStaffKey": "staff:admin",
+              "startsAt": { "dayOffset": -12, "time": "10:00" },
+              "durationDays": 7,
+              "revokedAt": null
+            },
+            {
+              "grantKey": "grant:chain-step-2",
+              "kind": "staff_extension",
+              "actorStaffKey": "staff:head-admin",
+              "startsAt": { "dayOffset": -5, "time": "10:00" },
+              "durationDays": 10,
+              "revokedAt": null
+            }
+          ]
+        }
+      ]
+    },
+    "lifecycleEdgeCases": {
+      "lateJoinerPolicy": {
+        "studentKey": "student:02",
+        "forbidPreEnrollmentAbsence": true,
+        "forbidPreEnrollmentMissingWork": true
+      },
+      "suspensionEvents": [
+        {
+          "key": "suspension:student-09-rev1",
+          "academyKey": "academy:primary",
+          "studentKey": "student:09",
+          "revision": 1,
+          "action": "suspended",
+          "actorStaffKey": "staff:head-admin",
+          "occurredAt": { "dayOffset": -8, "time": "14:00" },
+          "reason": "Temporary account hold pending parent contact verification"
+        },
+        {
+          "key": "suspension:student-09-rev2",
+          "academyKey": "academy:primary",
+          "studentKey": "student:09",
+          "revision": 2,
+          "action": "restored",
+          "actorStaffKey": "staff:owner",
+          "occurredAt": { "dayOffset": -4, "time": "11:00" },
+          "reason": "Parent verification completed"
+        }
+      ],
+      "archivedStudents": [
+        {
+          "key": "archive-student:11",
+          "academyKey": "academy:primary",
+          "studentKey": "student:11",
+          "archivedByStaffKey": "staff:owner",
+          "archivedAt": { "dayOffset": -2, "time": "16:00" },
+          "preservesOfficialHistory": true
+        }
+      ],
+      "replacementAttendance": {
+        "requireUnexpectedOrigin": true,
+        "requireTaughtSameLesson": true
+      },
+      "resultCorrections": [
+        {
+          "key": "correction:assignment-01",
+          "academyKey": "academy:primary",
+          "assessmentKind": "assignment",
+          "studentKey": "student:01",
+          "correctedByStaffKey": "staff:instructor-1",
+          "correctedAt": { "dayOffset": -3, "time": "15:30" },
+          "deltaScore": 2.5,
+          "reason": "Re-evaluated partial credit on written trace question"
+        }
+      ],
+      "academicNotes": [
+        {
+          "key": "note:student-01-progress",
+          "academyKey": "academy:primary",
+          "studentKey": "student:01",
+          "authorStaffKey": "staff:instructor-1",
+          "studentVisible": true,
+          "parentVisible": true,
+          "deleted": false,
+          "recordedAt": { "dayOffset": -2, "time": "16:00" },
+          "textSlotKey": "note:student-01-progress",
+          "topicHint": "Constructive weekly progress check-in visible to student and parent"
+        },
+        {
+          "key": "note:student-03-internal",
+          "academyKey": "academy:primary",
+          "studentKey": "student:03",
+          "authorStaffKey": "staff:admin",
+          "studentVisible": false,
+          "parentVisible": false,
+          "deleted": false,
+          "recordedAt": { "dayOffset": -1, "time": "12:30" },
+          "textSlotKey": "note:student-03-internal",
+          "topicHint": "Staff-only reminder to monitor completion after self-serve extension"
+        },
+        {
+          "key": "note:student-05-deleted",
+          "academyKey": "academy:primary",
+          "studentKey": "student:05",
+          "authorStaffKey": "staff:instructor-1",
+          "studentVisible": true,
+          "parentVisible": false,
+          "deleted": true,
+          "recordedAt": { "dayOffset": -3, "time": "11:00" },
+          "textSlotKey": "note:student-05-deleted",
+          "topicHint": "Superseded note removed after follow-up confirmation"
+        }
+      ],
+      "lessonLifecycleStates": ["draft", "review", "published", "published_edited", "archived"],
+      "assignmentWorkOverrides": [
+        {
+          "key": "work-override:student-05-late",
+          "academyKey": "academy:primary",
+          "studentKey": "student:05",
+          "status": "late",
+          "recordedByStaffKey": "staff:instructor-1",
+          "occurredAt": { "dayOffset": -2, "time": "17:00" }
+        },
+        {
+          "key": "work-override:student-07-excused",
+          "academyKey": "academy:primary",
+          "studentKey": "student:07",
+          "status": "excused",
+          "recordedByStaffKey": "staff:admin",
+          "occurredAt": { "dayOffset": -2, "time": "17:15" }
+        }
+      ]
+    },
+    "staffRolesAndWorkflows": {
+      "enforceSingleAcademyStaff": true,
+      "roleAssignments": [
+        { "staffKey": "staff:owner", "academyKey": "academy:primary", "role": "owner" },
+        { "staffKey": "staff:head-admin", "academyKey": "academy:primary", "role": "head_admin" },
+        { "staffKey": "staff:admin", "academyKey": "academy:primary", "role": "admin" },
+        { "staffKey": "staff:instructor-1", "academyKey": "academy:primary", "role": "instructor" },
+        { "staffKey": "staff:instructor-2", "academyKey": "academy:primary", "role": "instructor" },
+        { "staffKey": "staff:instructor-3", "academyKey": "academy:primary", "role": "instructor" }
+      ],
+      "suspendedStaff": [
+        {
+          "staffKey": "staff:instructor-3",
+          "academyKey": "academy:primary",
+          "suspendedByStaffKey": "staff:owner",
+          "suspendedAt": { "dayOffset": -2, "time": "09:00" },
+          "reason": "Temporarily suspended during term leave"
+        }
+      ],
+      "invitations": [
+        {
+          "key": "staff-invite:pending-instructor",
+          "academyKey": "academy:primary",
+          "role": "instructor",
+          "status": "pending",
+          "createdByStaffKey": "staff:owner",
+          "createdAt": { "dayOffset": -1, "time": "10:00" },
+          "expiresInDays": 7
+        },
+        {
+          "key": "staff-invite:accepted-admin",
+          "academyKey": "academy:primary",
+          "role": "admin",
+          "status": "accepted",
+          "createdByStaffKey": "staff:owner",
+          "createdAt": { "dayOffset": -12, "time": "10:00" },
+          "expiresInDays": 7
+        },
+        {
+          "key": "staff-invite:revoked-instructor",
+          "academyKey": "academy:primary",
+          "role": "instructor",
+          "status": "revoked",
+          "createdByStaffKey": "staff:head-admin",
+          "createdAt": { "dayOffset": -6, "time": "10:00" },
+          "expiresInDays": 7
+        }
+      ],
+      "workflowChecks": [
+        { "key": "workflow:owner-academy-ann", "academyKey": "academy:primary", "actorStaffKey": "staff:owner", "action": "announcement.publish_academy", "expectedAllowed": true },
+        { "key": "workflow:inst1-scoped-ann", "academyKey": "academy:primary", "actorStaffKey": "staff:instructor-1", "action": "announcement.publish_scoped_group", "expectedAllowed": true },
+        { "key": "workflow:inst1-out-of-scope", "academyKey": "academy:primary", "actorStaffKey": "staff:instructor-1", "action": "announcement.publish_out_of_scope_group", "expectedAllowed": false },
+        { "key": "workflow:inst2-unscoped-ann", "academyKey": "academy:primary", "actorStaffKey": "staff:instructor-2", "action": "announcement.publish_scoped_group", "expectedAllowed": false },
+        { "key": "workflow:admin-formal-links", "academyKey": "academy:primary", "actorStaffKey": "staff:admin", "action": "concern.manage_formal_links", "expectedAllowed": true },
+        { "key": "workflow:inst1-formal-links", "academyKey": "academy:primary", "actorStaffKey": "staff:instructor-1", "action": "concern.manage_formal_links", "expectedAllowed": false },
+        { "key": "workflow:head-admin-suspend", "academyKey": "academy:primary", "actorStaffKey": "staff:head-admin", "action": "student.suspend", "expectedAllowed": true },
+        { "key": "workflow:inst1-suspend", "academyKey": "academy:primary", "actorStaffKey": "staff:instructor-1", "action": "student.suspend", "expectedAllowed": false }
+      ]
+    }
+  }
+}
