@@ -12,7 +12,9 @@ set -euo pipefail
 for name in EDRA_DB_TEST_CONN EDRA_DB_TEST_TARGET EDRA_DB_TEST_RUN; do
   [ -n "${!name:-}" ] || { echo "concurrency: $name is not set; run through npm run test:db" >&2; exit 2; }
 done
-[[ "$EDRA_DB_TEST_CONN" =~ ^postgres(ql)?://[^/@:?]+@127\.0\.0\.1:54322/postgres$ ]] \
+expected_port="${EDRA_DB_TEST_PORT:-54322}"
+[[ "$expected_port" =~ ^[0-9]+$ ]] \
+  && [[ "$EDRA_DB_TEST_CONN" =~ ^postgres(ql)?://[^/@:?]+@127\.0\.0\.1:${expected_port}/postgres$ ]] \
   && [[ "$EDRA_DB_TEST_TARGET" =~ ^edra-db-check-[0-9]+-[0-9]+-[0-9a-f]{4}$ ]] \
   || { echo "concurrency: disposable CI connection and run marker required; nothing was written" >&2; exit 2; }
 psqlx() { psql "$EDRA_DB_TEST_CONN" -v ON_ERROR_STOP=1 -X -q "$@"; }
