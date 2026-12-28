@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const port = process.env.EDRA_E2E_PORT ?? "3100";
+const supabasePort = process.env.EDRA_E2E_SUPABASE_PORT ?? "54321";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -46,7 +47,8 @@ export default defineConfig({
       EDRA_LEARN_ORIGIN: `http://learn.edra.localhost:${port}`,
       VITE_EDRA_COOKIE_DOMAIN: "edra.localhost",
       EDRA_DEV_TUNNEL_HOST: "",
-      VITE_SUPABASE_URL: "http://127.0.0.1:54321",
+      EDRA_E2E_SUPABASE_PORT: supabasePort,
+      VITE_SUPABASE_URL: `http://127.0.0.1:${supabasePort}`,
       VITE_SUPABASE_PUBLISHABLE_KEY: "playwright-placeholder-key",
     },
   },

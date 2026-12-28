@@ -53,8 +53,10 @@ userinfo="${BASH_REMATCH[2]%@}"; host="${BASH_REMATCH[3]}"; port="${BASH_REMATCH
 path="${BASH_REMATCH[6]}"; query="${BASH_REMATCH[7]}"
 [[ "$query" != *password=* ]] || reject "put the password in the URL userinfo or ~/.pgpass, not a query parameter"
 [ "$port" != 6543 ] || reject "port 6543 is a transaction pooler; races need a direct or session-pooler connection"
-[ "$host" = 127.0.0.1 ] && [ "$port" = 54322 ] && [ "$path" = /postgres ] && [ -z "$query" ] \
-  || reject "EDRA_DB_TEST_URL must use the disposable CI database at 127.0.0.1:54322/postgres without connection overrides"
+expected_port="${EDRA_DB_TEST_PORT:-54322}"
+[[ "$expected_port" =~ ^[0-9]+$ ]] || reject "EDRA_DB_TEST_PORT must be numeric"
+[ "$host" = 127.0.0.1 ] && [ "$port" = "$expected_port" ] && [ "$path" = /postgres ] && [ -z "$query" ] \
+  || reject "EDRA_DB_TEST_URL must use the disposable CI database at 127.0.0.1:$expected_port/postgres without connection overrides"
 
 user="${userinfo%%:*}"; password=""
 [[ "$userinfo" != *:* ]] || password="${userinfo#*:}"

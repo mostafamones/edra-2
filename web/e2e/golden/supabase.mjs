@@ -6,7 +6,7 @@ import http from "node:http";
 import { createHmac } from "node:crypto";
 import { DbError, fixtures, resetFixtures, USERS } from "./fixtures.mjs";
 
-const PORT = 54321;
+const PORT = Number(process.env.EDRA_E2E_SUPABASE_PORT ?? 54321);
 const SECRET = "edra-golden-path-secret";
 const unhandled = [];
 const failures = new Map();

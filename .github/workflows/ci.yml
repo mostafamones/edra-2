@@ -10,37 +10,7 @@ defaults:
     working-directory: web
 
 jobs:
-  detect-ci-scope:
-    name: Detect CI scope
-    runs-on: ubuntu-latest
-    outputs:
-      run_web: ${{ steps.scope.outputs.run_web }}
-      run_smoke: ${{ steps.scope.outputs.run_smoke }}
-      run_staff: ${{ steps.scope.outputs.run_staff }}
-      run_student: ${{ steps.scope.outputs.run_student }}
-      run_api: ${{ steps.scope.outputs.run_api }}
-      run_ui: ${{ steps.scope.outputs.run_ui }}
-      run_edge: ${{ steps.scope.outputs.run_edge }}
-      run_database: ${{ steps.scope.outputs.run_database }}
-      run_attendance: ${{ steps.scope.outputs.run_attendance }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Verify CI selection rules
-        working-directory: .
-        run: python3 .github/scripts/test-scope.py
-      - name: Calculate changed scopes
-        id: scope
-        working-directory: .
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: .github/scripts/detect-ci-scope.sh
-
   web:
-    needs: detect-ci-scope
-    if: needs.detect-ci-scope.outputs.run_web == 'true'
     runs-on: [self-hosted, linux, arm64, fuckbox]
     steps:
       - uses: actions/checkout@v4
@@ -67,13 +37,11 @@ jobs:
       - run: npm run check:client-secrets
       - run: npm run test:workers
 
-  web-e2e-smoke:
-    needs: detect-ci-scope
-    if: needs.detect-ci-scope.outputs.run_smoke == 'true'
+  e2e:
     runs-on: [self-hosted, linux, arm64, fuckbox]
     timeout-minutes: 12
     concurrency:
-      group: e2e-smoke-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+      group: e2e-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
@@ -84,104 +52,18 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: EDRA_E2E_PORT=$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})") npm run test:e2e:smoke
+      - run: EDRA_E2E_PORT=$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})") EDRA_E2E_SUPABASE_PORT=$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})") npm run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-smoke-failure
+          name: playwright-failure
           path: |
-            web/playwright-report/smoke
-            web/test-results/smoke
-          retention-days: 7
-          if-no-files-found: ignore
-
-  web-e2e-staff:
-    needs: detect-ci-scope
-    if: needs.detect-ci-scope.outputs.run_staff == 'true'
-    runs-on: [self-hosted, linux, arm64, fuckbox]
-    timeout-minutes: 18
-    concurrency:
-      group: e2e-staff-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: EDRA_E2E_PORT=$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})") npm run test:e2e:staff
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-staff-failure
-          path: |
-            web/playwright-report/staff
-            web/test-results/staff
-          retention-days: 7
-          if-no-files-found: ignore
-
-  web-e2e-student:
-    needs: detect-ci-scope
-    if: needs.detect-ci-scope.outputs.run_student == 'true'
-    runs-on: [self-hosted, linux, arm64, fuckbox]
-    timeout-minutes: 12
-    concurrency:
-      group: e2e-student-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: EDRA_E2E_PORT=$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})") npm run test:e2e:student
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-student-failure
-          path: |
-            web/playwright-report/student
-            web/test-results/student
-          retention-days: 7
-          if-no-files-found: ignore
-
-  web-e2e-api:
-    needs: detect-ci-scope
-    if: needs.detect-ci-scope.outputs.run_api == 'true'
-    runs-on: [self-hosted, linux, arm64, fuckbox]
-    timeout-minutes: 12
-    concurrency:
-      group: e2e-api-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: EDRA_E2E_PORT=$(node -e "const s=require('net').createServer();s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close()})") npm run test:e2e:api
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: playwright-api-failure
-          path: |
-            web/playwright-report/api
-            web/test-results/api
+            web/playwright-report
+            web/test-results
           retention-days: 7
           if-no-files-found: ignore
 
   ui:
-    needs: detect-ci-scope
-    if: needs.detect-ci-scope.outputs.run_ui == 'true'
     runs-on: [self-hosted, linux, arm64, fuckbox]
     timeout-minutes: 15
     steps:
@@ -205,9 +87,9 @@ jobs:
           if-no-files-found: ignore
 
   database:
-    needs: detect-ci-scope
-    if: needs.detect-ci-scope.outputs.run_database == 'true'
     runs-on: ubuntu-latest
+    # Each run builds its own disposable Supabase database on this runner from the checkout's
+    # migrations, so no cloud credentials or shared-target serialization are needed.
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -230,8 +112,6 @@ jobs:
           if-no-files-found: ignore
 
   edge:
-    needs: detect-ci-scope
-    if: needs.detect-ci-scope.outputs.run_edge == 'true'
     runs-on: [self-hosted, linux, arm64, fuckbox]
     timeout-minutes: 10
     steps:
@@ -245,10 +125,9 @@ jobs:
         run: bash scripts/edge-test.sh
 
   attendance-e2e:
-    needs: detect-ci-scope
-    if: needs.detect-ci-scope.outputs.run_attendance == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    # Each job owns its stack. No cancel-in-progress: teardown gets a chance to finish.
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
