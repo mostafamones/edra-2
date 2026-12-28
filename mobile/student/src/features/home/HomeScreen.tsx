@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 
 import type { AcademiesService, AcademyDetail } from "../../api/academies.ts";
@@ -37,6 +37,7 @@ import { RecordsStack } from "../records/RecordsStack.tsx";
 import { canFollowRecordsLink } from "../records/navigation.ts";
 import { StudentShell } from "./StudentShell.tsx";
 import { SearchStack } from "../search/SearchStack.tsx";
+import { shortLevel } from "../../core/level.ts";
 
 export type HomeHostProps = {
   service: AcademiesService;
@@ -65,6 +66,7 @@ export type HomeHostProps = {
  */
 export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan, onPaste, onSignOut, notice, seams = {}, footer }: HomeHostProps) {
   const [workModal, setWorkModal] = useState<{ target: WorkTarget; origin: WorkOrigin } | null>(null);
+  const recordsOpenLessonRef = useRef<((target: { academyId: string; lessonId: string; title: string }) => void) | undefined>(undefined);
   const openWork = (target: WorkTarget, origin: WorkOrigin) => {
     if (scope.isActive) setWorkModal({ target, origin });
   };
@@ -178,7 +180,8 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
       tabbed={hasTabs(seams.tabs) && (state.phase === "loading" || state.phase === "ready")}
     />
   );
-  const renderShell = (recordsNavigation?: Pick<HomeNavigation, "openResults" | "openAttendance" | "openClass"> & { openNotifications?: () => void }) => {
+  const renderShell = (recordsNavigation?: Pick<HomeNavigation, "openResults" | "openAttendance" | "openClass"> & { openNotifications?: () => void; openLesson?: (target: { academyId: string; lessonId: string; title: string }) => void }) => {
+    recordsOpenLessonRef.current = recordsNavigation?.openLesson;
     const navigation = { ...seams.navigation, ...recordsNavigation };
     const openNotifications = recordsNavigation?.openNotifications;
     const androidSearch = Platform.OS === "android" ? seams.search ?? null : null;
@@ -264,6 +267,12 @@ function HomeView({ model, feed, staged, unstage, preferredName, avatarUrl, hasU
   const state = useModel(model);
   const [choosing, setChoosing] = useState(false);
   const [account, setAccount] = useState(false);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+  useEffect(() => {
+    if (manualRefreshing && !state.refreshing && !feed.refreshing) {
+      setManualRefreshing(false);
+    }
+  }, [manualRefreshing, state.refreshing, feed.refreshing]);
   const label = selectionLabel(state.selection, state.academies);
   const target = state.phase === "ready" ? idTarget(state.selection, context?.academies ?? state.academies) : null;
   const id = seams.id;
@@ -286,11 +295,12 @@ function HomeView({ model, feed, staged, unstage, preferredName, avatarUrl, hasU
   return (
     <HomeFrame
       tabbed={tabbed}
-      refreshing={state.refreshing || feed.refreshing}
+      refreshing={manualRefreshing}
       onRefresh={
         state.phase === "ready"
           ? () => {
               unstage();
+              setManualRefreshing(true);
               model.refresh();
             }
           : undefined
@@ -515,7 +525,7 @@ function AcademyBanner({ detail, academy }: { detail: AcademyDetail; academy: Ho
   const { colors } = useTheme();
   const registered = detail.access === "not_started";
   const year = detail.startYear ? yearSpan(detail.startYear) : null;
-  const level = detail.record?.levelName ?? null;
+  const level = detail.record?.levelName ? shortLevel(detail.record.levelName) : null;
   return (
     <ArtworkBanner artwork={academy?.bannerArtwork ?? detail.academy.icon} color={academy?.bannerColor} variant="banner" minHeight={148} accessibilityLabel="">
       <View style={styles.bannerText}>

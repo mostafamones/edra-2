@@ -67,9 +67,11 @@ test("submits the normalized phone and the untrimmed password", async () => {
   assert.equal(form.formError, null);
 });
 
-test("failures map to copy; credential rejection clears the password and focuses it", async () => {
+test("failures map to copy; credential and account rejections keep the phone and clear the password", async () => {
   const cases = [
     ["invalidCredentials", SIGN_IN_MESSAGES.invalidCredentials],
+    ["studentAccountRequired", SIGN_IN_MESSAGES.studentAccountRequired],
+    ["sessionNotAllowed", SIGN_IN_MESSAGES.sessionNotAllowed],
     ["rateLimited", SIGN_IN_MESSAGES.rateLimited],
     ["network", SIGN_IN_MESSAGES.network],
     ["other", SIGN_IN_MESSAGES.other],
@@ -86,6 +88,9 @@ test("failures map to copy; credential rejection clears the password and focuses
     assert.equal(form.phone, "01001234567");
     if (failure === "invalidCredentials") {
       assert.equal(focus, "password");
+      assert.equal(form.password, "");
+    } else if (failure === "studentAccountRequired" || failure === "sessionNotAllowed") {
+      assert.equal(focus, null);
       assert.equal(form.password, "");
     } else {
       assert.equal(focus, null);

@@ -57,7 +57,22 @@ function summary(r: Record<string, unknown>) {
     required: bool(r.required),
     blockedReason,
     canEdit: bool(r.canEdit) && !receipt && !result && !blockedReason,
-    lesson: lesson && { id: id(lesson.id), title: text(lesson.title) },
+    lesson: lesson && {
+      id: id(lesson.id),
+      title: text(lesson.title),
+      artwork:
+        typeof lesson.artwork === "string"
+          ? lesson.artwork
+          : typeof lesson.artwork_id === "string"
+            ? lesson.artwork_id
+            : null,
+      artworkColor:
+        typeof lesson.artworkColor === "string"
+          ? lesson.artworkColor
+          : typeof lesson.artwork_color === "string"
+            ? lesson.artwork_color
+            : null,
+    },
     receipt: receipt && { submittedAt: read.time(receipt.submittedAt), late: bool(receipt.late) },
     result: result && {
       total: text(result.total),

@@ -36,6 +36,8 @@ import { trustedInvitationHosts, type InvitationLink } from "./links/deepLinks.t
 import { LinkIntake } from "./links/intake.ts";
 import { PendingInvitationStore } from "./links/pendingInvitation.ts";
 import { Model } from "./core/model.ts";
+import type { AccountScope } from "./core/scope.ts";
+import { SIGN_IN_MESSAGES } from "./features/auth/signInForm.ts";
 import { AuthHandoff } from "./features/registration/handoff.ts";
 import {
   PushDeviceManager,
@@ -153,6 +155,12 @@ export function appServices(): AppServices {
   const configuration = bundledConfiguration();
   const authority = configuration.status === "configured" ? createSupabaseAuthority(configuration.configuration) : null;
   const session = new SessionController(authority);
+  const authHandoff = new AuthHandoff();
+  const onUnauthenticated = (scope: AccountScope) => {
+    if (!scope.isActive || scope !== session.scope) return;
+    authHandoff.offerSignIn({ phone: "", notice: { message: SIGN_IN_MESSAGES.sessionEnded, warning: true } });
+    void session.signOutFrom(scope);
+  };
   const api =
     authority && configuration.status === "configured"
       ? new ApiClient({
@@ -160,7 +168,7 @@ export function appServices(): AppServices {
           auth: authority,
           fetch: nativeFetch,
           newId: randomUUID,
-          onUnauthenticated: (scope) => void session.signOutFrom(scope),
+          onUnauthenticated,
         })
       : null;
   const publicApi =
@@ -215,7 +223,8 @@ export function appServices(): AppServices {
           origin: configuration.configuration.apiOrigin,
           auth: authority,
           fetch: nativeFetch,
-          onUnauthenticated: (scope) => void session.signOutFrom(scope),
+          readFileBytes: async (uri) => new Uint8Array(await new File(uri).arrayBuffer()),
+          onUnauthenticated,
         })
       : null;
   const preferences = new PreferencesStore(secureItems);
@@ -256,7 +265,7 @@ export function appServices(): AppServices {
   void session.restore();
   void links.start(Linking);
   pushRuntime.start();
-  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff: new AuthHandoff(), setup, invitations, academies, studentIds, work, exams, lessons, lessonAccess, home, search, playback, results, attendance, notifications, academicNotes, pushDevices, pushRuntime, account, preferences, searchHistory, accountEvents, notifyAccountChanged });
+  shared = Object.freeze({ configuration, session, api, publicApi, links, registration, authHandoff, setup, invitations, academies, studentIds, work, exams, lessons, lessonAccess, home, search, playback, results, attendance, notifications, academicNotes, pushDevices, pushRuntime, account, preferences, searchHistory, accountEvents, notifyAccountChanged });
   return shared;
 }
 

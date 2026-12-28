@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Möbius Strip" data-primary="#ec4899">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#ffbfd7" opacity=".3"/></pattern><radialGradient id="bead" cx=".28" cy=".2" r=".8"><stop stop-color="#fff3f7"/><stop offset=".45" stop-color="#ff81b8"/><stop offset="1" stop-color="#9f2463"/></radialGradient><linearGradient id="ribA" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff3f7" stop-opacity="0.85"/><stop offset="0.5" stop-color="#ff81b8" stop-opacity="0.65"/><stop offset="1" stop-color="#9f2463" stop-opacity="0.85"/></linearGradient><linearGradient id="ribB" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#ffbfd7" stop-opacity="0.7"/><stop offset="0.55" stop-color="#dc4a90" stop-opacity="0.5"/><stop offset="1" stop-color="#63123c" stop-opacity="0.85"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(-6 -2)">
+<circle cx="106" cy="102" r="78" fill="none" stroke="#ffbfd7" stroke-width=".8" opacity=".2"/>
+<path d="M106 102C126 70 164 62 172 96C180 130 144 150 112 118C88 94 64 66 46 88C30 108 50 144 84 128" fill="none" stroke="url(#ribB)" stroke-width="18" stroke-linecap="round" opacity=".78"/>
+<path d="M84 128C96 122 100 112 106 102C122 76 154 70 164 96" fill="none" stroke="url(#ribA)" stroke-width="18" stroke-linecap="round"/>
+<path d="M46 88C64 66 88 94 112 118C144 150 180 130 172 96C164 62 126 70 106 102C92 124 62 146 44 122C34 108 38 96 46 88Z" fill="none" stroke="#fff3f7" stroke-width="1.1" opacity=".85"/>
+<path d="M46 98C62 78 88 98 108 114C138 138 168 124 164 98C160 74 130 78 106 102C84 124 58 134 46 114" fill="none" stroke="#ffffff" stroke-width="1" stroke-dasharray="3 4" opacity=".8"/>
+<circle cx="106" cy="102" r="20" fill="#ff81b8" opacity=".16"/>
+<circle cx="106" cy="102" r="11" fill="url(#bead)"/>
+<circle cx="164" cy="98" r="3" fill="#ffffff"/>
+<path transform="translate(156 44) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(52 158) scale(0.38)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffdde9" opacity="0.9"/>
+</g>
+</svg>

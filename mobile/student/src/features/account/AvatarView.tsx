@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { Image, Platform, StyleSheet, View } from "react-native";
 
 import { Icon, RADII, Text, useTheme } from "../../design/index.ts";
 import { initials } from "../home/selection.ts";
@@ -49,7 +49,16 @@ export function AvatarView({
         <Text
           variant="title"
           maxFontSizeMultiplier={1.2}
-          style={{ color: colors.primaryTintForeground, fontSize, lineHeight: Math.round(fontSize * 1.15) }}
+          style={{
+            color: colors.primaryTintForeground,
+            fontSize,
+            lineHeight: size,
+            textAlign: "center",
+            includeFontPadding: false,
+            textAlignVertical: "center",
+            paddingTop: 0,
+            paddingBottom: Platform.OS === "ios" ? Math.round(size * 0.04) : 0,
+          }}
         >
           {letters}
         </Text>

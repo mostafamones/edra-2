@@ -190,7 +190,7 @@ export const PREVIEW_LESSONS = {
   /** Synthetic curriculum titles; no academy publishes them. */
   titles: {
     motion: "Uniform circular motion",
-    waves: "Sound waves",
+    waves: "Standing waves in pipes",
     optics: "Light and optics",
     gravity: "Measuring g",
     safety: "Lab safety",

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Light through a prism" data-primary="#5b6cff">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#c6d2ff" opacity=".3"/></pattern><linearGradient id="glass" x1="0" y1="0" x2=".6" y2="1"><stop stop-color="#ffffff" stop-opacity=".55"/><stop offset="1" stop-color="#97abff" stop-opacity=".25"/></linearGradient><radialGradient id="hit" cx=".28" cy=".2" r=".8"><stop stop-color="#ffffff"/><stop offset=".45" stop-color="#e0e7ff"/><stop offset="1" stop-color="#667afb"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g fill="none" stroke="#c6d2ff" stroke-width=".8" opacity=".35"><circle cx="100" cy="100" r="74"/><circle cx="100" cy="100" r="58" opacity=".6"/></g>
+<path d="M0 121L80 88" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"/>
+<g stroke-linecap="round" opacity=".95"><path d="M118 96L200 104" stroke="#f577c8" stroke-width="2.2"/><path d="M118 96L200 115" stroke="#f3d676" stroke-width="2.2"/><path d="M118 96L200 126" stroke="#f3d676" stroke-width="2.2"/><path d="M118 96L200 137" stroke="#64effa" stroke-width="2.2"/><path d="M118 96L200 148" stroke="#97abff" stroke-width="2.2"/><path d="M118 96L200 159" stroke="#97abff" stroke-width="2.2"/></g>
+<path d="M100 42L52 136H148Z" fill="url(#glass)" stroke="#e0e7ff" stroke-width=".8" stroke-linejoin="round"/>
+<path d="M80 88L118 96" stroke="#ffffff" stroke-width="1.6" opacity=".7"/><path d="M100 50L62 128" stroke="#ffffff" stroke-width="1.2" opacity=".35" stroke-linecap="round"/>
+<circle cx="80" cy="88" r="5" fill="url(#hit)"/>
+<path transform="translate(150 36) scale(0.6)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(36 60) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#e0e7ff" opacity="1"/><circle cx="170" cy="70" r="1.8" fill="#ffffff"/>
+</svg>

@@ -44,7 +44,7 @@ export {
   type ResolvedArtwork,
 } from "./artwork/catalog.ts";
 
-export { ICON_NAMES, Icon, iconSource, type IconName, type IconProps } from "./icons/Icon.tsx";
+export { ICON_NAMES, Icon, iconSource, tabBarIconSource, type IconName, type IconProps } from "./icons/Icon.tsx";
 export { Text, type TextProps, type TextTone } from "./components/Text.tsx";
 export { Hairline, type HairlineProps } from "./components/Hairline.tsx";
 export { LabeledSwitch } from "./components/LabeledSwitch.tsx";
@@ -57,6 +57,14 @@ export {
 } from "./components/Button.tsx";
 export { TextField, type TextFieldProps } from "./components/TextField.tsx";
 export { Sheet, SheetRows, SheetHost, type SheetProps } from "./components/Sheet.tsx";
+export {
+  FilterChip,
+  FilterPill,
+  GlassCapsule,
+  type FilterChipProps,
+  type FilterPillItem,
+  type FilterPillProps,
+} from "./components/FilterPill";
 export {
   EmptyState,
   InlineFeedback,

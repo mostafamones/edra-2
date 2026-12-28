@@ -425,7 +425,7 @@ export class ApiStudentSearchService implements StudentSearchService {
     if (type !== "all") params.type = type;
     if (academyId) params.academy_id = academyId;
     try {
-      const value = await this.api.get("/api/v1/student/search", {
+      const value = await this.api.get("api/v1/student/search", {
         scope,
         signal,
         query: Object.keys(params).length ? params : undefined,

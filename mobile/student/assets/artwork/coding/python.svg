@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Python" data-primary="#3b82f6">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#bcd6ff" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#f2f7ff"/><stop offset=".45" stop-color="#82b2ff"/><stop offset="1" stop-color="#1957ba"/></radialGradient><linearGradient id="surf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#82b2ff" stop-opacity=".32"/><stop offset="1" stop-color="#1957ba" stop-opacity=".68"/></linearGradient><radialGradient id="glowA" cx=".28" cy=".2" r=".8"><stop stop-color="#f2f7ff"/><stop offset=".45" stop-color="#e87ce0"/><stop offset="1" stop-color="#9e3699"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="100" cy="100" r="76" fill="none" stroke="#bcd6ff" stroke-width=".8" opacity=".22"/>
+<circle cx="100" cy="100" r="54" fill="#82b2ff" opacity=".14"/>
+<path d="M98 46C76 46 72 56 72 68V82H102V88H62C50 88 46 98 46 112C46 126 52 134 64 134H74V118C74 104 84 96 98 96H122C132 96 138 88 138 78V64C138 52 126 46 98 46Z" fill="url(#glow)" stroke="#dbe9ff" stroke-width="1.2"/>
+<path d="M102 154C124 154 128 144 128 132V118H98V112H138C150 112 154 102 154 88C154 74 148 66 136 66H126V82C126 96 116 104 102 104H78C68 104 62 112 62 122V136C62 148 74 154 102 154Z" fill="url(#glowA)" stroke="#ffbff9" stroke-width="1.2"/>
+<circle cx="86" cy="62" r="4.5" fill="#ffffff"/>
+<circle cx="114" cy="138" r="4.5" fill="#ffffff"/>
+<path transform="translate(154 48) scale(0.48)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(46 152) scale(0.36)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#dbe9ff" opacity="0.85"/>
+</svg>

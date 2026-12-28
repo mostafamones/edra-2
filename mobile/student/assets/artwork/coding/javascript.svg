@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="JavaScript" data-primary="#eab308">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#f7cf73" opacity=".3"/></pattern><radialGradient id="glow" cx=".28" cy=".2" r=".8"><stop stop-color="#fef6e5"/><stop offset=".45" stop-color="#dda800"/><stop offset="1" stop-color="#765900"/></radialGradient><linearGradient id="surf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#dda800" stop-opacity=".32"/><stop offset="1" stop-color="#765900" stop-opacity=".68"/></linearGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<circle cx="100" cy="100" r="78" fill="none" stroke="#f7cf73" stroke-width=".8" opacity=".2"/>
+<ellipse cx="100" cy="100" rx="82" ry="32" transform="rotate(-22 100 100)" fill="none" stroke="#f7cf73" stroke-width=".8" opacity=".28"/>
+<rect x="46" y="46" width="108" height="108" rx="22" fill="url(#surf)" stroke="#fce6b6" stroke-width="1.4"/>
+<circle cx="100" cy="100" r="38" fill="#dda800" opacity=".2"/>
+<path d="M88 76V118C88 128 82 134 72 134C66 134 62 131 60 127" fill="none" stroke="#fef6e5" stroke-width="6.5" stroke-linecap="round"/>
+<path d="M134 86C131 79 124 76 116 76C106 76 100 82 100 89C100 97 107 100 118 103C129 106 136 110 136 120C136 129 128 134 117 134C107 134 100 130 96 123" fill="none" stroke="#fef6e5" stroke-width="6.5" stroke-linecap="round"/>
+<circle cx="144" cy="56" r="7" fill="url(#glow)"/>
+<path transform="translate(158 46) scale(0.45)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/>
+<path transform="translate(42 152) scale(0.34)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#fce6b6" opacity="0.85"/>
+</svg>

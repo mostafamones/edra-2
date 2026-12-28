@@ -1,9 +1,8 @@
-import { useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Image, Platform, StyleSheet, View } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SafeAreaView } from "react-native-screens/experimental";
 
-import { LoadingState, iconSource, useTheme, type IconName } from "../../design/index.ts";
+import { LoadingState, tabBarIconSource, useTheme, type IconName } from "../../design/index.ts";
 import { pointSized } from "../../navigation/barIcon.ts";
 import { createNativeTabsNavigator } from "../../navigation/createNativeTabsNavigator.tsx";
 import { SHELL_TABS, shellTabs, type HomeContext, type TabDestinations } from "./seams.ts";
@@ -13,7 +12,7 @@ const ROUTES = { home: "HomeTab", lessons: "LessonsTab", work: "WorkTab" } as co
 
 const Tabs = createNativeTabsNavigator<ShellTabsParamList>();
 
-const barIcon = (name: IconName) => pointSized(Image.resolveAssetSource(iconSource(name))!);
+const barIcon = (name: IconName) => pointSized(Image.resolveAssetSource(tabBarIconSource(name))!);
 
 /**
  * Native tabs for a connected account: Home, then each bound destination (Lessons, Work) in the shared
@@ -22,6 +21,16 @@ const barIcon = (name: IconName) => pointSized(Image.resolveAssetSource(iconSour
  * stack's `Bootstrap` screen, so focused flows pushed above it hide the tab bar and return here.
  * Empty Home, failures and blocked accounts never mount the shell.
  */
+export type ShellPendingLesson = Readonly<{ key: number; target: { academyId: string; lessonId: string; title: string } }>;
+
+export type ShellTabContextValue = Readonly<{
+  openLessonInLessonsTab: (target: { academyId: string; lessonId: string; title: string }) => void;
+  pendingLesson: ShellPendingLesson | null;
+  clearPendingLesson: (key: number) => void;
+}>;
+
+export const ShellTabContext = createContext<ShellTabContextValue | null>(null);
+
 export function StudentShell({
   home,
   tabs,
@@ -37,6 +46,8 @@ export function StudentShell({
   const { colors, scheme } = useTheme();
   const [selectedRoute, setSelectedRoute] = useState<keyof ShellTabsParamList>("HomeTab");
   const previousContentTab = useRef<keyof ShellTabsParamList>("HomeTab");
+  const nextLessonKey = useRef(0);
+  const [pendingLesson, setPendingLesson] = useState<ShellPendingLesson | null>(null);
   const showIosSearchTab = Platform.OS === "ios" && Boolean(search);
 
   const handleSelectRoute = (name: string) => {
@@ -47,11 +58,32 @@ export function StudentShell({
     setSelectedRoute(route);
   };
 
+  const openLessonInLessonsTab = useCallback(
+    (target: { academyId: string; lessonId: string; title: string }) => {
+      if (!tabs.lessons) return;
+      nextLessonKey.current += 1;
+      setPendingLesson({ key: nextLessonKey.current, target });
+      previousContentTab.current = "LessonsTab";
+      setSelectedRoute("LessonsTab");
+    },
+    [tabs.lessons],
+  );
+
+  const clearPendingLesson = useCallback((key: number) => {
+    setPendingLesson((current) => (current?.key === key ? null : current));
+  }, []);
+
+  const shellTabValue = useMemo(
+    () => ({ openLessonInLessonsTab, pendingLesson, clearPendingLesson }),
+    [openLessonInLessonsTab, pendingLesson, clearPendingLesson],
+  );
+
   const closeSearch = () => {
     setSelectedRoute(previousContentTab.current);
   };
 
   return (
+    <ShellTabContext.Provider value={shellTabValue}>
     <Tabs.Navigator
       initialRouteName="HomeTab"
       selectedRoute={selectedRoute}
@@ -73,7 +105,7 @@ export function StudentShell({
           name="SearchTab"
           options={{
             title: "Search",
-            icon: barIcon("search-01"),
+            sfSymbol: "magnifyingglass",
             role: "search",
             activatesSearch: true,
             accessibilityLabel: "Search",
@@ -84,6 +116,7 @@ export function StudentShell({
         </Tabs.Screen>
       ) : null}
     </Tabs.Navigator>
+    </ShellTabContext.Provider>
   );
 }
 
@@ -97,11 +130,12 @@ function TabLoading() {
 }
 
 /**
- * iOS: a provider per tab reads the tab controller's safe area, so content clears the floating tab bar.
- * Android: the native inset view already lifts the page above the bottom navigation.
+ * iOS: render directly under the root SafeAreaProvider so `insets.top` reflects the true status-bar
+ * height (a nested SafeAreaProvider inside UITabBarController inflates the top inset on iOS 26).
+ * Android: the native inset view lifts the page above the bottom navigation.
  */
 function TabContent({ children }: { children: ReactNode }) {
-  if (Platform.OS === "ios") return <SafeAreaProvider>{children}</SafeAreaProvider>;
+  if (Platform.OS === "ios") return <>{children}</>;
   return (
     <SafeAreaView style={styles.fill} edges={{ bottom: true }}>
       {children}

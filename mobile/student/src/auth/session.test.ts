@@ -403,16 +403,43 @@ test("sign-in after a user sign-out establishes the account despite the stale-id
 });
 
 test("a failed sign-in keeps the signed-out state and reports its kind", async () => {
-  for (const kind of ["invalidCredentials", "phoneNotConfirmed", "rateLimited", "network", "other"] as const) {
+  for (const kind of ["invalidCredentials", "phoneNotConfirmed", "studentAccountRequired", "sessionNotAllowed", "rateLimited", "network", "other"] as const) {
     const { authority, session } = await signedOutSession();
+    const views: string[] = [];
+    session.subscribe(() => views.push(rootContent(session.state, session.signingIn)));
     authority.signIn = async () => Promise.reject(new SignInFailure(kind));
     assert.deepEqual(await session.signIn("+201001234567", "x"), { ok: false, failure: kind });
     assert.equal(session.state, "signedOut");
+    assert.equal(session.scope, null);
     assert.equal(session.signingIn, false);
+    assert.ok(views.every((view) => view === "signIn"), `failed ${kind} never leaves sign-in`);
   }
   const { authority, session } = await signedOutSession();
   authority.signIn = async () => Promise.reject(new Error("boom"));
   assert.deepEqual(await session.signIn("+201001234567", "x"), { ok: false, failure: "other" });
+});
+
+test("a stale identity event after a rejected sign-in cannot authenticate the rejected session", async () => {
+  const { authority, emit } = fakeAuthority(async () => ({ userId: "u1" }));
+  const session = new SessionController(authority);
+  await session.restore();
+  // Observed sign-out leaves credentialsCleared false before the next sign-in attempt.
+  emit(null);
+  await settle();
+  assert.equal(session.state, "signedOut");
+
+  authority.signIn = async () => Promise.reject(new SignInFailure("sessionNotAllowed"));
+  assert.deepEqual(await session.signIn("+201053576492", "pw"), { ok: false, failure: "sessionNotAllowed" });
+  emit({ userId: "u-rejected" });
+  await settle();
+  assert.equal(session.state, "signedOut");
+  assert.equal(session.scope, null);
+
+  // A subsequent valid explicit sign-in still lifts the fence and authenticates cleanly.
+  authority.signIn = async () => ({ userId: "u2" });
+  assert.deepEqual(await session.signIn("+201053576492", "pw"), { ok: true });
+  assert.equal(session.state, "authenticated");
+  assert.equal(session.userId, "u2");
 });
 
 test("sign-in runs only from signed out and one at a time", async () => {

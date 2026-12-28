@@ -25,14 +25,24 @@ export class AuthFailure extends Error {
 /**
  * Why a password sign-in failed. Nothing is stored for any of them.
  * - `invalidCredentials`: the auth server rejected the phone and password pair.
- * - `rateLimited`: too many attempts (429 or a rate-limit code).
- * - `network`: the auth server couldn't be reached.
  * - `phoneNotConfirmed`: the account exists but its number was never verified (an unfinished signup);
  *   verifying the number through account creation finishes it.
+ * - `studentAccountRequired`: the account is a staff account and cannot use Edra Student.
+ * - `sessionNotAllowed`: the auth server issued a session, but Edra's API refused it (`401`); nothing is
+ *   kept on the device.
+ * - `rateLimited`: too many attempts (429 or a rate-limit code).
+ * - `network`: the auth server or Edra API couldn't be reached.
  * - `other`: any other refusal (including a session that isn't ordinary student access) or an
  *   unclassified failure.
  */
-export type SignInFailureKind = "invalidCredentials" | "phoneNotConfirmed" | "rateLimited" | "network" | "other";
+export type SignInFailureKind =
+  | "invalidCredentials"
+  | "phoneNotConfirmed"
+  | "studentAccountRequired"
+  | "sessionNotAllowed"
+  | "rateLimited"
+  | "network"
+  | "other";
 
 export class SignInFailure extends Error {
   readonly kind: SignInFailureKind;

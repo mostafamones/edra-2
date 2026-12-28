@@ -19,7 +19,7 @@ export function StageControl({
 }) {
   const { colors } = useTheme();
   return (
-    <View accessibilityRole="tablist" style={[styles.track, { backgroundColor: colors.surfaceMuted, borderColor: colors.border }]}>
+    <View accessibilityRole="tablist" style={[styles.track, { backgroundColor: colors.surfaceMuted }]}>
       {stages.map((stage) => {
         const selected = stage === value;
         return (
@@ -31,11 +31,11 @@ export function StageControl({
             accessibilityState={{ selected, disabled }}
             style={({ pressed }) => [
               styles.segment,
-              selected ? { backgroundColor: colors.background, borderColor: colors.border } : null,
+              selected ? { backgroundColor: colors.background } : null,
               { opacity: disabled ? 0.55 : pressed && !selected ? 0.7 : 1 },
             ]}
           >
-            <Text variant={selected ? "bodyStrong" : "bodyMedium"} tone={selected ? "default" : "muted"} numberOfLines={1}>
+            <Text variant="label" tone={selected ? "default" : "muted"} numberOfLines={1}>
               {STAGE_LABELS[stage]}
             </Text>
           </Pressable>
@@ -114,14 +114,12 @@ export function LevelChoices({
 }
 
 const styles = StyleSheet.create({
-  track: { flexDirection: "row", padding: SPACING.xxs, borderRadius: RADII.md, borderWidth: LAYOUT.hairlineWidth, gap: SPACING.xxs },
+  track: { flexDirection: "row", padding: SPACING.xxs, borderRadius: RADII.pill, gap: SPACING.xxs },
   segment: {
     flex: 1,
-    minHeight: LAYOUT.minTapTarget - SPACING.xxs,
-    paddingHorizontal: SPACING.xs,
-    borderRadius: RADII.sm,
-    borderWidth: LAYOUT.hairlineWidth,
-    borderColor: "transparent",
+    minHeight: LAYOUT.minTapTarget,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADII.pill,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -263,8 +263,8 @@ function ProfileSkeleton() {
 }
 
 const styles = StyleSheet.create({
-  identity: { alignItems: "center", gap: SPACING.xs, paddingTop: SPACING.xs },
-  name: { textAlign: "center", marginTop: SPACING.xs },
+  identity: { alignItems: "center", gap: 2, paddingTop: SPACING.xs },
+  name: { textAlign: "center", marginTop: SPACING.sm },
   section: { gap: SPACING.sm },
   sectionHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: LAYOUT.minTapTarget },
   idPill: {
@@ -275,7 +275,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     borderRadius: RADII.pill,
   },
-  academyList: { gap: SPACING.sm },
+  academyList: { gap: SPACING.sm, marginHorizontal: -SPACING.xxs },
   emptyCard: {
     borderWidth: 1,
     borderRadius: RADII.lg,

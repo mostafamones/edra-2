@@ -26,7 +26,8 @@ export type StreamMaterial = Readonly<{
   streamUrl: string;
   thumbnailUrl: string;
   /** Signed WebVTT seek-preview storyboard. */
-  storyboardUrl: string;
+  /** Bunny Stream does not publish a WebVTT storyboard, so this is commonly null. */
+  storyboardUrl: string | null;
   expiresAt: string;
 }>;
 
@@ -169,7 +170,7 @@ export function decodeMaterial(json: unknown, itemId: string): Material {
         source,
         streamUrl: httpsUrl(field(body, "stream_url")),
         thumbnailUrl: httpsUrl(field(body, "thumbnail_url")),
-        storyboardUrl: httpsUrl(field(body, "storyboard_url")),
+        storyboardUrl: field(body, "storyboard_url") === null ? null : httpsUrl(field(body, "storyboard_url")),
         expiresAt,
       };
     case "youtube":

@@ -32,6 +32,16 @@ for (const file of iconFiles) {
   writeFileSync(join(iconsOutDir, `${slug}.png`), renderPng(svg, 96));
 }
 
+// 1b. Native tab bar icons -> 24pt template PNGs at @1x, @2x, @3x so UIKit sizes them by points in Debug and Release.
+const barIconsOutDir = join(iconsOutDir, "bar");
+mkdirSync(barIconsOutDir, { recursive: true });
+for (const slug of ["home-07", "book-open-01", "file-edit", "search-01"]) {
+  const svg = readFileSync(join(iconsSourceDir, `${slug}.svg`), "utf8");
+  writeFileSync(join(barIconsOutDir, `${slug}.png`), renderPng(svg, 24));
+  writeFileSync(join(barIconsOutDir, `${slug}@2x.png`), renderPng(svg, 48));
+  writeFileSync(join(barIconsOutDir, `${slug}@3x.png`), renderPng(svg, 72));
+}
+
 // 2. Approved artworks -> 400x400 transparent PNGs
 const artworkSourceDir = join(root, "assets/artwork");
 const artworkOutDir = join(root, "src/design/artwork/generated");

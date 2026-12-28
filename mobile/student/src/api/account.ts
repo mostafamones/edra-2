@@ -330,6 +330,7 @@ export class ApiAccountService implements AccountService {
   private readonly auth: Pick<AuthAuthority, "accessToken">;
   private readonly fetch: Fetch;
   private readonly onUnauthenticated: (scope: AccountScope) => void;
+  private readonly readFileBytes?: (uri: string) => Promise<Uint8Array>;
 
   constructor(options: {
     api: ApiClient;
@@ -337,12 +338,14 @@ export class ApiAccountService implements AccountService {
     auth: Pick<AuthAuthority, "accessToken">;
     fetch: Fetch;
     onUnauthenticated: (scope: AccountScope) => void;
+    readFileBytes?: (uri: string) => Promise<Uint8Array>;
   }) {
     this.api = options.api;
     this.origin = options.origin.replace(/\/+$/, "");
     this.auth = options.auth;
     this.fetch = options.fetch;
     this.onUnauthenticated = options.onUnauthenticated;
+    this.readFileBytes = options.readFileBytes;
   }
 
   async read(call: AccountCall): Promise<AccountResult<StudentAccount>> {
@@ -383,10 +386,45 @@ export class ApiAccountService implements AccountService {
       if (call.signal?.aborted || !call.scope.isActive) throw new ApiError("cancelled");
       const token = await this.auth.accessToken(forceRefresh);
       if (call.signal?.aborted || !call.scope.isActive) throw new ApiError("cancelled");
-      const form = new FormData();
       const ext = input.mime === "image/png" ? "png" : input.mime === "image/webp" ? "webp" : "jpg";
-      form.append("file", { uri: input.uri, type: input.mime, name: `avatar.${ext}` } as unknown as Blob);
-      if (input.expected !== null) form.append("expected", input.expected);
+      const headers: Record<string, string> = { Authorization: `Bearer ${token}`, Accept: "application/json" };
+      let body: BodyInit;
+      if (this.readFileBytes) {
+        // expo/fetch does not serialize legacy RN `{ uri, type, name }` FormData objects.
+        const fileBytes = await this.readFileBytes(input.uri);
+        if (call.signal?.aborted || !call.scope.isActive) throw new ApiError("cancelled");
+        const boundary = `----edra-${Date.now().toString(16)}-${Math.random().toString(16).slice(2)}`;
+        const encoder = new TextEncoder();
+        const parts: Uint8Array[] = [
+          encoder.encode(
+            `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="avatar.${ext}"\r\nContent-Type: ${input.mime}\r\n\r\n`,
+          ),
+          fileBytes,
+          encoder.encode("\r\n"),
+        ];
+        if (input.expected !== null) {
+          parts.push(
+            encoder.encode(
+              `--${boundary}\r\nContent-Disposition: form-data; name="expected"\r\n\r\n${input.expected}\r\n`,
+            ),
+          );
+        }
+        parts.push(encoder.encode(`--${boundary}--\r\n`));
+        const total = parts.reduce((sum, part) => sum + part.byteLength, 0);
+        const combined = new Uint8Array(total);
+        let offset = 0;
+        for (const part of parts) {
+          combined.set(part, offset);
+          offset += part.byteLength;
+        }
+        headers["Content-Type"] = `multipart/form-data; boundary=${boundary}`;
+        body = combined;
+      } else {
+        const form = new FormData();
+        form.append("file", { uri: input.uri, type: input.mime, name: `avatar.${ext}` } as unknown as Blob);
+        if (input.expected !== null) form.append("expected", input.expected);
+        body = form;
+      }
       const controller = new AbortController();
       const abort = () => controller.abort();
       call.signal?.addEventListener("abort", abort, { once: true });
@@ -395,8 +433,8 @@ export class ApiAccountService implements AccountService {
       try {
         return await this.fetch(`${this.origin}/api/v1/student/account/avatar`, {
           method: "POST",
-          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-          body: form,
+          headers,
+          body,
           credentials: "omit",
           redirect: "error",
           signal: controller.signal,
@@ -409,15 +447,35 @@ export class ApiAccountService implements AccountService {
     };
 
     try {
-      let response = await attempt(false);
-      if (response.status === 401) response = await attempt(true);
+      let response: Response;
+      try {
+        response = await attempt(false);
+        if (response.status === 401) response = await attempt(true);
+      } catch (error) {
+        if (error instanceof ApiError) return accountFailureOf(error);
+        if (call.signal?.aborted || !call.scope.isActive) return accountFailureOf(new ApiError("cancelled"));
+        if (__DEV__) console.warn("[avatar upload] network error:", error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+        return accountFailureOf(new ApiError("network"));
+      }
       if (call.signal?.aborted || !call.scope.isActive) return accountFailureOf(new ApiError("cancelled"));
       const text = await response.text();
-      if (response.ok) {
-        return { ok: true, value: decodeAvatarInfo(JSON.parse(text)) };
+      let json: unknown = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
       }
-      const parsed = asRecord(JSON.parse(text || "{}"));
+      if (response.ok) {
+        try {
+          return { ok: true, value: decodeAvatarInfo(json) };
+        } catch (error) {
+          if (__DEV__) console.warn("[avatar upload] decode error:", error instanceof Error ? error.message : String(error));
+          return { ok: false, error: { kind: "unavailable", code: null, reason: null, message: "Couldn’t upload your picture. Try again.", retryAt: null, fieldErrors: null, currentAvatar: null } };
+        }
+      }
+      const parsed = asRecord(json);
       const err = asRecord(parsed?.error);
+      if (__DEV__) console.warn("[avatar upload] HTTP", response.status, typeof err?.code === "string" ? err.code : "no-code");
       const failure = {
         status: response.status,
         code: typeof err?.code === "string" ? err.code : "UNCODED_ERROR",
@@ -434,7 +492,8 @@ export class ApiAccountService implements AccountService {
     } catch (error) {
       if (error instanceof ApiError) return accountFailureOf(error);
       if (call.signal?.aborted || !call.scope.isActive) return accountFailureOf(new ApiError("cancelled"));
-      return accountFailureOf(new ApiError("network"));
+      if (__DEV__) console.warn("[avatar upload] unexpected error:", error instanceof Error ? `${error.name}: ${error.message}` : String(error));
+      return { ok: false, error: { kind: "unavailable", code: null, reason: null, message: "Couldn’t upload your picture. Try again.", retryAt: null, fieldErrors: null, currentAvatar: null } };
     }
   }
 

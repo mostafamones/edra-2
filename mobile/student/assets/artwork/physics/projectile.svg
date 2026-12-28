@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" data-title="Projectile motion" data-primary="#5cb82e">
+<defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".8" fill="#aee799" opacity=".3"/></pattern><radialGradient id="ball" cx=".28" cy=".2" r=".8"><stop stop-color="#effbeb"/><stop offset=".45" stop-color="#aee799"/><stop offset="1" stop-color="#2d6f00"/></radialGradient></defs>
+<rect width="200" height="200" fill="url(#dots)"/>
+<g transform="translate(0 2.5)">
+<path d="M10 165H190" stroke="#aee799" stroke-width=".8" opacity=".4"/>
+<path d="M20 165Q100 -75 180 165" fill="none" stroke="#d3f3c8" stroke-width="1.2" stroke-dasharray="2 5" stroke-linecap="round"/>
+<path d="M20 165Q100 -35 180 165" fill="none" stroke="#aee799" stroke-width=".8" opacity=".25"/>
+<circle cx="42.4" cy="107.2" r="5" fill="#aee799" opacity="0.3"/><circle cx="68" cy="64.2" r="7" fill="#aee799" opacity="0.5"/>
+<circle cx="119.2" cy="51.9" r="22" fill="#aee799" opacity=".12"/><circle cx="119.2" cy="51.9" r="13" fill="url(#ball)"/>
+<g stroke="#ffffff" stroke-width="1.2" stroke-linecap="round"><path d="M135.2 51.9H155.2"/><path d="M119.2 67.9V85.9"/></g>
+<g fill="#ffffff"><path d="M159.2 51.9l-6 -3.5v7z"/><path d="M119.2 89.9l-3.5 -6h7z"/></g>
+<path transform="translate(44 50) scale(0.55)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#ffffff" opacity="1"/><path transform="translate(176 110) scale(0.35)" d="M0 -18Q2 -2 14 0Q2 2 0 18Q-2 2 -14 0Q-2 -2 0 -18" fill="#d3f3c8" opacity="1"/>
+</g>
+</svg>

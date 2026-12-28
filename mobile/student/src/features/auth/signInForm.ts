@@ -8,6 +8,9 @@ export const SIGN_IN_MESSAGES = {
   passwordRequired: "Enter your password.",
   invalidCredentials: "Incorrect mobile number or password.",
   phoneNotConfirmed: "Verify your mobile number to finish creating your account.",
+  studentAccountRequired: "Edra Student is for student accounts.",
+  sessionNotAllowed: "This account can't sign in right now.",
+  sessionEnded: "Your session has ended. Sign in again.",
   rateLimited: "Too many attempts. Wait a moment and try again.",
   network: "Can't reach Edra. Check your connection and try again.",
   other: "Couldn't sign in. Try again.",
@@ -113,6 +116,12 @@ export class SignInForm extends Model {
       this.password = "";
       this.verificationRequired = true;
       this.formError = SIGN_IN_MESSAGES.phoneNotConfirmed;
+    } else if (result.failure === "studentAccountRequired") {
+      this.password = "";
+      this.formError = SIGN_IN_MESSAGES.studentAccountRequired;
+    } else if (result.failure === "sessionNotAllowed") {
+      this.password = "";
+      this.formError = SIGN_IN_MESSAGES.sessionNotAllowed;
     } else if (result.failure !== "cancelled") {
       this.formError =
         result.failure === "rateLimited"

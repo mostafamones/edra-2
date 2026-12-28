@@ -14,7 +14,7 @@ export function ProfileRoute({
   onClose: () => void;
   onOpenStudentId?: (academyId: string | null) => void;
 }) {
-  const { session, account, academies, studentIds, academicNotes, preferences, searchHistory, notifyAccountChanged } = useServices();
+  const { session, account, academies, studentIds, home, academicNotes, preferences, searchHistory, notifyAccountChanged } = useServices();
   const hour12 = useHour12();
   const { scope } = useModel(session);
   const [owner] = useState(() => scope);
@@ -31,6 +31,7 @@ export function ProfileRoute({
       service={account}
       academies={academies}
       ids={studentIds}
+      home={home}
       preferences={preferences}
       searchHistory={searchHistory}
       scope={owner}

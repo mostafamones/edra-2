@@ -343,6 +343,8 @@ export type LessonDetail = Readonly<{
   id: string;
   title: string;
   description: string;
+  /** Lesson artwork, already resolved to the nearest published curriculum artwork. */
+  artwork?: CurriculumArtwork;
   /** Never `upcoming`: upcoming lessons have no detail (404). */
   state: Exclude<LessonState, "upcoming">;
   lockReason: LockReason | null;
@@ -537,6 +539,7 @@ export function decodeLessonPage(json: unknown, request: Readonly<{ academyId: s
     id: read.string(field(raw, "id"), UUID),
     title: read.string(field(raw, "title"), NON_BLANK),
     description: read.string(field(raw, "description")),
+    artwork: raw.artwork === undefined ? null : decodeArtwork(raw.artwork),
     state,
     lockReason,
     blocker,
