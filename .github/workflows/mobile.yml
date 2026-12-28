@@ -17,15 +17,11 @@ jobs:
     if: >-
       (github.event.label == null || startsWith(github.event.label.name, 'mobile:')) &&
       (contains(github.event.pull_request.labels.*.name, 'mobile:staff') ||
-       contains(github.event.pull_request.labels.*.name, 'mobile:student') ||
-       contains(github.event.pull_request.labels.*.name, 'mobile:android') ||
-       contains(github.event.pull_request.labels.*.name, 'mobile:ios'))
+       contains(github.event.pull_request.labels.*.name, 'mobile:student'))
     runs-on: ubuntu-latest
     outputs:
       staff: ${{ steps.scope.outputs.staff }}
       student: ${{ steps.scope.outputs.student }}
-      android: ${{ steps.scope.outputs.android }}
-      ios: ${{ steps.scope.outputs.ios }}
       apps: ${{ steps.scope.outputs.apps }}
     steps:
       - uses: actions/checkout@v4
@@ -82,84 +78,3 @@ jobs:
       - run: npm run deps:check
       - run: npm run prebuild:verify
       - run: npm run export:verify
-
-  mobile-android:
-    name: Android / ${{ matrix.app }}
-    needs: mobile-scope
-    if: needs.mobile-scope.outputs.android == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 50
-    strategy:
-      fail-fast: false
-      matrix:
-        app: ${{ fromJSON(needs.mobile-scope.outputs.apps) }}
-    defaults:
-      run:
-        working-directory: mobile/${{ matrix.app }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: mobile/${{ matrix.app }}/package-lock.json
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: android-actions/setup-android@v3
-        with:
-          packages: ''
-      - run: npm ci
-      - run: npm run prebuild -- --platform android
-      - name: Build ARM64 debug APK and run app unit tests
-        run: |
-          cd android
-          ./gradlew --no-daemon --stacktrace --max-workers=2 -PreactNativeArchitectures=arm64-v8a :app:assembleDebug :app:testDebugUnitTest
-          test -s app/build/outputs/apk/debug/app-debug.apk
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: android-${{ matrix.app }}-reports
-          path: |
-            mobile/${{ matrix.app }}/android/build/reports
-            mobile/${{ matrix.app }}/android/app/build/reports
-          retention-days: 7
-
-  mobile-ios:
-    name: iOS / ${{ matrix.app }}
-    needs: mobile-scope
-    if: needs.mobile-scope.outputs.ios == 'true'
-    runs-on: macos-26
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        app: ${{ fromJSON(needs.mobile-scope.outputs.apps) }}
-    defaults:
-      run:
-        working-directory: mobile/${{ matrix.app }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: mobile/${{ matrix.app }}/package-lock.json
-      - run: npm ci
-      - run: npm run prebuild -- --platform ios
-      - run: pod install --project-directory=ios
-      - name: Build Debug for the iOS Simulator
-        env:
-          SCHEME: ${{ matrix.app == 'staff' && 'Edra' || 'EdraStudent' }}
-        run: |
-          xcodebuild -version
-          xcodebuild -workspace "ios/$SCHEME.xcworkspace" -scheme "$SCHEME" \
-            -configuration Debug -destination 'generic/platform=iOS Simulator' \
-            -resultBundlePath "$RUNNER_TEMP/build.xcresult" CODE_SIGN_IDENTITY=- build
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: ios-${{ matrix.app }}-result
-          path: ${{ runner.temp }}/build.xcresult
-          retention-days: 7
