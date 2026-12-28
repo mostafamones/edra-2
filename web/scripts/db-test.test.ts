@@ -252,6 +252,7 @@ describe("concurrency harness", () => {
     ["outside GitHub Actions", { GITHUB_ACTIONS: undefined }],
     ["on a self-hosted runner", { RUNNER_ENVIRONMENT: "self-hosted" }],
     ["with a cloud connection", { EDRA_DB_TEST_CONN: "postgresql://postgres@cloud.example:5432/postgres" }],
+    ["with a mismatched port", { EDRA_DB_TEST_PORT: "49152" }],
     ["with a persistent target", { EDRA_DB_TEST_TARGET: "shared-dev" }],
   ])("rejects direct execution %s before connecting", (_, env) => {
     const { status, calls } = run(concurrency, [], {
@@ -272,6 +273,8 @@ describe("concurrency harness", () => {
 
   it("fails when a lock holder errors instead of letting the background failure disappear", () => {
     const { status, output } = run(runner, ["concurrency"], {
+      EDRA_DB_TEST_PORT: "49152",
+      EDRA_DB_TEST_URL: target.replace(":54322/", ":49152/"),
       FAKE_READY: "0",
       FAKE_FAIL_MATCH: "'application_name', 'edra-race-[^']*-1a'",
     });

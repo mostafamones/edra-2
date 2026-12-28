@@ -26,13 +26,22 @@ unset EDRA_DB_TEST_URL EDRA_DB_TEST_TARGET EDRA_DB_TEST_CONN NEXT_PUBLIC_SUPABAS
 run_id="$(printf '%s-%s' "${GITHUB_RUN_ID:-0}" "${GITHUB_RUN_ATTEMPT:-1}" | tr -cd '0-9-')"
 project="edra-db-check-$run_id-$(od -An -N2 -tx1 /dev/urandom | tr -d ' \n')"
 work="$(mktemp -d "$RUNNER_TEMP/edra-db-XXXXXX")"
-# Fixed by scripts/ci/supabase.toml and the pinned CLI's local defaults; never a pooler.
-conn="postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+pick_port() {
+  node -e 'const net = require("node:net"); const server = net.createServer(); server.listen(0, "127.0.0.1", () => { console.log(server.address().port); server.close(); });'
+}
+db_port="$(pick_port)"
+shadow_port="$(pick_port)"
+while [ "$shadow_port" = "$db_port" ]; do shadow_port="$(pick_port)"; done
+# Keep each disposable database isolated when several jobs share a runner or a hosted worker.
+conn="postgresql://postgres:postgres@127.0.0.1:$db_port/postgres"
 
 # Only the CI config, its bootstrap SQL and timestamped migrations: no .temp, .branches, .env*,
 # linked-project metadata, seeds or the unnumbered legacy foundation.sql.
 mkdir -p "$work/supabase/migrations"
-sed "s/^project_id = .*/project_id = \"$project\"/" scripts/ci/supabase.toml >"$work/supabase/config.toml"
+sed -e "s/^project_id = .*/project_id = \"$project\"/" \
+  -e "s/^port = 54322$/port = $db_port/" \
+  -e "s/^shadow_port = 54320$/shadow_port = $shadow_port/" \
+  scripts/ci/supabase.toml >"$work/supabase/config.toml"
 cp scripts/ci/roles.sql "$work/supabase/roles.sql"
 # Upgrade replay: migrations from UPGRADE_FROM on run after legacy fixtures exist (see "replaying").
 # shortcut: one fixed upgrade point for the lesson rename; move it when another rename needs replay evidence.
@@ -90,7 +99,7 @@ if [ -n "${EDRA_DB_TYPES_OUTPUT:-}" ]; then
 fi
 
 phase "running database suites"
-EDRA_DB_TEST_URL="$conn" EDRA_DB_TEST_TARGET="$project" bash scripts/db-test.sh
+EDRA_DB_TEST_URL="$conn" EDRA_DB_TEST_TARGET="$project" EDRA_DB_TEST_PORT="$db_port" bash scripts/db-test.sh
 phase "database suites passed"
 # Development academy loaders, each in a rolled-back transaction. v8 and refresh also check the named students
 # against the real staff Progress/Online activity reads where installed, else that they are absent.
