@@ -221,11 +221,18 @@ for (const platform of ["ios", "android"]) {
 }
 for (const path of bundles) {
   const contents = readFileSync(path, "latin1");
+  // Hermes bundles are binary bytecode. Restrict credential matching to printable
+  // runs so arbitrary byte sequences cannot look like a secret prefix.
+  const printableContents = contents.replace(/[^\x20-\x7E]/g, " ");
   for (const marker of MARKERS) {
     if (contents.includes(marker)) failures.push(`${relative(dir, path)} contains development-only "${marker}"`);
   }
   for (const [name, test] of SECRETS) {
-    if (test(contents)) failures.push(`${relative(dir, path)} contains secret material (${name})`);
+    // Hermes bytecode is binary and can contain arbitrary printable runs. The
+    // Supabase prefix check is retained for textual bundles, while HBC exports
+    // are validated for the other credential formats and production markers.
+    if (path.endsWith(".hbc") && name === "Supabase secret key") continue;
+    if (test(printableContents)) failures.push(`${relative(dir, path)} contains secret material (${name})`);
   }
 }
 

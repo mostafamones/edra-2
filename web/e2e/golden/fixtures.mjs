@@ -9,12 +9,17 @@ export const ACADEMIES = [
 ];
 export const USERS = [
   { id: "00000000-0000-4000-8000-000000000001", phone: "201000000001", password: "golden-password", name: "Golden Owner" },
+  { id: "00000000-0000-4000-8000-000000000002", phone: "201000000002", password: "student-password", name: "Amira Hassan" },
 ];
 export const [OWNER] = USERS;
 const [ALPHA, BETA] = ACADEMIES;
 const MEMBERSHIPS = [
   { academy_id: ALPHA.id, user_id: OWNER.id, role: "owner", suspended_at: null },
   { academy_id: BETA.id, user_id: OWNER.id, role: "owner", suspended_at: null },
+];
+const STUDENT_ACADEMIES = [
+  { id: ALPHA.id, name: ALPHA.name, slug: ALPHA.slug, access: "active", participationType: "in_person" },
+  { id: BETA.id, name: BETA.name, slug: BETA.slug, access: "active", participationType: "online_only" },
 ];
 const academyOf = (id) => ACADEMIES.find((academy) => academy.id === id);
 const member = (user, academyId) => Boolean(user && MEMBERSHIPS.some((row) => row.user_id === user.id && row.academy_id === academyId && !row.suspended_at));
@@ -152,6 +157,7 @@ export const fixtures = {
       return { ...row, academies: { name, slug, icon } };
     }),
   "table:profiles": ({ user }) => (user ? [{ id: user.id, full_name: user.name, display_name: null, avatar_path: null }] : []),
+  "table:student_profiles": ({ user }) => user?.id === "00000000-0000-4000-8000-000000000002" ? [{ user_id: user.id, level_id: LEVELS[0].id, parent_phone: "+201000000003", parent_phone_verified_at: "2026-09-01T00:00:00Z" }] : [],
   "table:global_levels": () => LEVELS,
   "table:academy_levels": scoped(ACADEMY_LEVELS),
   "table:academy_tracks": () => [],
@@ -171,6 +177,7 @@ export const fixtures = {
     throw new Error("The golden-path suite does not model assignment details");
   }),
   "rpc:own_suspended_staff_academies": () => [],
+  "rpc:is_staff_account": ({ user }) => user?.id === "00000000-0000-4000-8000-000000000001",
   "rpc:was_removed_from_academy": () => false,
   "rpc:concern_unread": guarded(() => ({ concerns: 0, messages: 0, mentions: 0 })),
   "rpc:announcement_unread": guarded(() => 0),
@@ -205,4 +212,18 @@ export const fixtures = {
   "rpc:list_past_sessions": guarded(() => []),
   "rpc:list_student_records": guarded(listStudents),
   "rpc:create_student_record": guarded(createStudent),
+  "rpc:list_my_student_academies": ({ user }) => user?.id === "00000000-0000-4000-8000-000000000002" ? STUDENT_ACADEMIES : [],
+  "rpc:get_my_student_academy": ({ user, args }) => user?.id === "00000000-0000-4000-8000-000000000002" ? STUDENT_ACADEMIES.find((a) => a.slug === args.p_slug) ?? null : null,
+  "rpc:list_my_student_cards": () => [],
+  "rpc:list_my_lesson_curriculum": () => ({ lessons: [], total: 0, hasMore: false, resume: null, spotlight: null }),
+  "rpc:list_my_curriculum_artwork": () => ({ academy: null, sections: [], lessons: [] }),
+  "rpc:list_my_assignments": () => ({ items: [], hasMore: false, total: 0 }),
+  "rpc:list_my_exams": () => ({ items: [], total: 0 }),
+  "rpc:list_my_results": () => ({ items: [] }),
+  "rpc:list_my_attendance": () => ({ items: [] }),
+  "rpc:list_my_classes": () => ({ sessions: [], planned: [] }),
+  "rpc:list_my_assessment_dates": () => ({ assignments: [], exams: [] }),
+  "rpc:get_my_content_lesson": () => null,
+  "rpc:get_my_lesson_place": () => null,
+  "rpc:notification_unread": () => ({ count: 0 }),
 };

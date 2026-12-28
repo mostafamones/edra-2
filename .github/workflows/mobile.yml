@@ -1,0 +1,78 @@
+name: Mobile CI
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+# Unrelated label events must not cancel an in-progress build.
+concurrency:
+  group: mobile-${{ github.event.number }}-${{ github.event.label && !startsWith(github.event.label.name, 'mobile:') && github.run_id || 'build' }}
+  cancel-in-progress: true
+
+jobs:
+  mobile-scope:
+    if: >-
+      (github.event.label == null || startsWith(github.event.label.name, 'mobile:')) &&
+      (contains(github.event.pull_request.labels.*.name, 'mobile:staff') ||
+       contains(github.event.pull_request.labels.*.name, 'mobile:student'))
+    runs-on: ubuntu-latest
+    outputs:
+      staff: ${{ steps.scope.outputs.staff }}
+      student: ${{ steps.scope.outputs.student }}
+      apps: ${{ steps.scope.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: scope
+        run: python3 .github/scripts/mobile-scope.py
+
+  mobile-staff:
+    name: mobile:staff
+    needs: mobile-scope
+    if: needs.mobile-scope.outputs.staff == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile/staff
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/staff/package-lock.json
+      - run: npm ci
+      - run: node --test src/ciCoverage.test.ts
+      - run: npm run tokens:check
+      - run: node scripts/artwork.mjs --check
+      - run: EXPO_OFFLINE=1 npx expo install --check
+
+  mobile-student:
+    name: mobile:student
+    needs: mobile-scope
+    if: needs.mobile-scope.outputs.student == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_PUBLIC_EDRA_SUPABASE_URL: https://ci.example.invalid
+      EXPO_PUBLIC_EDRA_SUPABASE_PUBLISHABLE_KEY: ci-placeholder-key
+      EXPO_PUBLIC_EDRA_API_ORIGIN: https://api.example.invalid
+    defaults:
+      run:
+        working-directory: mobile/student
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/student/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: node --test src/ciCoverage.test.ts
+      - run: npm run deps:check
+      - run: npm run prebuild:verify
+      - run: npm run export:verify
