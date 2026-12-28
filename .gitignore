@@ -14,3 +14,7 @@ migration-journal.md
 
 # Zed editor
 .zed/
+
+# Local runtime and preview artifacts
+/.wrangler/
+*.gesture-telemetry.json

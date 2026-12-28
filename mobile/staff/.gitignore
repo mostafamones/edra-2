@@ -14,3 +14,8 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 .metro-health-check*
+
+# Local runtime and review artifacts
+.agent-device-download-*/
+review-screenshots/
+*@@*
