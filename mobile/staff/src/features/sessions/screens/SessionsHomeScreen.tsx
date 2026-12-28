@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { FlatList, RefreshControl, View } from 'react-native'
+import { ScrollEdge } from '../../../platform/chrome/StatusBarBlur'
+import { SHEET_TOP_EDGE } from '../../../platform/chrome/scrollEdgeLayout.ts'
 import type { LiveSession } from '../contract.ts'
 import type { LiveSessionsModel } from '../live.ts'
 import type { AcademyContext } from '../port.ts'
@@ -43,6 +45,7 @@ export function SessionsHomeScreen(props: { context: AcademyContext | null; sess
   }
   if (!(state.kind === 'loaded' || (state.kind === 'loading' && sessions.sessions.length))) return <Loading label="Loading live sessions…" />
   return (
+    <View style={{ flex: 1 }}>
     <FlatList
       data={sessions.sessions}
       keyExtractor={(s) => s.id}
@@ -52,6 +55,8 @@ export function SessionsHomeScreen(props: { context: AcademyContext | null; sess
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={<RefreshControl {...refresh} />}
     />
+    <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+    </View>
   )
 }
 

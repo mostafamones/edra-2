@@ -1,8 +1,11 @@
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { Notice, Text } from '../../design/components.tsx'
+import { SheetIdentity } from '../../design/SheetIdentity.tsx'
 import { useThemeColors as useColors } from '../../design/colors.ts'
 import { useTheme } from '../../design/theme.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
+import { ScrollEdge } from '../../platform/chrome/StatusBarBlur'
+import { SHEET_TOP_EDGE } from '../../platform/chrome/scrollEdgeLayout.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import { displayScore } from '../assignments/score.ts'
 import { RECHECK_FAILED_MESSAGE, STALE_MESSAGE, type CorrectionModel, type CorrectionQuestion } from './corrections.ts'
@@ -27,7 +30,9 @@ const keyOf = (q: CorrectionQuestion) => q.choices.find((c) => c.correct)
  * Structure, wording and choices never change here. While a correction sends nothing closes the sheet; an unconfirmed
  * one closes only through an explicit choice (Retry, Close without confirming, Keep open).
  */
-export function CorrectionsSheet({ model, onClose, platform }: { model: CorrectionModel; onClose: () => void; platform: Platform }) {
+export function CorrectionsSheet({ model, onClose, platform, assessmentTitle }: {
+  model: CorrectionModel; onClose: () => void; platform: Platform; assessmentTitle?: string
+}) {
   const theme = useTheme()
   const colors = useColors()
   useModel(model)
@@ -59,7 +64,9 @@ export function CorrectionsSheet({ model, onClose, platform }: { model: Correcti
     return (
       <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
         <platform.Header title="Answer key" leading={{ title: 'Done', role: 'cancel', onPress: () => leave(onClose), disabled: model.busy }} />
+        <View style={styles.fill}>
         <ScrollView contentContainerStyle={styles.content}>
+          <SheetIdentity title="Answer key" name={assessmentTitle} />
           {model.notice && <Notice icon="checkmark-circle-02" tone="success" title={model.notice} detail="Announce the corrected results when you're ready." />}
           {recheckNotice}
           {statusNotice}
@@ -80,6 +87,8 @@ export function CorrectionsSheet({ model, onClose, platform }: { model: Correcti
             </View>
           ))}
         </ScrollView>
+        <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+        </View>
       </View>
     )
   }
@@ -97,7 +106,9 @@ export function CorrectionsSheet({ model, onClose, platform }: { model: Correcti
     <View style={[styles.fill, { backgroundColor: theme.canvas }]}>
       <platform.Header title={`Question ${q.number}`} leading={{ title: 'Back', role: 'cancel', onPress: () => leave(() => model.select(null)), disabled: model.busy }}
         trailing={model.choice ? { title: 'Correct', role: 'confirm', busy: model.busy, disabled: model.locked || model.stale || model.unsettled, onPress: confirmKey } : undefined} />
+      <View style={styles.fill}>
       <ScrollView contentContainerStyle={styles.content}>
+        <SheetIdentity title={`Question ${q.number}`} name={assessmentTitle} />
         {recheckNotice}
         {model.stale && <Notice icon="alert-02" tone="warning" title={STALE_MESSAGE} action="Review latest" onAction={() => model.review()} />}
         {statusNotice}
@@ -134,6 +145,8 @@ export function CorrectionsSheet({ model, onClose, platform }: { model: Correcti
           </>
         )}
       </ScrollView>
+      <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+      </View>
     </View>
   )
 }

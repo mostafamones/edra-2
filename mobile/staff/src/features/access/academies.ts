@@ -3,7 +3,16 @@ import { Model } from '../../core/model.ts'
 import { AcademySelection, type AcademyContext, type AccountScope } from '../../core/ownership.ts'
 import { NETWORK_MESSAGE, type SelectionStore } from './auth.ts'
 
-export type Academy = Readonly<{ id: string; name: string; slug: string; icon: string; role: string }>
+export type Academy = Readonly<{
+  id: string
+  name: string
+  slug: string
+  icon: string
+  role: string
+  /** The banner's artwork id and primary color; null when unset, undefined from servers that predate them. */
+  bannerArtwork?: string | null
+  bannerColor?: string | null
+}>
 
 export type AcademiesState = { kind: 'loading' } | { kind: 'loaded' } | { kind: 'failed'; message: string }
 
@@ -194,6 +203,10 @@ export function decodeAcademies(json: unknown): readonly Academy[] {
     const a = item as Record<string, unknown> | null
     const fields = ['id', 'name', 'slug', 'icon', 'role'] as const
     if (!a || fields.some((f) => typeof a[f] !== 'string')) throw new TypeError('academy')
-    return Object.freeze({ id: a.id, name: a.name, slug: a.slug, icon: a.icon, role: a.role } as Academy)
+    const optional = (value: unknown) => (typeof value === 'string' ? value : null)
+    return Object.freeze({
+      id: a.id, name: a.name, slug: a.slug, icon: a.icon, role: a.role,
+      bannerArtwork: optional(a.banner_artwork), bannerColor: optional(a.banner_color),
+    } as Academy)
   })
 }

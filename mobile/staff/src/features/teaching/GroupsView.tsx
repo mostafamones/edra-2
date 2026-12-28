@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { Notice, Text } from '../../design/components.tsx'
+import { Animated, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { PageTop, usePageScroll } from '../../chrome/PageTop.tsx'
+import { Bone, BoneLine, Notice, Text } from '../../design/components.tsx'
 import type { AcademyContext } from '../sessions/port.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
@@ -8,10 +9,11 @@ import { useRefresh } from '../sessions/screens/SessionsHomeScreen.tsx'
 import { useThemeColors as useColors } from '../../design/colors.ts'
 import type { Group, GroupsPage } from './contract.ts'
 import { groupEvents } from './groupManagement.ts'
-import { enrollment, gradeSections, groupLabel, meetingSummary } from './groups.ts'
+import { enrollment, gradeSections, meetingLine } from './groups.ts'
 import { AcademyResource, type TeachingDeps } from './models.ts'
-import { useTeachingPalette } from './palette.ts'
-import { Empty, NewButton, Pending, Row, SearchField, SearchRow, SectionTitle, Tile } from './ui.tsx'
+import { Empty, IconBadge, LiveBadge, SearchField, SearchRow, SectionTitle, Tile } from './ui.tsx'
+import { FilterChip } from '../../platform/chrome/Controls'
+import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 
 export type GroupsViewProps = Readonly<{
   context: AcademyContext
@@ -19,8 +21,6 @@ export type GroupsViewProps = Readonly<{
   /** Live schedule ids, for the Live state of a group's meeting. */
   liveSchedules: ReadonlySet<string>
   onOpen: (group: Group) => void
-  /** Opens the group editor; offered only to people who manage groups. */
-  onCreate?: (levelId: string | null) => void
   platform: Pick<SessionsPlatform, 'PillMenu' | 'useBottomInset'>
   header: React.ReactNode
 }>
@@ -29,7 +29,7 @@ export type GroupsViewProps = Readonly<{
  * The open year's groups by grade: search, grade filter, meetings and active enrollment against capacity.
  * Mounted with the Teaching root, so search, filter and scroll position survive opening a group.
  */
-export function GroupsView({ context, deps, liveSchedules, onOpen, onCreate, platform, header }: GroupsViewProps) {
+export function GroupsView({ context, deps, liveSchedules, onOpen, platform, header }: GroupsViewProps) {
   const colors = useColors()
   const [model] = useState(() => new AcademyResource<GroupsPage>(context, { ...deps, path: (c) => `api/v1/academies/${c.academyId}/groups` }))
   useModel(model)
@@ -42,27 +42,38 @@ export function GroupsView({ context, deps, liveSchedules, onOpen, onCreate, pla
   const page = model.value
   const levels = page?.levels ?? []
   const sections = page ? gradeSections(page.groups, levels, search, grade) : []
-  const gradeName = grade ? levels.find((l) => l.id === grade)?.name ?? 'Grade' : 'All grades'
 
   let body
   if (!page) {
     body = model.state.kind === 'failed'
       ? <Empty text={model.state.message} action="Retry" onAction={() => void model.load()} />
-      : <Pending label="Loading groups" />
+      : <GroupsListSkeleton />
   } else if (!page.academic_year) body = <Empty text="No open academic year" />
   else if (!page.groups.length) body = <Empty text="No groups" />
   else if (!sections.length) body = <Empty text="No matching groups" action="Clear filters" onAction={() => { setSearch(''); setGrade(null) }} />
   else {
-    body = sections.map(({ level, groups, students }) => (
+    body = sections.map(({ level, groups, students }, index) => (
       <View key={level.id}>
-        <SectionTitle title={level.name} detail={`${students} ${students === 1 ? 'student' : 'students'}`} />
+        <SectionTitle title={level.name} detail={`${students} ${students === 1 ? 'student' : 'students'}`} top={index === 0 ? 4 : undefined} />
         <Tile>
           {groups.map((group) => {
             const live = group.meetings.some((m) => liveSchedules.has(m.schedule_id))
+            const { full: when, short } = weeklyLine(group)
             return (
-              <Row key={group.id} title={groupLabel(group)} detail={live ? 'Live now' : meetingSummary(group.meetings) ?? 'No schedule'}
-                trailing={<Seats group={group} />} onPress={() => onOpen(group)}
-                label={[groupLabel(group), live ? 'Live now' : meetingSummary(group.meetings) ?? 'No schedule', enrollment(group)].join(', ')} />
+              <Pressable key={group.id} accessibilityRole="button" onPress={() => onOpen(group)}
+                accessibilityLabel={[group.name, group.track_name, live && 'Live now', when, enrollment(group)].filter(Boolean).join(', ')}
+                style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.fill }]}>
+                <View style={styles.text}>
+                  <Text variant="title" numberOfLines={1}>{group.name}</Text>
+                  <View style={styles.when}>
+                    {live && <LiveBadge />}
+                    {!!group.track_name && <IconBadge icon="git-branch" text={group.track_name} label={`Track ${group.track_name}`} />}
+                    <FitLine full={when} short={short} color={colors.secondary} />
+                  </View>
+                </View>
+                <Seats group={group} />
+                <FeatureIcon name="chevron-right" size={16} color={colors.secondary} />
+              </Pressable>
             )
           })}
         </Tile>
@@ -70,52 +81,117 @@ export function GroupsView({ context, deps, liveSchedules, onOpen, onCreate, pla
     ))
   }
 
+  const scroll = usePageScroll()
   return (
-    <ScrollView style={{ flex: 1 }} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
+    <Animated.ScrollView style={{ flex: 1 }} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
+      onScroll={scroll.onScroll} scrollEventThrottle={scroll.scrollEventThrottle} {...scroll.inset}
       contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]} refreshControl={<RefreshControl {...refresh} />}>
+      <PageTop inset={16} offsetTop={12} style={styles.pinned}>
       {header}
-      <SearchRow action={onCreate && page?.can_manage && page.academic_year ? <NewButton label="New group" onPress={() => onCreate(grade)} /> : null}>
+      <SearchRow>
         <SearchField value={search} onChange={setSearch} label="Search groups" />
       </SearchRow>
       {levels.length > 1 && (
-        <View style={styles.filters}>
-          <platform.PillMenu title={gradeName} accessibilityLabel={`Grade, ${gradeName}`}
-            items={[{ key: 'all', title: 'All grades', checked: !grade, onPress: () => setGrade(null) },
-              ...levels.map((l) => ({ key: l.id, title: l.name, checked: grade === l.id, onPress: () => setGrade(l.id) }))]} />
-        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.filters}>
+          <FilterChip label="All grades" accessibilityLabel="Grade, All grades" selected={!grade} onPress={() => setGrade(null)} />
+          {levels.map((l) => (
+            <FilterChip key={l.id} label={l.name} accessibilityLabel={`Grade, ${l.name}`} selected={grade === l.id} onPress={() => setGrade(l.id)} />
+          ))}
+        </ScrollView>
       )}
+      </PageTop>
       {body}
       {model.state.kind === 'failed' && page && (
         <Notice icon="wifi-off-01" title="Couldn't refresh groups" detail={model.state.message} action="Retry" onAction={() => void model.load()} />
       )}
-    </ScrollView>
+    </Animated.ScrollView>
   )
 }
 
-/** Active enrollment against capacity, with a meter when the group has a capacity. */
+/**
+ * A group's weekly timing, one-off meetings left out: every weekly day and start time ("Thu, Sat 4:30 PM · Mon 1:30 PM"),
+ * and the count to fall back on when that would wrap ("2 schedules", "3 times a week").
+ */
+function weeklyLine(group: Group): { full: string; short: string } {
+  const weekly = group.meetings.filter((m) => m.weekday !== null)
+  const schedules = new Set(weekly.map((m) => m.schedule_id)).size
+  if (!schedules) return { full: 'No weekly schedule', short: 'No weekly schedule' }
+  return { full: meetingLine(weekly), short: schedules > 1 ? `${schedules} schedules` : `${weekly.length} times a week` }
+}
+
+/** `full` on one line when it fits the space left beside the badges, otherwise `short`. */
+function FitLine({ full, short, color }: { full: string; short: string; color: string }) {
+  const [fits, setFits] = useState(true)
+  return (
+    <View style={styles.flex}>
+      {/* Measures the full line, unconstrained, at the same width; never seen or announced. */}
+      <Text variant="small" style={styles.measure} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+        onTextLayout={(e) => setFits(e.nativeEvent.lines.length <= 1)}>{full}</Text>
+      <Text variant="small" numberOfLines={1} color={color}>{fits ? full : short}</Text>
+    </View>
+  )
+}
+
+/** Active enrollment against the group's limit: "19/24", or "19/∞" without one; orange when over. */
 function Seats({ group }: { group: Group }) {
   const colors = useColors()
-  const palette = useTeachingPalette()
-  const full = group.capacity ? group.active_students / group.capacity : 0
+  const over = group.capacity !== null && group.active_students > group.capacity
   return (
     <View style={styles.seats} importantForAccessibility="no-hide-descendants">
-      <Text style={[styles.count, { color: colors.label }]}>
-        {group.active_students}<Text style={{ color: colors.secondary, fontWeight: '400' }}> / {group.capacity ?? '∞'}</Text>
+      <FeatureIcon name="user-group" size={15} color={colors.secondary} />
+      <Text style={[styles.count, { color: over ? colors.orange : colors.label }]}>
+        {group.active_students}<Text style={{ color: colors.secondary, fontWeight: '400' }}>/{group.capacity ?? '∞'}</Text>
       </Text>
-      {group.capacity ? (
-        <View style={[styles.meter, { backgroundColor: colors.fill }]}>
-          <View style={{ width: `${Math.min(100, full * 100)}%`, height: '100%', backgroundColor: full > 1 ? colors.orange : palette.accent }} />
+    </View>
+  )
+}
+
+/** Matches GroupsView grade sections: heading + student count over grouped group rows with seats counter. */
+function GroupsListSkeleton() {
+  return (
+    <View accessible accessibilityLabel="Loading groups" style={styles.skeletonSections}>
+      {[3, 2].map((count, section) => (
+        <View key={section} style={styles.skeletonSection}>
+          <View style={styles.skeletonHeading}>
+            <BoneLine height={22} size={15} width={section === 0 ? 116 : 96} />
+            <BoneLine height={16} size={11} width={64} />
+          </View>
+          <Tile>
+            {Array.from({ length: count }).map((_, i) => (
+              <View key={i} style={styles.row}>
+                <View style={styles.text}>
+                  <BoneLine height={20} size={14} width={i % 2 === 0 ? '58%' : '44%'} />
+                  <View style={styles.when}>
+                    <Bone style={styles.skeletonBadge} />
+                    <BoneLine height={16} size={11} width="46%" />
+                  </View>
+                </View>
+                <Bone style={styles.skeletonSeats} />
+              </View>
+            ))}
+          </Tile>
         </View>
-      ) : null}
+      ))}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
+  pinned: { gap: 10, paddingBottom: 10 },
   content: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
-  filters: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  seats: { alignItems: 'flex-end', gap: 4, minWidth: 56 },
+  bleed: { marginHorizontal: -16 },
+  filters: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 2 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 11, minHeight: 60 },
+  text: { flex: 1, minWidth: 0, gap: 3 },
+  when: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
+  flex: { flex: 1, minWidth: 0 },
+  measure: { position: 'absolute', left: 0, right: 0, opacity: 0 },
+  seats: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   count: { fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  meter: { width: 48, height: 4, borderRadius: 2, overflow: 'hidden' },
   note: { textAlign: 'center', fontSize: 13, paddingVertical: 8 },
+  skeletonSections: { gap: 16, paddingTop: 4 },
+  skeletonSection: { gap: 8 },
+  skeletonHeading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: 4 },
+  skeletonBadge: { width: 58, height: 22, borderRadius: 11 },
+  skeletonSeats: { width: 52, height: 18, borderRadius: 9 },
 })

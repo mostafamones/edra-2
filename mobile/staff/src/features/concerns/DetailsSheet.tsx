@@ -1,21 +1,24 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native'
-import { Notice, PrimaryButton, Text } from '../../design/components.tsx'
+import { Bone, BoneLine, Notice, PrimaryButton, Text } from '../../design/components.tsx'
 import { DIVIDER } from '../../design/divider.ts'
 import { useTheme } from '../../design/theme.ts'
 import { type } from '../../design/type.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
+import { ScrollEdge } from '../../platform/chrome/StatusBarBlur'
+import { SHEET_TOP_EDGE } from '../../platform/chrome/scrollEdgeLayout.ts'
 import {
   RecordCard, RecordCardList, recordKey, RecordPicker, RecordSearchController, toRecordRef,
   type ConcernLinkRecord, type ConcernLinkRef, type ConcernRecord,
 } from '../records/index.ts'
 import { useDebounced, useModel } from '../sessions/screens/hooks.ts'
 import type { HeaderProps, SessionsPlatform } from '../sessions/screens/platform.ts'
-import { Pending, SearchField } from '../teaching/ui.tsx'
+import { SearchField } from '../teaching/ui.tsx'
 import type { HistoryItem, SearchHit, StaffMember } from './api.ts'
 import { ConversationFaces, Face } from './Faces.tsx'
 import { RECORD_LIMITS, type CommandOutcome, type ThreadModel } from './models.ts'
 import { previewText, sharedConversationRecords } from './present.ts'
+import { clockDateTime } from '../../core/clock.ts'
 
 type Platform = Pick<SessionsPlatform, 'Header' | 'Icon' | 'Sheet' | 'present' | 'useBottomInset'>
 type Page = 'main' | 'search' | 'history' | 'rename' | 'settle' | 'reopen' | 'add' | 'records'
@@ -38,13 +41,16 @@ const HISTORY: Record<string, string> = {
  * and settles with a required outcome; reopening needs a reason. Private chats and the Staff room have no
  * settlement, linked records or membership controls.
  */
-export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon, academyName, platform, onClose, onOpenRecord }: {
+export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon, academyName, platform, initialPage = 'main', onClose, onOpenRecord }: {
   model: ThreadModel; title: string; direct: boolean; pinned: boolean; userId: string; academyIcon: string; academyName: string | null; platform: Platform; onClose: () => void
   onOpenRecord?: (record: ConcernRecord) => void
+  /** `settle`: opened from the conversation's settle button, straight onto the outcome form. */
+  initialPage?: 'main' | 'settle'
 }) {
   const theme = useTheme()
   useModel(model)
-  const [page, setPage] = useState<Page>('main')
+  const [page, setPage] = useState<Page>(initialPage)
+  const recordAfterRecords = useRef<ConcernRecord | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const detail = model.detail
   const concern = !direct && !pinned
@@ -58,7 +64,7 @@ export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon
   const close: HeaderProps['leading'] = { title: 'Close', role: 'cancel', onPress: onClose }
   const report = (outcome: CommandOutcome, done: () => void) => (outcome.ok ? done() : setMessage(outcome.message || "Couldn't complete this change."))
 
-  if (!detail) return <View style={{ flex: 1, backgroundColor: theme.canvas }}><platform.Header title="Details" leading={close} /><Pending label="Loading" /></View>
+  if (!detail) return <View style={{ flex: 1, backgroundColor: theme.canvas }}><platform.Header title="Details" leading={close} /><DetailsSkeleton /></View>
 
   if (page === 'search') return <SearchPage model={model} userId={userId} leading={back} platform={platform} />
   if (page === 'history') return <HistoryPage model={model} leading={back} platform={platform} onOpenRecord={onOpenRecord} />
@@ -68,13 +74,16 @@ export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon
       settle: { title: 'Settle concern', label: 'Outcome', initial: '', max: 4000, action: 'Settle', run: (v: string) => model.settle(v) },
       reopen: { title: 'Reopen concern', label: 'Reason', initial: '', max: 4000, action: 'Reopen', run: (v: string) => model.reopen(v) },
     }[page]
-    return <TextPage key={page} {...config} leading={back} busy={model.busy} message={message} platform={platform}
-      onSubmit={async (value) => report(await config.run(value), () => { setPage('main'); setMessage(null) })} />
+    // Opened from the conversation's settle button: a focused flow that returns to the conversation either way.
+    const fromButton = page === 'settle' && initialPage === 'settle'
+    return <TextPage key={page} {...config} leading={fromButton ? { title: 'Cancel', role: 'cancel', onPress: onClose } : back} busy={model.busy} message={message} platform={platform}
+      onSubmit={async (value) => report(await config.run(value), () => { if (fromButton) onClose(); else { setPage('main'); setMessage(null) } })} />
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       <platform.Header title={direct ? 'Chat details' : pinned ? 'Room details' : 'Concern details'} leading={close} />
+      <View style={styles.flex}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.identity}>
           <ConversationFaces faces={others.slice(0, direct ? 1 : 2)} pinned={pinned} academyIcon={academyIcon} size={52} />
@@ -120,7 +129,6 @@ export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon
             <ConcernSectionHeader
               gap={14}
               title="Linked records"
-              count={String(model.links.length)}
               trailing={manage && ongoing ? (
                 <HeaderIconButton
                   icon="pencil-edit-02"
@@ -130,7 +138,7 @@ export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon
               ) : undefined}
             />
             {model.linksState.kind === 'loading' && !model.links.length ? (
-              <Pending label="Loading records" />
+              <LinkedRecordsSkeleton />
             ) : model.linksState.kind === 'failed' && !model.links.length ? (
               <Notice icon="cloud-off" title={model.linksState.message} action="Retry" onAction={() => void model.loadLinks()} />
             ) : !model.links.length ? (
@@ -149,7 +157,6 @@ export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon
           <ConcernSectionHeader
             gap={14}
             title="Participants"
-            count={String(detail.participants.length)}
             trailing={manage && ongoing ? (
               <HeaderIconButton
                 icon="user-add-01"
@@ -160,12 +167,20 @@ export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon
           />
         )}
         {!direct && <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          {detail.participants.map((p, i) => (
+          {/* You first (with a badge), then everyone else in the server's order. */}
+          {[...detail.participants.filter((p) => p.userId === userId), ...detail.participants.filter((p) => p.userId !== userId)].map((p, i) => (
             <View key={p.userId}>
               {i > 0 && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}
               <View style={styles.line} accessible={!manage} accessibilityLabel={[p.name ?? 'Staff', p.userId === userId ? 'You' : null, p.suspended ? 'Suspended' : null].filter(Boolean).join(', ')}>
                 <Face person={p} size={32} />
-                <Text variant="title" numberOfLines={1} style={styles.flex}>{p.userId === userId ? `${p.name ?? 'You'} (you)` : p.name ?? 'Staff'}</Text>
+                <View style={styles.nameRow}>
+                  <Text variant="title" numberOfLines={1} style={styles.shrink}>{p.name ?? (p.userId === userId ? 'You' : 'Staff')}</Text>
+                  {p.userId === userId && (
+                    <View style={[styles.youBadge, { backgroundColor: theme.fill }]}>
+                      <Text variant="caption" color={theme.muted}>You</Text>
+                    </View>
+                  )}
+                </View>
                 {p.suspended && <Text variant="caption" color={theme.muted}>Suspended</Text>}
                 {manage && ongoing && p.userId !== userId && (
                   <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${p.name ?? 'staff member'}`} hitSlop={8}
@@ -184,12 +199,21 @@ export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon
           ? <PrimaryButton title="Settle concern" disabled={model.busy} onPress={() => setPage('settle')} />
           : <PrimaryButton title="Reopen concern" disabled={model.busy} onPress={() => setPage('reopen')} />)}
       </ScrollView>
+      <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+      </View>
       <platform.Sheet visible={page === 'add'} onDismiss={() => { setPage('main'); setMessage(null) }}>
         {page === 'add' && <AddPage model={model} leading={back} platform={platform} onDone={() => setPage('main')} />}
       </platform.Sheet>
       <platform.Sheet
         visible={page === 'records' && manage && ongoing}
-        onDismiss={() => { setPage('main'); setMessage(null) }}
+        onDismiss={() => {
+          setPage('main')
+          setMessage(null)
+          // A record opened from here leaves once this nested sheet is gone, never while it is still presented.
+          const next = recordAfterRecords.current
+          recordAfterRecords.current = null
+          if (next) onOpenRecord?.(next)
+        }}
       >
         {page === 'records' && manage && ongoing && (
           <RecordsSettingsPage
@@ -197,7 +221,7 @@ export function DetailsSheet({ model, title, direct, pinned, userId, academyIcon
             platform={platform}
             onBack={() => { setPage('main'); setMessage(null) }}
             onSaved={() => { setPage('main'); setMessage(null) }}
-            onOpenRecord={onOpenRecord}
+            onOpenRecord={onOpenRecord ? (record) => { recordAfterRecords.current = record; setPage('main') } : undefined}
           />
         )}
       </platform.Sheet>
@@ -250,18 +274,21 @@ function SearchPage({ model, userId, leading, platform }: { model: ThreadModel; 
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       <platform.Header title="Search messages" leading={leading} />
+      <View style={styles.flex}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <SearchField value={q} onChange={setQ} label="Search messages" />
-        {needle && current === null && <Pending label="Searching" />}
+        {needle && current === null && <MessageHitsSkeleton />}
         {typeof current === 'string' && current && <Notice icon="cloud-off" title={current} />}
         {Array.isArray(current) && !current.length && <Text variant="small" color={theme.muted}>No matches</Text>}
         {Array.isArray(current) && current.map((h) => (
           <View key={h.messageId!} style={[styles.card, styles.pad, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text variant="label" color={theme.muted}>{`${h.authorName ?? 'Staff'} · ${new Date(h.createdAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}</Text>
+            <Text variant="label" color={theme.muted}>{`${h.authorName ?? 'Staff'} · ${clockDateTime(h.createdAt, { day: 'numeric', month: 'short' })}`}</Text>
             <Text variant="body">{previewText({ body: h.body, deleted: false, media: h.media }, nameOf)}</Text>
           </View>
         ))}
       </ScrollView>
+      <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+      </View>
     </View>
   )
 }
@@ -270,13 +297,15 @@ function HistoryPage({ model, leading, platform, onOpenRecord }: {
   model: ThreadModel; leading: HeaderProps['leading']; platform: Platform; onOpenRecord?: (record: ConcernRecord) => void
 }) {
   const theme = useTheme()
-  const [items, setItems] = useState<readonly HistoryItem[] | string | null>(null)
-  useEffect(() => void model.history().then(setItems), [model])
+  // The read made while the chat was open shows at once; a fresh read replaces it (a failure keeps it).
+  const [items, setItems] = useState<readonly HistoryItem[] | string | null>(() => model.cachedHistory)
+  useEffect(() => void model.history().then((next) => setItems((shown) => (typeof next === 'string' && shown && typeof shown !== 'string' ? shown : next))), [model])
   return (
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       <platform.Header title="History" leading={leading} />
+      <View style={styles.flex}>
       <ScrollView contentContainerStyle={styles.content}>
-        {items === null ? <Pending label="Loading history" /> : typeof items === 'string' ? <Notice icon="cloud-off" title={items} action="Retry" onAction={() => { setItems(null); void model.history().then(setItems) }} /> : !items.length ? (
+        {items === null ? <ConcernHistorySkeleton /> : typeof items === 'string' ? <Notice icon="cloud-off" title={items} action="Retry" onAction={() => { setItems(null); void model.history().then(setItems) }} /> : !items.length ? (
           <Text variant="small" color={theme.muted}>No history yet</Text>
         ) : (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -285,7 +314,7 @@ function HistoryPage({ model, leading, platform, onOpenRecord }: {
                 {i > 0 && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}
                 <View style={styles.pad}>
                   <Text variant="title">{[HISTORY[h.kind] ?? h.kind, h.subjectName].filter(Boolean).join(' · ')}</Text>
-                  <Text variant="small" color={theme.muted}>{[h.actorName, new Date(h.occurredAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ')}</Text>
+                  <Text variant="small" color={theme.muted}>{[h.actorName, clockDateTime(h.occurredAt, { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')}</Text>
                   {h.note && <Text variant="small">{h.note}</Text>}
                   {h.record && (
                     <View style={styles.historyRecord}>
@@ -303,6 +332,8 @@ function HistoryPage({ model, leading, platform, onOpenRecord }: {
           </View>
         )}
       </ScrollView>
+      <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+      </View>
     </View>
   )
 }
@@ -456,6 +487,7 @@ function RecordsSettingsPage({
           onPress: () => void handleSave(),
         }}
       />
+      <View style={styles.flex}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { paddingBottom: Math.max(bottom, 16) + 20 }]}
@@ -530,6 +562,8 @@ function RecordsSettingsPage({
           </>
         )}
       </ScrollView>
+      <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+      </View>
       <platform.Sheet visible={picking} onDismiss={() => setPicking(false)}>
         {picking && (
           <RecordPicker
@@ -553,10 +587,10 @@ function RecordsSettingsPage({
 
 function AddPage({ model, leading, platform, onDone }: { model: ThreadModel; leading: HeaderProps['leading']; platform: Platform; onDone: () => void }) {
   const theme = useTheme()
-  const [staff, setStaff] = useState<readonly StaffMember[] | string | null>(null)
+  const [staff, setStaff] = useState<readonly StaffMember[] | string | null>(() => model.cachedStaff)
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
   const [message, setMessage] = useState<string | null>(null)
-  useEffect(() => void model.staff().then(setStaff), [model])
+  useEffect(() => void model.staff().then((next) => setStaff((shown) => (typeof next === 'string' && shown && typeof shown !== 'string' ? shown : next))), [model])
   const inside = new Set((model.detail?.participants ?? []).map((p) => p.userId))
   const options = typeof staff === 'object' && staff ? staff.filter((s) => !inside.has(s.userId)) : []
   return (
@@ -567,9 +601,10 @@ function AddPage({ model, leading, platform, onDone }: { model: ThreadModel; lea
           if (outcome.ok) onDone()
           else setMessage(outcome.message || "Couldn't add them.")
         } }} />
+      <View style={styles.flex}>
       <ScrollView contentContainerStyle={styles.content}>
         {message && <Notice icon="alert-02" tone="warning" title={message} />}
-        {staff === null ? <Pending label="Loading staff" /> : typeof staff === 'string' ? <Notice icon="cloud-off" title={staff} action="Retry" onAction={() => { setStaff(null); void model.staff().then(setStaff) }} /> : !options.length ? <Text variant="small" color={theme.muted}>Everyone is already here.</Text> : (
+        {staff === null ? <StaffPickerSkeleton /> : typeof staff === 'string' ? <Notice icon="cloud-off" title={staff} action="Retry" onAction={() => { setStaff(null); void model.staff().then(setStaff) }} /> : !options.length ? <Text variant="small" color={theme.muted}>Everyone is already here.</Text> : (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             {options.map((s, i) => {
               const on = chosen.has(s.userId)
@@ -588,6 +623,120 @@ function AddPage({ model, leading, platform, onDone }: { model: ThreadModel; lea
           </View>
         )}
       </ScrollView>
+      <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+      </View>
+    </View>
+  )
+}
+
+/** Matches DetailsSheet's identity row, action card, and participants section card. */
+function DetailsSkeleton() {
+  const theme = useTheme()
+  return (
+    <View accessible accessibilityLabel="Loading" style={styles.content}>
+      <View style={styles.identity}>
+        <Bone style={styles.skeletonFace} />
+        <View style={styles.flex}>
+          <BoneLine height={24} size={16} width="58%" />
+          <BoneLine height={16} size={11} width="40%" />
+        </View>
+      </View>
+      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        {[0, 1, 2].map((i) => (
+          <View key={i}>
+            {i > 0 && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}
+            <View style={styles.line}>
+              <Bone style={styles.skeletonIcon} />
+              <BoneLine height={20} size={14} width={i === 1 ? '48%' : '38%'} />
+            </View>
+          </View>
+        ))}
+      </View>
+      <BoneLine height={22} size={14} width={104} />
+      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        {(['54%', '46%'] as const).map((w, i) => (
+          <View key={i}>
+            {i > 0 && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}
+            <View style={styles.line}>
+              <Bone style={styles.skeletonSmallFace} />
+              <BoneLine height={20} size={14} width={w} />
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  )
+}
+
+/** Matches grouped compact RecordCard rows in DetailsSheet. */
+function LinkedRecordsSkeleton() {
+  const theme = useTheme()
+  return (
+    <View accessible accessibilityLabel="Loading records" style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      {(['60%', '48%'] as const).map((w, i) => (
+        <View key={i}>
+          {i > 0 && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}
+          <View style={styles.line}>
+            <Bone style={styles.skeletonRecordIcon} />
+            <View style={styles.flex}>
+              <BoneLine height={18} size={13} width={w} />
+              <BoneLine height={14} size={10} width="38%" />
+            </View>
+          </View>
+        </View>
+      ))}
+    </View>
+  )
+}
+
+/** Matches SearchPage message hit cards: author/time line and message preview lines. */
+function MessageHitsSkeleton() {
+  const theme = useTheme()
+  return (
+    <View accessible accessibilityLabel="Searching" style={styles.skeletonList}>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={[styles.card, styles.pad, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <BoneLine height={16} size={10} width={132} />
+          <BoneLine height={18} size={12} width={i % 2 === 0 ? '88%' : '72%'} />
+        </View>
+      ))}
+    </View>
+  )
+}
+
+/** Matches HistoryPage's grouped activity rows: action title and actor/date line. */
+function ConcernHistorySkeleton() {
+  const theme = useTheme()
+  return (
+    <View accessible accessibilityLabel="Loading history" style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      {(['56%', '44%', '62%'] as const).map((w, i) => (
+        <View key={i}>
+          {i > 0 && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}
+          <View style={styles.pad}>
+            <BoneLine height={20} size={14} width={w} />
+            <BoneLine height={16} size={11} width="42%" />
+          </View>
+        </View>
+      ))}
+    </View>
+  )
+}
+
+/** Matches AddPage staff picker rows: checkbox icon, 30pt face, and name line. */
+function StaffPickerSkeleton() {
+  const theme = useTheme()
+  return (
+    <View accessible accessibilityLabel="Loading staff" style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      {(['58%', '46%', '68%', '52%'] as const).map((w, i) => (
+        <View key={i}>
+          {i > 0 && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}
+          <View style={styles.line}>
+            <Bone style={styles.skeletonCheck} />
+            <Bone style={styles.skeletonSmallFace} />
+            <BoneLine height={20} size={14} width={w} />
+          </View>
+        </View>
+      ))}
     </View>
   )
 }
@@ -632,7 +781,8 @@ export function ConcernSectionHeader({
 }) {
   const theme = useTheme()
   return (
-    <View style={[styles.sectionHeader, gap ? { marginTop: Math.max(0, 22 - gap), marginBottom: 8 - gap } : null]}>
+    // Home's rhythm: 26 pt above a section title and 10 pt to its list, net of the parent's own gap.
+    <View style={[styles.sectionHeader, gap ? { marginTop: Math.max(0, 26 - gap), marginBottom: 10 - gap } : null]}>
       <View style={styles.sectionLabelRow}>
         <Text variant="section" accessibilityRole="header" color={theme.heading} numberOfLines={1}>
           {title}
@@ -651,9 +801,14 @@ export function ConcernSectionHeader({
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 14 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 36 },
+  // Home's section headings: the title inset 6 pt from the cards below, no count.
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingStart: 6 },
+  nameRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  shrink: { flexShrink: 1 },
+  youBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 10 },
   sectionLabelRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  headerIconHit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginEnd: 4 },
+  // The 44 pt target overhangs the title line so the header keeps Home's height.
+  headerIconHit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginEnd: 4, marginVertical: -10 },
   headerIconCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth * 2, overflow: 'hidden' },
   pad: { paddingHorizontal: 16, paddingVertical: 12, gap: 3 },
@@ -662,4 +817,10 @@ const styles = StyleSheet.create({
   input: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth * 2, paddingHorizontal: 14, paddingVertical: 12, minHeight: 48 },
   area: { minHeight: 120, textAlignVertical: 'top' },
   historyRecord: { marginTop: 6 },
+  skeletonFace: { width: 52, height: 52, borderRadius: 26 },
+  skeletonSmallFace: { width: 32, height: 32, borderRadius: 16 },
+  skeletonIcon: { width: 20, height: 20, borderRadius: 6 },
+  skeletonRecordIcon: { width: 32, height: 32, borderRadius: 10 },
+  skeletonCheck: { width: 22, height: 22, borderRadius: 6 },
+  skeletonList: { gap: 10 },
 })

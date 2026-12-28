@@ -48,6 +48,8 @@ export type AssignmentDetail = Readonly<{
   id: string
   title: string
   state: string
+  dueAt: string | null
+  recipientCount: number | null
   maxScore: string
   parts: readonly Part[]
   studentCodesEnabled: boolean
@@ -251,6 +253,8 @@ export function decodeDetail(value: unknown): AssignmentDetail {
     id: str(o, 'id'),
     title: str(o, 'title'),
     state: str(o, 'state'),
+    dueAt: optStr(o, 'due_at'),
+    recipientCount: typeof o.recipient_count === 'number' && Number.isInteger(o.recipient_count) ? o.recipient_count : null,
     maxScore: str(o, 'max_score'),
     parts: list(o, 'parts', decodePart, false).sort(byPosition),
     studentCodesEnabled: bool(o, 'student_codes_enabled'),

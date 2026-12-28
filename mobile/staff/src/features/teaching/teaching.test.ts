@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import type { LiveSession, StartableSchedule } from '../sessions/contract.ts'
 import type { RequestPort, Result } from '../sessions/port.ts'
 import { StartSessionModel } from '../sessions/start.ts'
-import { academyNow, addMonths, agenda, agendaTitle, isoWeekday, meetingCount, monthWeeks, week } from './calendar.ts'
+import { academyNow, addMonths, agenda, agendaTitle, isoWeekday, meetingCount, monthWeeks, occurrenceName, week } from './calendar.ts'
 import { TimetableModel } from './timetable.ts'
 
 const schedule = (id: string, extra: Partial<StartableSchedule> = {}): StartableSchedule => ({
@@ -121,4 +121,11 @@ test('a start from the agenda opens its session once acknowledged, with the pick
   const opened = start.destination as LiveSession | null
   assert.equal(opened?.id, 's5')
   assert.equal(opened?.academy_name, 'Academy A')
+})
+
+test('an occurrence name applies to its own day only and is absent on older servers', () => {
+  const named = schedule('n', { occurrence_names: [{ occurs_on: '2030-02-02', name: 'Mock exam' }] })
+  assert.equal(occurrenceName(named, '2030-02-02'), 'Mock exam')
+  assert.equal(occurrenceName(named, '2030-02-03'), null)
+  assert.equal(occurrenceName(schedule('o'), '2030-02-02'), null)
 })

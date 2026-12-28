@@ -1,5 +1,6 @@
 // Wire types for the Teaching bearer reads and schedule commands (web/docs/api/sessions-attendance.openapi.yaml),
 // kept in the server's snake_case like `sessions/contract.ts`. Only the fields Teaching reads.
+import type { ArtworkFields } from '../../design/artwork/resolve.ts'
 import type { LiveSession } from '../sessions/contract.ts'
 
 export interface GroupMeeting {
@@ -137,7 +138,8 @@ export type HistoryArchive = 'active' | 'archived' | 'all'
 export interface TaughtLessons {
   revision: number
   lock_reason: 'archived' | 'year_closed' | 'finalized' | null
-  items: { lesson_id: string; revision: number; title: string }[]
+  /** `artwork`/`artwork_color` are optional: current servers omit them and the row shows the lesson glyph. */
+  items: ({ lesson_id: string; revision: number; title: string } & ArtworkFields)[]
 }
 
 /** The body of a schedule create or edit (`ScheduleInput`). Times are `HH:mm`. */

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native'
-import { Notice, Text } from '../../design/components.tsx'
+import { Bone, BoneLine, Notice, Text } from '../../design/components.tsx'
 import { DIVIDER } from '../../design/divider.ts'
 import { useKeyboardInset } from '../../platform/chrome/useKeyboardInset.ts'
 import { useTheme } from '../../design/theme.ts'
@@ -8,13 +8,15 @@ import { type } from '../../design/type.ts'
 import { useEditorGuard } from '../../design/useEditorGuard.ts'
 import { GlassCapsule } from '../../platform/chrome/Controls'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
+import { ScrollEdge } from '../../platform/chrome/StatusBarBlur'
+import { SHEET_BOTTOM_EDGE_BASE, SHEET_TOP_EDGE } from '../../platform/chrome/scrollEdgeLayout.ts'
 import {
   RecordCardList, recordKey, RecordPicker, RecordSearchController, toRecordRef,
   type ConcernLinkRecord, type RecordSearchSource,
 } from '../records/index.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
-import { Pending, SearchField } from '../teaching/ui.tsx'
+import { SearchField } from '../teaching/ui.tsx'
 import type { StaffMember } from './api.ts'
 import { ConcernSectionHeader, HeaderIconButton } from './DetailsSheet.tsx'
 import { Face } from './Faces.tsx'
@@ -85,6 +87,7 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform, re
     <View style={{ flex: 1, backgroundColor: theme.canvas }}>
       <platform.Header title="New concern" leading={{ title: 'Cancel', role: 'cancel', disabled: model.busy, onPress: cancel }} />
       <View ref={viewport} collapsable={false} style={{ flex: 1, paddingBottom: keyboard }}>
+        <View style={styles.flex}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {model.error && <Notice icon="alert-02" tone="warning" title={model.error} />}
           <TextInput value={title} onChangeText={setTitle} placeholder="Title" accessibilityLabel="Title" maxLength={120} placeholderTextColor={theme.muted}
@@ -97,7 +100,7 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform, re
               <Switch value={wholeTeam} onValueChange={setWholeTeam} accessibilityLabel="Whole team" />
             </View>
           </View>
-          {!wholeTeam && (staff === null ? <Pending label="Loading staff" /> : typeof staff === 'string'
+          {!wholeTeam && (staff === null ? <StaffChecklistSkeleton /> : typeof staff === 'string'
             ? <Notice icon="cloud-off" title={staff} action="Retry" onAction={() => { setStaff(null); void model.staff().then(setStaff) }} /> : (
             <>
               <SearchField value={filter} onChange={setFilter} label="Search staff" />
@@ -151,6 +154,9 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform, re
             </>
           )}
         </ScrollView>
+        <ScrollEdge edge="top" height={SHEET_TOP_EDGE} homeEdge={false} />
+        <ScrollEdge edge="bottom" height={SHEET_BOTTOM_EDGE_BASE} />
+        </View>
         <View style={{ paddingBottom: bottom + 8 }}>
           {suggestions.length > 0 && (
             <View style={[styles.suggestions, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -207,6 +213,25 @@ export function CreateConcern({ model, userId, onCreated, onCancel, platform, re
   )
 }
 
+/** Matches CreateConcern's grouped staff checklist: checkbox, 30pt face, and name line. */
+function StaffChecklistSkeleton() {
+  const theme = useTheme()
+  return (
+    <View accessible accessibilityLabel="Loading staff" style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      {(['58%', '46%', '68%', '52%'] as const).map((w, i) => (
+        <View key={i}>
+          {i > 0 && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}
+          <View style={styles.line}>
+            <Bone style={styles.skeletonCheck} />
+            <Bone style={styles.skeletonFace} />
+            <BoneLine height={20} size={14} width={w} />
+          </View>
+        </View>
+      ))}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 12 },
   input: { borderRadius: 14, borderWidth: StyleSheet.hairlineWidth * 2, paddingHorizontal: 14, minHeight: 48 },
@@ -218,4 +243,6 @@ const styles = StyleSheet.create({
   field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 22, paddingHorizontal: 14, minHeight: 44 },
   message: { flex: 1, alignSelf: 'center', maxHeight: 140, paddingVertical: 10 },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  skeletonCheck: { width: 22, height: 22, borderRadius: 6 },
+  skeletonFace: { width: 30, height: 30, borderRadius: 15 },
 })

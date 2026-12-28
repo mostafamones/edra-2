@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ColorValue, type StyleProp, type TextStyle } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ColorValue, type StyleProp, type TextStyle } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Bone, BoneLine, InlineBone } from '../../design/components.tsx'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import type { Academy } from '../access/academies.ts'
 import type { AssignmentSummary } from '../assignments/api.ts'
@@ -19,6 +20,7 @@ import { ChatAvatar } from './ChatAvatar.tsx'
 import { useHomePalette } from './palette.ts'
 import type { OtherChats } from './otherChats.ts'
 import { ATTENTION_LABELS, attentionFooter, chatLabel, chatName, clock, homeChats, homeStats, initials, upcoming, wallTime, watchRows } from './present.ts'
+import { shortLevel } from '../students/present.ts'
 import type { AcademyRead } from './read.ts'
 import type { ProfileStatus } from './profile.ts'
 import { CARD_WIDTH, StatCard } from './StatCard.tsx'
@@ -52,6 +54,7 @@ export function HomeHeader({ academies, selectedId, icon, onChoose, avatarUrl, o
       <View style={styles.end}>
         {current && (
           <PillMenu
+            deferSelection
             title={current.name}
             icon={icon(current)}
             accessibilityLabel={`Academy, ${current.name}, ${ROLES[current.role] ?? current.role}`}
@@ -103,7 +106,7 @@ export function HomeScreen(props: HomeProps) {
   if (!data) {
     overview = status === 'failed' ? <Tile><RetryRow title="Couldn't load the academy overview" onPress={() => void props.home.load()} /></Tile>
       : status === 'unsupported' ? <Tile><Note text="The academy overview needs a server update" /></Tile>
-      : <Pending label="Loading academy overview" />
+      : <OverviewSkeleton />
   } else if (data.year === null) overview = <Tile><Note text="No open academic year" /></Tile>
   else {
     overview = (
@@ -141,7 +144,7 @@ function Chats({ chats: model, otherChats, userId, profileStatus, onRetryProfile
     const failed = status === 'failed' || profileStatus === 'failed'
     return failed
       ? <Tile><RetryRow title="Couldn't load chats" onPress={() => { if (!userId) onRetryProfile(); void model.load() }} /></Tile>
-      : <Pending label="Loading chats" />
+      : <ChatsStripSkeleton />
   }
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.chats}>
@@ -233,7 +236,7 @@ function HappeningNow({ sessions: model, onOpenSession, data }: HomeProps & { da
   const planned = data && data.year !== null ? upcoming(data.today, sessions, wallTime(now)) : []
   let rows: ReactNode[]
   if (state.kind === 'failed' && !sessions.length) rows = [<RetryRow key="retry" title="Couldn't load live sessions" onPress={() => void model.load(model.context)} />]
-  else if (state.kind !== 'loaded' && !sessions.length) rows = [<Pending key="pending" label="Loading live sessions" bare />]
+  else if (state.kind !== 'loaded' && !sessions.length) rows = [<View key="pending" style={styles.row}><InlineBone width={180} height={14} radius={7} label="Loading live sessions" /></View>]
   else {
     rows = [
       ...sessions.map((s) => (
@@ -349,7 +352,7 @@ function Watch({ data }: { data: StaffHome }) {
       <Tile>
         {rows.length
           ? rows.map(({ student, reason, figure }) => (
-            <Row key={student.id} title={student.name} detail={`${reason} · ${student.level}`}
+            <Row key={student.id} title={student.name} detail={`${reason} · ${shortLevel(student.level)}`}
               leading={(
                 <View style={[styles.initials, { backgroundColor: palette.avatar }]}>
                   <Text allowFontScaling={false} style={[styles.initialsText, { color: palette.avatarText }]}>{initials(student.name)}</Text>
@@ -442,8 +445,44 @@ function Note({ text }: { text: string }) {
   return <View style={styles.row}><Text style={[styles.rowTitle, { color: colors.secondary, fontWeight: '400' }]}>{text}</Text></View>
 }
 
-function Pending({ label, bare }: { label: string; bare?: boolean }) {
-  return <View style={[bare ? styles.row : styles.pending]} accessible accessibilityLabel={label}><ActivityIndicator /></View>
+/** Matches HomeScreen's horizontal avatar strip of recent chats. */
+function ChatsStripSkeleton() {
+  return (
+    <View accessible accessibilityLabel="Loading chats" style={[styles.bleed, styles.chats, styles.skeletonChats]}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <View key={i} style={styles.chat}>
+          <Bone style={styles.skeletonChatFace} />
+          <BoneLine height={15} size={10} width={48} />
+        </View>
+      ))}
+    </View>
+  )
+}
+
+/** Matches HomeScreen's overview heading and grouped tile rows. */
+function OverviewSkeleton({ label = 'Loading academy overview' }: { label?: string }) {
+  const colors = useColors()
+  return (
+    <View accessible accessibilityLabel={label} style={styles.skeletonOverview}>
+      <View style={styles.headingRow}>
+        <BoneLine height={23} size={15} width={108} />
+      </View>
+      <View style={[styles.tile, { backgroundColor: colors.tile }]}>
+        {[0, 1, 2].map((i) => (
+          <View key={i}>
+            {i > 0 && <View style={[styles.hairline, { backgroundColor: colors.separator }]} />}
+            <View style={styles.row}>
+              <View style={styles.text}>
+                <BoneLine height={20} size={14} width={i % 2 === 0 ? '60%' : '46%'} />
+                <BoneLine height={16} size={11} width="38%" />
+              </View>
+              <BoneLine height={20} size={14} width={40} />
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  )
 }
 
 const styles = StyleSheet.create({
@@ -488,4 +527,7 @@ const styles = StyleSheet.create({
   pending: { paddingVertical: 20, alignItems: 'center' },
   pressed: { opacity: 0.62 },
   disabled: { opacity: 0.3 },
+  skeletonChats: { flexDirection: 'row' },
+  skeletonChatFace: { width: 50, height: 50, borderRadius: 25, margin: 4 },
+  skeletonOverview: { marginTop: 4 },
 })

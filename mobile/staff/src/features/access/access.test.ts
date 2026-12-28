@@ -467,3 +467,17 @@ describe('AcademiesController', () => {
     assert.equal(model.context?.academyId, 'A')
   })
 })
+
+test('academies carry the banner artwork and color when the server sends them, null otherwise', async () => {
+  const { decodeAcademies } = await import('./academies.ts')
+  const [withBanner, older] = decodeAcademies({
+    academies: [
+      { id: 'a', name: 'A', slug: 'a', icon: 'school', role: 'owner', banner_artwork: 'coding/algorithms', banner_color: '#126fea' },
+      { id: 'b', name: 'B', slug: 'b', icon: 'school', role: 'instructor' },
+    ],
+  })
+  assert.equal(withBanner.bannerArtwork, 'coding/algorithms')
+  assert.equal(withBanner.bannerColor, '#126fea')
+  assert.equal(older.bannerArtwork, null)
+  assert.equal(older.bannerColor, null)
+})

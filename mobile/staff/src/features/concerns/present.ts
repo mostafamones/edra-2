@@ -87,28 +87,29 @@ export function previewText(
 }
 
 const MINUTE = 60_000
-export const TIME_BREAK_MS = 30 * MINUTE
 export const EDIT_WINDOW_MS = 5 * MINUTE
 
 export type BubbleLayout = Readonly<{
-  /** A time break precedes this message (30 minutes since the previous one, or the first). */
+  /** A day divider precedes this message: the first message of each calendar day (device time). */
   timeBreak: boolean
   /** Gap above: small within one sender's run, larger when the sender changes. */
   gap: 'none' | 'small' | 'large'
-  /** Same sender as the previous / next message without a time break between. */
+  /** Same sender as the previous / next message on the same day. */
   joinsPrevious: boolean
   joinsNext: boolean
   showName: boolean
   showPortrait: boolean
 }>
 
+const sameDay = (a: string, b: string) => new Date(a).toDateString() === new Date(b).toDateString()
+
 /** Grouping for each message in order. Corner rounding uses `joinsPrevious`/`joinsNext` with measured widths. */
 export function bubbleLayouts(messages: readonly Pick<Message, 'authorId' | 'createdAt'>[], userId: string, group: boolean): BubbleLayout[] {
   return messages.map((m, i) => {
     const prev = messages[i - 1]
     const next = messages[i + 1]
-    const timeBreak = !prev || Date.parse(m.createdAt) - Date.parse(prev.createdAt) >= TIME_BREAK_MS
-    const nextBreak = !next || Date.parse(next.createdAt) - Date.parse(m.createdAt) >= TIME_BREAK_MS
+    const timeBreak = !prev || !sameDay(prev.createdAt, m.createdAt)
+    const nextBreak = !next || !sameDay(m.createdAt, next.createdAt)
     const joinsPrevious = !!prev && !timeBreak && prev.authorId === m.authorId
     const joinsNext = !!next && !nextBreak && next.authorId === m.authorId
     const own = m.authorId === userId
@@ -122,7 +123,7 @@ export function bubbleLayouts(messages: readonly Pick<Message, 'authorId' | 'cre
 /**
  * Facing corners of two consecutive bubbles from one sender are reduced only where their edges align across the
  * gap: on the sender's side (left for incoming, right for own) always, on the far side only when both widths match.
- * The last incoming group bubble also has a smaller corner beside its sender portrait.
+ * The last incoming group bubble (beside its portrait) and the last self bubble in a run have a tighter bottom corner.
  */
 export function cornerRadii(own: boolean, joinsPrevious: boolean, joinsNext: boolean, width: number, prevWidth: number | null, nextWidth: number | null, showPortrait = false) {
   const full = 18, tight = 6
@@ -131,7 +132,7 @@ export function cornerRadii(own: boolean, joinsPrevious: boolean, joinsNext: boo
   const far = own ? 'Left' : 'Right'
   return {
     [`borderTop${near}Radius`]: joinsPrevious ? tight : full,
-    [`borderBottom${near}Radius`]: joinsNext ? tight : showPortrait && !own ? 4 : full,
+    [`borderBottom${near}Radius`]: joinsNext ? tight : own || showPortrait ? 4 : full,
     [`borderTop${far}Radius`]: joinsPrevious && same(prevWidth) ? tight : full,
     [`borderBottom${far}Radius`]: joinsNext && same(nextWidth) ? tight : full,
   } as Record<string, number>

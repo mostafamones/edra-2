@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Bone, InlineBone } from '../../design/components.tsx'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import { Unavailable } from '../sessions/screens/parts.tsx'
 import { useModel } from '../sessions/screens/hooks.ts'
@@ -8,6 +9,7 @@ import { useColors } from '../sessions/screens/theme.ts'
 import type { Message } from './api.ts'
 import type { ConversationModel } from './conversation.ts'
 import { useHomePalette } from './palette.ts'
+import { clockTime } from '../../core/clock.ts'
 
 type Props = { model: ConversationModel; title: string; direct: boolean; userId: string; platform: Pick<SessionsPlatform, 'Header' | 'useBottomInset'> }
 
@@ -40,7 +42,7 @@ export function ConversationScreen({ model, title, direct, userId, platform }: P
 
   let body
   if (state.kind === 'failed') body = <Unavailable title="Couldn't load messages" message={state.message} action="Retry" onAction={() => void model.load()} />
-  else if (state.kind === 'loading') body = <View style={styles.center}><ActivityIndicator accessibilityLabel="Loading messages" /></View>
+  else if (state.kind === 'loading') body = <ThreadSkeleton />
   else {
     body = (
       <ScrollView
@@ -52,7 +54,7 @@ export function ConversationScreen({ model, title, direct, userId, platform }: P
       >
         {model.hasMore && (
           <Pressable accessibilityRole="button" onPress={() => void model.loadEarlier()} disabled={model.loadingEarlier} style={styles.earlier}>
-            {model.loadingEarlier ? <ActivityIndicator /> : <Text style={[styles.small, { color: palette.green, fontWeight: '600' }]}>Load earlier messages</Text>}
+            {model.loadingEarlier ? <InlineBone width={120} height={14} radius={7} label="Loading earlier messages" /> : <Text style={[styles.small, { color: palette.green, fontWeight: '600' }]}>Load earlier messages</Text>}
           </Pressable>
         )}
         {!messages.length && !pending && <Text style={[styles.small, styles.empty, { color: colors.secondary }]}>No messages yet</Text>}
@@ -103,7 +105,7 @@ export function ConversationScreen({ model, title, direct, userId, platform }: P
           />
           <Pressable accessibilityRole="button" accessibilityLabel="Send" accessibilityState={{ disabled: !canSend }} disabled={!canSend}
             onPress={() => void send()} style={[styles.send, { backgroundColor: palette.green }, !canSend && styles.disabled]}>
-            {model.sending ? <ActivityIndicator color="#FFFFFF" /> : <View style={styles.up}><FeatureIcon name="arrow-up-right-01" size={20} color="#FFFFFF" /></View>}
+            {model.sending ? <Bone style={styles.sendBone} /> : <View style={styles.up}><FeatureIcon name="arrow-up-right-01" size={20} color="#FFFFFF" /></View>}
           </Pressable>
         </View>
       </KeyboardAvoidingView>
@@ -111,7 +113,21 @@ export function ConversationScreen({ model, title, direct, userId, platform }: P
   )
 }
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+const time = (iso: string) => clockTime(iso)
+
+/** Alternating bubble placeholders matching the conversation thread. */
+function ThreadSkeleton() {
+  return (
+    <View accessible accessibilityLabel="Loading messages" style={styles.skeletonThread}>
+      <Bone style={{ alignSelf: 'center', width: 72, height: 12, borderRadius: 6, marginBottom: 6 }} />
+      <Bone style={{ alignSelf: 'flex-start', width: '68%', height: 52, borderRadius: 18 }} />
+      <Bone style={{ alignSelf: 'flex-start', width: '48%', height: 38, borderRadius: 18 }} />
+      <Bone style={{ alignSelf: 'flex-end', width: '62%', height: 42, borderRadius: 18, borderBottomRightRadius: 6, marginTop: 6 }} />
+      <Bone style={{ alignSelf: 'flex-start', width: '72%', height: 58, borderRadius: 18, marginTop: 6 }} />
+      <Bone style={{ alignSelf: 'flex-end', width: '46%', height: 38, borderRadius: 18, borderBottomRightRadius: 6, marginTop: 6 }} />
+    </View>
+  )
+}
 
 function Bubble({ message, own, showAuthor }: { message: Message; own: boolean; showAuthor: boolean }) {
   const colors = useColors()
@@ -131,8 +147,8 @@ function Bubble({ message, own, showAuthor }: { message: Message; own: boolean; 
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   thread: { padding: 16, gap: 6 },
+  skeletonThread: { flex: 1, padding: 16, gap: 10 },
   earlier: { alignSelf: 'center', paddingVertical: 8, minHeight: 36 },
   empty: { textAlign: 'center', marginTop: 24 },
   message: { gap: 2, maxWidth: '82%' },
@@ -150,6 +166,7 @@ const styles = StyleSheet.create({
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 12, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth },
   input: { flex: 1, minHeight: 38, maxHeight: 140, borderRadius: 19, paddingHorizontal: 14, paddingTop: 9, paddingBottom: 9, fontSize: 16 },
   send: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  sendBone: { width: 16, height: 16, borderRadius: 8, backgroundColor: '#FFFFFF' },
   up: { transform: [{ rotate: '-45deg' }] },
   disabled: { opacity: 0.4 },
 })

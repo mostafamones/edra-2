@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, StyleSheet, View } from 'react-native'
-import { Card, Notice, SecondaryButton, Text } from '../../design/components.tsx'
+import { StyleSheet, View } from 'react-native'
+import { Bone, BoneLine, Card, InlineBone, Notice, SecondaryButton, Text } from '../../design/components.tsx'
 import { DIVIDER } from '../../design/divider.ts'
 import { useTheme } from '../../design/theme.ts'
 import { RecordCard, type NormalizedRecord } from '../records/index.ts'
@@ -42,7 +42,7 @@ export function NoteHistorySection({ deps, source, platform, onOpenRecord, title
 
   const inStudentHistory = source.kind === 'student'
   let content
-  if (model.state === 'loading' || model.state === 'idle') content = <ActivityIndicator style={styles.pad} accessibilityLabel="Loading notes" />
+  if (model.state === 'loading' || model.state === 'idle') content = <NotesSkeleton />
   else if (model.state === 'failed' && !model.items.length) {
     content = <Notice icon="cloud-off" title="Couldn't load notes" detail={model.error} action="Retry" onAction={() => model.retry()} />
   } else if (!model.items.length) {
@@ -66,9 +66,34 @@ export function NoteHistorySection({ deps, source, platform, onOpenRecord, title
       {model.state === 'failed' && model.items.length > 0 && (
         <Notice icon="cloud-off" title="Couldn't refresh notes" detail={model.error} action="Retry" onAction={() => model.retry()} />
       )}
-      {model.loadingMore ? <ActivityIndicator style={styles.pad} accessibilityLabel="Loading older notes" />
+      {model.loadingMore ? <InlineBone width={110} height={14} radius={7} label="Loading older notes" style={[styles.pad, styles.moreBusy]} />
         : model.loadMoreError ? <Notice icon="cloud-off" title="Couldn't load older notes" detail={model.loadMoreError} action="Retry" onAction={() => model.retry()} />
           : model.hasMore && model.state === 'loaded' && <View style={styles.more}><SecondaryButton title="Show older notes" onPress={() => void model.loadMore()} /></View>}
+    </View>
+  )
+}
+
+/** Matches grouped NoteRow cards: heading + timestamp on left, audience badge on right, and body lines below. */
+function NotesSkeleton() {
+  const theme = useTheme()
+  return (
+    <View accessible accessibilityLabel="Loading notes" style={[styles.group, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      {(['62%', '48%', '70%'] as const).map((headingWidth, i) => (
+        <View key={i}>
+          {i > 0 && <View style={[DIVIDER, { backgroundColor: theme.border }]} />}
+          <View style={styles.row}>
+            <View style={styles.header}>
+              <View style={styles.flex}>
+                <BoneLine height={20} size={13} width={headingWidth} />
+                <BoneLine height={16} size={10} width={104} />
+              </View>
+              <Bone style={styles.skeletonBadge} />
+            </View>
+            <BoneLine height={18} size={11} width="92%" />
+            <BoneLine height={18} size={11} width={i % 2 === 0 ? '64%' : '50%'} />
+          </View>
+        </View>
+      ))}
     </View>
   )
 }
@@ -104,6 +129,7 @@ function NoteRow({ note, inStudentHistory, platform, onOpenRecord }: {
 
 const styles = StyleSheet.create({
   pad: { paddingVertical: 16 },
+  moreBusy: { alignSelf: 'center' },
   more: { paddingTop: 10 },
   group: { borderRadius: 20, borderWidth: StyleSheet.hairlineWidth * 2, overflow: 'hidden' },
   row: { paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
@@ -111,4 +137,5 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   flex: { flex: 1, minWidth: 0, gap: 2 },
   records: { gap: 6 },
+  skeletonBadge: { width: 64, height: 22, borderRadius: 11 },
 })

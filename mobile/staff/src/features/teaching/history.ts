@@ -1,9 +1,9 @@
 // Pure rules for History: academy-day grouping, date presets, row text.
 import { academyNow, addDays, agendaTitle, type Day } from './calendar.ts'
 import type { PastSession } from './contract.ts'
-import { hm } from './format.ts'
 import { shortDate } from './groups.ts'
 import type { HistoryFilter } from './models.ts'
+import { wallRange } from '../../core/clock.ts'
 
 export type DatePreset = 'any' | 'week' | 'month' | 'thisMonth'
 export const DATE_PRESETS: Record<DatePreset, string> = { any: 'Any date', week: 'Last 7 days', month: 'Last 30 days', thisMonth: 'This month' }
@@ -31,8 +31,12 @@ export function historyDays(sessions: readonly PastSession[], timeZone: string, 
 
 /** "09:02–10:30" in academy time. */
 export const sessionTimes = (s: Pick<PastSession, 'started_at' | 'ended_at'>, timeZone: string) =>
-  `${hm(academyNow(timeZone, new Date(s.started_at)).time)}–${hm(academyNow(timeZone, new Date(s.ended_at)).time)}`
+  wallRange(academyNow(timeZone, new Date(s.started_at)).time, academyNow(timeZone, new Date(s.ended_at)).time)
 
-/** "21 of 28 attended", or the roster size on an older server. */
+/** "21/28" attended of the roster, or the roster size on an older server. */
 export const attendance = (s: Pick<PastSession, 'attended_count' | 'roster_count'>) =>
+  s.attended_count === null ? `${s.roster_count} on roster` : `${s.attended_count}/${s.roster_count}`
+
+/** The spoken form of `attendance`: "21 of 28 attended". */
+export const attendanceLabel = (s: Pick<PastSession, 'attended_count' | 'roster_count'>) =>
   s.attended_count === null ? `${s.roster_count} on roster` : `${s.attended_count} of ${s.roster_count} attended`

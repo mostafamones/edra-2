@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { RequestPort, Result } from '../../sessions/port.ts'
 import type { Exam, ExamStudent, StudentDetail } from './contract.ts'
-import { ExamListModel, ExamModels, ExamSheetModel, ExamWorkspace } from './models.ts'
+import { ExamListModel, ExamModels, ExamSheetModel, ExamSheetPrefetch, ExamWorkspace } from './models.ts'
 import { examEvents } from './events.ts'
 import { announceable, filterStudents, markProblem, marksBody, physicalBody, workState } from './present.ts'
 
@@ -470,4 +470,33 @@ test('an exam read started before leaving never settles the recheck; nothing lea
   assert.equal(c.basis.revision, 3)
   assert.equal(c.reviewed, 3)
   workspace.dispose()
+})
+
+test('a prefetched marking sheet is read once, handed over once, and its workspace hold ends with it', async () => {
+  const s = student({ submission: accepted })
+  const { api, calls } = port((_method, path) => {
+    if (path === 'api/v1/exams/e1') return { ok: true, value: exam() }
+    if (path.endsWith('/students')) return { ok: true, value: { total: 1, students: [s] } }
+    return { ok: true, value: detail(s) }
+  })
+  const deps = { api, isCurrent: () => true, owner }
+  const exams = new ExamModels((id) => new ExamWorkspace(context, id, deps))
+  const prefetch = new ExamSheetPrefetch(exams, deps)
+  prefetch.warm(['e1'], 'r1')
+  prefetch.warm(['e1'], 'r1')
+  await tick(); await tick(); await tick()
+  assert.equal(calls.filter((c) => c.path === 'api/v1/exams/e1/students/r1').length, 1)
+  const taken = prefetch.take('e1', 'r1')!
+  assert.equal(taken.sheet.state.kind, 'loaded')
+  assert.equal(taken.sheet.workspace.exam?.id, 'e1')
+  assert.equal(prefetch.take('e1', 'r1'), null)
+  taken.sheet.dispose(); taken.release()
+  await tick()
+  assert.equal(exams.peek('e1'), null)
+  // Untaken entries are dropped with their holds.
+  prefetch.warm(['e1'], 'r2')
+  prefetch.dispose()
+  await tick()
+  assert.equal(exams.peek('e1'), null)
+  assert.equal(prefetch.take('e1', 'r2'), null)
 })

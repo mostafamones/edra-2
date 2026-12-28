@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { decodeStudent, type Part } from './api.ts'
-import { student } from './testing.ts'
+import { decodeDetail, decodeStudent, type Part } from './api.ts'
+import { DETAIL, student } from './testing.ts'
 import * as v from './views.ts'
 
 const part = (kind: string | null): Part => ({ id: 'p', position: 1, title: 'P', maxScore: '10', kind, questions: [] })
@@ -44,8 +44,7 @@ test('row wording', () => {
 
 test('announce states', () => {
   const s = decodeStudent(student())
-  const command = { key: 'k', body: { items: [] } } as never
-  const rejected = { id: 'k', students: [s], command, state: { status: 'rejected', message: 'Nothing', reasons: { s1: 'Not fully marked' } } } as const
+  const rejected = { id: 'k', students: [s], state: { status: 'rejected', message: 'Nothing', reasons: { s1: 'Not fully marked' } } } as const
   assert.equal(v.rejection(rejected, s), 'Not fully marked')
   assert.equal(v.announceDone(rejected.state), true)
   assert.equal(v.announceStatus(rejected.state), 'Nothing')
@@ -55,10 +54,9 @@ test('announce states', () => {
 
 test('every announcement is reviewed in the sheet, even for one student', () => {
   const s = decodeStudent(student())
-  const command = { key: 'k', body: { items: [] } } as never
   assert.equal(v.showsAnnounceSheet(null), false)
-  assert.equal(v.showsAnnounceSheet({ id: 'k', students: [s], command, state: { status: 'reviewing' } }), true)
-  assert.equal(v.showsAnnounceSheet({ id: 'k', students: [s], command, state: { status: 'sending' } }), true)
+  assert.equal(v.showsAnnounceSheet({ id: 'k', students: [s], state: { status: 'reviewing' } }), true)
+  assert.equal(v.showsAnnounceSheet({ id: 'k', students: [s], state: { status: 'sending' } }), true)
 })
 
 test('marking wording and quick bar', () => {
@@ -80,4 +78,31 @@ test('workspace row label: name, code, score and status; never the group', () =>
   assert.ok(label.endsWith(' of 10, Marked'), label)
   assert.ok(!label.includes('Nine A'), label)
   assert.equal(v.studentRowLabel({ ...s, studentCode: null }, '10', 'Marked').split(', ').length, 3)
+})
+
+test('assignment details summarize status, timing, structure and full-cohort progress', () => {
+  const now = Date.parse('2026-11-20T12:00:00Z')
+  const raw = JSON.parse(DETAIL)
+  const active = decodeDetail({ ...raw, due_at: '2026-11-18T12:00:00Z', recipient_count: 24 })
+  const overdue = v.assignmentDetails(active, { total: 24, marked: 10, announced: 4 }, now)
+  assert.equal(overdue.kind, 'assignment')
+  assert.deepEqual(overdue.status, { label: 'Active', tone: 'good' })
+  assert.equal(overdue.meta[0]?.tone, 'bad')
+  assert.match(overdue.meta[0]!.text, /^Due /)
+  assert.deepEqual(overdue.stats, [
+    { label: 'Students', value: '24' },
+    { label: 'Marks', value: '26' },
+    { label: 'Parts', value: '3' },
+  ])
+  assert.equal(overdue.progress?.label, '10 of 24 marked · 4 announced')
+  assert.deepEqual(overdue.progress?.segments.map((s) => s.key), ['announced', 'marked'])
+
+  // Closed assignment is never overdue, and omits progress when cohort counts are paged (marked undefined).
+  const closed = decodeDetail({ ...raw, state: 'closed', due_at: '2026-11-18T12:00:00Z', parts: [raw.parts[1]] })
+  const closedDetails = v.assignmentDetails(closed, { total: 120 }, now)
+  assert.deepEqual(closedDetails.status, { label: 'Closed', tone: 'neutral' })
+  assert.equal(closedDetails.meta[0]?.tone, 'neutral')
+  assert.equal(closedDetails.progress, null)
+  // Single part skips the Parts column.
+  assert.deepEqual(closedDetails.stats.map((s) => s.label), ['Students', 'Marks'])
 })

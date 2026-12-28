@@ -1,5 +1,6 @@
 import type { AttendanceSheet, AttendeeCandidate, LiveSession, StartableSchedule } from '../contract.ts'
 import type { Official } from '../detail.ts'
+import { clockDateTime, clockTime, wallClock, wallRange } from '../../../core/clock.ts'
 
 export { statusLabel } from '../scanner.ts'
 
@@ -20,10 +21,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /** "16:05" or "16:05:00" → "4:05 PM", without any time-zone conversion. */
 export function wallTime(value: string): string {
-  const parts = value.split(':').map(Number)
-  if (parts.length < 2 || parts.some(Number.isNaN)) return value
-  const [hours, minutes] = parts
-  return `${hours % 12 === 0 ? 12 : hours % 12}:${String(minutes).padStart(2, '0')} ${hours < 12 ? 'AM' : 'PM'}`
+  return wallClock(value)
 }
 
 /** "2026-10-16" → "Fri, Oct 16, 2026", kept on the same calendar day. */
@@ -38,18 +36,18 @@ export function calendarDate(value: string): string {
 /** Planned slots or meetings, e.g. "Sat 4:00 PM–5:30 PM" or "Thu, Oct 16, 2026 10:00 AM–11:00 AM". */
 export function planLines(s: StartableSchedule): string[] {
   if (s.kind === 'recurring') {
-    return s.slots.map((slot) => `${WEEKDAYS[slot.weekday - 1] ?? '?'} ${wallTime(slot.starts_at)}–${wallTime(slot.ends_at)}`)
+    return s.slots.map((slot) => `${WEEKDAYS[slot.weekday - 1] ?? '?'} ${wallRange(slot.starts_at, slot.ends_at)}`)
   }
-  return s.meetings.map((m) => `${calendarDate(m.occurs_on)} ${wallTime(m.starts_at)}–${wallTime(m.ends_at)}`)
+  return s.meetings.map((m) => `${calendarDate(m.occurs_on)} ${wallRange(m.starts_at, m.ends_at)}`)
 }
 
 /** Device-local short time, as SwiftUI `Text(date, style: .time)`. */
 export const shortTime = (date: Date | string) =>
-  new Date(date).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  clockTime(date)
 
 /** `.formatted(date: .abbreviated, time: .shortened)`. */
 export const shortDateTime = (date: Date | string) =>
-  new Date(date).toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+  clockDateTime(date, { year: 'numeric', month: 'short', day: 'numeric' })
 
 export function officialLabel(official: Official): string {
   switch (official) {

@@ -44,7 +44,7 @@ export function addMonths(day: Day, delta: number): Day {
 export const sameMonth = (a: Day, b: Day) => a.slice(0, 7) === b.slice(0, 7)
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 export const WEEKDAY_LETTERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 export const monthLabel = (day: Day) => `${MONTHS[parse(day).getUTCMonth()]} ${parse(day).getUTCFullYear()}`
@@ -84,6 +84,10 @@ export function occurrences(schedules: readonly StartableSchedule[], day: Day): 
   }
   return items.sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.schedule.title.localeCompare(b.schedule.title))
 }
+
+/** The staff's name for a schedule's occurrence on an academy-local day, if any. */
+export const occurrenceName = (schedule: Pick<StartableSchedule, 'occurrence_names'>, day: Day): string | null =>
+  schedule.occurrence_names?.find((item) => item.occurs_on === day)?.name || null
 
 export type AgendaItem =
   /** `at`: the academy wall time it started (`HH:MM:SS`). */

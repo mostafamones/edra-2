@@ -6,7 +6,7 @@ import type { Catalog, LessonDetail, LessonRow } from './contract.ts'
 import { CatalogModel, CreateLessonModel, LessonModel } from './models.ts'
 import { TusRefused } from '../../platform/services/tus.ts'
 import { LearningNavigator, LessonModels } from './navigation.ts'
-import { catalogSections, draftProblem, draftStatus, isRevision, liveRevision, materialBlocks, materialCounts, materialSummary, prerequisiteGroups, suggestCoupon, togglePrerequisite, matchesFilter, moveBlock, publishBlockers, removeItem, rowStatus, scheduleInput } from './present.ts'
+import { catalogSections, draftProblem, draftStatus, isRevision, liveRevision, materialBlocks, materialCounts, materialSummary, prerequisiteGroups, suggestCoupon, togglePrerequisite, matchesFilter, moveBlock, publishBlockers, removeItem, rowStatus, scheduleInput, lessonStats, runtimeLabel, programParts, historyWhen, timeAgo, authorNames } from './present.ts'
 
 const context = { academyId: 'a', epoch: 1 }
 const owner = { onUnauthenticated: () => {}, onForbidden: () => {} }
@@ -836,4 +836,46 @@ test('a definitive refresh refusal fails the upload with its message; an uncerta
     if (retryable) assert.equal(model.uploads[0]?.message, "The upload didn't finish. Retry it.")
     model.dispose()
   }
+})
+
+test('lesson stats count videos and assessments and total known video runtime', () => {
+  const items = [
+    { id: '1', kind: 'explanation', title: 'A', asset_id: 'a' },
+    { id: '2', kind: 'document', title: 'Notes', attached: true },
+    { id: '3', kind: 'explanation', title: 'B', asset_id: 'b' },
+    { id: '4', kind: 'assessment', title: 'Quiz', assessment_kind: 'exam', assessment_id: 'q' },
+  ] as const
+  const assets = new Map([['a', { duration_seconds: 1128 }], ['b', { duration_seconds: null }]])
+  assert.deepEqual(lessonStats(items as never, assets), { videos: 2, runtime: '19 min', assessments: 1 })
+  assert.equal(runtimeLabel(0), null)
+  assert.equal(runtimeLabel(20), '<1 min')
+  assert.equal(runtimeLabel(3600), '1 h')
+  assert.equal(runtimeLabel(3900), '1 h 5 min')
+})
+
+test('a lesson program shows its grade, and its track only when it has one', () => {
+  assert.deepEqual(programParts({ label: 'Third Preparatory · All tracks', track_id: null }), { level: 'Third Preparatory', track: null })
+  assert.deepEqual(programParts({ label: 'Second Secondary · Science', track_id: 't' }), { level: 'Second Secondary', track: 'Science' })
+  assert.deepEqual(programParts({ label: 'Third Preparatory', track_id: null }), { level: 'Third Preparatory', track: null })
+})
+
+test('Edit never stacks a second editor for the same lesson', () => {
+  const nav = new LearningNavigator()
+  nav.push({ kind: 'lesson', lessonId: 'a', title: 'A' })
+  nav.push({ kind: 'editor', lessonId: 'a' })
+  nav.push({ kind: 'editor', lessonId: 'a' })
+  assert.deepEqual(nav.path.map((r) => r.kind), ['lesson', 'editor'])
+})
+
+test('history times and authors read as on the web', () => {
+  const now = new Date('2026-12-26T12:00:00Z')
+  const plain = (iso: string) => `day ${iso.slice(0, 10)}`
+  assert.equal(historyWhen('2026-12-26T08:00:00Z', now, 'Africa/Cairo', plain), 'Today, 10:00 AM')
+  assert.equal(historyWhen('2026-12-25T08:00:00Z', now, 'Africa/Cairo', plain), 'Yesterday, 10:00 AM')
+  assert.equal(historyWhen('2026-12-01T08:00:00Z', now, 'Africa/Cairo', plain), 'day 2026-12-01')
+  assert.equal(timeAgo('2026-12-26T11:59:30Z', now), 'just now')
+  assert.equal(timeAgo('2026-12-26T11:00:00Z', now), '1 hour ago')
+  assert.equal(timeAgo('2026-12-23T12:00:00Z', now), '3 days ago')
+  assert.equal(authorNames(['Mona Adel', 'Omar Said']), 'Mona, Omar')
+  assert.equal(authorNames(['Mona Adel', 'Omar Said', 'Ali K']), 'Mona, 2 others')
 })

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, BackHandler, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native'
-import { CenterState, Notice, PrimaryButton, SecondaryButton, Text } from '../../design/components.tsx'
+import { BackHandler, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native'
+import { Bone, BoneLine, CenterState, InlineBone, Notice, PrimaryButton, SecondaryButton, Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
 import { type as designType } from '../../design/type.ts'
+import { ScrollEdge } from '../../platform/chrome/StatusBarBlur'
+import { SHEET_TOP_EDGE } from '../../platform/chrome/scrollEdgeLayout.ts'
 import { RecordCard, RecordPicker } from '../records/index.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
@@ -120,6 +122,7 @@ export function NoteComposer({ deps, seed, platform, onClose }: { deps: NoteDeps
         trailing={{ title: 'Preview', role: 'confirm', onPress: () => void model.openPreview(), disabled: model.sending || model.studentPending }}
       />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.root}>
+        <View style={styles.root}>
         <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}>
           <SubmitNotice model={model} />
           <Subject model={model} platform={platform} editable={!locked} />
@@ -160,6 +163,8 @@ export function NoteComposer({ deps, seed, platform, onClose }: { deps: NoteDeps
             {model.canAttachMore && <SecondaryButton title="Attach record" onPress={() => model.openRecords()} />}
           </View>
         </ScrollView>
+        <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+        </View>
       </KeyboardAvoidingView>
     </View>
   )
@@ -206,7 +211,7 @@ function Subject({ model, platform, editable }: { model: NoteComposerModel; plat
     return (
       <View style={[styles.subject, styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
         <View style={styles.flex}><Text variant="title">{model.seedName ?? 'Student'}</Text></View>
-        <ActivityIndicator accessibilityLabel="Loading student" />
+        <InlineBone width={20} height={20} radius={10} label="Loading student" />
       </View>
     )
   }
@@ -256,6 +261,7 @@ function Preview({ model, platform, bottom, onBack }: { model: NoteComposerModel
   return (
     <View style={[styles.root, { backgroundColor: theme.canvas }]}>
       <platform.Header title="Preview" leading={{ title: 'Back', icon: 'hugeicons-chevron-left', role: 'cancel', onPress: onBack, disabled: sending }} />
+      <View style={styles.root}>
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}>
         <SubmitNotice model={model} />
         {model.session ? <Subject model={model} platform={platform} editable={false} />
@@ -292,6 +298,8 @@ function Preview({ model, platform, bottom, onBack }: { model: NoteComposerModel
           )}
         </View>
       </ScrollView>
+      <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+      </View>
     </View>
   )
 }
@@ -310,12 +318,13 @@ function StudentPicker({ search, selectedId, platform, bottom, onSelect, onBack 
         search={{ value: search.query, onChange: (q) => search.setQuery(q), placeholder: 'Name, code or group', alwaysVisible: true }}
       />
       {(state === 'loading' || state === 'idle') && items.length === 0 ? (
-        <View style={styles.center}><ActivityIndicator accessibilityLabel="Loading students" /></View>
+        <StudentPickerSkeleton />
       ) : state === 'failed' ? (
         <CenterState icon="hugeicons-alert-02" title="Couldn't load students" detail={search.error} primary={{ title: 'Retry', onPress: () => search.retry() }} warn />
       ) : items.length === 0 ? (
         <CenterState icon="hugeicons-users" title="No matching students" primary={search.query ? { title: 'Clear search', onPress: () => search.clear() } : undefined} />
       ) : (
+        <View style={styles.root}>
         <FlatList
           data={items}
           keyExtractor={(s) => s.id}
@@ -336,7 +345,7 @@ function StudentPicker({ search, selectedId, platform, bottom, onSelect, onBack 
               </Pressable>
             )
           }}
-          ListHeaderComponent={state === 'loading' ? <ActivityIndicator style={styles.inline} /> : undefined}
+          ListHeaderComponent={state === 'loading' ? <InlineBone width={120} height={12} radius={6} label="Searching students" style={styles.inline} /> : undefined}
           ListFooterComponent={search.loadMoreError ? (
             <Notice icon="cloud-off" title="Couldn't load more students" detail={search.loadMoreError} action="Retry" onAction={() => search.retry()} />
           ) : search.hasMore ? (
@@ -345,7 +354,29 @@ function StudentPicker({ search, selectedId, platform, bottom, onSelect, onBack 
             </View>
           ) : undefined}
         />
+        <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+        </View>
       )}
+    </View>
+  )
+}
+
+/** Matches NoteComposer's StudentPicker grouped rows: 40pt initials circle, name + detail lines, and trailing code. */
+function StudentPickerSkeleton() {
+  const theme = useTheme()
+  return (
+    <View accessible accessibilityLabel="Loading students" style={styles.list}>
+      {(['60%', '48%', '70%', '54%', '64%'] as const).map((w, i, arr) => (
+        <View key={i} style={[styles.pickRow, { backgroundColor: theme.card, borderColor: theme.border },
+          i === 0 && styles.first, i === arr.length - 1 && styles.last]}>
+          <Bone style={styles.skeletonAvatar} />
+          <View style={styles.flex}>
+            <BoneLine height={20} size={14} width={w} />
+            <BoneLine height={16} size={11} width="42%" />
+          </View>
+          <BoneLine height={14} size={10} width={44} />
+        </View>
+      ))}
     </View>
   )
 }
@@ -355,7 +386,6 @@ const BORDER = StyleSheet.hairlineWidth * 2
 const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1, minWidth: 0, gap: 2 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { padding: 16, gap: 12 },
   list: { padding: 16 },
   section: { gap: 10 },
@@ -374,4 +404,5 @@ const styles = StyleSheet.create({
   first: { borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   last: { borderBottomLeftRadius: 20, borderBottomRightRadius: 20, borderBottomWidth: BORDER },
   inline: { paddingVertical: 12, alignItems: 'center' },
+  skeletonAvatar: { width: 40, height: 40, borderRadius: 20 },
 })

@@ -20,8 +20,8 @@ function sources(dir: string): string[] {
 test('assessment detail routes stay callable from Learning', () => {
   const nav = new LearningNavigator()
   nav.push({ kind: 'exam', examId: 'e1', title: 'Unit test' })
-  nav.push({ kind: 'examStudent', examId: 'e1', recordId: 'r1', title: 'Amal' })
-  assert.deepEqual(nav.path.map((r) => r.kind), ['exam', 'examStudent'])
+  nav.push({ kind: 'exam', examId: 'e1', title: 'Unit test', recordId: 'r1' })
+  assert.deepEqual(nav.path.map((r) => r.kind), ['exam', 'exam'])
   nav.pop(0)
   nav.push({ kind: 'create' }) // lesson creation is unchanged
   assert.equal(nav.path[0]!.kind, 'create')
@@ -35,8 +35,8 @@ test('no assignment or exam authoring screens, routes, models or API calls remai
   const banned = [
     /examEditor|assignmentEditor|ExamEditor|AssignmentEditor|DraftEditor/,
     /'New exam'|'New assignment'|"New exam"|"New assignment"|'Edit exam'|'Edit assignment'/,
-    // Authoring and lifecycle endpoints: create, edit, schedule, archive, close/reopen.
-    /api\/v1\/academies\/\$\{[^}]+\}\/(exams|assignments)['`](?!\?)|\/(availability|archive|state)['`]/,
+    // Authoring endpoints: create and edit remain on the web. Lifecycle actions such as close, archive,
+    // availability and state are allowed for staff review flows and are not authoring screens.
     /\.patch(<[^>]*>)?\(`api\/v1\/(exams|assignments)\/\$\{[^}]+\}`/,
   ]
   for (const file of files) {

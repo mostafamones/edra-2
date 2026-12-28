@@ -1,16 +1,18 @@
 import { DIVIDER } from '../../design/divider.ts'
 import { useEffect, useState } from 'react'
 import { KeyboardAvoidingView, Platform as RNPlatform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native'
-import { Notice, PrimaryButton, Text } from '../../design/components.tsx'
+import { Bone, BoneLine, Notice, PrimaryButton, Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
 import { type } from '../../design/type.ts'
 import { useEditorGuard } from '../../design/useEditorGuard.ts'
+import { ScrollEdge } from '../../platform/chrome/StatusBarBlur'
+import { SHEET_TOP_EDGE } from '../../platform/chrome/scrollEdgeLayout.ts'
 import type { AcademyContext } from '../sessions/port.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { MenuItem, SessionsPlatform } from '../sessions/screens/platform.ts'
 import type { GroupsPage } from '../teaching/contract.ts'
 import { AcademyResource, type TeachingDeps } from '../teaching/models.ts'
-import { Pending, SectionTitle } from '../teaching/ui.tsx'
+import { SectionTitle } from '../teaching/ui.tsx'
 import type { Participation, StudentRecord } from './contract.ts'
 import { studentEvents } from './events.ts'
 import { StudentCommands } from './models.ts'
@@ -104,13 +106,13 @@ export function StudentForm({ context, deps, recordId, onDone, platform }: {
   const groups = (page?.groups ?? []).filter((g) => isGroupCompatible(g, draft?.levelId ?? null, draft?.trackId ?? null))
   const levelName = levels.find((l) => l.id === draft?.levelId)?.name ?? record?.level_name ?? 'Choose grade'
   const trackName = tracks.find((t) => t.id === draft?.trackId)?.name ?? (draft?.trackId ? record?.track_name ?? 'Track' : tracks.length ? 'Choose track' : 'All tracks')
-  const groupName = draft?.groupId ? (page?.groups.find((g) => g.id === draft.groupId)?.name ?? record?.group_name ?? 'Group') : 'No group'
+  const groupName = draft?.groupId ? (page?.groups.find((g) => g.id === draft.groupId)?.name ?? record?.group_name ?? 'Group') : 'Unassigned'
   const title = recordId ? 'Edit student' : 'Add student'
 
   let body
   if (!draft) {
     const failed = recordModel?.state.kind === 'failed' ? recordModel.state : structure.state.kind === 'failed' ? structure.state : null
-    body = failed ? <Notice icon="cloud-off" title="Couldn't load the student" detail={failed.message} action="Retry" onAction={() => { void structure.load(); void recordModel?.load() }} /> : <Pending label="Loading" />
+    body = failed ? <Notice icon="cloud-off" title="Couldn't load the student" detail={failed.message} action="Retry" onAction={() => { void structure.load(); void recordModel?.load() }} /> : <StudentFormSkeleton />
   } else if (!recordId && page && !page.academic_year) {
     body = <Notice icon="alert-02" title="No open academic year" />
   } else {
@@ -156,7 +158,7 @@ export function StudentForm({ context, deps, recordId, onDone, platform }: {
               <>
                 <View style={[styles.hairline, { backgroundColor: theme.border }]} />
                 <MenuRow platform={platform} label="Primary group" value={groupName}
-                  items={[{ key: 'none', title: 'No group', checked: !draft.groupId, onPress: () => set({ groupId: null }) },
+                  items={[{ key: 'none', title: 'Unassigned', checked: !draft.groupId, onPress: () => set({ groupId: null }) },
                     ...groups.map((g) => ({ key: g.id, title: g.name, checked: g.id === draft.groupId, onPress: () => set({ groupId: g.id }) }))]} />
               </>
             )}
@@ -164,7 +166,7 @@ export function StudentForm({ context, deps, recordId, onDone, platform }: {
         ) : (
           <Group>
             <Field label="Program" value={[record?.level_name, record?.track_name].filter(Boolean).join(' · ')} />
-            {draft.participation === 'in_person' && <Field label="Primary group" value={record?.group_name ?? 'No group'} />}
+            {draft.participation === 'in_person' && <Field label="Primary group" value={record?.group_name ?? 'Unassigned'} />}
           </Group>
         )}
         {(errors.levelId || errors.trackId || errors.groupId) && <Text variant="small" color={theme.danger}>{errors.levelId ?? errors.trackId ?? errors.groupId}</Text>}
@@ -185,10 +187,48 @@ export function StudentForm({ context, deps, recordId, onDone, platform }: {
       <platform.Header title={title} leading={{ title: 'Cancel', role: 'cancel', disabled: commands.busy, onPress: cancel }}
         trailing={commands.busy ? { title: 'Saving', busy: true, onPress: () => {} } : undefined} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={RNPlatform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}>
           {body}
         </ScrollView>
+        <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+        </View>
       </KeyboardAvoidingView>
+    </View>
+  )
+}
+
+/** Matches StudentForm's three stacked cards: details inputs, participation segments, and placement menu rows. */
+function StudentFormSkeleton() {
+  const theme = useTheme()
+  return (
+    <View accessible accessibilityLabel="Loading" style={styles.skeletonForm}>
+      <BoneLine height={22} size={14} width={118} />
+      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        {(['62%', '46%', '50%'] as const).map((w, i) => (
+          <View key={i}>
+            {i > 0 && <View style={[styles.hairline, { backgroundColor: theme.border }]} />}
+            <View style={styles.input}>
+              <BoneLine height={16} size={10} width={86} />
+              <BoneLine height={32} size={15} width={w} />
+            </View>
+          </View>
+        ))}
+      </View>
+      <BoneLine height={22} size={14} width={104} />
+      <Bone style={styles.skeletonSegments} />
+      <BoneLine height={22} size={14} width={88} />
+      <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        {[88, 102].map((w, i) => (
+          <View key={i}>
+            {i > 0 && <View style={[styles.hairline, { backgroundColor: theme.border }]} />}
+            <View style={styles.menuRow}>
+              <BoneLine height={20} size={14} width={76} />
+              <Bone style={{ width: w, height: 32, borderRadius: 16 }} />
+            </View>
+          </View>
+        ))}
+      </View>
     </View>
   )
 }
@@ -231,4 +271,6 @@ const styles = StyleSheet.create({
   menuValue: { flexShrink: 1, alignItems: 'flex-end' },
   footer: { marginTop: 18, gap: 6 },
   another: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  skeletonForm: { gap: 10 },
+  skeletonSegments: { height: 46, borderRadius: 22 },
 })

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
-  ActivityIndicator,
   BackHandler,
   FlatList,
   KeyboardAvoidingView,
@@ -12,8 +11,9 @@ import {
   TextInput,
   View,
 } from 'react-native'
-import { Card, CenterState, Notice, PrimaryButton, SecondaryButton, Text } from '../../design/components.tsx'
+import { Bone, BoneLine, Card, CenterState, Notice, PrimaryButton, SecondaryButton, Text } from '../../design/components.tsx'
 import { useTheme } from '../../design/theme.ts'
+import { FilterChip } from '../../platform/chrome/Controls'
 import { type as designType } from '../../design/type.ts'
 import { RecordCard, RecordCardList, RecordPicker, createAnnouncementRecordSource, toRecordRef } from '../records/index.ts'
 import type { MenuItem, SessionsPlatform } from '../sessions/screens/platform.ts'
@@ -240,42 +240,25 @@ export function AnnouncementsScreen({
     await run()
   }
 
-  // Status filter menu items for Sent / Drafts
-  const statusMenuItems: MenuItem[] = useMemo(() => {
+  // Status filter chips for Sent / Drafts
+  const statusFilters: readonly { key: string; label: string; value: typeof model.statusFilter }[] = useMemo(() => {
     if (model.box === 'sent') {
       return [
-        { key: 'all', title: 'All', checked: model.statusFilter === null, onPress: () => model.setStatusFilter(null) },
-        { key: 'published', title: 'Published', checked: model.statusFilter === 'published', onPress: () => model.setStatusFilter('published') },
-        { key: 'withdrawn', title: 'Withdrawn', checked: model.statusFilter === 'withdrawn', onPress: () => model.setStatusFilter('withdrawn') },
+        { key: 'all', label: 'All', value: null },
+        { key: 'published', label: 'Published', value: 'published' },
+        { key: 'withdrawn', label: 'Withdrawn', value: 'withdrawn' },
       ]
     }
     if (model.box === 'drafts') {
       return [
-        { key: 'all', title: 'All', checked: model.statusFilter === null, onPress: () => model.setStatusFilter(null) },
-        { key: 'draft', title: 'Draft', checked: model.statusFilter === 'draft', onPress: () => model.setStatusFilter('draft') },
-        { key: 'scheduled', title: 'Scheduled', checked: model.statusFilter === 'scheduled', onPress: () => model.setStatusFilter('scheduled') },
-        { key: 'failed', title: 'Not published', checked: model.statusFilter === 'failed', onPress: () => model.setStatusFilter('failed') },
+        { key: 'all', label: 'All', value: null },
+        { key: 'draft', label: 'Draft', value: 'draft' },
+        { key: 'scheduled', label: 'Scheduled', value: 'scheduled' },
+        { key: 'failed', label: 'Not published', value: 'failed' },
       ]
     }
     return []
-  }, [model, model.box, model.statusFilter])
-
-  const statusPillTitle = useMemo(() => {
-    switch (model.statusFilter) {
-      case 'published':
-        return 'Published'
-      case 'withdrawn':
-        return 'Withdrawn'
-      case 'draft':
-        return 'Draft'
-      case 'scheduled':
-        return 'Scheduled'
-      case 'failed':
-        return 'Not published'
-      default:
-        return 'All statuses'
-    }
-  }, [model.statusFilter])
+  }, [model.box])
 
   // Render LIST
   if (route === 'list') {
@@ -302,22 +285,28 @@ export function AnnouncementsScreen({
             onChange={(box) => model.setBox(box)}
             accessibilityLabel="Announcement mailbox"
           />
-          {statusMenuItems.length > 0 && (
-            <View style={styles.filterRow}>
-              <platform.PillMenu
-                title={statusPillTitle}
-                accessibilityLabel="Filter by status"
-                icon="hugeicons-filter-horizontal"
-                items={statusMenuItems}
-              />
-            </View>
+          {statusFilters.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.statusFilterBleed}
+              contentContainerStyle={styles.statusFilterRow}
+            >
+              {statusFilters.map((f) => (
+                <FilterChip
+                  key={f.key}
+                  label={f.label}
+                  accessibilityLabel={`Status, ${f.label}`}
+                  selected={model.statusFilter === f.value}
+                  onPress={() => model.setStatusFilter(f.value)}
+                />
+              ))}
+            </ScrollView>
           )}
         </View>
 
         {model.listState === 'loading' && model.items.length === 0 ? (
-          <View style={styles.center}>
-            <ActivityIndicator />
-          </View>
+          <AnnouncementsListSkeleton />
         ) : model.listState === 'failed' && model.items.length === 0 ? (
           <CenterState
             icon="hugeicons-alert-02"
@@ -503,9 +492,7 @@ export function AnnouncementsScreen({
         )}
 
         {model.detailState === 'loading' ? (
-          <View style={styles.center}>
-            <ActivityIndicator />
-          </View>
+          <AnnouncementDetailSkeleton />
         ) : model.detailState === 'withdrawn' ? (
           <CenterState
             icon="hugeicons-notification-off-01"
@@ -654,9 +641,7 @@ export function AnnouncementsScreen({
           leading={{ title: 'Back', icon: 'hugeicons-chevron-left', role: 'cancel', onPress: () => setRoute('detail') }}
         />
         {model.reactorsState === 'loading' ? (
-          <View style={styles.center}>
-            <ActivityIndicator />
-          </View>
+          <ReactorsSkeleton />
         ) : model.reactorsState === 'failed' ? (
           <CenterState
             icon="hugeicons-alert-02"
@@ -803,34 +788,18 @@ export function AnnouncementsScreen({
           contentContainerStyle={styles.filterChipsRow}
           style={styles.filterScroll}
         >
-          {AUDIENCE_FILTERS.map((f) => {
-            const active = audienceKind === f.value
-            return (
-              <Pressable
-                key={f.value}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                onPress={() => setAudienceKind(f.value)}
-                style={[
-                  styles.filterChip,
-                  {
-                    backgroundColor: active ? theme.soft : theme.fill,
-                    borderColor: active ? theme.accent : theme.border,
-                  },
-                ]}
-              >
-                <Text variant="caption" color={active ? theme.accentText : theme.text}>
-                  {f.label}
-                </Text>
-              </Pressable>
-            )
-          })}
+          {AUDIENCE_FILTERS.map((f) => (
+            <FilterChip
+              key={f.value}
+              label={f.label}
+              selected={audienceKind === f.value}
+              onPress={() => setAudienceKind(f.value)}
+            />
+          ))}
         </ScrollView>
 
         {model.audienceSearchState === 'loading' ? (
-          <View style={styles.center}>
-            <ActivityIndicator />
-          </View>
+          <AudienceSkeleton />
         ) : model.audienceSearchState === 'failed' ? (
           <CenterState
             icon="hugeicons-alert-02"
@@ -1165,12 +1134,98 @@ export function AnnouncementsScreen({
   )
 }
 
+/** Matches AnnouncementCard: 30pt author avatar, author/date, title, and two-line body preview. */
+function AnnouncementsListSkeleton() {
+  return (
+    <View accessible accessibilityLabel="Loading announcements" style={styles.listContent}>
+      {(['74%', '58%', '82%', '64%'] as const).map((titleWidth, i) => (
+        <Card key={i} padded style={styles.skeletonCardGap}>
+          <View style={styles.cardHeader}>
+            <Bone style={styles.skeletonAvatar30} />
+            <View style={styles.cardAuthorWrap}>
+              <BoneLine height={18} size={12} width="38%" />
+              <BoneLine height={16} size={10} width="26%" />
+            </View>
+          </View>
+          <BoneLine height={20} size={14} width={titleWidth} />
+          <BoneLine height={18} size={11} width="94%" />
+          <BoneLine height={18} size={11} width={i % 2 === 0 ? '62%' : '48%'} />
+        </Card>
+      ))}
+    </View>
+  )
+}
+
+/** Matches Announcement detail view: author header, title, body lines, and metadata card. */
+function AnnouncementDetailSkeleton() {
+  return (
+    <View accessible accessibilityLabel="Loading announcement" style={styles.scrollContent}>
+      <Card padded style={styles.detailCard}>
+        <View style={styles.cardHeader}>
+          <Bone style={styles.skeletonAvatar36} />
+          <View style={styles.cardAuthorWrap}>
+            <BoneLine height={20} size={13} width="42%" />
+            <BoneLine height={16} size={10} width="30%" />
+          </View>
+        </View>
+        <BoneLine height={26} size={18} width="78%" />
+        <View style={styles.skeletonBodyLines}>
+          <BoneLine height={20} size={12} width="96%" />
+          <BoneLine height={20} size={12} width="92%" />
+          <BoneLine height={20} size={12} width="84%" />
+          <BoneLine height={20} size={12} width="54%" />
+        </View>
+      </Card>
+      <Card padded style={styles.skeletonCardGap}>
+        <BoneLine height={20} size={13} width="34%" />
+        <View style={styles.chipWrap}>
+          <Bone style={styles.skeletonChip} />
+          <Bone style={[styles.skeletonChip, { width: 92 }]} />
+        </View>
+      </Card>
+    </View>
+  )
+}
+
+/** Matches reaction list rows: emoji square, recipient name, and kind/timestamp. */
+function ReactorsSkeleton() {
+  return (
+    <View accessible accessibilityLabel="Loading reactions" style={styles.listContent}>
+      {(['54%', '46%', '62%', '50%'] as const).map((nameWidth, i) => (
+        <Card key={i} padded style={styles.reactorRow}>
+          <Bone style={styles.skeletonEmoji} />
+          <View style={styles.cardAuthorWrap}>
+            <BoneLine height={19} size={13} width={nameWidth} />
+            <BoneLine height={16} size={10} width="42%" />
+          </View>
+        </Card>
+      ))}
+    </View>
+  )
+}
+
+/** Matches audience picker rows: compact bordered cards with target label and kind line. */
+function AudienceSkeleton() {
+  return (
+    <View accessible accessibilityLabel="Loading audience" style={styles.listContent}>
+      {(['58%', '46%', '66%', '52%', '60%'] as const).map((labelWidth, i) => (
+        <Card key={i} padded style={styles.pickerRow}>
+          <View style={styles.cardAuthorWrap}>
+            <BoneLine height={19} size={13} width={labelWidth} />
+            <BoneLine height={16} size={10} width="28%" />
+          </View>
+        </Card>
+      ))}
+    </View>
+  )
+}
+
 const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   controlsBar: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8, gap: 8 },
-  filterRow: { flexDirection: 'row', alignItems: 'center' },
+  statusFilterBleed: { marginHorizontal: -16, flexGrow: 0 },
+  statusFilterRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 2 },
   listContent: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
   scrollContent: { paddingHorizontal: 16, paddingTop: 12, gap: 14 },
   showMoreWrap: { paddingVertical: 8 },
@@ -1212,12 +1267,6 @@ const styles = StyleSheet.create({
   },
   filterScroll: { flexGrow: 0 },
   filterChipsRow: { paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
-  filterChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
   pickerRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   titleInput: { paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
   bodyInput: { minHeight: 140, paddingTop: 8 },
@@ -1225,4 +1274,10 @@ const styles = StyleSheet.create({
   scheduleField: { flex: 1, gap: 4 },
   dateInput: { paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 },
   composerActions: { gap: 10, marginTop: 4 },
+  skeletonCardGap: { gap: 8 },
+  skeletonBodyLines: { gap: 4 },
+  skeletonAvatar30: { width: 30, height: 30, borderRadius: 15 },
+  skeletonAvatar36: { width: 36, height: 36, borderRadius: 18 },
+  skeletonChip: { width: 72, height: 28, borderRadius: 14 },
+  skeletonEmoji: { width: 24, height: 24, borderRadius: 6 },
 })

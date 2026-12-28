@@ -68,8 +68,13 @@ export interface Exam {
   fully_automatic: boolean
   counts: { eligible: number; started: number; in_progress: number; submitted: number; announced: number }
   parts: ExamPart[]
-  /** Bearer detail read: what the caller may do now (absent on older servers and command answers: nothing). */
-  actions?: { correct: boolean }
+  /**
+   * Bearer detail read: what the caller may do now (absent on command answers). Older servers send `correct` only;
+   * a missing `mark`, `record_work` or `announce` leaves the decision to the server, as before.
+   */
+  actions?: { correct: boolean; mark?: boolean; record_work?: boolean; announce?: boolean }
+  /** The academy issues student codes (code entry and scanning); absent on older servers. */
+  student_codes_enabled?: boolean
 }
 
 export interface ExamStudent {

@@ -1,17 +1,27 @@
 import { DIVIDER } from '../../../design/divider.ts'
 import { Children, Fragment, type ReactNode } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type ColorValue, type StyleProp, type ViewStyle } from 'react-native'
+import { Pressable, StyleSheet, Text, View, type ColorValue, type StyleProp, type ViewStyle } from 'react-native'
+import { Bone, BoneLine, InlineBone } from '../../../design/components.tsx'
 import type { AttendanceEntry, LiveSession } from '../contract.ts'
 import { sessionDetails, shortTime, statusLabel } from './format.ts'
 import { statusTint, type, useColors } from './theme.ts'
 
-/** iOS `ProgressView("…")` centered in the available space. */
+/** Content-shaped live session cards matching `SessionCard` geometry. */
 export function Loading({ label }: { label?: string }) {
   const colors = useColors()
   return (
-    <View style={styles.fill} accessible accessibilityLabel={label ?? 'Loading'}>
-      <ActivityIndicator />
-      {label && <Text style={[type.body, { color: colors.secondary, marginTop: 8 }]}>{label}</Text>}
+    <View style={styles.skeletonList} accessible accessibilityLabel={label ?? 'Loading'}>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={[styles.card, { backgroundColor: colors.fill }]}>
+          <View style={[styles.edge, { backgroundColor: colors.accent, opacity: 0.35 }]} />
+          <BoneLine height={22} size={15} width={i % 2 === 0 ? '62%' : '48%'} />
+          <BoneLine height={18} size={12} width="44%" />
+          <View style={styles.cardFooter}>
+            <BoneLine height={16} size={11} width={86} />
+            <BoneLine height={16} size={11} width={68} />
+          </View>
+        </View>
+      ))}
     </View>
   )
 }
@@ -72,7 +82,7 @@ export function Button({
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={prominent ? (colors.onAccent as string) : undefined} />
+        <Bone style={[{ width: 28, height: 8, borderRadius: 4 }, prominent && { backgroundColor: colors.onAccent as string }]} />
       ) : (
         children ?? <Text style={[type.headline, { color: prominent ? colors.onAccent : destructive ? colors.red : colors.accentText }]}>{title}</Text>
       )}
@@ -140,7 +150,7 @@ export function StudentCard({ entry, saving }: { entry: AttendanceEntry; saving?
         {!!details && <Text style={[type.subheadline, { color: colors.secondary }]}>{details}</Text>}
         {finalized && <Text style={[type.footnote, { color: colors.secondary }]}>{finalized}</Text>}
       </View>
-      {saving && <ActivityIndicator />}
+      {saving && <InlineBone width={16} height={16} radius={8} />}
       <Badge text={statusLabel(entry.status)} tint={tint} />
     </View>
   )
@@ -210,4 +220,5 @@ export const styles = StyleSheet.create({
   hairline: DIVIDER,
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: 16, paddingVertical: 11, gap: 12 },
   capsule: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
+  skeletonList: { flex: 1, paddingHorizontal: 16, gap: 12 },
 })

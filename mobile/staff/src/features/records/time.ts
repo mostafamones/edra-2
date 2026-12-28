@@ -1,3 +1,5 @@
+import { clockDateTime } from '../../core/clock.ts'
+
 export const ACADEMY_TIMEZONE = 'Africa/Cairo'
 
 export function getCairoParts(date: Date): {
@@ -46,13 +48,7 @@ export function formatCairoDateTime(iso: string | null | undefined): string {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   try {
-    return new Intl.DateTimeFormat(undefined, {
-      timeZone: ACADEMY_TIMEZONE,
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    }).format(d)
+    return clockDateTime(d, { month: 'short', day: 'numeric' }, ACADEMY_TIMEZONE)
   } catch {
     const p = getCairoParts(d)
     return `${p.year}-${pad2(p.month)}-${pad2(p.day)} ${pad2(p.hour)}:${pad2(p.minute)}`

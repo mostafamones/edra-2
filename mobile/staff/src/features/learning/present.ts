@@ -77,6 +77,16 @@ export function catalogSections(catalog: Catalog, programId: string | null, filt
 
 export const programLabel = (p: { level_name: string; track_name: string | null }) => (p.track_name ? `${p.level_name} · ${p.track_name}` : p.level_name)
 
+/**
+ * A lesson's program as Schedules rows show an audience: the grade, and the track only when the program has one. The
+ * server labels a program "Grade · Track", or "Grade · All tracks" without one; "All tracks" is never shown.
+ */
+export function programParts(program: { label: string; track_id: string | null }): { level: string; track: string | null } {
+  const at = program.label.indexOf(' · ')
+  if (at < 0) return { level: program.label, track: null }
+  return { level: program.label.slice(0, at), track: program.track_id ? program.label.slice(at + 3) || null : null }
+}
+
 /** Canonical JSON for comparing drafts (unsaved changes). */
 export function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
@@ -172,6 +182,56 @@ export function scheduleInput(date: string, time: string): { date: string; time:
   const day = new Date(Date.UTC(+d[1]!, +d[2]! - 1, +d[3]!))
   if (day.getUTCMonth() !== +d[2]! - 1 || day.getUTCDate() !== +d[3]!) return null
   return { date: date.trim(), time: time.trim() }
+}
+
+/** "18 min", "1 h 5 min": a total running time, rounded to the minute (under a minute reads "<1 min"). */
+export function runtimeLabel(seconds: number): string | null {
+  if (seconds <= 0) return null
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 1) return '<1 min'
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return h ? (m ? `${h} h ${m} min` : `${h} h`) : `${m} min`
+}
+
+/** The lesson page's key figures: videos, their total running time (known durations only) and assessments. */
+export function lessonStats(items: readonly DraftItem[], assets: ReadonlyMap<string, Pick<LessonAsset, 'duration_seconds'>>) {
+  const videos = items.filter((i) => i.kind === 'explanation')
+  const seconds = videos.reduce((sum, v) => sum + ((v.asset_id && assets.get(v.asset_id)?.duration_seconds) || 0), 0)
+  return { videos: videos.length, runtime: runtimeLabel(seconds), assessments: items.filter((i) => i.kind === 'assessment').length }
+}
+
+/** Cairo calendar day of an instant ("YYYY-MM-DD"). */
+const zoneDay = (at: Date, zone: string) => at.toLocaleDateString('en-CA', { timeZone: zone })
+
+/** "Today, 2:00 PM", "Yesterday, 9:15 AM", or the day and time ("24 Oct · 2:00 PM"), as the web's history. */
+export function historyWhen(at: string, now: Date, zone: string, format: (iso: string) => string): string {
+  const day = zoneDay(new Date(at), zone)
+  const time = new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone })
+  if (day === zoneDay(now, zone)) return `Today, ${time}`
+  if (day === zoneDay(new Date(now.getTime() - 86_400_000), zone)) return `Yesterday, ${time}`
+  return format(at)
+}
+
+/** "just now", "5 minutes ago", "3 hours ago", "2 days ago", "4 months ago". */
+export function timeAgo(at: string, now: Date): string {
+  const minutes = Math.floor((now.getTime() - new Date(at).getTime()) / 60_000)
+  const ago = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'} ago`
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return ago(minutes, 'minute')
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return ago(hours, 'hour')
+  const days = Math.floor(hours / 24)
+  if (days < 30) return ago(days, 'day')
+  return days < 365 ? ago(Math.floor(days / 30), 'month') : ago(Math.floor(days / 365), 'year')
+}
+
+/** "Mona", "Mona, Omar", "Mona, 2 others": first names, as the web's history. */
+export function authorNames(names: readonly string[]): string {
+  const first = names.map((n) => n.trim().split(/\s+/)[0] ?? n)
+  if (first.length <= 2) return first.join(', ')
+  const others = first.length - 1
+  return `${first[0]}, ${others} other${others === 1 ? '' : 's'}`
 }
 
 export const formatDuration = (seconds: number | null) => {

@@ -12,6 +12,7 @@ import {
   decodeDetail,
   decodeResolution,
   decodeStudentsPage,
+  studentStatus,
   type Actions,
   type AssignmentDetail,
   type AssignmentSummary,
@@ -22,6 +23,10 @@ import { failureMessage, type AssignmentsModel } from './assignments.ts'
 import { ACCESS_LOST_MESSAGE, Observable, SIGNED_OUT_MESSAGE, type AssignmentsEnvironment } from './environment.ts'
 import { MarkingModel, type Mode } from './marking.ts'
 import { ScanFilter } from './scan.ts'
+import { accessStatus, assignmentDetails, type CohortCounts } from './views.ts'
+import { seedRecord } from '../notes/present.ts'
+import type { NoteRecord } from '../records/contract.ts'
+import type { WorkspaceDetails, WorkspaceSurface } from './surface.ts'
 
 /** Server filter values (the chip titles are the UI's). */
 export type Filter = 'all' | 'not_received' | 'needs_marking' | 'marked' | 'unpublished'
@@ -77,12 +82,13 @@ const REJECTION_REASONS: Readonly<Record<string, string>> = {
   not_recipient: 'No longer on this assignment',
 }
 
-function lookupMessage(code: string, entered: string, message: string): string {
+/** A refused code lookup, worded for the assessment (`noun`: assignment or exam). */
+export function lookupMessage(code: string, entered: string, message: string, noun = 'assignment'): string {
   switch (code) {
     case 'STUDENT_CODE_NOT_FOUND': return `No student has code ${entered}.`
     case 'STUDENT_CODE_RETIRED': return `Code ${entered} is no longer active.`
     case 'STUDENT_CODE_AMBIGUOUS': return `Code ${entered} belongs to more than one student. Choose the student by name.`
-    case 'NOT_A_RECIPIENT': return "This student isn't on this assignment."
+    case 'NOT_A_RECIPIENT': return `This student isn't on this ${noun}.`
     case 'STUDENT_CODES_DISABLED': return 'Student codes are off for this academy.'
     case 'INVALID_REQUEST': return `${entered} isn't a valid student code.`
     default: return message
@@ -93,7 +99,8 @@ function lookupMessage(code: string, entered: string, message: string): string {
 const queryValue = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
 const prefix = (s: string, n: number) => Array.from(s).slice(0, n).join('')
 
-export type AssignmentRouteSummary = Pick<AssignmentSummary, 'id' | 'title'>
+/** `focusRecordId`: a student's annual record whose marking sheet opens once the roster arrives (from a record or profile). */
+export type AssignmentRouteSummary = Pick<AssignmentSummary, 'id' | 'title'> & { focusRecordId?: string }
 
 /** The assignment's scoring basis for corrections: questions keep their part-local numbers; excluded ones stay listed. */
 export function assignmentBasis(detail: AssignmentDetail): CorrectionBasis {
@@ -113,7 +120,7 @@ export function assignmentBasis(detail: AssignmentDetail): CorrectionBasis {
  * One assignment's workspace: structure, the server-searched student list, the marking sheet and
  * announcement. Owned by one academy context; anything answering for another is dropped.
  */
-export class WorkspaceModel extends Observable {
+export class WorkspaceModel extends Observable implements WorkspaceSurface {
   static readonly pageSize = 50
 
   readonly summary: AssignmentRouteSummary
@@ -138,12 +145,16 @@ export class WorkspaceModel extends Observable {
   private _announcement: Announcement | null = null
   private _notice: string | null = null
   private _corrections: CorrectionModel | null = null
+  /** A student to open once the first page lands; dropped when that page doesn't list them. */
+  private pendingFocus: string | null = null
 
   /** Run defaults kept within this assignment: part and entry mode. */
   private runPartId: string | null = null
   private runMode: Mode = 'byQuestion'
   /** Loaded chips (without search), so switching back doesn't refetch. */
   private chips = new Map<Filter, { students: readonly StudentWork[]; total: number }>()
+  /** Full-cohort counts captured from unfiltered loads so the top summary stays steady across filters. */
+  private cohort: CohortCounts | null = null
   private readonly detailSlot = new LatestRequest()
   private readonly listSlot = new LatestRequest()
   private readonly lookupSlot = new LatestRequest()
@@ -186,6 +197,13 @@ export class WorkspaceModel extends Observable {
   get corrections(): CorrectionModel | null { return this._corrections }
 
   get actions(): Actions { return this._detail?.actions ?? NO_ACTIONS }
+  get title(): string { return this._detail?.title ?? this.summary.title }
+  get maxScore(): string | null { return this._detail?.maxScore ?? null }
+  get details(): WorkspaceDetails | null { return this._detail ? assignmentDetails(this._detail, this.cohort) : null }
+  get accessStatus(): string | null { return this._detail ? accessStatus(this.actions, this._detail.state) : null }
+  get noteRecord(): NoteRecord { return seedRecord('assignment', this.summary.id, this.title) }
+  get canAnnounce(): boolean { return this.actions.announce }
+  status(student: StudentWork): string { return studentStatus(student) }
   get hasMore(): boolean { return this._students.length < this._total }
   /** Code entry and the camera are offered only when marking is permitted and the academy issues codes. */
   get scanAvailable(): boolean { return this.actions.mark && this._detail?.studentCodesEnabled === true }
@@ -334,6 +352,15 @@ export class WorkspaceModel extends Observable {
     if ('page' in result) {
       this._students = result.page.students
       this._total = result.page.total
+      if (this._filter === 'all' && this._search === '') {
+        this.cohort = this._students.length >= this._total
+          ? {
+              total: this._total,
+              marked: this._students.filter((s) => s.marking === 'complete').length,
+              announced: this._students.filter((s) => s.publicationState === 'published').length,
+            }
+          : { total: this._total }
+      }
       // A larger list than one page can't be ordered honestly; the rows stay in the server's name order.
       if (!this.canSortFully) this._sort = 'name'
       this._listState = { status: 'loaded' }
@@ -341,6 +368,23 @@ export class WorkspaceModel extends Observable {
       await this.fail(result.error, (message) => (this._listState = { status: 'failed', message }))
     }
     this.changed()
+    this.applyFocus()
+  }
+
+  /** Opens this student's marking sheet now if the roster is loaded, else when it first loads. */
+  focus(recordId: string | null | undefined): void {
+    const id = recordId?.trim()
+    if (!id) return
+    this.pendingFocus = id
+    this.applyFocus()
+  }
+
+  private applyFocus(): void {
+    const recordId = this.pendingFocus
+    if (recordId === null || this._listState.status !== 'loaded' || this._detail === null) return
+    this.pendingFocus = null
+    const student = this._students.find((s) => s.id === recordId)
+    if (student) this.open(student, 'row')
   }
 
   async loadMore(): Promise<void> {
@@ -460,7 +504,17 @@ export class WorkspaceModel extends Observable {
 
   /** Acknowledged save: update the row. The sheet stays open; closing it ends the student. */
   private saved(student: StudentWork): void {
+    const previous = this._students.find((s) => s.id === student.id)
     this._students = this._students.map((s) => (s.id === student.id ? student : s))
+    if (previous && this.cohort?.marked !== undefined) {
+      const markedDelta = (student.marking === 'complete' ? 1 : 0) - (previous.marking === 'complete' ? 1 : 0)
+      const announcedDelta = (student.publicationState === 'published' ? 1 : 0) - (previous.publicationState === 'published' ? 1 : 0)
+      this.cohort = {
+        total: this.cohort.total,
+        marked: Math.max(0, Math.min(this.cohort.total, this.cohort.marked + markedDelta)),
+        announced: Math.max(0, Math.min(this.cohort.total, (this.cohort.announced ?? 0) + announcedDelta)),
+      }
+    }
     // The save may move the student between chips; other chips reload when next chosen.
     this.chips.clear()
     this.changed()
@@ -606,6 +660,11 @@ export class WorkspaceModel extends Observable {
     if (!this.isCurrent || this._announcement?.id !== current.id) return
     const count = current.students.length
     this.env.feedback?.('success')
+    if (this.cohort?.marked !== undefined) {
+      const newlyAnnounced = current.students.filter((s) => s.publicationState !== 'published').length
+      const announced = Math.min(this.cohort.total, (this.cohort.announced ?? 0) + newlyAnnounced)
+      this.cohort = { total: this.cohort.total, marked: Math.max(this.cohort.marked, announced), announced }
+    }
     this._announcement = null
     this._isSelecting = false
     this._selection = new Set()
@@ -618,4 +677,69 @@ export class WorkspaceModel extends Observable {
     mutate()
     this.changed()
   }
+}
+
+/**
+ * Assignment workspaces read ahead of navigation (from a student profile's Needs action list), so the workspace
+ * opens on its students. An entry not taken within a minute is cancelled; a screen takes it once.
+ */
+export class WorkspacePrefetch {
+  static readonly TTL = 60_000
+  /** Older than this when taken, the workspace shows what it has and reads again. */
+  static readonly FRESH = 10_000
+  private readonly entries = new Map<string, { model: WorkspaceModel; timer: ReturnType<typeof setTimeout>; at: number }>()
+  private readonly parent: AssignmentsModel
+
+  constructor(parent: AssignmentsModel) {
+    this.parent = parent
+  }
+
+  private static key(id: string, context: AcademyContext) { return `${context.academyId}:${context.epoch}:${id}` }
+
+  /** Starts reads for these assignments' workspaces, keeping any already waiting. */
+  warm(summaries: readonly AssignmentRouteSummary[], context: AcademyContext): void {
+    for (const summary of summaries) {
+      const key = WorkspacePrefetch.key(summary.id, context)
+      if (this.entries.has(key)) continue
+      const model = new WorkspaceModel(summary, context, this.parent)
+      void model.load()
+      this.entries.set(key, { model, timer: setTimeout(() => this.drop(key), WorkspacePrefetch.TTL), at: Date.now() })
+    }
+  }
+
+  /** The waiting workspace, now owned by the caller; null when none is waiting or its read failed. */
+  take(id: string, context: AcademyContext): WorkspaceModel | null {
+    const key = WorkspacePrefetch.key(id, context)
+    const entry = this.entries.get(key)
+    if (!entry) return null
+    clearTimeout(entry.timer)
+    this.entries.delete(key)
+    if (entry.model.state.status === 'failed') {
+      entry.model.cancel()
+      return null
+    }
+    if (Date.now() - entry.at > WorkspacePrefetch.FRESH && entry.model.state.status !== 'loading') void entry.model.load()
+    return entry.model
+  }
+
+  private drop(key: string): void {
+    const entry = this.entries.get(key)
+    if (!entry) return
+    clearTimeout(entry.timer)
+    this.entries.delete(key)
+    entry.model.cancel()
+  }
+
+  dispose(): void {
+    for (const key of [...this.entries.keys()]) this.drop(key)
+  }
+}
+
+const prefetches = new WeakMap<AssignmentsModel, WorkspacePrefetch>()
+
+/** The read-ahead cache shared by every workspace screen of one assignments model. */
+export function workspacePrefetch(parent: AssignmentsModel): WorkspacePrefetch {
+  let prefetch = prefetches.get(parent)
+  if (!prefetch) prefetches.set(parent, (prefetch = new WorkspacePrefetch(parent)))
+  return prefetch
 }

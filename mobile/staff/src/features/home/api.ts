@@ -5,9 +5,14 @@
 export type Week = Readonly<{ week: string; sessions: number; attended: number; counted: number; added: number }>
 export type TrendPoint = Readonly<{ week: string; score: number | null }>
 export type Watched = Readonly<{ id: string; name: string; level: string; score: number; change: number | null; trend: readonly TrendPoint[] }>
-export type MarkedAssignment = Readonly<{ id: string; title: string; marked: number; average: number }>
+/** `recipients`: students it was assigned to; null from servers that don't send it. */
+export type MarkedAssignment = Readonly<{ id: string; title: string; marked: number; recipients: number | null; average: number; level: string | null }>
 export type AttentionKind = 'attendance' | 'review' | 'assignment'
-export type AttentionItem = Readonly<{ kind: AttentionKind; id: string; title: string; amount: number }>
+/**
+ * `level`: the task's level name; `artwork`: a lesson task's own or inherited section artwork. Null when the task has
+ * none or the server predates them.
+ */
+export type AttentionItem = Readonly<{ kind: AttentionKind; id: string; title: string; amount: number; level: string | null; artwork: string | null; artwork_color: string | null }>
 export type PlannedToday = Readonly<{ id: string; title: string; location: string | null; startsAt: string; endsAt: string }>
 
 export type StaffHome = Readonly<{
@@ -64,7 +69,8 @@ export function decodeStaffHome(value: unknown): StaffHome {
     attentionCount: number(json, 'attention_count'),
     // A task kind from a newer server is skipped rather than shown with a guessed destination.
     attention: array(json.attention, 'attention').map((row) => object(row, 'attention')).filter((row) => KINDS.includes(row.kind as string)).map((row) => ({
-      kind: row.kind as AttentionKind, id: string(row, 'id'), title: string(row, 'title'), amount: number(row, 'amount'),
+      kind: row.kind as AttentionKind, id: string(row, 'id'), title: string(row, 'title'), amount: number(row, 'amount'), level: nullableString(row, 'level'),
+      artwork: nullableString(row, 'artwork'), artwork_color: nullableString(row, 'artwork_color'),
     })),
     studentsTotal: number(students, 'total'),
     today: array(json.today, 'today').map((row) => {
@@ -82,7 +88,7 @@ export function decodeStaffHome(value: unknown): StaffHome {
       }),
     })),
     assignments: section(json, 'assignments', (row) => ({
-      id: string(row, 'id'), title: string(row, 'title'), marked: number(row, 'marked'), average: number(row, 'average'),
+      id: string(row, 'id'), title: string(row, 'title'), marked: number(row, 'marked'), recipients: nullableNumber(row, 'recipients'), average: number(row, 'average'), level: nullableString(row, 'level'),
     })),
   })
 }

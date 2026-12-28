@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native'
-import { Notice, Text } from '../../design/components.tsx'
-import { useTheme } from '../../design/theme.ts'
-import { type } from '../../design/type.ts'
+import { useThemeColors as useColors } from '../../design/colors.ts'
+import { Bone, Notice, Text } from '../../design/components.tsx'
 import { useEditorGuard } from '../../design/useEditorGuard.ts'
+import { ScrollEdge } from '../../platform/chrome/StatusBarBlur'
+import { SHEET_TOP_EDGE } from '../../platform/chrome/scrollEdgeLayout.ts'
 import type { AcademyContext } from '../sessions/port.ts'
 import { useModel } from '../sessions/screens/hooks.ts'
 import type { SessionsPlatform } from '../sessions/screens/platform.ts'
 import type { GroupsPage } from './contract.ts'
 import { GroupCommands, groupEvents, groupProblem, parseCapacity } from './groupManagement.ts'
 import { AcademyResource, type TeachingDeps } from './models.ts'
-import { ActionButton, Pending } from './ui.tsx'
+import { FormCard, FormDestructiveRow, FormDivider, FormMenuRow, formStyles } from './form.tsx'
 
 export type GroupEditorProps = Readonly<{
   context: AcademyContext
@@ -31,7 +32,7 @@ type Draft = { name: string; levelId: string | null; trackId: string | null; cap
  * refused while schedules or students use the group. Unsaved edits are protected.
  */
 export function GroupEditor({ context, deps, groupId, levelId, onDone, platform }: GroupEditorProps) {
-  const theme = useTheme()
+  const colors = useColors()
   const [groups] = useState(() => new AcademyResource<GroupsPage>(context, { ...deps, path: (c) => `api/v1/academies/${c.academyId}/groups?archive=all` }))
   useModel(groups)
   useEffect(() => void groups.load(), [groups])
@@ -78,8 +79,7 @@ export function GroupEditor({ context, deps, groupId, levelId, onDone, platform 
     platform.present({
       style: 'actionSheet',
       title: `Archive “${group.name}”?`,
-      message: 'Groups with schedules or students can’t be archived.',
-      actions: [{
+            actions: [{
         title: 'Archive group', role: 'destructive', onPress: async () => {
           const outcome = await commands.archive(group.id)
           if (!outcome) return
@@ -93,61 +93,98 @@ export function GroupEditor({ context, deps, groupId, levelId, onDone, platform 
 
   const levels = page?.levels ?? []
   const tracks = (page?.tracks ?? []).filter((t) => t.level_id === draft?.levelId)
-  const field = [type.field, styles.input, { color: theme.text, backgroundColor: theme.card, borderColor: theme.border }]
+  // The server refuses archiving while schedules or students use the group, so the action only shows when it can work.
+  const archivable = !!group && !group.archived_at && group.active_students === 0 && group.meetings.length === 0
+  const input = [formStyles.body, formStyles.inlineInput, { color: colors.secondary }]
   return (
-    <View style={{ flex: 1, backgroundColor: theme.canvas }}>
+    <View style={{ flex: 1, backgroundColor: colors.grouped }}>
       <platform.Header title={groupId ? 'Edit group' : 'New group'} leading={{ title: 'Cancel', role: 'cancel', disabled: commands.busy, onPress: cancel }}
         trailing={draft ? { title: groupId ? 'Save' : 'Create', role: 'confirm', busy: commands.busy, disabled: commands.busy || (!!groupId && !dirty), onPress: () => void save() } : undefined} />
       {!draft ? (
         groups.state.kind === 'failed' ? <Notice icon="cloud-off" title="Couldn't load the group" detail={groups.state.message} action="Retry" onAction={() => void groups.load()} />
           // Loaded without it: archived elsewhere or no longer in this academy.
           : page && groupId && !group ? <Notice icon="alert-02" title="This group is no longer available" action="Close" onAction={() => onDone({})} />
-          : <Pending label="Loading group" />
+          : <GroupEditorSkeleton />
       ) : (
         <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}>
-            {message && <Notice icon="alert-02" tone="warning" title={message} />}
-            <Field label="Group name"><TextInput value={draft.name} onChangeText={(name) => set({ name })} accessibilityLabel="Group name" maxLength={100} style={field} /></Field>
-            <Field label="Grade and track">
-              <View style={styles.pills}>
-                <platform.PillMenu title={levels.find((l) => l.id === draft.levelId)?.name ?? 'Choose grade'} accessibilityLabel="Grade"
-                  items={levels.map((l) => ({ key: l.id, title: l.name, checked: l.id === draft.levelId, onPress: () => set({ levelId: l.id, trackId: null }) }))} />
-                {tracks.length > 0 && (
-                  <platform.PillMenu title={tracks.find((t) => t.id === draft.trackId)?.name ?? 'All tracks'} accessibilityLabel="Track"
-                    items={[{ key: 'all', title: 'All tracks', checked: !draft.trackId, onPress: () => set({ trackId: null }) },
-                      ...tracks.map((t) => ({ key: t.id, title: t.name, checked: t.id === draft.trackId, onPress: () => set({ trackId: t.id }) }))]} />
-                )}
+          <View style={styles.scrollWrap}>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={[formStyles.content, { paddingBottom: bottom + 32 }]}>
+            {message && <Text accessibilityLiveRegion="polite" style={[formStyles.message, { color: colors.red }]}>{message}</Text>}
+
+            <FormCard>
+              <TextInput value={draft.name} onChangeText={(name) => set({ name })} accessibilityLabel="Name" placeholder="Name"
+                placeholderTextColor={colors.secondary} maxLength={100} style={[formStyles.title, { color: colors.label }]} />
+            </FormCard>
+
+            <FormCard>
+              <FormMenuRow label="Grade" value={levels.find((l) => l.id === draft.levelId)?.name ?? null}
+                options={levels.map((l) => ({ key: l.id, title: l.name }))} current={draft.levelId}
+                onPick={(levelId) => { if (levelId !== draft.levelId) set({ levelId, trackId: null }) }} />
+              {tracks.length > 0 && <>
+                <FormDivider />
+                <FormMenuRow label="Track" value={tracks.find((t) => t.id === draft.trackId)?.name ?? 'All tracks'}
+                  options={[{ key: ALL_TRACKS, title: 'All tracks' }, ...tracks.map((t) => ({ key: t.id, title: t.name }))]} current={draft.trackId ?? ALL_TRACKS}
+                  onPick={(trackId) => set({ trackId: trackId === ALL_TRACKS ? null : trackId })} />
+              </>}
+              <FormDivider />
+              <View style={formStyles.row}>
+                <Text style={[formStyles.body, { color: colors.label }]}>Capacity</Text>
+                <TextInput value={draft.capacity} onChangeText={(capacity) => set({ capacity })} accessibilityLabel="Capacity, empty for no limit"
+                  placeholder="No limit" placeholderTextColor={colors.secondary} keyboardType="number-pad" maxLength={5} style={input} />
               </View>
-            </Field>
-            <Field label="Capacity">
-              <TextInput value={draft.capacity} onChangeText={(capacity) => set({ capacity })} accessibilityLabel="Capacity, empty for no limit" keyboardType="number-pad" maxLength={5} style={field} />
-            </Field>
-            <Field label="Notes">
-              <TextInput value={draft.notes} onChangeText={(notes) => set({ notes })} accessibilityLabel="Notes" multiline maxLength={2000} style={[field, styles.notes]} />
-            </Field>
-            {group && <ActionButton destructive title="Archive group" busy={commands.busy} onPress={archive} />}
+            </FormCard>
+
+            <FormCard>
+              <TextInput value={draft.notes} onChangeText={(notes) => set({ notes })} accessibilityLabel="Notes" placeholder="Notes"
+                placeholderTextColor={colors.secondary} multiline maxLength={2000} style={[formStyles.body, styles.notes, { color: colors.label }]} />
+            </FormCard>
+
+            {archivable && <FormDestructiveRow title="Archive group" disabled={commands.busy} onPress={archive} />}
           </ScrollView>
+          <ScrollEdge edge="top" height={SHEET_TOP_EDGE} />
+          </View>
         </KeyboardAvoidingView>
       )}
     </View>
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  const theme = useTheme()
+/** Matches GroupEditor's three grouped cards: name field, Grade/Track/Capacity rows, and multiline notes. */
+function GroupEditorSkeleton() {
   return (
-    <View style={styles.field}>
-      <Text variant="label" color={theme.muted} style={styles.label}>{label}</Text>
-      {children}
+    <View accessible accessibilityLabel="Loading group" style={formStyles.content}>
+      <FormCard>
+        <View style={styles.skeletonTitleRow}>
+          <Bone style={{ width: '48%', height: 20, borderRadius: 8 }} />
+        </View>
+      </FormCard>
+      <FormCard>
+        {[64, 78, 56].map((valueWidth, i) => (
+          <View key={i}>
+            {i > 0 && <FormDivider />}
+            <View style={formStyles.row}>
+              <Bone style={{ width: i === 2 ? 72 : 56, height: 15, borderRadius: 6 }} />
+              <Bone style={{ width: valueWidth, height: 15, borderRadius: 6 }} />
+            </View>
+          </View>
+        ))}
+      </FormCard>
+      <FormCard>
+        <View style={[styles.notes, styles.skeletonNotes]}>
+          <Bone style={{ width: '72%', height: 14, borderRadius: 6 }} />
+          <Bone style={{ width: '46%', height: 14, borderRadius: 6 }} />
+        </View>
+      </FormCard>
     </View>
   )
 }
 
+/** The Track menu's key for a group open to every track. */
+const ALL_TRACKS = '__all__'
+
 const styles = StyleSheet.create({
-  content: { padding: 16, gap: 16 },
-  field: { gap: 6 },
-  label: { marginHorizontal: 4 },
-  input: { minHeight: 48, borderRadius: 14, paddingHorizontal: 14, borderWidth: StyleSheet.hairlineWidth * 2 },
-  notes: { minHeight: 96, paddingTop: 12, textAlignVertical: 'top' },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  scrollWrap: { flex: 1 },
+  notes: { minHeight: 120, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16, textAlignVertical: 'top' },
+  skeletonTitleRow: { minHeight: 56, paddingHorizontal: 16, justifyContent: 'center' },
+  skeletonNotes: { gap: 10 },
 })

@@ -1,6 +1,7 @@
 // Pure rules for Groups: grouping by grade, search, meeting summaries.
 import type { Group, GroupMeeting, GroupStudent, Level } from './contract.ts'
-import { hm, WEEKDAYS_SHORT } from './format.ts'
+import { WEEKDAYS_SHORT } from './format.ts'
+import { wallClock, wallRange } from '../../core/clock.ts'
 
 export const groupLabel = (group: Pick<Group, 'name' | 'track_name'>) => (group.track_name ? `${group.name} · ${group.track_name}` : group.name)
 
@@ -10,11 +11,30 @@ export function meetingSummary(meetings: readonly GroupMeeting[]): string | null
   const weekly = meetings.filter((m) => m.weekday !== null)
   if (weekly.length) {
     const days = [...new Set(weekly.map((m) => m.weekday!))].sort().map((d) => WEEKDAYS_SHORT[d - 1]).join(', ')
-    const times = new Set(weekly.map((m) => `${hm(m.starts_at)}–${hm(m.ends_at)}`))
+    const times = new Set(weekly.map((m) => wallRange(m.starts_at, m.ends_at)))
     return `${days} · ${times.size === 1 ? [...times][0] : 'Multiple times'}`
   }
   const first = meetings[0]
-  return `${shortDate(first.occurs_on!)} · ${hm(first.starts_at)}${meetings.length > 1 ? ` · +${meetings.length - 1}` : ''}`
+  return `${shortDate(first.occurs_on!)} · ${wallClock(first.starts_at)}${meetings.length > 1 ? ` · +${meetings.length - 1}` : ''}`
+}
+
+/**
+ * One line for a group's meetings, by start time with days that share it merged:
+ * "Thu, Sat 4:30 PM", "Thu 3:00 PM · Sat 12:00 PM · 4 Sep 10:00 AM"; "" without meetings.
+ */
+export function meetingLine(meetings: readonly GroupMeeting[]): string {
+  const weekly = new Map<string, Set<number>>()
+  const dated: GroupMeeting[] = []
+  for (const m of meetings) {
+    if (m.weekday === null) { dated.push(m); continue }
+    const start = m.starts_at.slice(0, 5)
+    weekly.set(start, (weekly.get(start) ?? new Set()).add(m.weekday))
+  }
+  const firstDay = (days: Set<number>) => Math.min(...days)
+  const parts = [...weekly].sort(([ta, a], [tb, b]) => firstDay(a) - firstDay(b) || ta.localeCompare(tb))
+    .map(([start, days]) => `${[...days].sort().map((d) => WEEKDAYS_SHORT[d - 1]).join(', ')} ${wallClock(start)}`)
+  const later = [...dated].sort((x, y) => `${x.occurs_on}${x.starts_at}`.localeCompare(`${y.occurs_on}${y.starts_at}`))
+  return [...parts, ...later.map((m) => `${shortDate(m.occurs_on!)} ${wallClock(m.starts_at)}`)].join(' · ')
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

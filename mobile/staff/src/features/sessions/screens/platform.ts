@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react'
-import type { StyleProp, ViewStyle } from 'react-native'
+import type { ColorValue, StyleProp, ViewStyle } from 'react-native'
 
 // The narrow presentation contract the sessions screens render through. Screens own layout, state and
 // copy; the app foundation injects native chrome (stack headers, tabs, sheets, menus, Liquid Glass,
@@ -28,7 +28,10 @@ export interface BarItem {
   title: string
   /** Shown instead of the title when set; `title` stays the accessibility label. */
   icon?: IconName
-  onPress(): void
+  /** Optional when `menu` is set: the item then opens its menu instead. */
+  onPress?(): void
+  /** A pull-down menu (iOS UIMenu on the bar button; Android dropdown); dividers start a new section. */
+  menu?: MenuItem[]
   disabled?: boolean
   /** Replaces the item with a spinner (e.g. while finalizing). */
   busy?: boolean
@@ -54,8 +57,12 @@ export interface HeaderProps {
   title: string
   /** Pushed routes: a custom title (a portrait with the name); `title` stays the accessible screen title. */
   titleView?: ReactNode
+  /** A secondary line under the title (whose record the sheet or page shows), one line, truncated. */
+  subtitle?: string
   leading?: BarItem
   trailing?: BarItem
+  /** Pushed routes: a second button just before `trailing` (iOS groups both in one bar capsule). */
+  secondary?: BarItem
   search?: SearchBar
 }
 
@@ -64,12 +71,14 @@ export interface SheetProps {
   visible: boolean
   /** Called after any dismissal: swipe, back button, or the parent setting `visible` false. */
   onDismiss(): void
-  /** `medium` = iOS `.presentationDetents([.medium])`. Default large page sheet. */
-  detent?: 'medium' | 'large'
+  /** `medium` = iOS `.presentationDetents([.medium])`, or an explicit height/fraction detent. Default large page sheet. */
+  detent?: 'medium' | 'large' | { height: number } | { fraction: number }
   /** iOS `.fullScreenCover`. */
   fullScreen?: boolean
   /** iOS `.interactiveDismissDisabled`; Android back is ignored too. */
   dismissDisabled?: boolean
+  /** The whole presentation's fill (bar, body and bottom inset); defaults to the plain page background. */
+  background?: ColorValue
   children: ReactNode
 }
 
@@ -85,6 +94,13 @@ export type MenuItem =
       checked?: boolean
     }
   | { key: string; divider: true }
+  /** A nested menu (iOS submenu; Android lists its items inline after a divider). */
+  | { key: string; title: string; icon?: IconName; submenu: MenuItem[] }
+
+/** Submenus inlined after a divider, for menus that cannot nest (Android, the anchored pill menu). */
+export function flattenMenu(items: readonly MenuItem[]): Exclude<MenuItem, { submenu: MenuItem[] }>[] {
+  return items.flatMap((item) => ('submenu' in item ? [{ key: `${item.key}:divider`, divider: true as const }, ...flattenMenu(item.submenu)] : [item]))
+}
 
 /** iOS `Menu` (UIMenu, `.menuOrder(.fixed)`); Android popup menu. `children` is the trigger's appearance. */
 export interface MenuProps {
@@ -105,6 +121,19 @@ export interface PillMenuProps {
   items: MenuItem[]
   /** Leading bundled Hugeicon, such as the academy's. */
   icon?: IconName
+  /**
+   * Run a checked (picker) item's action only after the popup has closed. By default iOS applies picker choices on
+   * press so the pill closes into the new value; set this when the action may present an alert or confirmation.
+   */
+  deferSelection?: boolean
+  /** Shows only the leading icon and the chevron (the title stays the accessible name), e.g. in a page's top bar. */
+  iconOnly?: boolean
+  /** Fixed height, matching neighbouring glass buttons. */
+  height?: number
+  /** With `iconOnly`: a round button (width = height) without the chevron, e.g. a composer's attach button. */
+  bare?: boolean
+  /** The popup widens (within the screen) so every choice's title fits on one line, e.g. long group names. */
+  fitTitles?: boolean
 }
 
 /** Circle button. iOS 26: `.glass`/`.glassProminent`; earlier iOS: bordered(Prominent) circle; Android: no glass. */

@@ -10,6 +10,9 @@ export type AccessFilter = 'suspended' | 'has_access'
 export interface DirectoryRow {
   id: string
   full_name: string
+  /** +201XXXXXXXXX; absent from servers before the list sent phones. */
+  student_phone?: string
+  parent_phone?: string
   level_id: string
   level_name: string
   track_id: string | null
@@ -21,6 +24,24 @@ export interface DirectoryRow {
   version: number
   online_account?: OnlineAccount
   manually_suspended?: boolean
+  suspension_revision?: number
+  /** The academy's student labels on this record (catalog ids). */
+  label_ids?: string[]
+  /** The web's academic standing from announced results; null before any result. */
+  standing?: Standing | null
+}
+
+export type StandingTier = 'A+' | 'A' | 'B' | 'C' | 'D' | 'F'
+export type StandingTrend = 'up_fast' | 'up' | 'steady' | 'down' | 'down_fast'
+
+/** A tier once 4 results are announced (null while in progress) and its trend, as the web's standing badge. */
+export interface Standing {
+  tier: StandingTier | null
+  previous_tier: StandingTier | null
+  trend: StandingTrend
+  score: number | null
+  previous_score: number | null
+  result_count: number
 }
 
 export interface DirectoryPage {
@@ -161,6 +182,10 @@ export interface LearningPage {
 export interface AssessmentHistoryPage {
   offset: number
   total: number
+  /** First page only: the year's counts (to mark, to announce, announced). Absent from older servers. */
+  counts?: { mark: number; announce: number; announced: number } | null
+  /** First page only: every item that needs action this year, marking first. Absent from older servers. */
+  needs_action?: AssessmentHistoryItem[] | null
   items: AssessmentHistoryItem[]
 }
 export interface AssessmentHistoryItem {
@@ -173,6 +198,12 @@ export interface AssessmentHistoryItem {
   maximum: string | null
   publication_state: string | null
   publication: { total: string; max_score?: string; published_at: string } | null
+  /** What the instructor has to do: mark submitted work, or announce a complete result / a correction. */
+  action?: 'mark' | 'announce' | null
+  /** The assignment recipient / exam work version a publication sends as `expected_version`. */
+  version?: number | null
+  /** Exams: the scoring revision a publication sends as `expected_scoring_revision`. */
+  scoring_revision?: number | null
 }
 
 /** GET /lessons/{lessonId}/access?q=: one page of eligible students. */
@@ -194,4 +225,11 @@ export interface AccessEvent {
   previous_expiry: string | null
   revoked_at: string | null
   reason: string | null
+}
+
+/** A catalog label (`GET /academies/{id}/labels?domain=`); `color` is a web palette key. */
+export interface Label {
+  id: string
+  name: string
+  color: string
 }

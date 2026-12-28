@@ -72,6 +72,8 @@ On an academy or account change the shell pops the Sessions stack and calls `sta
 
 ## Checks
 
-`node --test mobile/staff/src/features/sessions/screens/*.test.ts` covers the formatting helpers.
+`node --test mobile/staff/src/features/sessions/screens/*.test.ts` covers the formatting helpers and the attendance
+presentation (`attendance.ts`: summary stats, tones, empty states, grouped-row edges). The attendance page and its
+sheets draw with the design system through `attendanceUi.tsx`, not the legacy `theme.ts` palette.
 Screen rendering, native chrome, VoiceOver/TalkBack, Dynamic Type and device behavior are verified once
 the foundation's Expo project and native components exist.

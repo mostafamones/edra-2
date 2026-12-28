@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { InlineBone } from '../../../design/components.tsx'
 import type { AddAttendeeModel } from '../attendees.ts'
 import type { CodeCard, ScannerModel } from '../scanner.ts'
 import { AddAttendeeScreen } from './AddAttendeeScreen.tsx'
@@ -61,7 +62,7 @@ export function ScannerScreen({ academyName, sessionTitle, checkedIn, makeAttend
       </View>
     )
   } else {
-    camera = <ActivityIndicator />
+    camera = <InlineBone width={36} height={36} radius={18} label="Starting camera" />
   }
 
   const state = model.state
@@ -132,7 +133,7 @@ export function ScannerScreen({ academyName, sessionTitle, checkedIn, makeAttend
         )}
       </View>
       <platform.Sheet visible={!!attendee} onDismiss={closeAttendee}>
-        {attendee && <AddAttendeeScreen model={attendee.model} onClose={closeAttendee} platform={platform} />}
+        {attendee && <AddAttendeeScreen sessionTitle={sessionTitle} model={attendee.model} onClose={closeAttendee} platform={platform} />}
       </platform.Sheet>
     </View>
   )

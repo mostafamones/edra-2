@@ -7,7 +7,7 @@ import { useTheme } from '../../design/theme.ts'
 import { FeatureIcon } from '../../platform/chrome/FeatureIcon.tsx'
 import type { Academy } from './academies.ts'
 
-const ROLES: Record<string, string> = { owner: 'Owner', head_admin: 'Head Admin', admin: 'Admin', instructor: 'Instructor' }
+export const ROLES: Record<string, string> = { owner: 'Owner', head_admin: 'Head Admin', admin: 'Admin', instructor: 'Instructor' }
 
 /**
  * academy.html: shown when several academies are granted and no valid earlier choice exists, or the selected one

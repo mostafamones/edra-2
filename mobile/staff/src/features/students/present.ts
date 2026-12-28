@@ -3,7 +3,7 @@
 import type { HistoricalRecord } from '../records/contract.ts'
 import type { Group, GroupsPage } from '../teaching/contract.ts'
 import type {
-  AssessmentHistoryItem, DirectoryRow, LessonAccessState, LessonAccessStatus, ParentReport, Participation, ReportActivity, ReportStatus, StudentInput, StudentRecord,
+  AccessEvent, AssessmentHistoryItem, DirectoryRow, LessonAccessState, LessonAccessStatus, ParentReport, Participation, ReportActivity, ReportStatus, Standing, StudentInput, StudentRecord,
 } from './contract.ts'
 
 export const PARTICIPATION: Record<Participation, string> = { in_person: 'In person', online_only: 'Online only' }
@@ -132,11 +132,35 @@ export function activityRows(latest: readonly ReportActivity[], formatDate: (iso
       return { key: `r:${item.id}`, icon: 'repeat', title: item.title, detail: `${formatDate(item.date)} · Replacement`, figure: `${item.lessons} ${item.lessons === 1 ? 'lesson' : 'lessons'}`, tone: 'good' }
     }
     return {
-      key: `x:${item.type}:${item.id}`, icon: item.type === 'exam' ? 'graduation-cap' : 'file-edit', title: item.title,
+      key: `x:${item.type}:${item.id}`, icon: item.type === 'exam' ? 'clock-01' : 'file-edit', title: item.title,
       detail: `${formatDate(item.announced_at)} · ${item.type === 'exam' ? 'Exam' : 'Assignment'}${item.corrected ? ' · Corrected' : ''}`,
       figure: `${formatScore(item.score)} / ${formatScore(item.max_score)}`, tone: item.percent >= 50 ? 'good' : 'bad',
     }
   })
+}
+
+/**
+ * Percent → hue stops: solid bands with short blends between them. Red to 45%, a quick turn through orange to
+ * yellow by 56%, yellow to 72%, a short blend to green by 80%, then green.
+ */
+const SCORE_HUES: readonly [number, number][] = [[0, 0], [45, 0], [50, 25], [56, 45], [72, 50], [80, 132], [100, 142]]
+
+/**
+ * A score's color on one smooth scale (no jump at a threshold): red for failing, yellow through the middle band,
+ * green near full marks. Darker in light mode and lighter in dark mode for contrast on the card.
+ */
+export function scoreColor(percent: number, dark: boolean): string {
+  const p = Math.min(100, Math.max(0, percent))
+  let hue = SCORE_HUES[SCORE_HUES.length - 1][1]
+  for (let i = 1; i < SCORE_HUES.length; i++) {
+    const [x1, h1] = SCORE_HUES[i]
+    if (p <= x1) {
+      const [x0, h0] = SCORE_HUES[i - 1]
+      hue = h0 + ((p - x0) / (x1 - x0)) * (h1 - h0)
+      break
+    }
+  }
+  return `hsl(${Math.round(hue)}, ${dark ? 70 : 75}%, ${dark ? 60 : 38}%)`
 }
 
 export const formatScore = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''))
@@ -227,6 +251,44 @@ export function durationLabel(hours: number): string {
   return [days ? part(days, 'day') : null, rest || !days ? part(rest, 'hour') : null].filter(Boolean).join(' ')
 }
 
+/** The time to or since an expiry at a glance: "12 days left", "5 hours left", "47 days ago". */
+export function accessCountdown(expiresAt: string, now: Date): { figure: string; past: boolean } {
+  const delta = new Date(expiresAt).getTime() - now.getTime()
+  const past = delta <= 0
+  const hours = Math.floor(Math.abs(delta) / HOUR)
+  const days = Math.floor(hours / 24)
+  const part = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
+  const span = days ? part(days, 'day') : hours ? part(hours, 'hour') : null
+  if (past) return { figure: span ? `${span} ago` : 'Just now', past }
+  return { figure: span ? `${span} left` : 'Under an hour left', past }
+}
+
+/** How far through its window a grant is, 0–1, or null when the window is unknown or empty. */
+export function grantElapsed(startsAt: string, expiresAt: string, now: Date): number | null {
+  const start = new Date(startsAt).getTime()
+  const end = new Date(expiresAt).getTime()
+  if (!(end > start)) return null
+  return Math.min(1, Math.max(0, (now.getTime() - start) / (end - start)))
+}
+
+/** A grant length at a glance: whole days from two days up (a DST hour doesn't make "13 days 23 hours"), else exact. */
+export function roughDuration(hours: number): string {
+  if (hours >= 48) { const days = Math.round(hours / 24); return `${days} days` }
+  return durationLabel(hours)
+}
+
+/** One history entry in words: what happened and for how long, then when it was issued. */
+export function accessEventLine(event: Pick<AccessEvent, 'kind' | 'issued_at' | 'starts_at' | 'expires_at' | 'previous_expiry'>, format: (iso: string) => string): { title: string; detail: string } {
+  const extension = event.kind.endsWith('_extension')
+  const from = extension && event.previous_expiry && event.previous_expiry > event.starts_at ? event.previous_expiry : event.starts_at
+  const length = roughDuration(Math.max(1, Math.round((new Date(event.expires_at).getTime() - new Date(from).getTime()) / HOUR)))
+  const what: Record<string, string> = {
+    staff: `Granted ${length}`, code: `Code redeemed · ${length}`, staff_extension: `Extended ${length}`, student_extension: `Student extended ${length}`,
+  }
+  const fallback = event.kind.replaceAll('_', ' ')
+  return { title: what[event.kind] ?? fallback.charAt(0).toUpperCase() + fallback.slice(1), detail: format(event.issued_at) }
+}
+
 /** An exact decimal string without trailing zeros ("8.50" → "8.5"); anything else as sent. */
 export const decimalText = (value: string) => (/^-?\d+(\.\d+)?$/.test(value) ? value.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') : value)
 
@@ -253,6 +315,78 @@ export function assessmentHistoryRow(item: AssessmentHistoryItem) {
   }
 }
 
+/** Status colors: orange to mark, blue to announce, green announced; muted or red for the student's side. */
+export type StatusTone = 'mark' | 'announce' | 'done' | 'muted' | 'bad'
+export type AssessmentAction = 'mark' | 'announce'
+
+/**
+ * What an assessment needs from the instructor: the server's `action` when sent, otherwise the same rule here
+ * (older servers). A pending correction or a complete unannounced result is to announce; submitted work (on time or
+ * late) that isn't fully marked is to mark; an announced result needs nothing.
+ */
+export function assessmentAction(item: AssessmentHistoryItem): AssessmentAction | null {
+  if (item.action !== undefined) return item.action
+  if (item.publication_state === 'pending_correction') return 'announce'
+  if (item.publication_state === 'published' || item.publication) return null
+  if (item.complete && item.score !== null) return 'announce'
+  return item.work === 'submitted' || item.work === 'late' ? 'mark' : null
+}
+
+/**
+ * A history row's status and its extra chips. Needs action: To mark (Late, Partly marked), To announce (Late),
+ * Re-announce. Done: Announced. The student's side: Not submitted, In progress, Missing, Excused.
+ */
+export function assessmentStatus(item: AssessmentHistoryItem): { label: string; tone: StatusTone; action: AssessmentAction | null; chips: string[] } {
+  const action = assessmentAction(item)
+  const late = item.work === 'late' ? ['Late'] : []
+  if (action === 'mark') return { label: 'To mark', tone: 'mark', action, chips: [...late, ...(item.score !== null ? ['Partly marked'] : [])] }
+  if (action === 'announce') {
+    return item.publication_state === 'pending_correction'
+      ? { label: 'Re-announce', tone: 'announce', action, chips: [] }
+      : { label: 'To announce', tone: 'announce', action, chips: late }
+  }
+  if (item.publication) return { label: 'Announced', tone: 'done', action, chips: late }
+  switch (item.work) {
+    case 'expected': return { label: 'Not submitted', tone: 'muted', action, chips: [] }
+    case 'in_progress': return { label: 'In progress', tone: 'muted', action, chips: [] }
+    case 'excused': return { label: 'Excused', tone: 'muted', action, chips: [] }
+    case 'not_received': case 'missing': return { label: 'Missing', tone: 'bad', action, chips: [] }
+    case null: return { label: 'No work', tone: 'muted', action, chips: [] }
+    default: return { label: WORK_LABEL[item.work] ?? item.work.replaceAll('_', ' '), tone: 'muted', action, chips: late }
+  }
+}
+
+/** Needs action ordered as the server sends it: to mark first, then to announce, each newest first (served order). */
+export const needsActionFirst = <T extends AssessmentHistoryItem>(items: readonly T[]): T[] =>
+  [...items.filter((i) => assessmentAction(i) === 'mark'), ...items.filter((i) => assessmentAction(i) === 'announce')]
+
+/**
+ * The figures an assessment history row is drawn from: the announced percentage (null until announced, or without a
+ * maximum), the private marking percentage while it differs from or precedes the announcement, and the marks text
+ * (announced, else private marking).
+ */
+export function assessmentVisual(item: AssessmentHistoryItem) {
+  const percent = (value: string | null | undefined, max: string | null | undefined) => {
+    const v = Number(value)
+    const m = Number(max)
+    return value != null && max != null && Number.isFinite(v) && m > 0 ? Math.round((v / m) * 100) : null
+  }
+  const announced = item.publication ? percent(item.publication.total, item.publication.max_score ?? item.maximum) : null
+  const marking = percent(item.score, item.maximum)
+  const max = item.publication ? item.publication.max_score ?? item.maximum : item.maximum
+  const value = item.publication ? item.publication.total : item.score
+  return {
+    announced,
+    /** Private marking worth showing: not yet announced, or a pending correction. */
+    marking: marking !== null && (!item.publication || item.publication_state === 'pending_correction') ? marking : null,
+    /** "26 / 30": the announced result, else private marking; null with neither. */
+    marks: value !== null ? `${decimalText(value)}${max ? ` / ${decimalText(max)}` : ''}` : null,
+    /** The marks split for display: the value colored, the maximum gray. */
+    value: value !== null ? decimalText(value) : null,
+    max: value !== null && max ? decimalText(max) : null,
+  }
+}
+
 /** An assessment the profile can open: a history row or an announced result. */
 export type StudentAssessmentLink = Readonly<{ kind: 'exam' | 'assignment'; id: string; title: string }>
 
@@ -266,3 +400,33 @@ export function studentAssessmentRecord(link: StudentAssessmentLink, recordId: s
     artwork: null, artworkColor: null, pending: false, assessment: link.kind, student: recordId,
   }
 }
+
+const ORDINALS: Record<string, number> = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9 }
+const STAGES: [RegExp, string][] = [[/^prep(aratory)?$/, 'Prep'], [/^sec(ondary)?$/, 'Sec'], [/^prim(ary)?$/, 'Prim'], [/^(kg|kindergarten)$/, 'KG']]
+
+/**
+ * A school level as its short form: "Second Secondary" or "Secondary 2" → "Sec 2", "Third Preparatory" → "Prep 3".
+ * Names that are not an ordinal and a known stage (custom or Arabic names) are returned unchanged.
+ */
+export function shortLevel(name: string): string {
+  const words = name.trim().toLowerCase().split(/[\s\-_]+/).filter((w) => w && w !== 'grade' && w !== 'year')
+  if (words.length !== 2) return name
+  const number = (w: string) => ORDINALS[w] ?? (/^\d+(st|nd|rd|th)?$/.test(w) ? parseInt(w, 10) : NaN)
+  const stage = (w: string) => STAGES.find(([re]) => re.test(w))?.[1]
+  const [a, b] = words
+  const [n, s] = Number.isFinite(number(a)) && stage(b) ? [number(a), stage(b)] : Number.isFinite(number(b)) && stage(a) ? [number(b), stage(a)] : [NaN, undefined]
+  if (!s || !(n > 0)) return name
+  return `${s} ${n}`
+}
+
+/** The web's standing wording: "A Student, rising from B Student", or the in-progress count. */
+export function standingSummary(standing: Standing): string {
+  if (standing.tier === null) return `Standing in progress, ${standing.result_count} of 4 results`
+  const from = standing.previous_tier && standing.previous_tier !== standing.tier ? ` from ${standing.previous_tier} Student` : ''
+  const verb = { up_fast: ', rising fast', up: ', rising', down_fast: ', falling fast', down: ', falling', steady: '' }[standing.trend]
+  return `${standing.tier} Student${verb}${standing.trend === 'steady' ? '' : from}`
+}
+
+/** A stored +201XXXXXXXXX number as a dial link and a WhatsApp chat link. */
+export const callUrl = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`
+export const whatsappUrl = (phone: string) => `https://wa.me/${phone.replace(/\D/g, '')}`

@@ -72,6 +72,19 @@ export function formatRecordMeta(record: NormalizedRecord): string | null {
   return parts.length > 0 ? parts.join(' · ') : null
 }
 
+/** The meta line beside a level badge (chat bubbles): pending state, info that is not the level, and the time. */
+export function formatRecordDetail(record: NormalizedRecord, levelName: string | null = record.level): string | null {
+  if (record.label === null) return null
+  const level = levelName?.trim().toLowerCase() ?? ''
+  const info = record.info?.trim()
+  const parts = [
+    record.pending ? 'Pending release' : null,
+    info && info.toLowerCase() !== level && !level.includes(info.toLowerCase()) ? info : null,
+    formatCairoDateTime(record.at),
+  ].filter((part): part is string => !!part)
+  return parts.length ? parts.join(' · ') : null
+}
+
 /**
  * Subtitle for compact linked-record strip cards: level when available, or record type
  * for exams/assignments without a uniform audience level. Null when unavailable.
