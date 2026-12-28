@@ -236,6 +236,19 @@ export function HomeHost({ service, scope, preferred, onSelect, entrance, onScan
         context={context}
         service={work}
         {...workModal}
+        onOpenLesson={
+          recordsOpenLessonRef.current
+            ? (lessonTarget) => {
+                setWorkModal(null);
+                setTimeout(() => recordsOpenLessonRef.current?.(lessonTarget), Platform.OS === "ios" ? 320 : 0);
+              }
+            : seams.navigation?.openLesson
+              ? (lessonTarget) => {
+                  setWorkModal(null);
+                  setTimeout(() => seams.navigation?.openLesson?.({ ...lessonTarget, unitId: null }), Platform.OS === "ios" ? 320 : 0);
+                }
+              : undefined
+        }
         close={() => setWorkModal(null)}
       />
     )}
