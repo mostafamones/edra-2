@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { InlineBone } from '../../design/components.tsx'
 import type { NavigationBarProps } from '../../features/assignments/platform.ts'
 import type { BarItem, HeaderProps } from '../../features/sessions/screens/platform.ts'
 import { type, useColors } from '../../features/sessions/screens/theme.ts'
@@ -7,7 +8,7 @@ import { FeatureIcon } from './FeatureIcon.tsx'
 function Action({ item }: { item?: BarItem }) {
   const colors = useColors()
   if (!item) return null
-  if (item.busy) return <ActivityIndicator accessibilityLabel="In progress" style={styles.action} />
+  if (item.busy) return <InlineBone width={20} height={20} radius={10} label="In progress" style={styles.action} />
   const color = item.disabled ? colors.secondary : colors.accentText
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={item.title} accessibilityState={{ disabled: !!item.disabled }}
@@ -19,13 +20,16 @@ function Action({ item }: { item?: BarItem }) {
   )
 }
 
-export function Header({ title, leading, trailing, search }: HeaderProps) {
+export function Header({ title, subtitle, leading, trailing, search }: HeaderProps) {
   const colors = useColors()
   return (
     <View style={styles.header}>
       <View style={styles.row}>
         <View style={styles.side}>{leading ? <Action item={leading} /> : null}</View>
-        <Text numberOfLines={1} accessibilityRole="header" style={[type.headline, styles.title, { color: colors.label }]}>{title}</Text>
+        <View style={styles.titles} accessible accessibilityRole="header" accessibilityLabel={[title, subtitle].filter(Boolean).join(', ')}>
+          <Text numberOfLines={1} style={[type.headline, styles.title, { color: colors.label }]}>{title}</Text>
+          {!!subtitle && <Text numberOfLines={1} style={[type.footnote, styles.title, { color: colors.secondary }]}>{subtitle}</Text>}
+        </View>
         <View style={[styles.side, styles.sideEnd]}>{trailing ? <Action item={trailing} /> : null}</View>
       </View>
       {search && (
@@ -68,7 +72,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 8 },
   side: { minWidth: 64, maxWidth: '38%', alignItems: 'flex-start', justifyContent: 'center' },
   sideEnd: { alignItems: 'flex-end' },
-  title: { flex: 1, textAlign: 'center' },
+  titles: { flex: 1, minWidth: 0 },
+  title: { textAlign: 'center' },
   action: { minWidth: 44, minHeight: 44, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, paddingLeft: 12 },
   input: { flex: 1, minHeight: 44, paddingRight: 12 },

@@ -2,6 +2,10 @@ import type { ApiClient } from '../core/api.ts'
 import { Model } from '../core/model.ts'
 import type { AcademyContext, AccountScope } from '../core/ownership.ts'
 import { AcademiesController, type Academy } from '../features/access/academies.ts'
+import { AccountApi, type Upload } from '../features/account/api.ts'
+import { AccountModel } from '../features/account/model.ts'
+import { PushDevices, type DeviceIdStore, type PushPermission, type TokenSource } from '../features/account/push.ts'
+import type { AccountPage } from '../features/home/SettingsScreen.tsx'
 import type { AuthController, SelectionStore } from '../features/access/auth.ts'
 import type { AssignmentRouteSummary } from '../features/assignments/workspace.ts'
 import { AssignmentsModel, markingGuard, type MarkingGuard } from '../features/assignments/assignments.ts'
@@ -15,7 +19,8 @@ import { OtherChats } from '../features/home/otherChats.ts'
 import { ProfileModel } from '../features/home/profile.ts'
 import { AcademyRead } from '../features/home/read.ts'
 import { TimetableModel } from '../features/teaching/timetable.ts'
-import type { TeachingPage } from '../features/teaching/TeachingPage.tsx'
+import type { TeachingPage } from '../features/teaching/pages.ts'
+import type { TeachingView } from '../features/teaching/ui.tsx'
 import { SchedulesModel } from '../features/sessions/schedules.ts'
 import { StartSessionModel } from '../features/sessions/start.ts'
 import type { AppServices, ShellTab } from './contract.ts'
@@ -27,7 +32,17 @@ export type ShellDeps = Readonly<{
   client: ApiClient
   selection: SelectionStore
   services: AppServices
+  /** Device pieces of the account settings; absent (tests, no native modules), pictures can't upload and no push registers. */
+  device?: AccountDevice
 }>
+
+export type AccountDevice = Readonly<{
+  upload: Upload
+  push?: Readonly<{ tokens: TokenSource; store: DeviceIdStore; permission: () => Promise<PushPermission> }>
+}>
+
+/** An account page pushed after Settings on the stack that holds it. */
+export type AccountRoute = Readonly<{ key: string; page: AccountPage }>
 
 /**
  * A voluntary academy switch while a marking sheet is open. `marks`: Save (or Retry) / Discard / Keep editing;
@@ -66,8 +81,23 @@ export class Shell extends Model {
   assignment: AssignmentRouteSummary | null = null
   /** Home's history. Settings is account-level, so an academy change keeps it; conversations close. */
   homePath: readonly HomeRoute[] = []
-  /** Incremented when a Home shortcut explicitly asks Teaching to show today's Agenda. */
+  /** The tab a chat was opened from (another page's notifications); backing out of Home's stack returns there. */
+  private homeReturn: ShellTab | null = null
+  /** Settings pushed on another tab's stack from its top bar picture, so back stays on that tab. */
+  settingsTab: ShellTab | null = null
+  settingsKey = 'settings'
+  /** Incremented when Home explicitly asks Teaching to show its Agenda (on `agendaDay`, or today). */
   agendaRequests = 0
+  /** The academy-local day the latest agenda request opens on; null for today. */
+  agendaDay: string | null = null
+  /** The view Teaching shows (Agenda, Groups, or Sessions' Schedules and History); a destination selects it. */
+  teachingView: TeachingView = 'agenda'
+  /** Incremented when the navigation's Search button asks the Students directory to focus its search field. */
+  searchRequests = 0
+  /** Account pages pushed after Settings (Edit profile, Phone number, Notifications), on Settings' own stack. */
+  accountPath: readonly AccountRoute[] = []
+  /** This device's notification permission, as last checked (never asked outside Settings > Notifications). */
+  pushPermission: PushPermission = 'unavailable'
 
   readonly academies: AcademiesController
   /** The account's own name and picture; account-level, so academy changes keep it. */
@@ -90,6 +120,11 @@ export class Shell extends Model {
   readonly chats: AcademyRead<readonly Chat[]>
   /** Private chats from the account's other academies, shown with the selected academy's chats. */
   readonly otherChats: OtherChats
+  /** The account's names, picture, login phone and preferences (`/api/v1/account`); account-level like the profile. */
+  readonly account: AccountModel
+  readonly accountApi: AccountApi
+  /** This device's push registration; null without the native notifications module. */
+  readonly push: PushDevices | null
 
   private readonly deps: ShellDeps
   private readonly api: ReturnType<typeof bindRequestPort>
@@ -140,6 +175,18 @@ export class Shell extends Model {
     const inbox = (id: string) => `api/v1/academies/${encodeURIComponent(id)}/concerns?status=ongoing&limit=${HOME_CHATS}`
     this.chats = new AcademyRead({ ...read, path: inbox, decode: decodeInbox })
     this.otherChats = new OtherChats({ api: client, scope, path: inbox, onUnauthenticated })
+    const upload = deps.device?.upload ?? (async () => { throw new Error('unavailable') })
+    this.accountApi = new AccountApi({ api: client, signal: scope.signal, newId: services.newId, upload })
+    const push = deps.device?.push
+    this.push = push ? new PushDevices({ api: this.accountApi, tokens: push.tokens, store: push.store, newId: services.newId, isActive: () => scope.isActive }) : null
+    this.account = new AccountModel({
+      api: this.accountApi,
+      scope,
+      onUnauthenticated,
+      // A new name or picture shows in Settings and every top bar (the profile also renews the picture URL).
+      onIdentityChanged: () => void this.profile.load(),
+      onPreferences: (preferences) => void this.push?.sync(this.pushPermission, preferences),
+    })
     // A started (or opened) session: its identity comes from the server acknowledgment.
     this.start.subscribe(() => {
       const destination = this.start.destination
@@ -151,13 +198,45 @@ export class Shell extends Model {
 
   selectTab = (tab: ShellTab) => {
     if (tab === this.tab) return
+    // Choosing a tab by hand replaces any remembered return, so a later back never jumps somewhere stale.
+    this.homeReturn = null
+    this.setTab(tab)
+    this.changed()
+  }
+
+  /**
+   * Every tab change goes through here. Settings pushed over a tab belongs to that visit: leaving the tab closes it,
+   * so it never waits on top of the tab's stack while records are pushed beneath it.
+   */
+  private setTab(tab: ShellTab) {
+    if (this.settingsTab && this.settingsTab !== tab) {
+      this.settingsTab = null
+      this.accountPath = []
+    }
     this.tab = tab
+  }
+
+  setTeachingView = (view: TeachingView) => {
+    if (view === this.teachingView) return
+    this.teachingView = view
+    this.changed()
+  }
+
+  /** The navigation's Search button: the Students directory with its search field focused. */
+  showSearch = () => {
+    this.setTab('students')
+    this.searchRequests += 1
     this.changed()
   }
 
   /** Opens Teaching's Agenda root from Home's Live Sessions shortcut without disturbing ordinary tab state. */
-  showLiveSessions = () => {
-    this.tab = 'teaching'
+  showLiveSessions = () => this.showAgenda(null)
+
+  /** Teaching's Agenda on an academy-local day (Home's Tomorrow rows), or today for null. */
+  showAgenda = (day: string | null) => {
+    this.agendaDay = day
+    this.setTab('teaching')
+    this.teachingView = 'agenda'
     this.sessionsPath = []
     this.agendaRequests += 1
     this.changed()
@@ -176,38 +255,109 @@ export class Shell extends Model {
 
   /** From Home or Teaching's agenda: the Teaching tab with only this session open. */
   showSession = (session: SessionRouteTarget) => {
-    this.tab = 'teaching'
+    this.setTab('teaching')
     this.sessionsPath = [this.route(session)]
     this.changed()
   }
 
   /** Opens (or, with null, closes) an assessment workspace; from Home it also selects Assessments. */
   openAssignment = (assignment: AssignmentRouteSummary | null) => {
-    if (assignment) this.tab = 'assessments'
+    if (assignment) this.setTab('assessments')
     this.assignment = assignment
     this.changed()
   }
 
   get settingsOpen(): boolean {
-    return this.homePath.some((route) => route.kind === 'settings')
+    return this.settingsTab !== null || this.homePath.some((route) => route.kind === 'settings')
   }
 
-  /** Settings replaces Home's history (it is the account's own page, opened from the header avatar). */
+  /** Settings replaces Home's history (it is the account's own page, opened from Home's top bar picture). */
   openSettings = () => {
-    this.homePath = [{ key: `settings#${++this.pushes}`, kind: 'settings' }]
+    // One Settings at a time: Home's replaces any pushed over another tab.
+    this.settingsTab = null
+    this.openOnHome({ key: `settings#${++this.pushes}`, kind: 'settings' }, undefined)
+  }
+
+  /** Settings from a page's top bar picture: pushed over that tab, so back returns to the same page. */
+  openSettingsOn = (tab: ShellTab) => {
+    if (tab === 'home') return this.openSettings()
+    this.setTab(tab)
+    this.settingsTab = tab
+    this.settingsKey = `settings#${++this.pushes}`
+    // A fresh Settings: no account pages left from an earlier visit, and no second Settings on Home.
+    this.accountPath = []
+    this.homePath = this.homePath.filter((route) => route.kind !== 'settings')
     this.changed()
   }
 
-  /** A chat from Home's recent chats, pushed on Home. */
-  openChat = (chat: Chat) => {
-    this.homePath = [{ key: `chat:${chat.id}#${++this.pushes}`, kind: 'conversation', chat }]
+  /** A user pop of Settings pushed on another tab. */
+  closeSettings = () => {
+    if (!this.settingsTab) return
+    this.settingsTab = null
+    this.accountPath = []
     this.changed()
   }
 
-  /** A user pop of the Home stack. */
+  /** An account page from Settings, pushed on the same stack. */
+  openAccountPage = (page: AccountPage) => {
+    if (!this.settingsOpen) return
+    this.accountPath = [...this.accountPath, { key: `account:${page}#${++this.pushes}`, page }]
+    this.changed()
+  }
+
+  /** A user pop back to `length` account pages (0 shows Settings again). */
+  popAccount = (length: number) => {
+    if (length >= this.accountPath.length) return
+    this.accountPath = this.accountPath.slice(0, Math.max(0, length))
+    this.changed()
+  }
+
+  /** Checks (never asks) the notification permission, then registers or removes this device to match. */
+  refreshPush = async () => {
+    const check = this.deps.device?.push?.permission
+    if (!check) return
+    const permission = await check().catch(() => 'unavailable' as const)
+    if (!this.deps.scope.isActive) return
+    this.setPushPermission(permission)
+  }
+
+  setPushPermission = (permission: PushPermission) => {
+    if (permission !== this.pushPermission) {
+      this.pushPermission = permission
+      this.changed()
+    }
+    void this.push?.sync(permission, this.account.preferences)
+  }
+
+  /**
+   * A chat from Home's recent chats or the notifications bell, pushed on Home. Opened `from` another tab, backing out
+   * of it returns to that tab.
+   */
+  openChat = (chat: Chat, from?: ShellTab) => {
+    this.openOnHome({ key: `chat:${chat.id}#${++this.pushes}`, kind: 'conversation', chat }, from)
+  }
+
+  private openOnHome(route: HomeRoute, from: ShellTab | undefined) {
+    if (from !== undefined) {
+      this.homeReturn = from === 'home' ? null : from
+      this.setTab('home')
+    }
+    this.homePath = [route]
+    this.accountPath = []
+    this.changed()
+  }
+
+  /** A user pop of the Home stack; account pages after Home's Settings count as part of it. */
   popHome = (length: number) => {
+    const settingsOnHome = this.homePath.at(-1)?.kind === 'settings'
+    if (settingsOnHome && this.accountPath.length && length >= this.homePath.length) return this.popAccount(length - this.homePath.length)
     if (length >= this.homePath.length) return
+    if (settingsOnHome) this.accountPath = []
     this.homePath = this.homePath.slice(0, Math.max(0, length))
+    if (!this.homePath.length && this.homeReturn) {
+      this.setTab(this.homeReturn)
+      this.homeReturn = null
+    }
     this.changed()
     // Back on Home: unread counts may have changed.
     if (!this.homePath.length) this.loadChats(this.academies.context)
@@ -282,9 +432,10 @@ export class Shell extends Model {
     }
   }
 
-  /** Settings' Sign out; also reachable with zero academies. */
+  /** Settings' Sign out; also reachable with zero academies. This device's push token goes first (bounded). */
   signOut = () => {
-    void this.deps.auth.signOut()
+    if (!this.push) return void this.deps.auth.signOut()
+    void this.push.unregister().catch(() => {}).finally(() => void this.deps.auth.signOut())
   }
 
   /**
@@ -293,6 +444,8 @@ export class Shell extends Model {
    */
   foreground = async () => {
     void this.profile.load()
+    void this.account.load()
+    void this.refreshPush()
     if (!(await this.academies.revalidate())) return
     const context = this.academies.context
     await Promise.all([this.sessions.load(context), this.timetable.load(context), this.home.load(context), this.chats.load(context),
@@ -312,15 +465,19 @@ export class Shell extends Model {
   }
 
   /**
-   * Switching or losing an academy (suspension, removal) returns to Home and leaves its screens, which cancels
-   * their work and drops pending edits, scan confirmations and any unacknowledged start, then loads the new
-   * academy's lists.
+   * Switching an academy stays on the current destination while clearing academy-scoped pushed routes, pending
+   * edits, scan confirmations and any unacknowledged start, then loads the new academy's lists. Losing access
+   * (`context === null`) returns to Home so the academy chooser can take over.
    */
   private contextChanged(context: AcademyContext | null) {
-    this.tab = 'home'
+    if (!context) {
+      this.setTab('home')
+      this.teachingView = 'agenda'
+    }
     this.homePath = this.homePath.filter((route) => route.kind === 'settings')
     this.sessionsPath = []
     this.assignment = null
+    this.agendaDay = null
     this.start.reset()
     void this.sessions.load(context)
     // Prefetch the start picker's schedules so it opens already populated.

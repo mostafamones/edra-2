@@ -130,7 +130,7 @@ describe('openRecord', () => {
       false,
     )
 
-    // Exam result with student pushes exam + examStudent
+    // Exam result with student opens the exam workspace on that student
     assert.equal(
       openRecord(
         makeRecord({ kind: 'result', id: 'res-1', destination: 'ex-1', assessment: 'exam', student: 'stu-rec-1', label: 'Mariam · Unit 2' }),
@@ -140,16 +140,9 @@ describe('openRecord', () => {
     )
     assert.deepEqual(
       learning.path.map((r) =>
-        r.kind === 'exam'
-          ? { kind: r.kind, examId: r.examId }
-          : r.kind === 'examStudent'
-            ? { kind: r.kind, examId: r.examId, recordId: r.recordId }
-            : null,
+        r.kind === 'exam' ? { kind: r.kind, examId: r.examId, recordId: r.recordId } : null,
       ),
-      [
-        { kind: 'exam', examId: 'ex-1' },
-        { kind: 'examStudent', examId: 'ex-1', recordId: 'stu-rec-1' },
-      ],
+      [{ kind: 'exam', examId: 'ex-1', recordId: 'stu-rec-1' }],
     )
 
     // Exam submission without student pushes only exam
@@ -160,7 +153,7 @@ describe('openRecord', () => {
       ),
       true,
     )
-    assert.equal(learning.path.length, 3)
+    assert.equal(learning.path.length, 2)
 
     // Assignment submission routes to assignment workspace
     assert.equal(
@@ -173,7 +166,18 @@ describe('openRecord', () => {
     assert.deepEqual(calls, [
       ['selectTab', 'assessments'],
       ['selectTab', 'assessments'],
-      ['openAssignment', { id: 'as-9', title: 'HW 9' }],
+      ['openAssignment', { id: 'as-9', title: 'HW 9', focusRecordId: 'stu-rec-1' }],
     ])
+
+    // Assignment result without a student opens only the workspace
+    calls.length = 0
+    assert.equal(
+      openRecord(
+        makeRecord({ kind: 'result', id: 'res-9', destination: 'as-9', assessment: 'assignment', student: '  ', label: 'HW 9' }),
+        targets,
+      ),
+      true,
+    )
+    assert.deepEqual(calls, [['openAssignment', { id: 'as-9', title: 'HW 9' }]])
   })
 })

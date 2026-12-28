@@ -1,114 +1,51 @@
 {
   "fill" : {
-    "automatic-gradient" : "display-p3:0.21985,0.50195,0.24719,1.00000"
+    "automatic-gradient" : "display-p3:0.26978,0.52832,0.38721,1.00000"
   },
   "groups" : [
     {
-      "blur-material" : 0.5,
       "layers" : [
         {
-          "blend-mode-specializations" : [
-            {
-              "value" : "multiply"
-            },
-            {
-              "appearance" : "dark",
-              "value" : "normal"
-            }
-          ],
+          "blend-mode" : "soft-light",
           "fill-specializations" : [
             {
               "value" : {
-                "solid" : "display-p3:0.82299,1.00000,0.83311,1.00000"
+                "solid" : "display-p3:0.92820,0.92867,0.96783,1.00000"
               }
             },
             {
               "appearance" : "dark",
-              "value" : "none"
-            },
-            {
-              "appearance" : "tinted",
               "value" : {
-                "linear-gradient" : [
-                  "display-p3:0.38433,0.63822,0.40894,1.00000",
-                  "display-p3:0.21985,0.50195,0.24719,1.00000"
-                ],
-                "orientation" : {
-                  "start" : {
-                    "x" : 1,
-                    "y" : 1
-                  },
-                  "stop" : {
-                    "x" : 0,
-                    "y" : 0
-                  }
-                }
+                "automatic-gradient" : "display-p3:0.96783,0.91772,0.95558,1.00000"
               }
             }
           ],
-          "glass-specializations" : [
-            {
-              "value" : true
-            },
-            {
-              "appearance" : "dark",
-              "value" : false
-            }
-          ],
-          "hidden" : false,
-          "image-name" : "EDRA.svg",
-          "name" : "EDRA",
+          "glass" : true,
+          "image-name" : "edra-staff.svg",
+          "name" : "edra-staff",
           "position" : {
-            "scale" : 0.93,
+            "scale" : 8,
             "translation-in-points" : [
-              0.37757944221391426,
-              1.164081027127395e-06
+              0,
+              0
             ]
           }
         }
       ],
-      "shadow-specializations" : [
-        {
-          "value" : {
-            "kind" : "layer-color",
-            "opacity" : 0.5
-          }
-        },
-        {
-          "appearance" : "dark",
-          "value" : {
-            "kind" : "neutral",
-            "opacity" : 0.5
-          }
-        }
-      ],
-      "specular-specializations" : [
-        {
-          "value" : true
-        },
-        {
-          "appearance" : "light",
-          "value" : false
-        }
-      ],
-      "translucency-specializations" : [
-        {
-          "value" : {
-            "enabled" : true,
-            "value" : 0.5
-          }
-        },
-        {
-          "appearance" : "tinted",
-          "value" : {
-            "enabled" : true,
-            "value" : 0.2
-          }
-        }
-      ]
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.5
+      }
     }
   ],
   "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
     "squares" : "shared"
   }
 }

@@ -6,14 +6,14 @@ import { FONTS } from "../design/fonts";
 import { useChromeColors } from "./colors";
 
 /** Photos-style root header: large title, academy name beneath, optional trailing control. */
-export function PageHeader({ title, subtitle, trailing }: { title: string; subtitle?: string; trailing?: (diameter: number) => ReactNode }) {
+export function PageHeader({ title, subtitle, trailing, topInset = 8 }: { title: string; subtitle?: string; trailing?: (diameter: number) => ReactNode; topInset?: number }) {
   const { top } = useSafeAreaInsets();
   const colors = useChromeColors();
   // Sizes measured from Photos on a 393 pt wide iPhone, scaled to this width (as the SwiftUI shell).
   const scale = useWindowDimensions().width / 393;
-  const titleSize = 29 * scale;
+  const titleSize = 26 * scale;
   return (
-    <View style={[styles.header, { paddingTop: top + 8 }]}>
+    <View style={[styles.header, { paddingTop: top + topInset }]}>
       <View style={styles.row}>
         <View style={styles.text}>
           <Text
@@ -21,7 +21,7 @@ export function PageHeader({ title, subtitle, trailing }: { title: string; subti
             numberOfLines={2}
             style={[
               styles.title,
-              { fontSize: titleSize, color: colors.label },
+              { fontSize: titleSize, letterSpacing: -0.4 * scale, color: colors.label },
               Platform.OS === "ios" && { lineHeight: Math.round(titleSize * 1.15) },
             ]}
           >
@@ -40,7 +40,8 @@ export function PageHeader({ title, subtitle, trailing }: { title: string; subti
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: 20, paddingBottom: 14 },
+  // Same 20pt edge as the page's top bar, so the picture and the title share one line.
+  header: { paddingHorizontal: 20, paddingBottom: 6 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   text: { flex: 1, minWidth: 0 },
   // Approved type scale: Poppins SemiBold page titles, Figtree for the academy line.

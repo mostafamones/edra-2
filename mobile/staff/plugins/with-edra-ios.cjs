@@ -68,7 +68,10 @@ module.exports = function withEdraIOS(config) {
       const bold = join(catalog, name.replace(/\.imageset$/, '-bold.imageset'));
       cpSync(join(icons, name), bold, { recursive: true });
       for (const svg of readdirSync(bold).filter((entry) => entry.endsWith('.svg'))) {
-        writeFileSync(join(bold, svg), boldSvg(readFileSync(join(bold, svg))));
+        const source = String(readFileSync(join(bold, svg)));
+        // Filled brand logos (WhatsApp) have no stroke to thicken; their bold copy stays as drawn.
+        if (!source.includes('stroke-width=')) continue;
+        writeFileSync(join(bold, svg), boldSvg(source));
       }
     }
     // Expo's template catalog has no AccentColor, so PlatformColor('AccentColor') would resolve to no colour.

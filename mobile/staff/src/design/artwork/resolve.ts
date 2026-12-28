@@ -10,5 +10,5 @@ export function resolveArtwork({ artwork, artwork_color }: ArtworkFields) {
   const primary = normalizeHex(artwork_color) ?? readPrimary(source)
   if (!primary) return null
   const colors = palette(primary)
-  return { xml: recolor(source, primary), start: colors['bg-from'], end: colors['bg-to'] }
+  return { xml: recolor(source, primary), start: colors['bg-from'], end: colors['bg-to'], accent: colors.accent }
 }
