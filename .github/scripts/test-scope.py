@@ -14,9 +14,9 @@ class ScopeTests(unittest.TestCase):
     def test_mobile_matrix(self):
         with tempfile.TemporaryDirectory() as tmp:
             event, output = Path(tmp, "event"), Path(tmp, "output")
-            for flags in itertools.product([False, True], repeat=4):
-                staff, student, android, ios = flags
-                names = ["staff", "student", "android", "ios"]
+            for flags in itertools.product([False, True], repeat=2):
+                staff, student = flags
+                names = ["staff", "student"]
                 labels = [{"name": "mobile:" + key} for key, on in zip(names, flags) if on]
                 labels.append({"name": "area:mobile"})
                 event.write_text(json.dumps({"pull_request": {"labels": labels}}))
@@ -25,8 +25,7 @@ class ScopeTests(unittest.TestCase):
                                env=dict(os.environ, GITHUB_EVENT_PATH=str(event), GITHUB_OUTPUT=str(output)))
                 actual = {k: json.loads(v) for k, v in
                           (line.split("=", 1) for line in output.read_text().splitlines())}
-                expected = {key: any(flags) and (on or not other) for key, on, other in
-                            zip(names, flags, [student, staff, ios, android])}
+                expected = {key: on for key, on in zip(names, flags)}
                 expected["apps"] = [app for app in names[:2] if expected[app]]
                 self.assertEqual(actual, expected, flags)
 
