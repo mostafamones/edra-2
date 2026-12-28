@@ -14,6 +14,8 @@ Use current credentials per request, controlled refresh and secure platform stor
 
 Use native accessibility, safe areas, keyboard handling and text sizing. Ordinary app icons follow the shared Hugeicons rule. The app bundles [Hugeicons assets](../staff/assets/hugeicons/ATTRIBUTION.md) at stroke width 1.5, with a heavier iOS Bold Text variant. Brand logos use official assets and brand colors unless a different variant is explicitly specified. Browser primitives do not define native components. Keep necessary native dependencies and committed resolution files.
 
+Shared staff visual behavior is documented in [Staff UI](staff-ui.md). Keep scroll edges, linked-record sheet identity, lesson artwork, loading states, filters, and predictive prefetching in the shared primitives described there.
+
 ## Checks
 
 Follow [the current iPhone build/run setup](../README.md). Verify affected auth refresh/sign-out, API failures, cancellation, tenant/context handling and retry behavior. Camera changes require relevant device evidence. Distinguish source, compilation, runtime and distribution checks; signed release is not established by a local build.
