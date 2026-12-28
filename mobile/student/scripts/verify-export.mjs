@@ -221,11 +221,14 @@ for (const platform of ["ios", "android"]) {
 }
 for (const path of bundles) {
   const contents = readFileSync(path, "latin1");
+  // Hermes bundles are binary bytecode. Restrict credential matching to printable
+  // runs so arbitrary byte sequences cannot look like a secret prefix.
+  const printableContents = contents.replace(/[^\x20-\x7E]/g, " ");
   for (const marker of MARKERS) {
     if (contents.includes(marker)) failures.push(`${relative(dir, path)} contains development-only "${marker}"`);
   }
   for (const [name, test] of SECRETS) {
-    if (test(contents)) failures.push(`${relative(dir, path)} contains secret material (${name})`);
+    if (test(printableContents)) failures.push(`${relative(dir, path)} contains secret material (${name})`);
   }
 }
 
