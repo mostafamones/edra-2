@@ -11,7 +11,7 @@ import { focus, heading } from "./shared";
 
 /** Latest ended sessions with their attendance; drafts are labelled rather than mixed with official results. */
 export function RecentSessions({ sessions, base }: { sessions: NonNullable<Overview["recent"]>; base: string }) {
-  return <Card aria-labelledby="home-recent" className="h-full min-w-0 gap-0 rounded-xl py-0 shadow-none">
+  return <Card aria-labelledby="home-recent" className="h-full min-w-0 gap-0 rounded-xl py-0 dark:shadow-none">
     <div className="flex items-center justify-between gap-2 border-b px-5 py-3"><h2 id="home-recent" className={heading}>Recent sessions</h2><Button asChild variant="outline" size="sm"><Link href={`${base}/attendance`}>All sessions<HugeiconsIcon icon={ArrowUpRight01Icon} strokeWidth={1.5} aria-hidden="true" /></Link></Button></div>
     {sessions.length ? <ul className="divide-y">{sessions.map(session => {
       const percent = session.counted ? Math.round(session.attended / session.counted * 100) : null;

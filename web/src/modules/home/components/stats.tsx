@@ -54,7 +54,7 @@ export function HomeStats({ data, base }: { data: Overview; base: string }) {
         <span className={`relative block h-4 text-xs font-medium tabular-nums ${tones[stat.tone]}`}>{stat.change}{stat.change && stat.spark && <span className="font-normal text-muted-foreground"> {stat.versus ?? "vs prior 4 weeks"}</span>}</span>
       </>;
       const box = "relative isolate flex flex-col gap-1.5 overflow-hidden rounded-xl p-5";
-      return <Card key={stat.label} className="rise-in gap-0 rounded-xl p-0 shadow-none" style={rise(index + 1)}>
+      return <Card key={stat.label} className="rise-in gap-0 rounded-xl p-0 dark:shadow-none" style={rise(index + 1)}>
         {stat.href ? <Link href={stat.href} className={`group ${box} transition-colors hover:bg-muted/30 ${focus}`}>{body}<span className="sr-only">Open {stat.label.toLowerCase()}</span></Link> : <div className={box}>{body}</div>}
       </Card>;
     })}

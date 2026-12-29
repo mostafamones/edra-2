@@ -17,7 +17,7 @@ export function LessonStats({ academyId, lessonId, variant }: { academyId: strin
     { label: "Completed", value: data ? `${data.completed}` : "—", sub: data?.unlocked ? `of ${data.unlocked} students` : null },
   ];
   return <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-    {stats.map((stat, index) => <Card key={stat.label} className={`rise-in gap-1.5 rounded-xl px-5 pt-4 pb-5 shadow-none ${cardVariant(variant)}`} style={rise(index + 2)}>
+    {stats.map((stat, index) => <Card key={stat.label} className={`rise-in gap-1.5 rounded-xl px-5 pt-4 pb-5 dark:shadow-none ${cardVariant(variant)}`} style={rise(index + 2)}>
       <span className="text-sm text-muted-foreground">{stat.label}</span>
       {learning.isPending ? <Skeleton className="h-9 w-16" aria-hidden="true" />
         : <span className="font-heading text-3xl font-semibold tabular-nums tracking-tight">{stat.value}</span>}

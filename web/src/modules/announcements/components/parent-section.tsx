@@ -52,7 +52,7 @@ export function ParentAnnouncements({ source }: { source: Source }) {
   if (pages.isPending) return <Skeleton className="h-40 w-full rounded-2xl" />;
   if (pages.isError) {
     return (
-      <Card className="min-w-0 flex-row items-center gap-3 rounded-2xl p-5 shadow-none sm:p-6" role="alert">
+      <Card className="min-w-0 flex-row items-center gap-3 rounded-2xl p-5 dark:shadow-none sm:p-6" role="alert">
         <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} className="size-4 text-destructive" aria-hidden="true" />
         <span className="flex-1 text-sm">Couldn’t load announcements</span>
         <Button variant="outline" size="sm" onClick={() => void pages.refetch()} disabled={pages.isFetching}>Retry</Button>
@@ -68,7 +68,7 @@ export function ParentAnnouncements({ source }: { source: Source }) {
       : openPreviewNote({ academyId: source.academyId, recordId: source.recordId, id: opened.id })) as Promise<AnnouncementResult<never>>;
   };
   return (
-    <Card className="min-w-0 gap-4 rounded-2xl p-5 shadow-none sm:p-6">
+    <Card className="min-w-0 gap-4 rounded-2xl p-5 dark:shadow-none sm:p-6">
       <h2 className="font-heading text-lg font-semibold tracking-tight">Announcements</h2>
       <NoteList items={items} onOpen={setOpened} showRead={source.kind === "report"} />
       {pages.hasNextPage && (

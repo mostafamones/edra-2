@@ -29,7 +29,7 @@ export function HomeConcerns({ scope }: { scope: ConcernScope }) {
     staleTime: 45 * 60_000,
     gcTime: 50 * 60_000,
   });
-  return <Card aria-labelledby="home-concerns" className="h-full min-w-0 gap-0 rounded-xl py-0 shadow-none">
+  return <Card aria-labelledby="home-concerns" className="h-full min-w-0 gap-0 rounded-xl py-0 dark:shadow-none">
     <div className="flex items-center justify-between gap-2 border-b px-5 py-4"><h2 id="home-concerns" className={heading}>Concerns</h2></div>
     <QueryContent query={{ ...inbox, error: inbox.error as Error | null, data: concerns }} label="concerns" isEmpty={() => false} emptyTitle="No ongoing concerns">
       {list => list.length ? <ul className="divide-y">{list.map(entry => {

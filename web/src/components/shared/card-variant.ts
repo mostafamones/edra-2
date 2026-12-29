@@ -2,5 +2,5 @@
 export type CardVariant = "filled" | "border";
 
 export function cardVariant(variant: CardVariant = "filled") {
-  return variant === "border" ? "border bg-transparent shadow-none" : "";
+  return variant === "border" ? "border bg-transparent shadow-none dark:shadow-none" : "";
 }

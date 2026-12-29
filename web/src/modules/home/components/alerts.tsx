@@ -18,7 +18,7 @@ export function HomeAlerts({ data, live, base, limit = Infinity, className = "" 
   const total = data.attentionCount + (live?.length ?? 0);
   const sessions = live?.slice(0, limit) ?? [];
   const attention = data.attention.slice(0, Math.max(0, limit - sessions.length));
-  return <Card aria-labelledby="home-alerts" className={`min-w-0 gap-0 rounded-xl py-0 shadow-none ${className}`}>
+  return <Card aria-labelledby="home-alerts" className={`min-w-0 gap-0 rounded-xl py-0 dark:shadow-none ${className}`}>
     <div className="flex items-center justify-between gap-2 border-b px-5 py-4"><h2 id="home-alerts" className={heading}>Alerts</h2>{total > 0 && <Badge variant="secondary" className="tabular-nums">{total}</Badge>}</div>
     {total === 0 ? <div className="flex flex-col items-center justify-center gap-2 px-5 py-8 text-center text-sm text-muted-foreground"><HugeiconsIcon icon={CheckmarkCircle02Icon} strokeWidth={1.5} className="size-6" aria-hidden="true" />All caught up</div> : <ul className="divide-y">
       {sessions.map(session => <li key={session.id}><Link href={`${base}/attendance/${session.id}`} className={`flex items-center gap-3 px-5 py-3 transition-colors hover:bg-primary/5 ${focus}`}>

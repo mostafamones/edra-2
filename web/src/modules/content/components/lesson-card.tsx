@@ -106,7 +106,7 @@ export function LessonDetailsCard({ academyId, lesson, document = lesson.draft, 
     </>}
   </div>;
 
-  return <Card className={cn("group/card gap-2.5 rounded-xl p-4 shadow-none", (banner || tile) && "relative isolate overflow-hidden", banner && "pt-20", tile && "flex-row gap-4", cardVariant(variant), className)} {...props}>
+  return <Card className={cn("group/card gap-2.5 rounded-xl p-4 dark:shadow-none", (banner || tile) && "relative isolate overflow-hidden", banner && "pt-20", tile && "flex-row gap-4", cardVariant(variant), className)} {...props}>
     {banner && <ArtworkArt artwork={shown.artwork} color={shown.color} aria-hidden="true"
       className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-24 [mask-image:linear-gradient(to_bottom,black_30%,transparent)]" />}
     {banner && change && <HoverChange lesson={lesson} own={own} onChange={change.onChange} openOnMount={change.openOnMount} zone="absolute inset-x-0 top-0 h-20" className="items-center ps-4" />}
