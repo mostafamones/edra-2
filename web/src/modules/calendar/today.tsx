@@ -16,7 +16,7 @@ export function TodayEvents({ academy }: { academy: AcademyEntry }) {
   useEffect(() => { const timer = setInterval(() => setWall(academyNow()), 60_000); return () => clearInterval(timer); }, []);
   const today = wall.slice(0, 10), now = minutes(wall.slice(11));
   const days = useMemo(() => [today], [today]);
-  const { events } = useCalendarEvents(academy.id, days, today);
+  const { events } = useCalendarEvents(academy.id, days, today, { sessionsOnly: true });
   const sessions = events.filter(event => event.kind === "session");
   const { start, pendingId } = useStartSession(academy.id);
   const [index, setIndex] = useState<number | null>(null);

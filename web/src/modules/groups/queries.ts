@@ -1,6 +1,9 @@
+import { getQueryClient } from "@/lib/query-client";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import { readOfferingTrackLabels } from "@/modules/academies/structure";
+
+export const METADATA_STALE_MS = 5 * 60_000;
 
 export type AcademicYear = { id: string; academy_id: string; start_year: number; starts_on: string; ends_on: string };
 export type Level = { level_id: string; sort_order: number };
@@ -29,8 +32,7 @@ export const groupQueryKey = (academyId: string, groupId: string) => [...groupsR
 /** What references each group. Schedule and student-record mutations invalidate this key. */
 export const groupDependencyQueryKey = (academyId: string) => [...groupsRootKey(academyId), "dependencies"] as const;
 
-/** The academy's active academic year, or null when none is open. */
-export async function loadActiveYear(academyId: string): Promise<AcademicYear | null> {
+async function fetchActiveYear(academyId: string): Promise<AcademicYear | null> {
   const { data, error } = await createClient()
     .from("academic_years")
     .select("id,academy_id,start_year,starts_on,ends_on")
@@ -42,24 +44,51 @@ export async function loadActiveYear(academyId: string): Promise<AcademicYear | 
   return data?.starts_on && data.ends_on ? { ...data, starts_on: data.starts_on, ends_on: data.ends_on } : null;
 }
 
+/** The academy's active academic year, or null when none is open. Deduplicated via the browser QueryClient. */
+export async function loadActiveYear(academyId: string): Promise<AcademicYear | null> {
+  if (typeof window === "undefined") return fetchActiveYear(academyId);
+  return getQueryClient().fetchQuery({
+    queryKey: academicYearQueryKey(academyId),
+    queryFn: () => fetchActiveYear(academyId),
+    staleTime: METADATA_STALE_MS,
+  });
+}
+
 /** Levels, tracks, and display names for an academy; independent of the academic year. */
 export async function loadStructure(academyId: string) {
   const db = createClient();
-  const [levels, tracks, names, activeLevels, activeTracks, trackYearLabels] = await Promise.all([
-    db.from("academy_levels").select("level_id,sort_order").eq("academy_id", academyId).order("sort_order"),
-    db.from("academy_tracks").select("id,level_id,name,sort_order").eq("academy_id", academyId).order("sort_order"),
+  const [levels, tracks, names, trackYearLabels] = await Promise.all([
+    db.from("academy_levels").select("level_id,sort_order,stopped_at").eq("academy_id", academyId).order("sort_order"),
+    db.from("academy_tracks").select("id,level_id,name,sort_order,retired_at").eq("academy_id", academyId).order("sort_order"),
     db.from("global_levels").select("id,name"),
-    db.from("academy_levels").select("level_id,sort_order").eq("academy_id", academyId).is("stopped_at", null).order("sort_order"),
-    db.from("academy_tracks").select("id,level_id,name,sort_order").eq("academy_id", academyId).is("retired_at", null).order("sort_order"),
     readOfferingTrackLabels(academyId, db),
   ]);
-  for (const result of [levels, tracks, names, activeLevels, activeTracks]) if (result.error) throw new Error(result.error.message);
-  const availableLevels = new Set((activeLevels.data ?? []).map(level => level.level_id));
+  for (const result of [levels, tracks, names]) if (result.error) throw new Error(result.error.message);
+  const allLevels = levels.data ?? [];
+  const allTracks = tracks.data ?? [];
+  const activeLevels: Level[] = [];
+  const historicalLevels: Level[] = [];
+  const availableLevels = new Set<string>();
+  for (const row of allLevels) {
+    const entry: Level = { level_id: row.level_id, sort_order: row.sort_order };
+    historicalLevels.push(entry);
+    if (row.stopped_at === null) {
+      activeLevels.push(entry);
+      availableLevels.add(row.level_id);
+    }
+  }
+  const activeTracks: Track[] = [];
+  const historicalTracks: Track[] = [];
+  for (const row of allTracks) {
+    const entry: Track = { id: row.id, level_id: row.level_id, name: row.name, sort_order: row.sort_order };
+    historicalTracks.push(entry);
+    if (row.retired_at === null && availableLevels.has(row.level_id)) activeTracks.push(entry);
+  }
   return {
-    levels: (activeLevels.data ?? []) as Level[],
-    tracks: (activeTracks.data ?? []).filter(track => availableLevels.has(track.level_id)) as Track[],
-    historicalLevels: (levels.data ?? []) as Level[],
-    historicalTracks: (tracks.data ?? []) as Track[],
+    levels: activeLevels,
+    tracks: activeTracks,
+    historicalLevels,
+    historicalTracks,
     trackYearLabels,
     levelNames: Object.fromEntries((names.data ?? []).map((row) => [row.id, row.name])) as Record<string, string>,
   };

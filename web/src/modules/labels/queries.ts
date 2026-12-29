@@ -13,4 +13,4 @@ export async function loadLabels(academyId: string, domain: LabelDomain) {
   return toLabels(data);
 }
 
-export const useLabels = (academyId: string, domain: LabelDomain) => useQuery({ queryKey: labelsQueryKey(academyId, domain), queryFn: () => loadLabels(academyId, domain) });
+export const useLabels = (academyId: string, domain: LabelDomain) => useQuery({ queryKey: labelsQueryKey(academyId, domain), queryFn: () => loadLabels(academyId, domain), staleTime: 5 * 60_000 });
