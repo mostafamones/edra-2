@@ -12,6 +12,8 @@ const membershipRowsSchema = z.array(
   }),
 );
 
+export type AcademyOpenYear = { id: string; academy_id: string; start_year: number; starts_on: string; ends_on: string };
+
 export type AcademyEntry = {
   id: string;
   name: string;
@@ -21,6 +23,8 @@ export type AcademyEntry = {
   /** The profile banner, whose gradient also colors the academy's tile; absent where a read does not include it. */
   bannerArtwork?: string | null;
   bannerColor?: string | null;
+  /** Open academic year joined during SSR layout load; omitted on reads that do not select it. */
+  activeYear?: AcademyOpenYear | null;
 };
 
 /** Active memberships only. RLS also hides a suspended membership from its own member. */

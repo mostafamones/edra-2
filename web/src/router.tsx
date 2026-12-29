@@ -12,6 +12,8 @@ export function getRouter() {
     parseSearch: searchRecord,
     stringifySearch,
     scrollRestoration: true,
+    defaultPreload: "intent",
+    defaultPreloadStaleTime: 30_000,
   });
 }
 

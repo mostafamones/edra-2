@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 const refresh = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/navigation", () => ({ useRouter: () => ({ refresh }) }));
-vi.mock("@/modules/exams", () => ({ StudentExamsError: ({ retry }: { retry: () => void }) => <button onClick={retry}>Retry</button> }));
+vi.mock("@/modules/exams/fallback", () => ({ StudentExamsError: ({ retry }: { retry: () => void }) => <button onClick={retry}>Retry</button> }));
 import { ExamsRouteError, LessonRouteError } from "./student-errors";
 afterEach(() => { cleanup(); refresh.mockClear(); });
 

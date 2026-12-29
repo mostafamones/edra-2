@@ -39,10 +39,10 @@ import { STAFF_SIDEBAR_ICONS, type SidebarIcon } from "../sidebar-icons";
 import { AcademySwitcher } from "./academy-switcher";
 import { QuickCreate } from "./quick-create";
 import { PortalFooter } from "./portal-footer";
-import { useBookingRegistrationStatus } from "@/modules/students";
-import { LiveSessionCard } from "@/modules/sessions";
-import { UploadCard } from "@/modules/content";
-import { useStaffAnnouncementUnread } from "@/modules/announcements";
+import { useBookingRegistrationStatus } from "@/modules/students/sidebar";
+import { LiveSessionCard } from "@/modules/sessions/sidebar";
+import { UploadCard } from "@/modules/content/sidebar";
+import { useStaffAnnouncementUnread } from "@/modules/announcements/shell";
 import { useManagementReturn } from "../use-management-return";
 
 function pageFor(href: string): NavItem {

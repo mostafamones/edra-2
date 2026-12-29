@@ -3,6 +3,7 @@ import { safeNextPath } from '../../modules/auth/return-path'
 import { platformOrigin, type RouteDescriptor } from '../routing'
 import { publicEnv } from '../env/public'
 import { authCookieOptions, isLegacyAuthCookie } from './cookie-policy'
+import { cachedSupabaseJwks } from './jwks'
 import { isPhoneCodeSession } from './session-grade'
 
 export async function updateSession(request: Request, descriptor?: RouteDescriptor) {
@@ -19,7 +20,8 @@ export async function updateSession(request: Request, descriptor?: RouteDescript
       },
     },
   })
-  const { data } = await supabase.auth.getClaims()
+  const jwks = await cachedSupabaseJwks()
+  const { data } = await supabase.auth.getClaims(undefined, jwks ? { jwks } : undefined)
   const user = data?.claims && !isPhoneCodeSession(data.claims) ? data.claims : null
   const url = new URL(request.url); const pathname = url.pathname
   const platform = descriptor?.platform === 'student' ? 'student' : 'staff'

@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
 import { IconSchool } from "@/components/shared/icons";
 
 import { Progress } from "@/components/ui/progress";
 
-/** The delayed loader keeps fast auth checks from flashing a full-screen overlay. */
+/** Shown while the browser verifies its session. */
 export function AuthLoadingOverlay() {
   const [progress, setProgress] = useState(13);
 
@@ -17,18 +16,9 @@ export function AuthLoadingOverlay() {
   }, []);
 
   return (
-    <motion.div
+    <div
       role="status"
       aria-label="Loading your academy"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{
-        opacity: 0,
-        filter: "blur(4px)",
-        scale: 0.98,
-        transition: { duration: 0.4, delay: 0 },
-      }}
-      transition={{ duration: 0.4 }}
       className="fixed inset-0 z-50 flex min-h-screen w-screen flex-col items-center justify-center gap-4 bg-background"
     >
       <div className="flex flex-col items-center gap-2 font-medium">
@@ -38,6 +28,6 @@ export function AuthLoadingOverlay() {
         <h1 className="animate-pulse text-2xl font-semibold">Edra Academy</h1>
       </div>
       <Progress value={progress} className="h-0.5 w-[min(25rem,calc(100vw-3rem))] rounded-full bg-muted" />
-    </motion.div>
+    </div>
   );
 }

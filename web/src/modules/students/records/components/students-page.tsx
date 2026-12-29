@@ -23,7 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { OverlayPanel } from "@/components/ui/overlay-panel";
 import { AcademyGate, useAuth } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
-import { GroupsBoard, groupListQueryKey, loadGroups, loadStructure, structureQueryKey } from "@/modules/groups";
+import { GroupsBoard, groupListQueryKey, loadGroups, loadStructure, METADATA_STALE_MS, structureQueryKey } from "@/modules/groups";
 import { canManageLabels, LabelManager, useLabels, type Label } from "@/modules/labels";
 import {
   clampPageIndex, DEFAULT_PAGE_SIZE, isFiltering, NONE, type PageSize, type SortDescriptor, type StudentListParams,
@@ -124,8 +124,8 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
     // Wait for stored preferences so the first request already uses the saved page size.
     enabled: hydrated,
   });
-  const structureQuery = useQuery({ queryKey: structureQueryKey(academyId), queryFn: () => loadStructure(academyId) });
-  const groupsQuery = useQuery({ queryKey: groupListQueryKey(academyId, false), queryFn: () => loadGroups(academyId) });
+  const structureQuery = useQuery({ queryKey: structureQueryKey(academyId), queryFn: () => loadStructure(academyId), staleTime: METADATA_STALE_MS });
+  const groupsQuery = useQuery({ queryKey: groupListQueryKey(academyId, false), queryFn: () => loadGroups(academyId), staleTime: METADATA_STALE_MS });
   const list = listQuery.data;
   const rows = list?.rows ?? NO_ROWS;
   const catalogQuery = useLabels(academyId, "students");

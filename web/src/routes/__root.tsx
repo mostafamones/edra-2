@@ -1,27 +1,24 @@
-import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useRouter } from "@tanstack/react-router";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import { academyQueryKeys, type AcademyEntry } from "@/modules/academies";
+import { academicYearQueryKey } from "@/modules/groups/year";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/modules/auth";
 import { DeveloperPreviewFrame, FailureStatusChip } from "@/modules/development";
 import { PortalTransition } from "@/components/shared/portal-transition";
-import { getPlatform } from "@/routes/-functions/shell";
+import { getRootShell } from "@/routes/-functions/shell";
 import globals from "@/styles/globals.css?url";
 import fonts from "@/styles/fonts.css?url";
-import noto from "@fontsource-variable/noto-sans-arabic/files/noto-sans-arabic-arabic-wght-normal.woff2?url";
-import geist from "@fontsource-variable/geist-mono/files/geist-mono-latin-wght-normal.woff2?url";
-import poppins400 from "@fontsource/poppins/files/poppins-latin-400-normal.woff2?url";
-import poppins500 from "@fontsource/poppins/files/poppins-latin-500-normal.woff2?url";
 import poppins600 from "@fontsource/poppins/files/poppins-latin-600-normal.woff2?url";
-import poppins700 from "@fontsource/poppins/files/poppins-latin-700-normal.woff2?url";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  loader: () => getPlatform(),
+  loader: () => getRootShell(),
   shouldReload: false,
-  head: ({ loaderData }) => ({ meta: [{ charSet: "utf-8" }, { name: "viewport", content: "width=device-width, initial-scale=1" }, { title: "Edra" }, { name: "description", content: "One place to run your academy." }, ...(loaderData ? [{ name: "edra-platform", content: loaderData }] : [])], links: [
+  head: ({ loaderData }) => ({ meta: [{ charSet: "utf-8" }, { name: "viewport", content: "width=device-width, initial-scale=1" }, { title: "Edra" }, { name: "description", content: "One place to run your academy." }, ...(loaderData?.platform ? [{ name: "edra-platform", content: loaderData.platform }] : [])], links: [
     { rel: "stylesheet", href: globals }, { rel: "stylesheet", href: fonts }, { rel: "icon", href: "/favicon.ico" },
-    ...["/fonts/figtree/figtree-latin-wght-normal.woff2", noto, geist, poppins400, poppins500, poppins600, poppins700].map(href => ({ rel: "preload", href, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const })),
+    ...["/fonts/figtree/figtree-latin-wght-normal.woff2", poppins600].map(href => ({ rel: "preload", href, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const })),
   ] }),
   shellComponent: Document,
   component: Root,
@@ -29,9 +26,23 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorPage,
 });
 function Root() {
-  const initialPlatform = Route.useLoaderData();
+  const { platform: initialPlatform, userId: initialUserId } = Route.useLoaderData();
   const { queryClient } = Route.useRouteContext();
-  return <ThemeProvider><QueryClientProvider client={queryClient}><TooltipProvider><AuthProvider initialPlatform={initialPlatform}><DeveloperPreviewFrame><PortalTransition><Outlet /></PortalTransition></DeveloperPreviewFrame></AuthProvider><Toaster /><FailureStatusChip /></TooltipProvider></QueryClientProvider></ThemeProvider>;
+  const router = useRouter();
+  if (typeof window !== "undefined") {
+    for (const match of router.state.matches) {
+      const data = match.loaderData as { status?: string; userId?: string | null; academy?: AcademyEntry; academies?: AcademyEntry[] } | undefined;
+      if (data?.status === "ok" && data.academy && Array.isArray(data.academies)) {
+        if (data.userId && !queryClient.getQueryState(academyQueryKeys.forUser(data.userId))?.dataUpdatedAt) {
+          queryClient.setQueryData(academyQueryKeys.forUser(data.userId), data.academies);
+        }
+        if (data.academy.activeYear !== undefined && !queryClient.getQueryState(academicYearQueryKey(data.academy.id))?.dataUpdatedAt) {
+          queryClient.setQueryData(academicYearQueryKey(data.academy.id), data.academy.activeYear);
+        }
+      }
+    }
+  }
+  return <ThemeProvider><QueryClientProvider client={queryClient}><TooltipProvider><AuthProvider initialPlatform={initialPlatform} initialUserId={initialUserId}><DeveloperPreviewFrame><PortalTransition><Outlet /></PortalTransition></DeveloperPreviewFrame></AuthProvider><Toaster /><FailureStatusChip /></TooltipProvider></QueryClientProvider></ThemeProvider>;
 }
 function Document({ children }: { children: React.ReactNode }) { return <html lang="en" suppressHydrationWarning className="h-full antialiased"><head><HeadContent /></head><body suppressHydrationWarning className="flex min-h-full flex-col">{children}<Scripts /></body></html>; }
 // A root-level not-found can replace Root, so it carries the theme itself; next-themes ignores a nested provider.

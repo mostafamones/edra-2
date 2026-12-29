@@ -4,6 +4,7 @@ import "@tanstack/react-start/server-only";
 import { createClient as createTokenClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "./database.types";
+import { cachedSupabaseJwks } from "./jwks";
 import { createClient } from "./server";
 import { isPhoneCodeSession } from "./session-grade";
 
@@ -18,8 +19,8 @@ export type Authority = { db: Db; userId: string };
 
 /** The signed-in user from the request's auth cookies, or null. */
 export async function cookieAuthority(): Promise<Authority | null> {
-  const db = await createClient();
-  const { data } = await db.auth.getClaims();
+  const [db, jwks] = await Promise.all([createClient(), cachedSupabaseJwks()]);
+  const { data } = await db.auth.getClaims(undefined, jwks ? { jwks } : undefined);
   const userId = data?.claims?.sub;
   if (!userId || isPhoneCodeSession(data.claims)) return null;
   return { db: db as unknown as Db, userId };
@@ -36,7 +37,8 @@ export async function bearerAuthority(token: string): Promise<Authority | null> 
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
   try {
-    const { data, error } = await db.auth.getClaims(token);
+    const jwks = await cachedSupabaseJwks();
+    const { data, error } = await db.auth.getClaims(token, jwks ? { jwks } : undefined);
     const claims = data?.claims;
     if (error || !claims?.sub || claims.role !== "authenticated" || isPhoneCodeSession(claims)) return null;
     return { db, userId: claims.sub };

@@ -3,7 +3,9 @@ import "@tanstack/react-start/server-only";
 import { cookies } from "@/lib/server/request";
 import { redirect } from "@/lib/navigation";
 
+import { cachedSupabaseJwks } from "../../lib/supabase/jwks";
 import { createClient } from "../../lib/supabase/server";
+import { isPhoneCodeSession } from "../../lib/supabase/session-grade";
 
 import { PENDING_STAFF_INVITE_COOKIE } from "./pending";
 import { isStaffInviteToken } from "./link";
@@ -39,11 +41,13 @@ export async function verifyJoinedMembership(
   db: Awaited<ReturnType<typeof createClient>>,
 ): Promise<StaffJoinState> {
   if (state.kind !== "accepted" && state.kind !== "joined" && state.kind !== "already_member") return state;
-  const { data: { user }, error: authError } = await db.auth.getUser();
+  const jwks = await cachedSupabaseJwks();
+  const { data, error: authError } = await db.auth.getClaims(undefined, jwks ? { jwks } : undefined);
   if (authError) return { kind: "error" };
-  if (!user) return { kind: "unauthenticated" };
+  const userId = data?.claims?.sub;
+  if (!userId || isPhoneCodeSession(data.claims)) return { kind: "unauthenticated" };
   const { data: membership, error } = await db.from("academy_memberships")
-    .select("user_id").eq("academy_id", state.academy.id).eq("user_id", user.id).is("suspended_at", null).maybeSingle();
+    .select("user_id").eq("academy_id", state.academy.id).eq("user_id", userId).is("suspended_at", null).maybeSingle();
   if (error) return { kind: "error" };
   return membership ? state : { kind: "unavailable" };
 }

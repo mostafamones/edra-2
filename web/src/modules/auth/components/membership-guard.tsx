@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { usePathname, useRouter } from "@/lib/navigation";
+import { useRouter } from "@/lib/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { staffAcademyHref } from "@/lib/routing";
@@ -22,11 +22,9 @@ export function MembershipGuard({ academy, userId, role, otherAcademies, childre
   children: ReactNode;
 }) {
   const academyId = academy.id;
-  const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [access, setAccess] = useState<"active" | "suspended" | "removed">("active");
-  const revalidate = useRef<() => void>(() => {});
   const roleRef = useRef(role);
   useEffect(() => { roleRef.current = role; }, [role]);
 
@@ -85,8 +83,9 @@ export function MembershipGuard({ academy, userId, role, otherAcademies, childre
       } catch { /* A connection failure does not mean removal. */ }
       finally { checking = false; }
     };
-    revalidate.current = () => { void check(); };
     const visible = () => { if (document.visibilityState === "visible") void check(); };
+    let subscribed = false;
+    let hadSubscription = false;
     let channel = db.channel(`staff-membership:${userId}:${academyId}`, { config: { private: true } });
     for (const event of MEMBERSHIP_EVENTS) {
       channel = channel.on("broadcast", { event }, ({ payload }) => {
@@ -94,16 +93,24 @@ export function MembershipGuard({ academy, userId, role, otherAcademies, childre
       });
     }
     void db.realtime.setAuth().then(() => {
-      if (active) channel.subscribe((status) => { if (status === "SUBSCRIBED") void check(); });
+      if (active) channel.subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          if (hadSubscription) void check();
+          subscribed = true;
+          hadSubscription = true;
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          subscribed = false;
+        }
+      });
     }).catch(() => { /* Polling and focus checks cover an unavailable realtime connection. */ });
     void check();
-    const interval = setInterval(() => { if (document.visibilityState === "visible") void check(); }, 15000);
+    // Only poll while the realtime channel is not live; broadcast + focus/online handle active channels.
+    const interval = setInterval(() => { if (!subscribed && document.visibilityState === "visible") void check(); }, 15000);
     window.addEventListener("focus", visible);
     window.addEventListener("online", visible);
     document.addEventListener("visibilitychange", visible);
     return () => {
       active = false;
-      revalidate.current = () => {};
       clearInterval(interval);
       window.removeEventListener("focus", visible);
       window.removeEventListener("online", visible);
@@ -112,7 +119,6 @@ export function MembershipGuard({ academy, userId, role, otherAcademies, childre
     };
   }, [academyId, userId, queryClient, router]);
 
-  useEffect(() => { revalidate.current(); }, [pathname]);
   if (access === "removed") return null;
   if (access === "suspended") {
     return <SuspendedAccess academyName={academy.name} retryHref={staffAcademyHref(academy.slug)}

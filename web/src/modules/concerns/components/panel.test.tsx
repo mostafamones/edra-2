@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from "@tanstack/react-router";
 import { advanceBrowserScope } from "@/lib/browser-scope";
 import type { ConcernDetail, ConcernMessage, ConcernThread } from "../validation";
 import { concernKeys } from "../queries";
 import { ConcernLauncher, ConcernPanelProvider, useConcernPanel } from "./panel";
+beforeAll(async () => { await import("./panel-sheet"); });
 import { messageText, typeMessage } from "./editor.testing";
 
 const state = vi.hoisted(() => ({

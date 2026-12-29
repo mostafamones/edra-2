@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 export const getPlatform = createServerFn({ method: "GET" }).handler(async () => (await import("./shell.server")).platform());
+export const getRootShell = createServerFn({ method: "GET" }).handler(async () => (await import("./shell.server")).rootShell());
 export const getSignedIn = createServerFn({ method: "GET" }).handler(async () => (await import("./shell.server")).signedIn());
 export const loadAccount = createServerFn({ method: "GET" }).handler(async () => (await import("./shell.server")).account());
 export const loadOnboarding = createServerFn({ method: "GET" }).handler(async () => (await import("./shell.server")).onboarding());

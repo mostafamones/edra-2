@@ -1,3 +1,6 @@
+import { type QueryClient } from "@tanstack/react-query";
+import { academyQueryKeys, type AcademyEntry } from "@/modules/academies";
+import { academicYearQueryKey } from "@/modules/groups/year";
 import { NoteProvider } from "@/modules/notes/provider";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -8,16 +11,25 @@ import { PortalHeader } from "@/modules/navigation/components/header";
 import { StaffSidebar } from "@/modules/navigation/components/staff-sidebar";
 import { ConcernPanelProvider } from "@/modules/concerns";
 import { NotificationCenter } from "@/modules/notifications";
-import { AnnouncementComposerProvider } from "@/modules/announcements";
+import { AnnouncementComposerProvider } from "@/modules/announcements/shell";
 import { loadStaffAcademy } from "@/routes/-functions/staff";
 import { StaffEntitySheets } from "@/routes/-components/entity-sheets";
+
+function seedAcademyScope(queryClient: QueryClient, userId: string | null, academy: AcademyEntry, academies: AcademyEntry[]) {
+  if (userId && !queryClient.getQueryState(academyQueryKeys.forUser(userId))?.dataUpdatedAt) {
+    queryClient.setQueryData(academyQueryKeys.forUser(userId), academies);
+  }
+  if (academy.activeYear !== undefined && !queryClient.getQueryState(academicYearQueryKey(academy.id))?.dataUpdatedAt) {
+    queryClient.setQueryData(academicYearQueryKey(academy.id), academy.activeYear);
+  }
+}
 
 function AcademyLayout() {
   const result = Route.useLoaderData();
   if (result.status === "suspended") return <SuspendedAccess academyName={result.academyName} retryHref={result.retryHref} otherAcademies={result.otherAcademies} />;
-  const { academy, defaultOpen } = result;
+  const { academy, academies, defaultOpen } = result;
   return (
-    <ScopedAcademyProvider academy={academy}>
+    <ScopedAcademyProvider academy={academy} academies={academies}>
       {/* The sidebar's search menu and the concern panel's record cards open entity sheets too, so they share the stack and its route guard. */}
       <NoteProvider key={academy.id} academyId={academy.id}>
         <StaffEntitySheets academy={academy}>
@@ -42,4 +54,14 @@ function AcademyLayout() {
     </ScopedAcademyProvider>
   );
 }
-export const Route = createFileRoute("/app/$academySlug")({ loader: ({ params }) => loadStaffAcademy({ data: params.academySlug }), shouldReload: ({ cause }) => cause !== "stay", component: AcademyLayout });
+export const Route = createFileRoute("/app/$academySlug")({
+  loader: async ({ params, context }) => {
+    const result = await loadStaffAcademy({ data: params.academySlug });
+    if (result.status === "ok" && typeof window !== "undefined") {
+      seedAcademyScope(context.queryClient, result.userId, result.academy, result.academies);
+    }
+    return result;
+  },
+  shouldReload: ({ cause }) => cause !== "stay",
+  component: AcademyLayout,
+});

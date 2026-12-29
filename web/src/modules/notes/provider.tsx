@@ -1,8 +1,9 @@
-import { useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/modules/auth";
 import { NoteContext } from "./trigger";
 import type { NoteTarget } from "./model";
-import { NoteComposer } from "./composer";
+
+const NoteComposer = lazy(() => import("./composer").then(m => ({ default: m.NoteComposer })));
 
 export function NoteProvider({ children, academyId }: { children: ReactNode; academyId: string }) {
   const { user } = useAuth();
@@ -19,6 +20,6 @@ export function NoteProvider({ children, academyId }: { children: ReactNode; aca
   }
   return <NoteContext.Provider value={user ? open : null}>
     {children}
-    {user && target && <NoteComposer academyId={academyId} userId={user.id} target={target} close={close} />}
+    {user && target && <Suspense fallback={null}><NoteComposer academyId={academyId} userId={user.id} target={target} close={close} /></Suspense>}
   </NoteContext.Provider>;
 }

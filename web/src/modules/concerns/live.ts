@@ -183,10 +183,15 @@ export function useConcernInboxLive(scope: ConcernScope) {
     void (async () => {
       try { await db.realtime.setAuth(); } catch { /* Lists still refresh on their normal schedule. */ }
       if (closed) return;
+      let hadSubscription = false;
       channel.subscribe((state) => {
         if (closed) return;
-        if (state === "SUBSCRIBED") { setStatus("live"); schedule(); }
-        else if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state === "CLOSED") setStatus("degraded");
+        if (state === "SUBSCRIBED") {
+          setStatus("live");
+          // Initial mount queries are already fresh; only catch up after a reconnect or channel rotation.
+          if (hadSubscription || generation > 0) schedule();
+          hadSubscription = true;
+        } else if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state === "CLOSED") setStatus("degraded");
       });
     })();
     return () => {

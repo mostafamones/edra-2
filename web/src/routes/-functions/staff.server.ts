@@ -38,7 +38,8 @@ export async function staffEntry(routerPath: string) {
 export async function staffAcademy(academySlug: string) {
   // Unknown and inaccessible slugs both 404, without an alternative academy.
   if (!validAcademySlug(academySlug)) notFound();
-  const academies = await listStaffAcademies();
+  const [authority, cookieStore] = await Promise.all([cookieAuthority(), cookies()]);
+  const academies = await listStaffAcademies(authority);
   const academy = academies.find(entry => entry.slug === academySlug);
   if (!academy) {
     // Only the caller's own suspended membership or previous removal is disclosed.
@@ -47,8 +48,8 @@ export async function staffAcademy(academySlug: string) {
     if (await wasRemovedFromAcademy(academySlug)) redirect("/onboarding/instructor/join");
     notFound();
   }
-  const defaultOpen = (await cookies()).get("sidebar_state")?.value !== "false";
-  return { status: "ok" as const, academy, defaultOpen };
+  const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
+  return { status: "ok" as const, academy, academies, userId: authority?.userId ?? null, defaultOpen };
 }
 
 export async function academyProfile(slug: string) {
