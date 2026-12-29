@@ -4,7 +4,7 @@ import { type CalendarEvent, minutes, monthGrid, shiftDay, shiftMonth, weekDays 
 import { clockLabel } from "./time";
 import { useCalendarOptions } from "./use-options";
 import type { CalendarView } from "./views";
-import { useWeekStart } from "@/modules/account";
+import { useWeekStart } from "@/modules/account/browser";
 
 type Kinds = ReadonlySet<CalendarEvent["kind"]>;
 

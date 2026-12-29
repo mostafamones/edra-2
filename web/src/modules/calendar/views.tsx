@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { type CalendarEvent, dateLabel, layoutEvents, weekDays } from "./events";
 import type { useCalendar } from "./use-calendar";
 import type { FaceVariant } from "./face";
-import { useWeekStart } from "@/modules/account";
+import { useWeekStart } from "@/modules/account/browser";
 
 export const HOUR = 72;
 // Share of the visible grid above the now line when a week opens.
