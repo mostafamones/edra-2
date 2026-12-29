@@ -48,7 +48,7 @@ function YearLearningRow({ academyId }: { academyId: string }) {
   const label = `${year.startYear}–${year.startYear + 1}`;
   return (
     <SettingsGroup title="Academic year">
-      <Row id="year-learning" title={`Student learning ${label}`}>
+      <Row id="year-learning" title={`Student learning ${label}`} description="Opens lessons and assessments to students this year.">
         {year.startedAt
           ? <Badge>Started</Badge>
           : canManage

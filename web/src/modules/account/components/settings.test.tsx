@@ -31,6 +31,10 @@ vi.mock("../actions", () => ({ saveProfile: vi.fn(), uploadAvatar: vi.fn(), remo
 vi.mock("../preferences", () => ({
   timeFormatKey: (userId: string) => ["account", "time-format", userId] as const,
   useTimeFormat: () => ({ isPending: false, isError: false, format: "24h", userId: state.user?.id, refetch: vi.fn() }),
+  weekStartKey: (userId: string) => ["account", "week-start", userId] as const,
+  useWeekStart: () => ({ isPending: false, isError: false, value: "sunday", day: 0, userId: state.user?.id, refetch: vi.fn() }),
+  desktopAlertsKey: (userId: string) => ["account", "desktop-alerts", userId] as const,
+  useDesktopAlerts: () => ({ isPending: false, isError: false, data: { messages: true, mentions: true, added: true }, userId: state.user?.id, refetch: vi.fn() }),
 }));
 vi.mock("../queries", () => ({
   accountQueryKeys: {
@@ -44,6 +48,9 @@ vi.mock("../queries", () => ({
 }));
 
 import { AccountSettings } from "./settings";
+
+// The theme control measures its segments.
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
 afterEach(cleanup);
 
