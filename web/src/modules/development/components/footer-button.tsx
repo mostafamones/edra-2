@@ -21,7 +21,7 @@ export function DeveloperModeButton({ className }: { className?: string }) {
       aria-label="Developer mode"
       aria-pressed={active}
       disabled={pending}
-      className={cn(active ? "text-sidebar-foreground" : "text-sidebar-foreground/75", className)}
+      className={cn(active ? "text-sidebar-foreground" : "text-sidebar-foreground/90 dark:text-sidebar-foreground/75", className)}
       onClick={() => void (active
         ? run("exit", { runId })
         : run("enter", { runId, studentLogicalId: null, returnTo: window.location.href }))}
