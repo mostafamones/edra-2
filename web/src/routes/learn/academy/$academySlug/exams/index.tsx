@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { StudentExamsLoading } from "@/modules/exams";
+import { StudentExamsLoading } from "@/modules/exams/fallback";
 import { ExamsRouteError } from "@/routes/-components/student-errors";
 import { redirect } from "@/lib/navigation";
 import { academyListRedirect } from "@/routes/-functions/student";

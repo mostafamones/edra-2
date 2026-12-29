@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { useRouter } from "@/lib/navigation";
-import { StudentExamsError } from "@/modules/exams";
+import { StudentExamsError } from "@/modules/exams/fallback";
 
 // Router's `reset` only clears the boundary; a failed loader's match stays in error until it reloads.
 export function ExamsRouteError() {
