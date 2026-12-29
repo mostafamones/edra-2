@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Cancel01Icon, Copy01Icon, MailAdd01Icon, MoreHorizontalIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Call02Icon, Cancel01Icon, Copy01Icon, MailAdd01Icon, MoreHorizontalIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { toast } from "sonner";
 import { cn } from "cn";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 import { copyInvitationLink } from "../clipboard";
-import { ROLE_LABELS, STATUS_LABELS, formatDate } from "../format";
+import { ROW_ACTIONS } from "./row-actions";
+import { ROLE_LABELS, STATUS_LABELS, displayStaffPhone, formatDate } from "../format";
 import type { InvitationRow } from "../types";
 
 const COPIED_HOLD_MS = 4000;
@@ -51,11 +51,28 @@ export function InvitationCard({ row, onRevoke }: {
     : row.status === "revoked" && row.revokedAt ? row.revokedAt : row.expiresAt;
 
   return (
-    <Card size="sm" className="relative h-full items-center gap-0 rounded-xl border-dashed px-4 pt-7 pb-3 text-center">
+    <div className="group/row flex items-center gap-3 px-4 py-3">
+      <div className={cn("flex min-w-0 flex-1 items-center gap-3", !live && "opacity-60")}>
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <HugeiconsIcon strokeWidth={1.5} icon={MailAdd01Icon} className="size-5" aria-hidden="true" />
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground">
+            <HugeiconsIcon strokeWidth={1.5} icon={Call02Icon} className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span dir="ltr" className="truncate">{displayStaffPhone(row.phone)}</span>
+          </h3>
+          <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+            <Badge variant="secondary" className="shrink-0 text-muted-foreground">{ROLE_LABELS[row.role]}</Badge>
+            {!live && <Badge variant="outline" className="shrink-0 text-muted-foreground">{STATUS_LABELS[row.status]}</Badge>}
+            <span dir="auto" className="truncate">{live || row.status === "expired" ? "Expires" : "Updated"} {formatDate(lastChange)} · By {row.createdByName ?? "—"}</span>
+          </div>
+        </div>
+      </div>
       {row.canManage && live && (
+        <div className={ROW_ACTIONS}>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" className="absolute top-2 right-2 text-muted-foreground" aria-label={`Actions for ${row.phone}`}>
+            <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" aria-label={`Actions for ${displayStaffPhone(row.phone)}`}>
               <HugeiconsIcon strokeWidth={1.5} icon={MoreHorizontalIcon} />
             </Button>
           </DropdownMenuTrigger>
@@ -67,19 +84,8 @@ export function InvitationCard({ row, onRevoke }: {
             <DropdownMenuItem variant="destructive" onSelect={() => onRevoke(row)}><HugeiconsIcon strokeWidth={1.5} icon={Cancel01Icon} />Revoke</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
       )}
-      <div className={cn("flex w-full min-w-0 flex-1 flex-col items-center", !live && "opacity-60")}>
-        {!live && <Badge variant="outline" className="absolute top-3 left-3">{STATUS_LABELS[row.status]}</Badge>}
-        <div className="flex size-20 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-          <HugeiconsIcon strokeWidth={1.5} icon={MailAdd01Icon} className="size-7" aria-hidden="true" />
-        </div>
-        <h3 dir="ltr" className="mt-4 w-full truncate text-base font-semibold tabular-nums text-foreground">{row.phone}</h3>
-        <p className="mt-0.5 text-sm text-muted-foreground">{ROLE_LABELS[row.role]}</p>
-        <div className="mt-5 grid w-full min-w-0 gap-0.5 border-t pt-3 text-xs text-muted-foreground">
-          <p dir="auto" className="truncate">Invited by {row.createdByName ?? "—"}</p>
-          <p>{live || row.status === "expired" ? "Expires" : "Updated"} {formatDate(lastChange)}</p>
-        </div>
-      </div>
-    </Card>
+    </div>
   );
 }
