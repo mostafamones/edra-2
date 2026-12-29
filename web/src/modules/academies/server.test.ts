@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ user: { id: "user" } as { id: string } | null, rows: [] as unknown[], filters: [] as unknown[] }));
 vi.mock("@tanstack/react-start/server-only", () => ({}));
 vi.mock("../../lib/supabase/server", () => ({ createClient: async () => ({
-  auth: { getUser: async () => ({ data: { user: state.user }, error: null }) },
+  auth: { getClaims: async () => ({ data: state.user ? { claims: { sub: state.user.id, amr: [{ method: "password" }] } } : null, error: null }) },
   from: () => ({ select: () => ({ eq: (name: string, value: string) => {
     state.filters.push([name, value]);
     return { is: (column: string, value: null) => { state.filters.push([column, value]); return { order: async () => ({ data: state.rows, error: null }) }; } };

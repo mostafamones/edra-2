@@ -1,6 +1,5 @@
 import { Fragment, createContext, useContext, useEffect, useEffectEvent, useState } from "react";
 import { usePathname, useRouter } from "@/lib/navigation";
-import { AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import type { Session, User } from "@supabase/supabase-js";
 
@@ -46,24 +45,25 @@ function readPreferredAcademyId() {
   }
 }
 
-export function AuthProvider({ children, initialPlatform }: { children: React.ReactNode; initialPlatform?: Platform | null }) {
+export function AuthProvider({ children, initialPlatform, initialUserId }: { children: React.ReactNode; initialPlatform?: Platform | null; initialUserId?: string | null }) {
   const pathname = usePathname();
   const router = useRouter();
   const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialUserId);
   const [authError, setAuthError] = useState<string | null>(null);
   const [preferredAcademyId, setPreferredAcademyId] = useState<string | null>(readPreferredAcademyId);
   const [ended, setEnded] = useState<SessionEndReason | null>(null);
   const [scopeChanging, setScopeChanging] = useState(false);
+  const [seeded, setSeeded] = useState(() => Boolean(initialUserId));
 
   const refreshRoute = useEffectEvent(() => router.refresh());
 
   useEffect(() => {
     let mounted = true;
-    let initialized = false;
+    let initialized = Boolean(initialUserId);
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     let receivedAuthEvent = false;
-    let previousUserId: string | null = null;
+    let previousUserId: string | null = initialUserId ?? null;
     let identityEpoch = 0;
     let previewRecovery = false;
     let supabase: ReturnType<typeof createClient>;
@@ -105,6 +105,7 @@ export function AuthProvider({ children, initialPlatform }: { children: React.Re
       }
 
       setSession(nextSession);
+      setSeeded(false);
       setAuthError(null);
       setLoading(false);
     };
@@ -188,15 +189,15 @@ export function AuthProvider({ children, initialPlatform }: { children: React.Re
       window.removeEventListener("edra-session-revalidate", revalidate);
       document.removeEventListener("visibilitychange", visible);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- Seeded once from SSR; subsequent identity transitions come from auth events.
   }, []);
 
-  useEffect(() => { window.dispatchEvent(new Event("edra-session-revalidate")); }, [pathname]);
-
-  const user = session?.user ?? null;
+  const user = session?.user ?? (seeded && initialUserId ? ({ id: initialUserId } as User) : null);
   const academiesQuery = useQuery({
     queryKey: academyQueryKeys.forUser(user?.id ?? ""),
     queryFn: () => listUserAcademies(user!.id),
     enabled: Boolean(user) && !ended,
+    staleTime: 5 * 60_000,
   });
   const academies = user ? academiesQuery.data ?? [] : [];
   const activeAcademy =
@@ -239,9 +240,7 @@ export function AuthProvider({ children, initialPlatform }: { children: React.Re
       {ended && protectedSurface ? <SessionRecovery reason={ended} /> : waiting ? null : protectedSurface && loadError ? (
         <AuthLoadError message={loadError} onRetry={() => window.location.reload()} retrying={false} />
       ) : <Fragment key={browserScopeGeneration()}>{children}</Fragment>}
-      <AnimatePresence>
-        {waiting && <AuthLoadingOverlay key="auth-loader" />}
-      </AnimatePresence>
+      {waiting && <AuthLoadingOverlay />}
     </AuthContext.Provider>
   );
 }
@@ -253,16 +252,17 @@ export function useAuth() {
 }
 
 /** The server-authorized URL academy overrides remembered client selection. */
-export function ScopedAcademyProvider({ academy, children }: { academy: AcademyEntry; children: React.ReactNode }) {
+export function ScopedAcademyProvider({ academy, academies: initialAcademies, children }: { academy: AcademyEntry; academies?: AcademyEntry[]; children: React.ReactNode }) {
   const parent = useAuth();
+  const academies = parent.academies.length > 0 ? parent.academies : (initialAcademies ?? parent.academies);
   // Remember the last academy so the entry URL can reopen it (read server-side from this cookie).
   useEffect(() => {
     document.cookie = `${LAST_ACADEMY_SLUG_COOKIE}=${encodeURIComponent(academy.slug)}; path=/; max-age=31536000; samesite=lax`;
   }, [academy.slug]);
   // This provider mounts only after server membership validation. Rendering it
   // with a key prevents local forms and in-flight features crossing URL scopes.
-  return <AuthContext.Provider key={`${parent.user?.id ?? "pending"}:${academy.id}`} value={{ ...parent, activeAcademy: academy }}>
+  return <AuthContext.Provider key={`${parent.user?.id ?? "pending"}:${academy.id}`} value={{ ...parent, academies, activeAcademy: academy }}>
     <MembershipGuard key={`${parent.user?.id ?? "pending"}:${academy.id}`} academy={academy} userId={parent.user?.id} role={academy.role}
-      otherAcademies={parent.academies.some((entry) => entry.id !== academy.id)}>{children}</MembershipGuard>
+      otherAcademies={academies.some((entry) => entry.id !== academy.id)}>{children}</MembershipGuard>
   </AuthContext.Provider>;
 }

@@ -8,6 +8,10 @@ import { isStaffAccount, getStaffJoinState } from "@/modules/staff/server";
 import { getStudentProfile, listMyStudentAcademies, pendingStudentInviteToken, getStudentJoinState, pendingStudentEntry, getStudentBookingForm, previewStudentBookingEntry } from "@/modules/students/server";
 
 export async function platform() { return classifyHost((await headers()).get("host") ?? ""); }
+export async function rootShell() {
+  const [p, authority] = await Promise.all([platform(), cookieAuthority().catch(() => null)]);
+  return { platform: p, userId: authority?.userId ?? null };
+}
 export async function signedIn() {
   try { return Boolean(await cookieAuthority()); }
   catch { return false; }
