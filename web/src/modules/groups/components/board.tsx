@@ -10,7 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { FloatingSheet, FloatingSheetContent, FloatingSheetDescription, FloatingSheetHeader, FloatingSheetTitle } from "@/components/ui/floating-sheet";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { isAcademyManager, type AcademyEntry } from "@/modules/academies";
 import { useCanonicalHref } from "@/modules/navigation";
@@ -204,13 +204,12 @@ export function GroupsBoard({ academy, compact = false, title, selectedId, onOpe
       ))}
 
       {data && (!showArchived || editing === "new") && (
-        <Sheet open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}>
-          <SheetContent className="overflow-hidden sm:max-w-xl">
-            <SheetHeader className="shrink-0 px-6 pt-4 pb-2 pr-16">
-              <SheetTitle className="break-words text-base font-medium leading-8">
-                {editing === "new" ? "Create group" : <>Edit: <span className="font-bold">{editing?.name}</span></>}
-              </SheetTitle>
-            </SheetHeader>
+        <FloatingSheet open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}>
+          <FloatingSheetContent className="gap-0" {...editing === "new" && { "aria-describedby": undefined }}>
+            <FloatingSheetHeader className="shrink-0 border-b px-6 py-5 pr-16">
+              <FloatingSheetTitle className="text-xl">{editing === "new" ? "Create group" : "Edit group"}</FloatingSheetTitle>
+              {editing && editing !== "new" && <FloatingSheetDescription className="wrap-break-word">{editing.name}</FloatingSheetDescription>}
+            </FloatingSheetHeader>
             <div className="flex min-h-0 flex-1">
               {editing && (
                 <GroupForm
@@ -227,8 +226,8 @@ export function GroupsBoard({ academy, compact = false, title, selectedId, onOpe
                 />
               )}
             </div>
-          </SheetContent>
-        </Sheet>
+          </FloatingSheetContent>
+        </FloatingSheet>
       )}
 
       <AlertDialog open={Boolean(archiving)} onOpenChange={(open) => { if (!open) setArchiving(null); }}>
