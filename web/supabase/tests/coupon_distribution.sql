@@ -6,7 +6,7 @@ do $$ begin
 end $$;
 create temporary table dist_ids(name text primary key,id uuid not null default gen_random_uuid());
 insert into dist_ids(name) values('owner'),('instructor'),('outsider'),('academy'),('other-academy'),('type'),('batch-1'),('batch-2'),('batch-3');
-grant select on dist_ids to authenticated;
+grant select, insert on dist_ids to authenticated;
 create function pg_temp.did(label text) returns uuid language sql as $$ select id from pg_temp.dist_ids where name=label $$;
 create function pg_temp.dact(label text) returns void language plpgsql as $$ begin
   perform set_config('request.jwt.claims','',true);
