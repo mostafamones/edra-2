@@ -2,8 +2,8 @@ import type { CouponBatch, CouponType } from "../src/modules/content/coupons/typ
 
 const state = new URLSearchParams(location.search).get("state");
 const types: CouponType[] = [
-  { id: "regular", programId: null, yearId: "year", levelId: null, trackId: null, name: "Regular", prefix: "REG", isDefault: true, allTracks: true },
-  { id: "revision", programId: null, yearId: "year", levelId: null, trackId: null, name: "Revision · مراجعة نهائية", prefix: "REV", isDefault: false, allTracks: true },
+  { id: "regular", programId: null, yearId: "year", levelId: null, trackId: null, name: "Regular", prefix: "REG", isDefault: true, allTracks: true, color: "green" },
+  { id: "revision", programId: null, yearId: "year", levelId: null, trackId: null, name: "Revision · مراجعة نهائية", prefix: "REV", isDefault: false, allTracks: true, color: "lilac" },
 ];
 const batches: CouponBatch[] = types.map((type, index) => ({ id: `batch-${index}`, type_name: type.name, prefix: type.prefix, quantity: index ? 1000 : 48, redeemed: index ? 25 : 20, revoked: index ? 0 : 4, closed: false, level: null, track: null, created_by_name: "Preview", created_at: "2026-10-27T10:00:00Z" }));
 const ok = <T,>(value: T) => ({ ok: true as const, value });
@@ -23,6 +23,10 @@ function codes(batch: CouponBatch) {
     redeemed_at: i < batch.redeemed ? "2026-10-28T10:00:00Z" : null, student_name: i < batch.redeemed ? "Preview student" : null, lesson_title: i < batch.redeemed ? "Lesson 1" : null,
   }));
 }
+// Each type's unused codes and how many are still available to copy this round.
+export async function loadCouponStock() {
+  return ok({ userId: "preview-staff", stock: state === "empty" ? [] : batches.map((batch, index) => ({ type_id: types[index].id, unused: batch.quantity - batch.redeemed - batch.revoked, available: index ? 0 : 12 })) });
+}
 export async function loadCouponBatch({ batchId }: { batchId: string }) { return ok({ userId: "preview-staff", manager: true, codes: codes(batches.find(batch => batch.id === batchId)!) }); }
 const noWrite = async () => ({ ok: false as const, message: "Preview only. Changes are not saved." });
 export const generateCoupons = noWrite;
@@ -30,4 +34,5 @@ export const createCouponType = noWrite;
 export const changeCouponPrefix = noWrite;
 export const renameCouponType = noWrite;
 export const deleteCouponType = noWrite;
-export const revokeCoupon = noWrite;
+export const setCouponTypeColor = noWrite;
+export const issueCoupon = noWrite;

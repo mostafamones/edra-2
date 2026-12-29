@@ -59,7 +59,8 @@ for (const width of [360, 1440]) for (const theme of ["light", "dark"]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto(`/?theme=${theme}`);
     await expect(page.getByRole("heading", { name: "Coupons", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Details for Regular" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Generate Regular coupons" })).toBeVisible();
+    await expect(page.getByRole("list", { name: "Coupon batches" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect((await accessibility(page)).violations).toEqual([]);
     await page.screenshot({ path: info.outputPath(`coupons-${width}-${theme}.png`), fullPage: true });
@@ -72,22 +73,17 @@ test("failed list retries without a false empty state", async ({ page }) => {
   await expect(page.getByText("Couldn’t load coupon batches")).toBeVisible();
   await expect(page.getByText("No coupons", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Retry" }).click();
-  await expect(page.getByRole("button", { name: "Details for Regular" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Coupon batches" })).toBeVisible();
 });
 
-test("keyboard search, reset and modal focus recovery", async ({ page }) => {
+test("keyboard opens generation from a ticket and returns focus when it closes", async ({ page }) => {
   await page.goto("/");
-  const input = page.getByRole("searchbox", { name: "Search coupons" });
-  await input.fill("nothing matches");
-  await expect(page.getByText("No matching coupons")).toBeVisible();
-  await expect(page.getByRole("table")).toHaveCount(0);
-  await page.getByRole("button", { name: "Clear filters" }).focus();
-  await page.keyboard.press("Enter");
-  const details = page.getByRole("button", { name: "Details for Regular" });
-  await details.focus(); await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog")).toBeVisible();
+  const generate = page.getByRole("button", { name: "Generate Regular coupons" });
+  await generate.focus(); await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Generate coupons" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(details).toBeFocused();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(generate).toBeFocused();
 });
 
 test("history retry and dismissal preserve the edited title", async ({ page }) => {
