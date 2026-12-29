@@ -35,9 +35,9 @@ export function CouponTicket({ type, color, flashing, busy, onCopy, onGenerate }
         </span>
         <span className="mt-2 flex items-baseline gap-1">
           <span className="font-heading text-[1.625rem] leading-8 font-semibold">{type.available}</span>
-          <span className="truncate text-xs text-muted-foreground">of {type.unused} left</span>
+          <span className="truncate text-xs text-foreground/65">of {type.unused} left</span>
         </span>
-        <span className={cn("text-xs", state.disabled ? "text-muted-foreground" : tone)}>{state.hint}</span>
+        <span className={cn("text-xs", state.disabled ? "text-foreground/65" : tone)}>{state.hint}</span>
       </button>
       {/* The perforation: a dashed line between two notches cut in the page background. */}
       <div aria-hidden="true" className="relative flex h-3.5 items-center">

@@ -43,7 +43,9 @@ function CouponWorkspace({ academy }: { academy: AcademyEntry }) {
   const userId = user?.id ?? "";
   const cache = useQueryClient();
   const [page, setPage] = useState(0);
-  const [generating, setGenerating] = useState<{ typeId?: string; key: number } | null>(null);
+  const [generating, setGenerating] = useState<{ typeId?: string; key: number; opener: HTMLElement | null } | null>(null);
+  // The dialog unmounts when it closes, so focus goes back to whatever opened it here.
+  const openGenerate = (typeId?: string) => setGenerating({ typeId, key: Date.now(), opener: document.activeElement instanceof HTMLElement ? document.activeElement : null });
   const [managing, setManaging] = useState(false);
   const [reuse, setReuse] = useState<ManagedType | null>(null);
   const [issuing, setIssuing] = useState(false);
@@ -91,7 +93,7 @@ function CouponWorkspace({ academy }: { academy: AcademyEntry }) {
 
   return <>
     <HeaderActions>
-      <Button disabled={!scope || !types.length} onClick={() => setGenerating({ key: Date.now() })}>
+      <Button disabled={!scope || !types.length} onClick={() => openGenerate()}>
         <HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} aria-hidden="true" />New batch
       </Button>
     </HeaderActions>
@@ -112,7 +114,7 @@ function CouponWorkspace({ academy }: { academy: AcademyEntry }) {
                   return (
                     <CouponTicket key={type.id} color={type.tint} flashing={flash === type.id} busy={issuing}
                       type={{ key: type.id, name: type.name, prefix: type.prefix, unused: counts?.unused ?? 0, available: counts?.available ?? 0, created: !type.virtual }}
-                      onCopy={() => void copyNext(type)} onGenerate={() => setGenerating({ typeId: type.id, key: Date.now() })} />
+                      onCopy={() => void copyNext(type)} onGenerate={() => openGenerate(type.id)} />
                   );
                 })}
               </div>
@@ -145,7 +147,7 @@ function CouponWorkspace({ academy }: { academy: AcademyEntry }) {
 
     {generating && (
       <GenerateDialog key={generating.key} open academyId={academy.id} programs={scope ? [scope] : []} allTypes={allTypes} initialTypeId={generating.typeId}
-        onOpenChange={next => { if (!next) setGenerating(null); }}
+        onOpenChange={next => { if (next) return; const opener = generating.opener; setGenerating(null); requestAnimationFrame(() => opener?.isConnected && opener.focus()); }}
         onGenerated={async () => { setPage(0); await refresh(); }} />
     )}
     {scope && manager && (
@@ -160,7 +162,7 @@ function CouponWorkspace({ academy }: { academy: AcademyEntry }) {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <Button variant="outline" onClick={() => { const type = reuse; setReuse(null); if (type) setGenerating({ typeId: type.id, key: Date.now() }); }}>Generate fresh coupons</Button>
+          <Button variant="outline" onClick={() => { const type = reuse; setReuse(null); if (type) openGenerate(type.id); }}>Generate fresh coupons</Button>
           <AlertDialogAction variant="destructive" onClick={() => { const type = reuse; setReuse(null); if (type) void copyNext(type, true); }}>Copy first code again</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
