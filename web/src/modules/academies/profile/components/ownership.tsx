@@ -15,7 +15,7 @@ export function AcademyOwnership({ profile }: { profile: AcademyProfile | null }
   return (
     <>
       <SettingsGroup title="Current owner">
-        <SettingsRow title={profile.name}><span className="text-sm text-muted-foreground">You</span></SettingsRow>
+        <SettingsRow title={profile.name} description="Has full control of the academy."><span className="text-sm text-muted-foreground">You</span></SettingsRow>
       </SettingsGroup>
       <ComingSoon title="Transfer ownership" actions={["Transfer ownership"]} />
       <DeleteAcademy profile={profile} />

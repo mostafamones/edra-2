@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const BASELINE = "2026-10-21T10:00:00.000001+00:00";
 const NEWER = "2026-10-21T10:05:00.000001+00:00";
 const row = (change: Record<string, unknown> = {}) => ({
-  id: "academy-a", slug: "magd", name: "Magd", icon: "school", subject: "Math", phone: null, whatsapp: null, banner_artwork: "physics/atom", banner_color: null, updated_at: BASELINE, ...change,
+  id: "academy-a", slug: "magd", name: "Magd", icon: "school", subject: "Math", phone: null, whatsapp: null, facebook_url: null, instagram_url: null, tiktok_url: null, location_url: null, banner_artwork: "physics/atom", banner_color: null, updated_at: BASELINE, ...change,
 });
 
 const state = vi.hoisted(() => ({
@@ -38,7 +38,7 @@ vi.mock("../../../lib/supabase/server", () => ({
 }));
 
 const { saveAcademyProfile } = await import("./actions.server");
-const input = { name: "Magd 2", icon: "science", subject: "Physics", phone: "01012345678", whatsapp: "", bannerArtwork: "physics/orbit", bannerColor: "#2f6fe0" };
+const input = { name: "Magd 2", icon: "science", subject: "Physics", phone: "01012345678", whatsapp: "", facebookUrl: "", instagramUrl: "instagram.com/magd", tiktokUrl: "", locationUrl: "", bannerArtwork: "physics/orbit", bannerColor: "#2f6fe0" };
 
 beforeEach(() => {
   Object.assign(state, { claims: true, role: "owner", updated: { data: null, error: null }, reread: { data: null, error: null }, updates: [] });
@@ -49,7 +49,8 @@ describe("saveAcademyProfile", () => {
     state.updated = { data: row({ name: "Magd 2", icon: "science", subject: "Physics", phone: "+201012345678", banner_artwork: "physics/orbit", banner_color: "#2f6fe0", updated_at: NEWER }), error: null };
     const result = await saveAcademyProfile("magd", BASELINE, input);
     expect(result).toMatchObject({ ok: true, profile: { name: "Magd 2", phone: "+201012345678", whatsapp: null, bannerArtwork: "physics/orbit", bannerColor: "#2f6fe0", updatedAt: NEWER, canEdit: true } });
-    expect(state.updates).toEqual([{ values: { name: "Magd 2", icon: "science", subject: "Physics", phone: "+201012345678", whatsapp: null, banner_artwork: "physics/orbit", banner_color: "#2f6fe0" },
+    expect(state.updates).toEqual([{ values: { name: "Magd 2", icon: "science", subject: "Physics", phone: "+201012345678", whatsapp: null, banner_artwork: "physics/orbit", banner_color: "#2f6fe0",
+      facebook_url: null, instagram_url: "https://instagram.com/magd", tiktok_url: null, location_url: null },
       filters: [["id", "academy-a"], ["updated_at", BASELINE]] }]);
   });
 
@@ -85,7 +86,7 @@ describe("saveAcademyProfile", () => {
   });
 
   it("treats already-persisted values as saved after a lost response or a repeat", async () => {
-    const persisted = row({ name: "Magd 2", icon: "science", subject: "Physics", phone: "+201012345678", banner_artwork: "physics/orbit", banner_color: "#2f6fe0", updated_at: NEWER });
+    const persisted = row({ name: "Magd 2", icon: "science", subject: "Physics", phone: "+201012345678", instagram_url: "https://instagram.com/magd", banner_artwork: "physics/orbit", banner_color: "#2f6fe0", updated_at: NEWER });
     state.updated = { data: null, error: { message: "timeout" } };
     state.reread = { data: persisted, error: null };
     expect(await saveAcademyProfile("magd", BASELINE, input)).toMatchObject({ ok: true, profile: { updatedAt: NEWER } });

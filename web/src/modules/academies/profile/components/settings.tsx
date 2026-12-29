@@ -1,13 +1,12 @@
 import { useState, type ComponentType, type ReactNode } from "react";
 import { UnsavedBar } from "@/components/shared/unsaved-bar";
-import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
 import { useRouter } from "@/lib/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Call02Icon } from "@hugeicons/core-free-icons";
-import { SiFacebook, SiGooglemaps, SiInstagram, SiTiktok, SiWhatsapp } from "@/components/shared/brands";
-import { IconAlertCircle, IconPlus } from "@/components/shared/icons";
+import { MonoFacebook, MonoGooglemaps, MonoInstagram, MonoTiktok, MonoWhatsapp } from "@/components/shared/brands";
+import { IconAlertCircle, IconPlus, IconX } from "@/components/shared/icons";
 import { toast } from "sonner";
 
 import { PhoneInput, TextInput } from "@/components/shared/app-input";
@@ -15,18 +14,17 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Separator } from "@/components/ui/separator";
-import { FILLED_INPUTS } from "@/components/shared/filled-inputs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { FILLED_INPUTS, OUTLINED_INPUTS } from "@/components/shared/filled-inputs";
+import { SettingsGroup } from "@/components/shared/settings-group";
 import { cn } from "@/lib/utils";
 import { useAcademyScope, useAuth } from "@/modules/auth";
 
-import { ACADEMY_ICONS } from "../../icons";
-import { BannerPicker } from "./banner";
-import { academyIcon, ProfilePreview } from "./preview";
+import { ProfileCard } from "./card";
+import { ProfilePreview } from "./preview";
 import { loadAcademyProfile, saveAcademyProfile, type AcademyProfileResult } from "../actions";
 import { refreshProfileShell } from "../refresh";
-import { academyProfileSchema, sameProfileValues, type AcademyProfile, type AcademyProfileFields, type AcademyProfileInput } from "../validation";
+import { academyProfileSchema, PROFILE_LINK_KEYS, PROFILE_LINKS, sameProfileValues, type AcademyProfile, type AcademyProfileFields, type AcademyProfileInput, type ProfileLink } from "../validation";
 
 type Notice = { kind: "error"; message: string } | { kind: "conflict"; current: AcademyProfile };
 
@@ -41,6 +39,7 @@ const MESSAGES = {
 const national = (phone: string | null) => phone?.replace(/^\+20/, "") ?? "";
 const toFields = (profile: AcademyProfile): AcademyProfileFields => ({
   name: profile.name, icon: profile.icon, subject: profile.subject, phone: national(profile.phone), whatsapp: national(profile.whatsapp),
+  facebookUrl: profile.facebookUrl ?? "", instagramUrl: profile.instagramUrl ?? "", tiktokUrl: profile.tiktokUrl ?? "", locationUrl: profile.locationUrl ?? "",
   bannerArtwork: profile.bannerArtwork, bannerColor: profile.bannerColor,
 });
 
@@ -48,7 +47,7 @@ export function AcademyProfileSettings({ profile }: { profile: AcademyProfile | 
   const router = useRouter();
   if (profile) return <ProfileForm profile={profile} />;
   return (
-    <Alert variant="destructive">
+    <Alert variant="destructive" className="items-center *:[svg]:translate-y-0">
       <IconAlertCircle aria-hidden="true" />
       <AlertDescription className="flex flex-wrap items-center gap-3">
         Couldn’t load the academy profile.
@@ -65,6 +64,7 @@ function ProfileForm({ profile }: { profile: AcademyProfile }) {
   // Server refreshes re-render this page with new props; the draft and baseline only change on deliberate actions.
   const [baseline, setBaseline] = useState(profile.updatedAt);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [added, setAdded] = useState<ProfileLink[]>([]);
   const form = useForm<AcademyProfileFields, unknown, AcademyProfileInput>({
     resolver: zodResolver(academyProfileSchema),
     defaultValues: toFields(profile),
@@ -72,6 +72,7 @@ function ProfileForm({ profile }: { profile: AcademyProfile }) {
 
   function adopt(saved: AcademyProfile) {
     form.reset(toFields(saved));
+    setAdded([]);
     setBaseline(saved.updatedAt);
     setNotice(null);
   }
@@ -111,45 +112,58 @@ function ProfileForm({ profile }: { profile: AcademyProfile }) {
   const readOnly = !profile.canEdit;
   const [name, subject, icon, bannerArtwork, bannerColor] = useWatch({ control: form.control, name: ["name", "subject", "icon", "bannerArtwork", "bannerColor"] });
   const preview = { icon, name, subject, slug: profile.slug };
+  const links = useWatch({ control: form.control, name: PROFILE_LINK_KEYS });
+  // Saved or typed links show as rows; Add contact adds an empty one, which goes away if it's still blank after a save or discard.
+  const shown = PROFILE_LINK_KEYS.filter((key, index) => added.includes(key) || Boolean(links[index]?.trim()));
+  function removeLink(key: ProfileLink) {
+    form.setValue(key, "", { shouldDirty: true, shouldValidate: true });
+    setAdded(current => current.filter(item => item !== key));
+  }
   return (
-    <form className={cn("grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]", FILLED_INPUTS)} onSubmit={form.handleSubmit(onSubmit)} noValidate>
+    <form className={cn("flex flex-col gap-8", FILLED_INPUTS)} onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      {/* The card is the editor: name, icon and banner change in place; the rest are fields below. */}
+      <div className="flex flex-col gap-2">
+        <ProfileCard icon={icon} onIconChange={next => form.setValue("icon", next as AcademyProfileFields["icon"], { shouldDirty: true, shouldValidate: true })}
+          nameInput={form.register("name")} nameError={errors.name?.message}
+          banner={{ artwork: bannerArtwork, color: bannerColor ?? null }}
+          onBannerChange={next => {
+            form.setValue("bannerArtwork", next.artwork, { shouldDirty: true });
+            form.setValue("bannerColor", next.color, { shouldDirty: true });
+          }}
+          bannerPreview={draft => <ProfilePreview {...preview} bannerArtwork={draft.artwork} bannerColor={draft.color} className="ring-1 ring-border" />}
+          subject={subject} slug={profile.slug} disabled={isSubmitting} readOnly={readOnly} />
+        {(errors.icon || errors.bannerArtwork || errors.bannerColor) && (
+          <p role="alert" className="px-1 text-xs text-destructive">{errors.icon?.message ?? errors.bannerArtwork?.message ?? errors.bannerColor?.message}</p>
+        )}
+      </div>
       <div className="flex min-w-0 flex-col gap-8">
         <fieldset disabled={readOnly || isSubmitting} className="flex min-w-0 flex-col gap-10">
-          <Section title="Identity">
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="academy-name">Name</Label>
-                <div className="flex items-start gap-1.5">
-                  <Controller control={form.control} name="icon" render={({ field }) => (
-                    <IconPicker value={field.value} onChange={field.onChange} disabled={readOnly || isSubmitting} />
-                  )} />
-                  <TextInput id="academy-name" dir="auto" autoComplete="organization" required maxLength={100} error={errors.name?.message} {...form.register("name")} />
-                </div>
-              </div>
-              <TextInput label="Subject" dir="auto" required maxLength={60} error={errors.subject?.message} {...form.register("subject")} />
-              {errors.icon && <p role="alert" className="text-xs text-destructive">{errors.icon.message}</p>}
-              <div className="flex flex-col gap-2">
-                <span aria-hidden="true" className="text-sm leading-none font-medium select-none">Banner</span>
-                <BannerPicker disabled={readOnly || isSubmitting} value={{ artwork: bannerArtwork, color: bannerColor ?? null }}
-                  onChange={next => {
-                    form.setValue("bannerArtwork", next.artwork, { shouldDirty: true });
-                    form.setValue("bannerColor", next.color, { shouldDirty: true });
-                  }}
-                  preview={draft => <ProfilePreview {...preview} bannerArtwork={draft.artwork} bannerColor={draft.color} className="ring-1 ring-border" />} />
-                {(errors.bannerArtwork || errors.bannerColor) && <p role="alert" className="text-xs text-destructive">{errors.bannerArtwork?.message ?? errors.bannerColor?.message}</p>}
-              </div>
-            </div>
-          </Section>
-          <Section title="Contact" action={<AddContact />}>
-            <div className="flex flex-col gap-2">
-              <ContactRow label="Phone" icon={CONTACT_ICONS.phone} id="academy-phone">
-                <PhoneInput id="academy-phone" aria-label="Phone" error={errors.phone?.message} {...form.register("phone")} />
+          {/* Settings list cards; their inputs are outlined so they read against the card's fill. */}
+          <SettingsGroup title="Details">
+            <FieldRow label="Subject" id="academy-subject">
+              <TextInput id="academy-subject" dir="auto" required maxLength={60} error={errors.subject?.message} {...form.register("subject")} />
+            </FieldRow>
+          </SettingsGroup>
+          <SettingsGroup title="Contact & links" action={!readOnly && shown.length < PROFILE_LINK_KEYS.length
+            ? <AddContact available={PROFILE_LINK_KEYS.filter(key => !shown.includes(key))} onAdd={key => {
+                setAdded(current => [...current, key]);
+                requestAnimationFrame(() => form.setFocus(key));
+              }} />
+            : undefined}>
+            <ContactRow label="Phone" icon={CONTACT_ICONS.phone} id="academy-phone">
+              <PhoneInput id="academy-phone" aria-label="Phone" error={errors.phone?.message} {...form.register("phone")} />
+            </ContactRow>
+            <ContactRow label="WhatsApp" icon={CONTACT_ICONS.whatsapp} id="academy-whatsapp">
+              <PhoneInput id="academy-whatsapp" aria-label="WhatsApp" autoComplete="off" error={errors.whatsapp?.message} {...form.register("whatsapp")} />
+            </ContactRow>
+            {shown.map(key => (
+              <ContactRow key={key} label={PROFILE_LINKS[key].label} icon={LINK_ICONS[key]} id={`academy-${key}`}
+                onRemove={readOnly ? undefined : () => removeLink(key)}>
+                <TextInput id={`academy-${key}`} type="url" inputMode="url" dir="ltr" autoComplete="url" placeholder={PROFILE_LINKS[key].example}
+                  error={errors[key]?.message} {...form.register(key)} />
               </ContactRow>
-              <ContactRow label="WhatsApp" icon={CONTACT_ICONS.whatsapp} id="academy-whatsapp">
-                <PhoneInput id="academy-whatsapp" aria-label="WhatsApp" autoComplete="off" error={errors.whatsapp?.message} {...form.register("whatsapp")} />
-              </ContactRow>
-            </div>
-          </Section>
+            ))}
+          </SettingsGroup>
         </fieldset>
 
         {notice?.kind === "error" && <p role="alert" className="text-sm text-destructive">{notice.message}</p>}
@@ -166,13 +180,8 @@ function ProfileForm({ profile }: { profile: AcademyProfile }) {
           </Alert>
         )}
       </div>
-      {/* On small screens the preview leads; on wide screens it stays beside the form while it scrolls. */}
-      <div className="order-first flex flex-col gap-2 lg:sticky lg:top-6 lg:order-none">
-        <span className="text-sm font-medium text-muted-foreground">Preview</span>
-        <ProfilePreview {...preview} bannerArtwork={bannerArtwork} bannerColor={bannerColor ?? null} />
-      </div>
       {!readOnly && (isDirty || isSubmitting) && (
-        <UnsavedBar pending={isSubmitting} saveDisabled={notice?.kind === "conflict"} onDiscard={() => { form.reset(); setNotice(null); }} />
+        <UnsavedBar pending={isSubmitting} saveDisabled={notice?.kind === "conflict"} onDiscard={() => { form.reset(); setAdded([]); setNotice(null); }} />
       )}
     </form>
   );
@@ -181,84 +190,67 @@ function ProfileForm({ profile }: { profile: AcademyProfile }) {
 
 type ContactIcon = { Icon: ComponentType<{ className?: string }>; color: string };
 
-/** Brand assets carry their original colors. */
+/** The owner chose one monochrome style for contact marks (Simple Icons, see brands/README.md), so the list reads as one. */
 const CONTACT_ICONS = {
-  phone: { Icon: ({ className }) => <HugeiconsIcon icon={Call02Icon} className={className} strokeWidth={1.5} />, color: "text-foreground" },
-  whatsapp: { Icon: SiWhatsapp, color: "text-[#25D366]" },
-  facebook: { Icon: SiFacebook, color: "text-[#0866FF]" },
-  instagram: { Icon: SiInstagram, color: "" },
-  tiktok: { Icon: SiTiktok, color: "text-foreground" },
-  location: { Icon: SiGooglemaps, color: "text-[#4285F4]" },
+  phone: { Icon: ({ className }) => <HugeiconsIcon icon={Call02Icon} className={className} strokeWidth={1.5} />, color: "text-muted-foreground" },
+  whatsapp: { Icon: MonoWhatsapp, color: "text-muted-foreground" },
+  facebook: { Icon: MonoFacebook, color: "text-muted-foreground" },
+  instagram: { Icon: MonoInstagram, color: "text-muted-foreground" },
+  tiktok: { Icon: MonoTiktok, color: "text-muted-foreground" },
+  location: { Icon: MonoGooglemaps, color: "text-muted-foreground" },
 } satisfies Record<string, ContactIcon>;
 
-/** A label with its icon on the left and its input on the right. */
-function ContactRow({ label, icon, id, children }: { label: string; icon: ContactIcon; id: string; children: ReactNode }) {
+const LINK_ICONS: Record<ProfileLink, ContactIcon> = {
+  facebookUrl: CONTACT_ICONS.facebook, instagramUrl: CONTACT_ICONS.instagram, tiktokUrl: CONTACT_ICONS.tiktok, locationUrl: CONTACT_ICONS.location,
+};
+
+/** A settings row: its label on the left, its outlined input on the right. */
+function FieldRow({ label, id, children }: { label: string; id: string; children: ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-4">
-      <Label htmlFor={id} className="h-10 shrink-0 gap-2">
-        <icon.Icon className={cn("size-5", icon.color)} aria-hidden="true" />{label}
-      </Label>
-      <div className="w-full max-w-64">{children}</div>
+    <div className={cn("flex items-start justify-between gap-4 px-6 py-4", OUTLINED_INPUTS)}>
+      <Label htmlFor={id} className="h-10 shrink-0 font-medium">{label}</Label>
+      <div className="w-full max-w-80">{children}</div>
     </div>
   );
 }
 
-/** More contact types need a schema change first, so every option is disabled for now. */
-function AddContact() {
-  const options = [
-    { label: "Facebook", icon: CONTACT_ICONS.facebook },
-    { label: "Instagram", icon: CONTACT_ICONS.instagram },
-    { label: "TikTok", icon: CONTACT_ICONS.tiktok },
-    { label: "Location", icon: CONTACT_ICONS.location },
-  ];
+/** A contact settings row: the label with its icon on the left, its input (and an optional remove button) on the right. */
+function ContactRow({ label, icon, id, onRemove, children }: { label: string; icon: ContactIcon; id: string; onRemove?: () => void; children: ReactNode }) {
+  return (
+    <div className={cn("flex items-start justify-between gap-4 px-6 py-4", OUTLINED_INPUTS)}>
+      <Label htmlFor={id} className="h-10 shrink-0 gap-3 font-medium">
+        <icon.Icon className={cn("size-5", icon.color)} aria-hidden="true" />{label}
+      </Label>
+      <div className="flex w-full max-w-80 items-start gap-2">
+        <div className="min-w-0 flex-1">{children}</div>
+        {onRemove && (
+          <Tooltip delayDuration={400}>
+            <TooltipTrigger asChild>
+              <Button type="button" variant="ghost" size="icon-lg" className="shrink-0 text-muted-foreground" aria-label={`Remove ${label}`} onClick={onRemove}>
+                <IconX aria-hidden="true" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Remove</TooltipContent>
+          </Tooltip>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Adds a row for a link the academy doesn't have yet. */
+function AddContact({ available, onAdd }: { available: ProfileLink[]; onAdd: (key: ProfileLink) => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" className="-mr-2 text-muted-foreground"><IconPlus aria-hidden="true" />Add contact</Button>
+        <Button type="button" variant="ghost" size="sm" className="-mr-2 text-muted-foreground"><IconPlus aria-hidden="true" />Add</Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        {options.map(({ label, icon }) => (
-          <DropdownMenuItem key={label} disabled><icon.Icon className={cn("size-4", icon.color)} aria-hidden="true" />{label}</DropdownMenuItem>
-        ))}
+      <DropdownMenuContent align="end">
+        {available.map(key => {
+          const icon = LINK_ICONS[key];
+          return <DropdownMenuItem key={key} onSelect={() => onAdd(key)}><icon.Icon className={cn("size-4", icon.color)} aria-hidden="true" />{PROFILE_LINKS[key].label}</DropdownMenuItem>;
+        })}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-function Section({ title, className, action, children }: { title: string; className?: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section className={cn("flex flex-col gap-5", className)}>
-      <div className="flex min-h-8 items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">{title}</h2>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function IconPicker({ value, onChange, disabled }: { value: string; onChange: (value: string) => void; disabled: boolean }) {
-  const [open, setOpen] = useState(false);
-  const { label, Icon } = academyIcon(value);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button type="button" disabled={disabled} aria-label={`Icon: ${label}`}
-          className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted/60 text-foreground outline-none transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-[state=open]:bg-muted">
-          <Icon className="size-5" aria-hidden="true" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto gap-2 px-1.5 py-1.5">
-        <RadioGroupPrimitive.Root value={value} onValueChange={(next) => { onChange(next); setOpen(false); }} aria-label="Icon"
-          className="grid grid-cols-9 gap-1.5">
-          {Object.entries(ACADEMY_ICONS).map(([id, option]) => (
-            <RadioGroupPrimitive.Item key={id} value={id}
-              className="flex w-10 h-10 flex-col items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=checked]:bg-primary/10 data-[state=checked]:text-primary">
-              <option.Icon className="size-5" aria-hidden="true" />
-            </RadioGroupPrimitive.Item>
-          ))}
-        </RadioGroupPrimitive.Root>
-      </PopoverContent>
-    </Popover>
   );
 }
