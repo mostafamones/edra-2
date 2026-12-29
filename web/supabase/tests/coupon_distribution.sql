@@ -25,6 +25,11 @@ end $$;
 create function pg_temp.issue(reuse boolean,request uuid default gen_random_uuid()) returns jsonb language sql as $$
   select public.issue_content_coupon(pg_temp.did('academy'),pg_temp.did('type'),reuse,request)
 $$;
+-- Staff can't read content_coupons directly; these read it with the test owner's rights for assertions only.
+create function pg_temp.batch_coupon_ids(batch uuid) returns uuid[] language sql security definer as $$
+  select array(select id from public.content_coupons where batch_id=batch order by code) $$;
+create function pg_temp.copied_count(coupon_type uuid,author uuid) returns bigint language sql security definer as $$
+  select count(*) from public.content_coupons where type_id=coupon_type and copied_by=author $$;
 create function pg_temp.stock() returns jsonb language sql as $$
   select s from jsonb_array_elements(public.get_content_coupon_stock(pg_temp.did('academy'),pg_temp.did('year'))) s where s->>'type_id'=pg_temp.did('type')::text
 $$;
@@ -71,7 +76,7 @@ select pg_temp.dcheck((pg_temp.stock()->>'available')::int=0,'copied codes leave
 
 -- A full round asks before reusing and changes nothing.
 select pg_temp.dcheck(pg_temp.issue(false)=jsonb_build_object('reuse_required',true,'unused',3),'a full round requires confirmation');
-select pg_temp.dcheck((select count(*) from public.content_coupons where type_id=pg_temp.did('type') and copied_by=pg_temp.did('instructor'))=3,'copies record their author');
+select pg_temp.dcheck(pg_temp.copied_count(pg_temp.did('type'),pg_temp.did('instructor'))=3,'copies record their author');
 
 -- Confirmed reuse starts a new round with the code copied longest ago; the next copy continues without asking.
 select pg_temp.dcheck((select (r->>'coupon_id')::uuid=(select id from expected_order where n=1) and (r->>'reused')::boolean from (select pg_temp.issue(true) r) x),'reuse copies the oldest copy');
@@ -91,7 +96,7 @@ select pg_temp.dact('owner');
 select public.generate_content_coupons(pg_temp.did('academy'),pg_temp.did('type'),2,pg_temp.did('batch-3'));
 select pg_temp.dact('instructor');
 select pg_temp.dcheck((pg_temp.stock()->>'available')::int=2,'a new batch is available');
-select pg_temp.dcheck((public.mark_content_coupons_copied(pg_temp.did('academy'),array(select id from public.content_coupons where batch_id=pg_temp.did('batch-3') order by code limit 1)||(select id from expected_order where n=3),gen_random_uuid())->>'copied')::int=1,'only unused codes are marked copied');
+select pg_temp.dcheck((public.mark_content_coupons_copied(pg_temp.did('academy'),(pg_temp.batch_coupon_ids(pg_temp.did('batch-3')))[1:1]||(select id from expected_order where n=3),gen_random_uuid())->>'copied')::int=1,'only unused codes are marked copied');
 select pg_temp.dcheck((select (r->>'batch_id')::uuid=pg_temp.did('batch-3') from (select pg_temp.issue(false) r) x),'the uncopied new code is next');
 select pg_temp.dcheck((select count(*) from jsonb_array_elements(public.get_content_coupon_batch(pg_temp.did('academy'),pg_temp.did('batch-3'))->'codes') c where c->>'copied_at' is not null)=2,'the batch read reports copies');
 select pg_temp.derror(format('select public.mark_content_coupons_copied(%L,''{}''::uuid[],%L)',pg_temp.did('academy'),gen_random_uuid()),'validation');
