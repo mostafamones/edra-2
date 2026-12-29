@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { infiniteQueryOptions, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, ArrowDown01Icon, Message01Icon } from "@hugeicons/core-free-icons";
@@ -10,7 +10,6 @@ import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empt
 import { SettingsSkeleton, SkeletonTable } from "@/components/shared/settings-skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatAcademyDateTime } from "@/lib/academy-time";
-import { AcademyGate } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
 
 import { fetchMessages, retryParentMessage } from "../actions";
@@ -36,21 +35,21 @@ const REASON: Record<string, string> = {
   disabled: "Updates turned off", development: "Development academy", corrected: "Absence corrected before sending", lease_expired: "No response from provider",
 };
 
-/** Message log: every staff role sees delivery status; managers also see recipients, attempts and retries. */
-export function ParentMessageLog() {
-  return <AcademyGate>{academy => <Log key={academy.id} academy={academy} />}</AcademyGate>;
-}
-
-function Log({ academy }: { academy: AcademyEntry }) {
-  const client = useQueryClient();
-  const key = parentReportKeys.messages(academy.id);
-  const pages = useInfiniteQuery({
-    queryKey: key,
+export function messageLogOptions(academyId: string) {
+  return infiniteQueryOptions({
+    queryKey: parentReportKeys.messages(academyId),
     initialPageParam: null as { before: string; beforeId: string } | null,
-    queryFn: async ({ pageParam }) => { const result = await fetchMessages(academy.id, pageParam); if (!result.ok) throw new Error(result.message); return result.data; },
+    queryFn: async ({ pageParam }) => { const result = await fetchMessages(academyId, pageParam); if (!result.ok) throw new Error(result.message); return result.data; },
     getNextPageParam: last => last.items.length < 25 ? null : { before: last.items.at(-1)!.createdAt, beforeId: last.items.at(-1)!.id },
     staleTime: 0,
   });
+}
+
+/** Message log: every staff role sees delivery status; managers also see recipients, attempts and retries. */
+export function MessageLog({ academy }: { academy: AcademyEntry }) {
+  const client = useQueryClient();
+  const key = parentReportKeys.messages(academy.id);
+  const pages = useInfiniteQuery(messageLogOptions(academy.id));
   const [open, setOpen] = useState<string | null>(null);
   const retry = useMutation({
     mutationFn: async (id: string) => { const result = await retryParentMessage(academy.id, id); if (!result.ok) throw new Error(result.message); },
