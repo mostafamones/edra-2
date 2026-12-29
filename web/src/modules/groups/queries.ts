@@ -44,14 +44,32 @@ async function fetchActiveYear(academyId: string): Promise<AcademicYear | null> 
   return data?.starts_on && data.ends_on ? { ...data, starts_on: data.starts_on, ends_on: data.ends_on } : null;
 }
 
-/** The academy's active academic year, or null when none is open. Deduplicated via the browser QueryClient. */
+const inflightActiveYear = new Map<string, Promise<AcademicYear | null>>();
+
+/** The academy's active academic year, or null when none is open. Deduplicated across concurrent callers. */
 export async function loadActiveYear(academyId: string): Promise<AcademicYear | null> {
   if (typeof window === "undefined") return fetchActiveYear(academyId);
-  return getQueryClient().fetchQuery({
-    queryKey: academicYearQueryKey(academyId),
-    queryFn: () => fetchActiveYear(academyId),
-    staleTime: METADATA_STALE_MS,
+  const queryClient = getQueryClient();
+  const key = academicYearQueryKey(academyId);
+  const state = queryClient.getQueryState<AcademicYear | null>(key);
+  // Reuse fresh cached data when no active fetch is already running for this key.
+  if (state?.data !== undefined && state.fetchStatus !== "fetching" && !state.isInvalidated && Date.now() - state.dataUpdatedAt < METADATA_STALE_MS) {
+    return state.data;
+  }
+  // Coalesce concurrent callers without re-entering QueryClient.fetchQuery on the same key (which deadlocks
+  // when invoked as the queryFn of useQuery({ queryKey: academicYearQueryKey(academyId) })).
+  const existing = inflightActiveYear.get(academyId);
+  if (existing) return existing;
+  const promise = fetchActiveYear(academyId).then((year) => {
+    if (queryClient.getQueryState(key)?.fetchStatus !== "fetching") {
+      queryClient.setQueryData(key, year);
+    }
+    return year;
+  }).finally(() => {
+    if (inflightActiveYear.get(academyId) === promise) inflightActiveYear.delete(academyId);
   });
+  inflightActiveYear.set(academyId, promise);
+  return promise;
 }
 
 /** Levels, tracks, and display names for an academy; independent of the academic year. */

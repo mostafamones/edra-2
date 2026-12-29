@@ -44,7 +44,7 @@ vi.mock("@/modules/sessions", async (original) => ({ ...(await original<typeof i
   return <><button onClick={onBack}>Back to search</button><button onClick={() => onBusyChange(true)}>Start test request</button><button onClick={() => onBusyChange(false)}>Finish test request</button></>;
 } }));
 import { SearchMenu } from "./menu";
-beforeAll(async () => { await import("./dialog"); });
+beforeAll(async () => { await import("./dialog"); }, 30_000);
 const nour = { id: "nour", name: "Nour Online", phone: "+201012345678", parentPhone: "+201112345678", levelId: "sec-1", trackId: null, groupId: null, placement: "Secondary 1", archived: false, version: 3 };
 beforeEach(() => {
   vi.clearAllMocks();

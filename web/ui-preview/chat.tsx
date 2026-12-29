@@ -1,4 +1,6 @@
 import { ConcernLauncher, ConcernPanelProvider } from "../src/modules/concerns/components/panel";
+// Pre-warm the lazy panel chunk in the UI-preview Vite dev server so the first test click doesn't wait on cold dep optimization.
+import "../src/modules/concerns/components/panel-sheet";
 
 /** The real staff concerns panel and its header launcher, over the in-memory concerns fixture. */
 export function ConcernsExample() {
