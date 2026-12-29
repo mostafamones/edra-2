@@ -4,6 +4,7 @@ import { type CalendarEvent, minutes, monthGrid, shiftDay, shiftMonth, weekDays 
 import { clockLabel } from "./time";
 import { useCalendarOptions } from "./use-options";
 import type { CalendarView } from "./views";
+import { useWeekStart } from "@/modules/account";
 
 type Kinds = ReadonlySet<CalendarEvent["kind"]>;
 
@@ -11,6 +12,8 @@ type Kinds = ReadonlySet<CalendarEvent["kind"]>;
 export function useCalendar(userId: string | undefined, scope: string) {
   // 12-hour AM/PM unless the viewer opts into 24-hour here; the account time setting does not apply to the calendar.
   const { options, update } = useCalendarOptions(userId, scope);
+  // Weeks start on the viewer's chosen day (Preferences); Sunday until it loads.
+  const weekStart = useWeekStart().day;
   const view = options.view as CalendarView;
   const hidden: Kinds = new Set(options.hidden as CalendarEvent["kind"][]);
   const set = <K extends keyof typeof options>(key: K) => (value: (typeof options)[K]) => update(current => ({ ...current, [key]: value }));
@@ -21,7 +24,7 @@ export function useCalendar(userId: string | undefined, scope: string) {
   const [wall, setWall] = useState(academyNow);
   const [selected, setSelected] = useState(() => academyNow().slice(0, 10));
   useEffect(() => { const timer = setInterval(() => setWall(academyNow()), 60_000); return () => clearInterval(timer); }, []);
-  const today = wall.slice(0, 10), now = minutes(wall.slice(11)), days = weekDays(selected), range = view === "month" ? monthGrid(selected) : days;
+  const today = wall.slice(0, 10), now = minutes(wall.slice(11)), days = weekDays(selected, weekStart), range = view === "month" ? monthGrid(selected, weekStart) : days;
   return {
     options, view, hidden, setHidden, timeFormat, today, now, selected, setSelected, range,
     setView: set("view"), setHour24: set("hour24"), setLevel: set("level"), setTrack: set("track"), setGroup: set("group"),

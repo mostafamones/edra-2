@@ -45,7 +45,7 @@ export function AcademicNotes({ source, initial, variant = "card", compact = fal
       onClick={() => query.isFetchNextPageError ? void query.fetchNextPage() : void query.refetch()}>Retry</Button></div>
       : query.hasNextPage && <Button variant="ghost" size="sm" className="self-start" disabled={query.isFetching} onClick={() => void query.fetchNextPage()}>Show older</Button>);
   if (variant === "card") {
-    return <Card className="min-w-0 gap-3 p-5 shadow-none">
+    return <Card className="min-w-0 gap-3 p-5 dark:shadow-none">
       <h2 className="font-heading text-lg font-semibold">Academic notes</h2>
       <div className="divide-y">
         {items.map(item => <article key={item.id} className="group/note grid min-w-0 gap-2 py-4 text-sm first:pt-0 last:pb-0">
@@ -87,7 +87,7 @@ export function AcademicNotes({ source, initial, variant = "card", compact = fal
     </article>)}
   </div>;
   if (variant === "list") return <div className="flex min-w-0 flex-col gap-1">{notes}{footer}</div>;
-  if (variant === "overview") return <Card className="border bg-transparent shadow-none min-w-0 gap-2 rounded-xl p-4" aria-label="Academic notes">
+  if (variant === "overview") return <Card className="border bg-transparent shadow-none dark:shadow-none min-w-0 gap-2 rounded-xl p-4" aria-label="Academic notes">
     <h4 className="border-b pb-2 text-sm font-semibold">Academic notes</h4>
     {notes}
     {footer}
