@@ -101,6 +101,13 @@ begin
   update public.profiles set time_format = '12h' where id = auth.uid();
   perform pg_temp.check((select time_format = '12h' from public.profiles where id = auth.uid()), 'own time format update');
   perform pg_temp.check(pg_temp.fails($s$ update public.profiles set time_format = 'invalid' where id = auth.uid() $s$), 'invalid time format rejected');
+  perform pg_temp.check((select week_start = 'sunday' from public.profiles where id = auth.uid()), 'default week start');
+  update public.profiles set week_start = 'saturday' where id = auth.uid();
+  perform pg_temp.check((select week_start = 'saturday' from public.profiles where id = auth.uid()), 'own week start update');
+  perform pg_temp.check(pg_temp.fails($s$ update public.profiles set week_start = 'friday' where id = auth.uid() $s$), 'invalid week start rejected');
+  update public.profiles set week_start = 'monday' where id = '9a222222-2222-4222-8222-222222222222';
+  get diagnostics rows = row_count;
+  perform pg_temp.check(rows = 0, 'other account week start protected');
   update public.profiles set time_format = '12h' where id = '9a222222-2222-4222-8222-222222222222';
   get diagnostics rows = row_count;
   perform pg_temp.check(rows = 0, 'other account time format protected');
