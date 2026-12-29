@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 
 import { GLOBAL_LEVELS, type AcademyDraft } from "../../academy-draft";
 import { academyCreationCopy } from "../../copy/academy-creation";
-import { ICONS } from "./basics";
+import { academyIconOption } from "@/modules/academies";
 
 function ReviewHeader({ title, onEdit }: { title: string; onEdit: () => void }) {
   return (
@@ -20,10 +20,10 @@ function ReviewHeader({ title, onEdit }: { title: string; onEdit: () => void }) 
 }
 
 export function ReviewStep({ draft, edit }: { draft: AcademyDraft; edit: (step: number) => void }) {
-  const Icon = ICONS.find((item) => item.id === draft.icon)?.Icon ?? ICONS[0].Icon;
+  const Icon = academyIconOption(draft.icon).Icon;
   return (
     <div className="space-y-5">
-      <Card className="gap-0 rounded-lg py-0 shadow-none">
+      <Card className="gap-0 rounded-lg py-0 dark:shadow-none">
         <CardContent className="px-4 py-4">
           <ReviewHeader title={academyCreationCopy.review.academyDetails} onEdit={() => edit(1)} />
           <div className="mt-4 flex items-center gap-3">
@@ -41,7 +41,7 @@ export function ReviewStep({ draft, edit }: { draft: AcademyDraft; edit: (step: 
         </CardContent>
       </Card>
 
-      <Card className="gap-0 rounded-lg py-0 shadow-none">
+      <Card className="gap-0 rounded-lg py-0 dark:shadow-none">
         <CardContent className="px-4 py-4">
           <ReviewHeader title={academyCreationCopy.review.levelsAndTracks} onEdit={() => edit(3)} />
           <div className="mt-4 overflow-hidden gap-2 flex flex-col">

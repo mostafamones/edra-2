@@ -1,7 +1,8 @@
 import { platformOrigin } from "@/lib/routing";
 
 import { motion, useReducedMotion } from "framer-motion";
-import { IconBook as BookOpen, IconCode as Code2, IconSchool as GraduationCap, IconWorld as Globe2, IconInfoCircle as Info, IconMicroscope as Microscope, IconMusic as Music2, IconPalette as Palette, IconBuildingCommunity as School, IconTrophy as Trophy } from "@/components/shared/icons";
+import { IconChevronDown, IconInfoCircle as Info } from "@/components/shared/icons";
+import { AcademyIconPicker, academyIconOption } from "@/modules/academies";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -13,18 +14,6 @@ import { type AcademyDraft, cleanSlugInput, makeSlug } from "../../academy-draft
 import { academyCreationCopy } from "../../copy/academy-creation";
 
 const COPY = academyCreationCopy;
-
-export const ICONS = [
-  { id: "school", label: COPY.identity.icons.school, Icon: School },
-  { id: "book", label: COPY.identity.icons.book, Icon: BookOpen },
-  { id: "graduate", label: COPY.identity.icons.graduate, Icon: GraduationCap },
-  { id: "science", label: COPY.identity.icons.science, Icon: Microscope },
-  { id: "code", label: COPY.identity.icons.code, Icon: Code2 },
-  { id: "art", label: COPY.identity.icons.art, Icon: Palette },
-  { id: "music", label: COPY.identity.icons.music, Icon: Music2 },
-  { id: "trophy", label: COPY.identity.icons.trophy, Icon: Trophy },
-  { id: "world", label: COPY.identity.icons.world, Icon: Globe2 },
-] as const;
 
 const SUBJECTS = COPY.profile.subjectOptions;
 
@@ -64,6 +53,7 @@ export function BasicsStep({
   slugStatus: "checking" | "available" | "taken" | "unavailable" | null;
 }) {
   const reduceMotion = useReducedMotion();
+  const selectedIcon = academyIconOption(draft.icon);
   const slugSuggestions = getSlugSuggestions(draft.name, draft.slug);
   const keepManualSlug = manualSlug || Boolean(draft.slug && draft.slug !== makeSlug(draft.name));
   const isCustomSubject = customSubject || draft.customSubject || Boolean(draft.subject && !SUBJECTS.includes(draft.subject as (typeof SUBJECTS)[number]));
@@ -90,26 +80,16 @@ export function BasicsStep({
         </Field>
 
         <Field>
-          <FieldLabel>{COPY.identity.iconLabel}</FieldLabel>
-          <div className="grid grid-cols-5 gap-2 sm:grid-cols-9" role="group" aria-label={COPY.identity.iconGroupLabel}>
-            {ICONS.map(({ id, label, Icon }) => (
-              <motion.div key={id} whileTap={reduceMotion ? undefined : { scale: 0.94 }}>
-                <Button
-                  type="button"
-                  variant="outline"
-                  aria-label={label}
-                  aria-pressed={draft.icon === id}
-                  onClick={() => update({ icon: id })}
-                  className={cn(
-                    "h-12 w-full min-w-0 rounded-lg border-border/80 px-0 hover:border-primary/50",
-                    draft.icon === id && "border-primary bg-primary/8 text-primary ring-1 ring-primary/40"
-                  )}
-                >
-                  <Icon className="size-5" aria-hidden="true" />
-                </Button>
-              </motion.div>
-            ))}
-          </div>
+          <FieldLabel htmlFor="academy-icon">{COPY.identity.iconLabel}</FieldLabel>
+          {/* The same searchable, grouped picker as the academy Profile card. */}
+          <AcademyIconPicker value={draft.icon} onChange={(icon) => update({ icon })}>
+            <Button id="academy-icon" type="button" variant="outline" aria-label={`${COPY.identity.iconGroupLabel}: ${selectedIcon.label}`}
+              className="h-12 w-full justify-start gap-3 rounded-lg border-border/80 px-2 hover:border-primary/50">
+              <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary"><selectedIcon.Icon className="size-5" aria-hidden="true" /></span>
+              <span className="min-w-0 flex-1 truncate text-start">{selectedIcon.label}</span>
+              <IconChevronDown className="size-4 text-muted-foreground" aria-hidden="true" />
+            </Button>
+          </AcademyIconPicker>
         </Field>
       </div>
     );
