@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { IconAlertCircle, IconChevronDown, IconDots, IconLoader2, IconPlus } from "@/components/shared/icons";
+import { IconAlertCircle, IconChevronDown, IconDots, IconPlus } from "@/components/shared/icons";
 import { toast } from "sonner";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SettingsSkeleton, SkeletonGroup, SkeletonHeader, SkeletonRow } from "@/components/shared/settings-skeleton";
 import { cn } from "@/lib/utils";
 import { useAcademyScope, useAuth } from "@/modules/auth";
 import { GLOBAL_LEVELS } from "../../levels";
@@ -161,7 +162,29 @@ function OfferedLevel({ level, canManage, transitionsEnabled, onEdit, onTransiti
 }
 
 function StructureLoading() {
-  return <div role="status" aria-label="Loading academic structure" className="flex flex-col gap-4">
-    <IconLoader2 className="animate-spin" aria-hidden="true" /><Skeleton className="h-32 w-full" /><Skeleton className="h-32 w-full" />
-  </div>;
+  return <SettingsSkeleton label="Loading academic structure"><LevelsSkeleton /></SettingsSkeleton>;
+}
+
+/** The Structure page: its academic year row over both stages of levels. */
+export function AcademyStructureSkeleton() {
+  return (
+    <SettingsSkeleton label="Loading academic structure">
+      <SkeletonGroup title="w-28"><SkeletonRow title="w-44" control="h-8 w-24" /></SkeletonGroup>
+      <LevelsSkeleton />
+    </SettingsSkeleton>
+  );
+}
+
+function LevelsSkeleton() {
+  return ["w-24", "w-20"].map(title => (
+    <div key={title} className="flex flex-col gap-2">
+      <SkeletonHeader title={title} />
+      {[0, 1, 2].map(level => (
+        <div key={level} className="flex min-h-14 items-center justify-between gap-3 rounded-lg bg-muted/50 px-4 py-2">
+          <Skeleton className="h-4 w-36" />
+          <Skeleton className="h-8 w-16" />
+        </div>
+      ))}
+    </div>
+  ));
 }

@@ -32,15 +32,11 @@ describe("portal navigation manifest", () => {
     }
   });
 
-  it("keeps restricted staff sections out of Instructor navigation", () => {
-    for (const href of ["/app/manage/notifications", "/app/manage/integrations"]) {
-      const item = findStaffItem(href);
-      expect(item).toBeDefined();
-      expect(canViewStaffItem(item!, "instructor")).toBe(false);
-      expect(canViewStaffItem(item!, "owner")).toBe(true);
-      expect(canViewStaffItem(item!, "head_admin")).toBe(true);
-      expect(canViewStaffItem(item!, "admin")).toBe(true);
-    }
+  it("lets every staff role open Parent notifications, which holds the message log", () => {
+    const item = findStaffItem("/app/manage/notifications");
+    expect(item).toBeDefined();
+    for (const role of ["owner", "head_admin", "admin", "instructor"] as const) expect(canViewStaffItem(item!, role)).toBe(true);
+    expect(findStaffItem("/app/manage/messages")).toBeUndefined();
   });
 
   it("lets every staff role browse the question bank", () => {
@@ -75,7 +71,7 @@ describe("portal navigation manifest", () => {
 
   it("lists every settings entry once, resolvable and with the agreed visibility", () => {
     const entries = STAFF_MANAGEMENT_NAV.flatMap((group) => group.items);
-    expect(entries.map((entry) => entry.label)).toEqual(["Profile", "Structure", "Team", "Ownership", "Students", "Registrations", "Coupons", "Parent notifications", "Message log", "Integrations", "Account", "Membership"]);
+    expect(entries.map((entry) => entry.label)).toEqual(["Profile", "Structure", "Team", "Ownership", "Students", "Registrations", "Coupons", "Parent notifications", "Account", "Preferences", "Security", "Membership"]);
     for (const entry of entries) expect(findStaffItem(entry.href)).toBeDefined();
     const ownership = findStaffItem("/app/manage/ownership")!;
     expect(canViewStaffItem(ownership, "owner")).toBe(true);

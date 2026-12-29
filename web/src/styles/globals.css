@@ -79,7 +79,7 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
-  --background: oklch(1 0 0);
+  --background: oklch(0.99 0 0);
   --foreground: oklch(0.145 0 0);
 }
 
@@ -146,6 +146,14 @@
     gap: var(--page-section-gap);
     margin-inline: auto;
     padding: var(--page-padding-y) var(--page-padding-x);
+  }
+
+  /*
+   * In light mode a card is as white as the page, so card surfaces (`bg-card`) get a soft shadow to lift them; dark
+   * mode separates them by color already. Zero specificity, so a component's own shadow or focus ring still wins.
+   */
+  :where(html:not(.dark)) :where(.bg-card) {
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.06), 0 0 0 1px rgb(0 0 0 / 0.03), 0 6px 20px -6px rgb(0 0 0 / 0.14);
   }
 }
 

@@ -16,17 +16,18 @@ export const clock = (value: number) => `${String(Math.floor(value / 60)).padSta
 export function shiftDay(day: string, amount: number) {
   const date = new Date(`${day}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + amount); return date.toISOString().slice(0, 10);
 }
-export function weekDays(day: string) {
+/** The seven days of `day`'s week, starting on `start` (a JavaScript day number: Sunday 0, Monday 1, Saturday 6). */
+export function weekDays(day: string, start = 0) {
   const weekday = new Date(`${day}T12:00:00Z`).getUTCDay();
-  const first = shiftDay(day, -weekday);
+  const first = shiftDay(day, -((weekday - start + 7) % 7));
   return Array.from({ length: 7 }, (_, index) => shiftDay(first, index));
 }
 export function shiftMonth(day: string, amount: number) {
   const date = new Date(`${day.slice(0, 7)}-01T12:00:00Z`); date.setUTCMonth(date.getUTCMonth() + amount); return date.toISOString().slice(0, 10);
 }
-/** Six Sunday-first weeks covering the month of `day`, so the grid never changes height. */
-export function monthGrid(day: string) {
-  const first = weekDays(`${day.slice(0, 7)}-01`)[0];
+/** Six weeks covering the month of `day`, starting on `start` (Sunday by default), so the grid never changes height. */
+export function monthGrid(day: string, start = 0) {
+  const first = weekDays(`${day.slice(0, 7)}-01`, start)[0];
   return Array.from({ length: 42 }, (_, index) => shiftDay(first, index));
 }
 export function dateLabel(day: string, options: Intl.DateTimeFormatOptions) {

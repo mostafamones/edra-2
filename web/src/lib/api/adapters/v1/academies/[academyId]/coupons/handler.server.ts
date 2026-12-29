@@ -4,7 +4,7 @@ import { withStaffApi } from "@/lib/api/handler";
 import { preflight } from "@/lib/api/http";
 import {
   changeCouponTypeResponse, couponBatchesResponse, couponBatchResponse, couponTypesResponse, createCouponTypeResponse, deleteCouponTypeResponse,
-  generateCouponsResponse, revokeCouponResponse,
+  generateCouponsResponse, issueCouponResponse, markCouponsCopiedResponse, revokeCouponResponse,
 } from "@/modules/content/coupons/v1";
 
 type Params = { academyId: string; typeId?: string; batchId?: string; couponId?: string };
@@ -35,5 +35,15 @@ export const batch = {
 };
 export const revoke = {
   POST: (request: Request, p: Params) => withStaffApi(request, "POST, OPTIONS", "write", (c) => revokeCouponResponse(c, request, p.academyId, p.couponId!)),
+  OPTIONS: (request: Request) => preflight(request, "POST, OPTIONS"),
+};
+/** The next code of a type from the shared distribution rotation. */
+export const issue = {
+  POST: (request: Request, p: Params) => withStaffApi(request, "POST, OPTIONS", "write", (c) => issueCouponResponse(c, request, p.academyId, p.typeId!)),
+  OPTIONS: (request: Request) => preflight(request, "POST, OPTIONS"),
+};
+/** Codes copied or shared outside the rotation. */
+export const copied = {
+  POST: (request: Request, p: Params) => withStaffApi(request, "POST, OPTIONS", "write", (c) => markCouponsCopiedResponse(c, request, p.academyId)),
   OPTIONS: (request: Request) => preflight(request, "POST, OPTIONS"),
 };

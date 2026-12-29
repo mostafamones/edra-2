@@ -82,6 +82,12 @@ export async function saveStudentBookingSettings(academyId: string, value: unkno
   }));
 }
 
+/** Owners, Head Admins and Admins replace the booking link; the old link stops working immediately. */
+export async function resetStudentBookingLink(academyId: string): Promise<SettingsResult> {
+  if (!z.guid().safeParse(academyId).success) return { ok: false, error: "forbidden" };
+  return settingsResult((await createClient()).rpc("reset_student_booking_link", { p_academy_id: academyId }));
+}
+
 export async function listStudentBookingRegistrations(academyId: string, page: number): Promise<BookingRegistrations> {
   if (!z.guid().safeParse(academyId).success || !Number.isInteger(page) || page < 0) throw new Error("forbidden");
   const { data, error } = await (await createClient()).rpc("list_student_booking_registrations", {

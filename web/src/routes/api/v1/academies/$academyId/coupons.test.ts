@@ -66,7 +66,7 @@ const OPTIONS = {
     { id: OLD_YEAR, yearId: OLD_YEAR, year: 2025, closed: true, levelId: null, level: null, trackId: null, track: null },
   ],
   types: [
-    { id: TYPE, programId: null, yearId: YEAR, levelId: null, trackId: null, name: "Revision", prefix: "REV", isDefault: false, allTracks: true },
+    { id: TYPE, programId: null, yearId: YEAR, levelId: null, trackId: null, name: "Revision", prefix: "REV", isDefault: false, allTracks: true, color: "rose" },
     { id: KEY, programId: null, yearId: OLD_YEAR, levelId: null, trackId: null, name: "Old", prefix: "OLD", isDefault: true, allTracks: true },
   ],
 };
@@ -80,19 +80,25 @@ beforeEach(() => {
 describe("coupon types", () => {
   it("lists the open year's types with a not-yet-created Regular default first", async () => {
     state.rpc.get_content_coupon_options = { data: OPTIONS, error: null };
+    state.rpc.get_content_coupon_stock = { data: [{ type_id: TYPE, unused: 12, available: 4 }], error: null };
     const response = await coupons.types.GET(get("/types"), p);
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(await response.json()).toEqual({
       manager: false,
       year: { id: YEAR, start_year: 2026 },
-      types: [{ id: null, name: "Regular", prefix: "REG", is_default: true }, { id: TYPE, name: "Revision", prefix: "REV", is_default: false }],
+      types: [
+        { id: null, name: "Regular", prefix: "REG", is_default: true, color: null, unused: 0, available: 0 },
+        { id: TYPE, name: "Revision", prefix: "REV", is_default: false, color: "rose", unused: 12, available: 4 },
+      ],
     });
+    expect(rpcArgs("get_content_coupon_stock")).toEqual({ p_academy_id: ACADEMY, p_year_id: YEAR });
   });
 
   it("has no year or types when every year is closed", async () => {
     state.rpc.get_content_coupon_options = { data: { ...OPTIONS, programs: [OPTIONS.programs[1]] }, error: null };
     expect(await (await coupons.types.GET(get("/types"), p)).json()).toMatchObject({ year: null, types: [] });
+    expect(rpcNames()).not.toContain("get_content_coupon_stock");
   });
 
   it("denies another academy, suspended or missing memberships and bad tokens before any RPC", async () => {
@@ -180,12 +186,12 @@ describe("coupon batches", () => {
   it("reads a batch's codes with their original prefix and display form", async () => {
     state.rpc.get_content_coupon_batch = { data: { manager: true, codes: [
       { id: COUPON, code: "AB7K9M3R", prefix: "OLD", status: "redeemed", redeemed_at: "2026-12-02T10:00:00Z", student_name: "Laila", unit_title: "Waves" },
-      { id: KEY, code: "CD7K9M3R", prefix: "OLD", status: "unused", redeemed_at: null, student_name: null, lesson_title: null },
+      { id: KEY, code: "CD7K9M3R", prefix: "OLD", status: "unused", redeemed_at: null, student_name: null, lesson_title: null, copied_at: "2026-12-03T09:00:00Z" },
     ] }, error: null };
     const json = await (await coupons.batch.GET(get(`/batches/${BATCH}`), { ...p, batchId: BATCH })).json();
     expect(json).toEqual({ manager: false, codes: [
-      { id: COUPON, code: "AB7K9M3R", prefix: "OLD", display_code: "OLD-AB7K-9M3R", status: "redeemed", redeemed_at: "2026-12-02T10:00:00Z", student_name: "Laila", lesson_title: "Waves" },
-      { id: KEY, code: "CD7K9M3R", prefix: "OLD", display_code: "OLD-CD7K-9M3R", status: "unused", redeemed_at: null, student_name: null, lesson_title: null },
+      { id: COUPON, code: "AB7K9M3R", prefix: "OLD", display_code: "OLD-AB7K-9M3R", status: "redeemed", redeemed_at: "2026-12-02T10:00:00Z", student_name: "Laila", lesson_title: "Waves", copied_at: null },
+      { id: KEY, code: "CD7K9M3R", prefix: "OLD", display_code: "OLD-CD7K-9M3R", status: "unused", redeemed_at: null, student_name: null, lesson_title: null, copied_at: "2026-12-03T09:00:00Z" },
     ] });
     expect(rpcArgs("get_content_coupon_batch")).toEqual({ p_academy_id: ACADEMY, p_batch_id: BATCH });
   });
@@ -243,5 +249,71 @@ describe("coupon revocation", () => {
     expect(redeemed.status).toBe(409);
     expect((await errorOf(redeemed)).code).toBe("COUPON_UNAVAILABLE");
     expect((await coupons.revoke.POST(send("POST", `/codes/${COUPON}/revoke`, undefined, null), { ...p, couponId: COUPON })).status).toBe(400);
+  });
+});
+
+describe("coupon type colors", () => {
+  it("sets a color per command for managers, including the not-yet-created default", async () => {
+    state.roles = { [ACADEMY]: "admin" };
+    expect(await (await coupons.type.PATCH(send("PATCH", `/types/${TYPE}`, { color: "teal" }), { ...p, typeId: TYPE })).json()).toEqual({ color: "teal" });
+    expect(rpcArgs("set_content_coupon_type_color")).toEqual({ p_academy_id: ACADEMY, p_type_id: TYPE, p_year_id: null, p_color: "teal" });
+    state.calls = [];
+    await coupons.type.PATCH(send("PATCH", "/types/default", { color: null, year_id: YEAR }), { ...p, typeId: "default" });
+    expect(rpcArgs("set_content_coupon_type_color")).toEqual({ p_academy_id: ACADEMY, p_type_id: null, p_year_id: YEAR, p_color: null });
+    state.calls = [];
+    expect((await coupons.type.PATCH(send("PATCH", `/types/${TYPE}`, { color: "purple" }), { ...p, typeId: TYPE })).status).toBe(400);
+    expect((await coupons.type.PATCH(send("PATCH", `/types/${TYPE}`, { color: "teal", name: "A" }), { ...p, typeId: TYPE })).status).toBe(400);
+    expect(rpcNames()).toEqual([]);
+    state.roles = { [ACADEMY]: "instructor" };
+    expect((await coupons.type.PATCH(send("PATCH", `/types/${TYPE}`, { color: "teal" }), { ...p, typeId: TYPE })).status).toBe(403);
+  });
+
+  it("stores a new type's color after creating it", async () => {
+    state.roles = { [ACADEMY]: "owner" };
+    state.rpc.create_academy_coupon_type = { data: { id: KEY }, error: null };
+    expect(await (await coupons.types.POST(send("POST", "/types", { year_id: YEAR, name: "Revision", prefix: "REV", color: "amber" }), p)).json()).toEqual({ id: KEY });
+    expect(rpcArgs("set_content_coupon_type_color")).toEqual({ p_academy_id: ACADEMY, p_type_id: KEY, p_year_id: YEAR, p_color: "amber" });
+  });
+});
+
+describe("coupon distribution", () => {
+  const issue = (body: unknown = {}, key: string | null = KEY) => coupons.issue.POST(send("POST", `/types/${TYPE}/issue`, body, key), { ...p, typeId: TYPE });
+
+  it("copies the next code of a type for any staff member, under the key", async () => {
+    state.rpc.issue_content_coupon = { data: { coupon_id: COUPON, reused: false, code: "AB7K9M3R", prefix: "REV", batch_id: BATCH }, error: null };
+    expect(await (await issue()).json()).toEqual({ reuse_required: false, coupon: { id: COUPON, batch_id: BATCH, display_code: "REV-AB7K-9M3R", reused: false } });
+    expect(rpcArgs("issue_content_coupon")).toEqual({ p_academy_id: ACADEMY, p_type_id: TYPE, p_reuse: false, p_request_id: KEY });
+  });
+
+  it("asks before reusing once every unused code was copied, and reuses when confirmed", async () => {
+    state.rpc.issue_content_coupon = { data: { reuse_required: true, unused: 3 }, error: null };
+    expect(await (await issue()).json()).toEqual({ reuse_required: true, unused: 3 });
+    state.calls = [];
+    state.rpc.issue_content_coupon = { data: { coupon_id: COUPON, reused: true, code: "AB7K9M3R", prefix: "REV", batch_id: BATCH }, error: null };
+    expect((await (await issue({ reuse: true })).json()).coupon.reused).toBe(true);
+    expect(rpcArgs("issue_content_coupon")).toMatchObject({ p_reuse: true });
+  });
+
+  it("refuses bad input before any RPC and maps an empty type to COUPON_UNAVAILABLE", async () => {
+    expect((await issue({}, null)).status).toBe(400);
+    expect((await issue({ reuse: "yes" })).status).toBe(400);
+    expect((await coupons.issue.POST(send("POST", "/types/default/issue", {}), { ...p, typeId: "default" })).status).toBe(404);
+    expect(rpcNames()).toEqual([]);
+    state.rpc.issue_content_coupon = fail("code_unavailable");
+    const empty = await issue();
+    expect(empty.status).toBe(409);
+    expect((await errorOf(empty)).code).toBe("COUPON_UNAVAILABLE");
+  });
+
+  it("records codes copied outside the rotation", async () => {
+    const mark = (body: unknown, key: string | null = KEY) => coupons.copied.POST(send("POST", "/codes/copied", body, key), p);
+    state.rpc.mark_content_coupons_copied = { data: { copied: 2 }, error: null };
+    expect(await (await mark({ coupon_ids: [COUPON, KEY] })).json()).toEqual({ copied: 2 });
+    expect(rpcArgs("mark_content_coupons_copied")).toEqual({ p_academy_id: ACADEMY, p_coupon_ids: [COUPON, KEY], p_request_id: KEY });
+    state.calls = [];
+    expect((await mark({ coupon_ids: [] })).status).toBe(400);
+    expect((await mark({ coupon_ids: ["x"] })).status).toBe(400);
+    expect((await mark({ coupon_ids: [COUPON] }, null)).status).toBe(400);
+    expect(rpcNames()).toEqual([]);
   });
 });

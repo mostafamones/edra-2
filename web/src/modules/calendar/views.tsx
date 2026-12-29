@@ -12,6 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { type CalendarEvent, dateLabel, layoutEvents, weekDays } from "./events";
 import type { useCalendar } from "./use-calendar";
 import type { FaceVariant } from "./face";
+import { useWeekStart } from "@/modules/account/browser";
 
 export const HOUR = 72;
 // Share of the visible grid above the now line when a week opens.
@@ -29,7 +30,7 @@ export const FRAME = "max-h-[calc(100svh-15rem)] min-h-96";
 export function CalendarToolbar({ view, selected, today, onView, onStep, onToday, children }: {
   view: CalendarView; selected: string; today: string; onView: (view: CalendarView) => void; onStep: (delta: number) => void; onToday: () => void; children?: ReactNode;
 }) {
-  const days = weekDays(selected), lesson = view === "month" ? "month" : "week";
+  const days = weekDays(selected, useWeekStart().day), lesson = view === "month" ? "month" : "week";
   // The period button only offers a tooltip when it would actually move the view.
   const onNow = view === "month" ? selected.slice(0, 7) === today.slice(0, 7) : days.includes(today);
   return <div className="rise-in flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -62,7 +63,7 @@ export function CalendarViews<T extends Item>({ view, selected, today, now, rang
   allDay: (event: T) => boolean; failed: boolean; hourLabel: (hour: number) => string; nowLabel: string;
   onSelect: (day: string) => void; onOpenDay: (day: string) => void; renderEvent: (event: T, variant: FaceVariant, compact?: boolean) => ReactNode;
 }) {
-  const days = weekDays(selected), height = 24 * HOUR, empty = failed ? "Calendar unavailable" : "No events this week";
+  const days = weekDays(selected, useWeekStart().day), height = 24 * HOUR, empty = failed ? "Calendar unavailable" : "No events this week";
   const timed = events.filter(event => !allDay(event));
   const scroller = useRef<HTMLDivElement>(null);
   const weekStart = days[0];

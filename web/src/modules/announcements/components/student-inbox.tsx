@@ -41,7 +41,7 @@ export function StudentNotifications({ className }: { className?: string }) {
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <Tooltip delayDuration={350}><TooltipTrigger asChild><PopoverTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label={label} className={cn("relative text-sidebar-foreground/75", className)}>
+          <Button variant="ghost" size="icon" aria-label={label} className={cn("relative text-sidebar-foreground/90 dark:text-sidebar-foreground/75", className)}>
             <HugeiconsIcon icon={BellIcon} size={20} strokeWidth={1.5} aria-hidden="true" />
             {unread > 0 && <span aria-hidden="true" className="absolute top-1 end-1 flex min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-4 font-medium text-primary-foreground tabular-nums">{unread > 99 ? "99+" : unread}</span>}
           </Button>

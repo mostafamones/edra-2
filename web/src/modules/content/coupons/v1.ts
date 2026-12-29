@@ -6,7 +6,7 @@ import type { StaffApiContext } from "@/lib/api/handler";
 import { apiError, apiJson, readJson, type ApiErrorCode } from "@/lib/api/http";
 import { learningError } from "../access/types";
 import { contentCallerAs } from "../data";
-import { availableCouponTypes, COUPON_PATTERN, couponBatchPageSchema, couponOptionsSchema, formatCoupon, prefixSchema, withAcademyScopes } from "./types";
+import { availableCouponTypes, COUPON_PATTERN, couponColorSchema, couponBatchPageSchema, couponOptionsSchema, formatCoupon, prefixSchema, withAcademyScopes } from "./types";
 
 /**
  * Academy coupons for the bearer `/api/v1` contract (snake_case JSON), documented in docs/api/coupons.openapi.yaml.
@@ -57,10 +57,13 @@ function requestId(request: Request) {
   return z.guid().safeParse(value).success ? value : null;
 }
 
+const stockSchema = z.array(z.object({ type_id: z.guid(), unused: z.number().int().min(0), available: z.number().int().min(0) }));
+
 /**
  * GET /api/v1/academies/{academyId}/coupons/types — the open year (the newest one, as on the web) with its academy
  * coupon types, default first. When the academy Regular default has not been created yet it is listed with a null
- * `id`; generating from it or changing its prefix creates it. `manager` says whether types can be managed here.
+ * `id`; generating from it or changing its prefix creates it. `manager` says whether types can be managed here. Each
+ * type carries its `color` (null: the client's default), its `unused` codes and how many of them are `available` to copy in the current distribution round.
  */
 export async function couponTypesResponse(context: StaffApiContext, academyId: string) {
   if (!guid(academyId)) return apiError(context, "NOT_FOUND");
@@ -72,10 +75,21 @@ export async function couponTypesResponse(context: StaffApiContext, academyId: s
   if (!options.success) return apiError(context, "INTERNAL");
   const scope = withAcademyScopes(options.data.programs.filter((p) => !p.closed))[0];
   const types = scope ? availableCouponTypes(options.data.types, scope) : [];
+  let stock = new Map<string, { unused: number; available: number }>();
+  if (scope) {
+    const read = await actor.db.rpc("get_content_coupon_stock", { p_academy_id: academyId, p_year_id: scope.yearId });
+    if (read.error) return failure(context, read.error);
+    const parsed = stockSchema.safeParse(read.data);
+    if (!parsed.success) return apiError(context, "INTERNAL");
+    stock = new Map(parsed.data.map((s) => [s.type_id, s]));
+  }
   return apiJson(context, {
     manager: actor.manager,
     year: scope ? { id: scope.yearId, start_year: scope.year } : null,
-    types: types.map((t) => ({ id: t.virtual ? null : t.id, name: t.name, prefix: t.prefix, is_default: t.isDefault })),
+    types: types.map((t) => {
+      const counts = t.virtual ? undefined : stock.get(t.id);
+      return { id: t.virtual ? null : t.id, name: t.name, prefix: t.prefix, is_default: t.isDefault, color: t.color ?? null, unused: counts?.unused ?? 0, available: counts?.available ?? 0 };
+    }),
   });
 }
 
@@ -116,12 +130,13 @@ export async function couponBatchesResponse(context: StaffApiContext, academyId:
 // The batch read names the redeemed lesson `unit_title` in the database function; accept either spelling.
 const batchCodesSchema = z.object({ manager: z.boolean(), codes: z.array(z.object({
   id: z.guid(), code: z.string().regex(COUPON_PATTERN), prefix: z.string().regex(/^[A-Z0-9]+(-[A-Z0-9]+)*$/), status: z.enum(["unused", "redeemed", "revoked"]),
-  redeemed_at: z.string().nullable(), student_name: z.string().nullable(), lesson_title: z.string().nullish(), unit_title: z.string().nullish(),
+  redeemed_at: z.string().nullable(), student_name: z.string().nullable(), lesson_title: z.string().nullish(), unit_title: z.string().nullish(), copied_at: z.string().nullish(),
 })) });
 
 /**
  * GET .../coupons/batches/{batchId} — every coupon of one batch with its originally issued prefix, `display_code`
- * (the full printed form, such as `REG-AB7K-9M3R`), status and redemption. Codes are credentials: never log them.
+ * (the full printed form, such as `REG-AB7K-9M3R`), status, redemption and when it was last copied for distribution.
+ * Codes are credentials: never log them.
  */
 export async function couponBatchResponse(context: StaffApiContext, academyId: string, batchId: string) {
   if (!guid(academyId) || !guid(batchId)) return apiError(context, "NOT_FOUND");
@@ -138,6 +153,7 @@ export async function couponBatchResponse(context: StaffApiContext, academyId: s
     codes: parsed.data.codes.map((c) => ({
       id: c.id, code: c.code, prefix: c.prefix, display_code: formatCoupon(c.code, c.prefix), status: c.status,
       redeemed_at: c.redeemed_at, student_name: c.student_name, lesson_title: c.lesson_title ?? c.unit_title ?? null,
+      copied_at: c.copied_at ?? null,
     })),
   });
 }
@@ -179,6 +195,56 @@ export async function revokeCouponResponse(context: StaffApiContext, request: Re
   return apiJson(context, { revoked: true });
 }
 
+const issueBody = z.object({ reuse: z.boolean().optional() }).strict();
+const issuedSchema = z.union([
+  z.object({ reuse_required: z.literal(true), unused: z.number().int().min(0) }),
+  z.object({ coupon_id: z.guid(), reused: z.boolean(), code: z.string().regex(COUPON_PATTERN), prefix: z.string(), batch_id: z.guid() }),
+]);
+
+/**
+ * POST .../coupons/types/{typeId}/issue — copy the next code of a type for one student, shared by every staff member.
+ * The server picks an unused code not yet copied in the current round (never copied first, then the oldest copy) and
+ * marks it copied. When every unused code has been copied this round it answers `{ reuse_required: true, unused }`
+ * and changes nothing; repeat with `reuse: true` (a new key) to start a new round with the code copied longest ago.
+ * No unused code is COUPON_UNAVAILABLE. Requires an `Idempotency-Key`; a retry answers the same code.
+ */
+export async function issueCouponResponse(context: StaffApiContext, request: Request, academyId: string, typeId: string) {
+  if (!guid(academyId) || !guid(typeId)) return apiError(context, "NOT_FOUND");
+  const key = requestId(request);
+  if (!key) return apiError(context, "INVALID_REQUEST", { message: KEY_REQUIRED });
+  const body = issueBody.safeParse(await readJson(request));
+  if (!body.success) return apiError(context, "INVALID_REQUEST");
+  const actor = await caller(context, academyId);
+  if (!actor) return apiError(context, "FORBIDDEN");
+  const { data, error } = await actor.db.rpc("issue_content_coupon", { p_academy_id: academyId, p_type_id: typeId, p_reuse: body.data.reuse ?? false, p_request_id: key });
+  if (error) return failure(context, error);
+  const parsed = issuedSchema.safeParse(data);
+  if (!parsed.success) return apiError(context, "INTERNAL");
+  if ("reuse_required" in parsed.data) return apiJson(context, { reuse_required: true, unused: parsed.data.unused });
+  const c = parsed.data;
+  return apiJson(context, { reuse_required: false, coupon: { id: c.coupon_id, batch_id: c.batch_id, display_code: formatCoupon(c.code, c.prefix), reused: c.reused } });
+}
+
+const copiedBody = z.object({ coupon_ids: z.array(z.guid()).min(1).max(1000) }).strict();
+
+/**
+ * POST .../coupons/codes/copied — record that staff copied or shared these codes outside the rotation (one code, or a
+ * batch's codes). Only unused codes are marked; the answer counts them. Requires an `Idempotency-Key`.
+ */
+export async function markCouponsCopiedResponse(context: StaffApiContext, request: Request, academyId: string) {
+  if (!guid(academyId)) return apiError(context, "NOT_FOUND");
+  const key = requestId(request);
+  if (!key) return apiError(context, "INVALID_REQUEST", { message: KEY_REQUIRED });
+  const body = copiedBody.safeParse(await readJson(request));
+  if (!body.success) return apiError(context, "INVALID_REQUEST");
+  const actor = await caller(context, academyId);
+  if (!actor) return apiError(context, "FORBIDDEN");
+  const { data, error } = await actor.db.rpc("mark_content_coupons_copied", { p_academy_id: academyId, p_coupon_ids: body.data.coupon_ids, p_request_id: key });
+  if (error) return failure(context, error);
+  const parsed = z.object({ copied: z.number().int().min(0) }).safeParse(data);
+  return parsed.success ? apiJson(context, parsed.data) : apiError(context, "INTERNAL");
+}
+
 const nameSchema = z.string().trim().min(1).max(80);
 
 /** POST .../coupons/types — create an academy type for the year (managers). The `Idempotency-Key` becomes the type id. */
@@ -186,7 +252,7 @@ export async function createCouponTypeResponse(context: StaffApiContext, request
   if (!guid(academyId)) return apiError(context, "NOT_FOUND");
   const key = requestId(request);
   if (!key) return apiError(context, "INVALID_REQUEST", { message: KEY_REQUIRED });
-  const body = z.object({ year_id: z.guid(), name: nameSchema, prefix: prefixSchema }).safeParse(await readJson(request));
+  const body = z.object({ year_id: z.guid(), name: nameSchema, prefix: prefixSchema, color: couponColorSchema.nullable().optional() }).safeParse(await readJson(request));
   if (!body.success) return apiError(context, "INVALID_REQUEST");
   const actor = await caller(context, academyId);
   if (!actor) return apiError(context, "FORBIDDEN");
@@ -194,19 +260,27 @@ export async function createCouponTypeResponse(context: StaffApiContext, request
   const { data, error } = await actor.db.rpc("create_academy_coupon_type", { p_academy_id: academyId, p_year_id: body.data.year_id, p_name: body.data.name, p_prefix: body.data.prefix, p_request_id: key });
   if (error) return failure(context, error);
   const parsed = z.object({ id: z.guid() }).safeParse(data);
-  return parsed.success ? apiJson(context, parsed.data) : apiError(context, "INTERNAL");
+  if (!parsed.success) return apiError(context, "INTERNAL");
+  // The color is stored after the type exists; setting a value is idempotent, so a retry repeats it safely.
+  if (body.data.color) {
+    const colored = await actor.db.rpc("set_content_coupon_type_color", { p_academy_id: academyId, p_type_id: parsed.data.id, p_year_id: body.data.year_id, p_color: body.data.color });
+    if (colored.error) return failure(context, colored.error);
+  }
+  return apiJson(context, parsed.data);
 }
 
 const changeBody = z.union([
   z.object({ name: nameSchema }).strict(),
   z.object({ prefix: prefixSchema }).strict(),
   z.object({ prefix: prefixSchema, year_id: z.guid() }).strict(),
+  z.object({ color: couponColorSchema.nullable() }).strict(),
+  z.object({ color: couponColorSchema.nullable(), year_id: z.guid() }).strict(),
 ]);
 
 /**
- * PATCH .../coupons/types/{typeId} — rename (`name`) or change the prefix (`prefix`) of a type, one field per command
- * (managers). `typeId` `default` with `year_id` changes the prefix of a year's academy Regular that has not been
- * created yet. Issued batches keep their original prefix. Requires an `Idempotency-Key`.
+ * PATCH .../coupons/types/{typeId} — rename (`name`), change the prefix (`prefix`) or the color (`color`, null for the
+ * default) of a type, one field per command (managers). `typeId` `default` with `year_id` changes the prefix or color
+ * of a year's academy Regular that has not been created yet. Issued batches keep their original prefix. Requires an `Idempotency-Key`.
  */
 export async function changeCouponTypeResponse(context: StaffApiContext, request: Request, academyId: string, typeId: string) {
   const isDefault = typeId === "default";
@@ -220,6 +294,13 @@ export async function changeCouponTypeResponse(context: StaffApiContext, request
   const actor = await caller(context, academyId);
   if (!actor) return apiError(context, "FORBIDDEN");
   if (!actor.manager) return apiError(context, "FORBIDDEN", { message: MANAGERS_ONLY });
+  if ("color" in change) {
+    const { error } = await actor.db.rpc("set_content_coupon_type_color", {
+      p_academy_id: academyId, p_type_id: isDefault ? null : typeId, p_year_id: "year_id" in change ? change.year_id : null, p_color: change.color,
+    });
+    if (error) return failure(context, error);
+    return apiJson(context, { color: change.color });
+  }
   const { error } = "name" in change
     ? await actor.db.rpc("rename_content_coupon_type", { p_academy_id: academyId, p_type_id: typeId, p_name: change.name, p_request_id: key })
     : "year_id" in change

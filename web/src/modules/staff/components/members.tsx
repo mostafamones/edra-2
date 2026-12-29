@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
-  AlertCircleIcon, Call02Icon, Megaphone01Icon, MailAdd01Icon, MoreHorizontalIcon, SecurityCheckIcon, UserBlock01Icon,
+  AlertCircleIcon, Call02Icon, Copy01Icon, Megaphone01Icon, Message01Icon, MailAdd01Icon, MoreHorizontalIcon, SecurityCheckIcon, UserBlock01Icon,
   UserCheck01Icon, UserGroupIcon, UserMinus01Icon,
 } from "@hugeicons/core-free-icons";
 
@@ -10,19 +11,20 @@ import { cn } from "cn";
 
 import type { AcademyEntry } from "@/modules/academies";
 import { accountName } from "@/modules/account/contract";
+import { useDirectMessage } from "@/components/shared/direct-message";
 import { FilterPopover } from "@/components/shared/filter-popover";
 import { HeaderActions } from "@/components/shared/header-actions";
+import { SectionHeader } from "@/components/shared/section-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
-import { ROLE_LABELS } from "../format";
+import { ROLE_LABELS, displayStaffPhone } from "../format";
 import { fetchAllInvitations, fetchTeamMembers, staffQueryKeys } from "../queries";
 import type { InvitationRow, TeamMember } from "../types";
 import { canManageMember, roleChoices } from "../permissions";
@@ -32,6 +34,7 @@ import { InviteDialog } from "./invite-dialog";
 import { RevokeDialog } from "./revoke-dialog";
 import { MemberActionDialog, type MemberAction } from "./member-dialog";
 import { StaffPreview } from "./preview";
+import { ROW_ACTIONS } from "./row-actions";
 import { AnnouncementScopeDialog } from "@/modules/announcements";
 import { isAcademyManager } from "@/modules/academies/roles";
 
@@ -44,7 +47,8 @@ const STATUS_OPTIONS = [
   { value: "all", label: "All" },
 ];
 
-const GRID = "grid grid-cols-2 gap-3 sm:grid-cols-3";
+/** One card per section, its rows split by dividers like a settings group. */
+const LIST = "divide-y divide-border/60 overflow-hidden rounded-lg bg-card";
 
 export function TeamMembers({ academy, userId, canManage }: {
   academy: AcademyEntry;
@@ -52,7 +56,6 @@ export function TeamMembers({ academy, userId, canManage }: {
   canManage: boolean;
 }) {
   const academyId = academy.id;
-  const [tab, setTab] = useState("members");
   const [status, setStatus] = useState<InvitationStatusFilter>(DEFAULT_STATUS);
   const [revoking, setRevoking] = useState<InvitationRow | null>(null);
   const [memberAction, setMemberAction] = useState<MemberAction | null>(null);
@@ -68,11 +71,15 @@ export function TeamMembers({ academy, userId, canManage }: {
     enabled: Boolean(userId) && canManage,
   });
 
+  // The first visit waits for both sections, so the page appears as one; a status filter change loads in place.
+  const [settled, setSettled] = useState(false);
+  const answered = (query: { data?: unknown; error: unknown }) => query.data !== undefined || Boolean(query.error);
+  if (!settled && answered(members) && (!canManage || answered(invitations))) setSettled(true);
+
   const membersPanel = (
     <Panel
       query={members}
       label="team members"
-      skeleton="h-48"
       empty={<EmptyState icon={UserGroupIcon} title="No team members found" />}
     >
       {(rows) => rows.map((member) => (
@@ -86,27 +93,37 @@ export function TeamMembers({ academy, userId, canManage }: {
   return (
     <section aria-label="Team" className="space-y-5">
       {canManage && <HeaderActions><InviteDialog academy={academy} userId={userId} /></HeaderActions>}
-      {canManage ? (
-        <Tabs value={tab} onValueChange={setTab} className="gap-5">
-          <div className="flex items-center gap-3">
-            <TabsList variant="line" className="min-w-0 flex-1 justify-start border-b">
-              <TabsTrigger value="members" className="flex-none">Members<Count value={members.data?.length} /></TabsTrigger>
-              <TabsTrigger value="invitations" className="flex-none">Invitations<Count value={invitations.data?.length} /></TabsTrigger>
-            </TabsList>
-            {tab === "invitations" && (
+      {!settled ? (
+        <div role="status" aria-label="Loading team" className="flex flex-col gap-8">
+          <div aria-hidden="true" className="flex flex-col gap-2">
+            <div className="flex h-8 items-center px-2"><Skeleton className="h-4 w-20" /></div>
+            <CardsSkeleton count={4} />
+          </div>
+          {canManage && (
+            <div aria-hidden="true" className="flex flex-col gap-2">
+              <div className="flex h-8 items-center justify-between px-2"><Skeleton className="h-4 w-24" /><Skeleton className="size-8" /></div>
+              <CardsSkeleton count={2} />
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-8">
+          <section className="flex flex-col gap-2">
+            <SectionHeader as="h2" size="base" title={count("Members", members.data?.length)} />
+            {membersPanel}
+          </section>
+          {canManage && (
+          <section className="flex flex-col gap-2">
+            <SectionHeader as="h2" size="base" title={count("Invitations", invitations.data?.length)} action={(
               <FilterPopover iconOnly fields={[{
                 id: "status", label: "Status", value: status, defaultValue: DEFAULT_STATUS, options: STATUS_OPTIONS,
                 onChange: (value: string) => setStatus(value as InvitationStatusFilter),
               }]} />
-            )}
-          </div>
-          <TabsContent value="members">{membersPanel}</TabsContent>
-          <TabsContent value="invitations">
+            )} />
             <Panel
               query={invitations}
               label="invitations"
-              skeleton="h-48"
-              empty={(
+                      empty={(
                 <EmptyState icon={MailAdd01Icon} title={status === "all" ? "No invitations" : `No ${status} invitations`}>
                   {status !== DEFAULT_STATUS && <Button variant="outline" size="sm" onClick={() => setStatus(DEFAULT_STATUS)}>Clear filter</Button>}
                 </EmptyState>
@@ -116,9 +133,10 @@ export function TeamMembers({ academy, userId, canManage }: {
                 <li key={row.id} className="min-w-0"><InvitationCard row={row} onRevoke={setRevoking} /></li>
               ))}
             </Panel>
-          </TabsContent>
-        </Tabs>
-      ) : membersPanel}
+          </section>
+          )}
+        </div>
+      )}
       <RevokeDialog academyId={academyId} userId={userId} invitation={revoking} onClose={() => setRevoking(null)} />
       <MemberActionDialog academyId={academyId} userId={userId} action={memberAction} onClose={() => setMemberAction(null)} />
       <AnnouncementScopeDialog key={scoping?.userId ?? "none"} academyId={academyId} userId={userId} member={scoping} onClose={() => setScoping(null)} />
@@ -126,23 +144,20 @@ export function TeamMembers({ academy, userId, canManage }: {
   );
 }
 
-function Count({ value }: { value: number | undefined }) {
-  return value === undefined ? null : <span className="ml-1.5 text-xs font-normal text-muted-foreground tabular-nums">{value}</span>;
+function count(title: string, value: number | undefined) {
+  return <>{title}{value !== undefined && <span className="ml-1.5 text-sm font-normal text-muted-foreground tabular-nums">{value}</span>}</>;
 }
 
-/** Loading, error and empty handling shared by both tabs; rows render as a card grid. */
-function Panel<T>({ query, label, skeleton, empty, children }: {
+/** Loading, error and empty handling shared by both sections; rows render one per line. */
+function Panel<T>({ query, label, empty, children }: {
   query: { data?: T[]; isPending: boolean; isError: boolean; isFetching: boolean; refetch: () => unknown };
   label: string;
-  skeleton: string;
   empty: ReactNode;
   children: (rows: T[]) => ReactNode;
 }) {
   if (query.isPending && !query.isError) {
     return (
-      <div role="status" aria-label={`Loading ${label}`} className={GRID}>
-        {[0, 1, 2].map((key) => <Skeleton key={key} className={`${skeleton} rounded-xl`} />)}
-      </div>
+      <div role="status" aria-label={`Loading ${label}`}><CardsSkeleton count={3} /></div>
     );
   }
   return (
@@ -157,8 +172,27 @@ function Panel<T>({ query, label, skeleton, empty, children }: {
           </AlertDescription>
         </Alert>
       )}
-      {query.data && (query.data.length ? <ul className={GRID}>{children(query.data)}</ul> : empty)}
+      {query.data && (query.data.length ? <ul className={LIST}>{children(query.data)}</ul> : empty)}
     </div>
+  );
+}
+
+/** Placeholders shaped like `MemberCard` and `InvitationCard`: avatar beside name and role badge, then phone. */
+function CardsSkeleton({ count }: { count: number }) {
+  return (
+    <ul aria-hidden="true" className={LIST}>
+      {Array.from({ length: count }, (_, key) => (
+        <li key={key}>
+          <div className="flex items-center gap-3 px-4 py-3">
+            <Skeleton className="size-11 shrink-0 rounded-full" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <Skeleton className="h-3.5 w-36" />
+              <Skeleton className="h-3 w-48" />
+            </div>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -185,16 +219,62 @@ function MemberCard({ academy, userId, member, onAction, onScope }: {
   const initials = name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   const suspended = Boolean(member.suspended_at);
   const choices = roleChoices(academy.role, member.role, userId, member.user_id);
+  const directMessage = useDirectMessage();
+  const self = member.user_id === userId;
+  const phone = member.profiles.phone;
+  const canMessage = Boolean(directMessage) && !self && !suspended;
+  const manageable = canManageMember(academy.role, member.role, userId, member.user_id);
+
+  async function copyPhone() {
+    if (!phone) return;
+    try { await navigator.clipboard.writeText(displayStaffPhone(phone)); toast.success("Phone number copied"); }
+    catch { toast.error("Couldn’t copy the phone number."); }
+  }
+
   return (
-    <Card size="sm" className="relative h-full items-center gap-0 rounded-xl px-4 pt-6 pb-5 text-center">
-      {canManageMember(academy.role, member.role, userId, member.user_id) && (
+    <div className="group/row flex items-center gap-3 px-4 py-3">
+      <Avatar aria-hidden="true" className={cn("size-11 shrink-0", suspended && "opacity-50 grayscale")}>
+        <AvatarImage src={member.avatarUrl} alt="" />
+        <AvatarFallback>{initials}</AvatarFallback>
+      </Avatar>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        {/* The heading takes the whole width: the preview button's negative margin would otherwise clip a name that fits. */}
+        <h3 dir="auto" className="flex min-w-0 text-sm font-semibold text-foreground">
+          <StaffPreview userId={suspended ? undefined : member.user_id} name={name} avatarUrl={member.avatarUrl} role={member.role} className="text-sm font-semibold text-foreground" />
+        </h3>
+        <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+          <Badge variant="secondary" className="shrink-0 text-muted-foreground">{ROLE_LABELS[member.role]}</Badge>
+          <span className="flex min-w-0 items-center gap-1">
+            <HugeiconsIcon strokeWidth={1.5} icon={Call02Icon} className="size-3.5 shrink-0" aria-hidden="true" />
+            {member.profiles.phone ? <span dir="ltr" className="truncate">{displayStaffPhone(member.profiles.phone)}</span> : <span>No phone</span>}
+          </span>
+        </div>
+      </div>
+      {self && <Badge variant="outline" className="shrink-0 text-muted-foreground">You</Badge>}
+      {suspended && <Badge variant="destructive" className="shrink-0">Suspended</Badge>}
+      <div className={ROW_ACTIONS}>
+        {canMessage && (
+          <RowAction label="Message" onClick={() => directMessage?.startDirect({ userId: member.user_id, name, avatarUrl: member.avatarUrl })}>
+            <HugeiconsIcon strokeWidth={1.5} icon={Message01Icon} />
+          </RowAction>
+        )}
+        {phone && !self && (
+          <RowAction label="Call" href={`tel:+${phone.replace(/^\+/, "")}`}>
+            <HugeiconsIcon strokeWidth={1.5} icon={Call02Icon} />
+          </RowAction>
+        )}
+        {/* Your own row has no actions. */}
+        {!self && (phone || manageable) && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" className="absolute top-3 right-3 text-muted-foreground" aria-label={`Actions for ${name}`}>
+            <Button variant="ghost" size="icon-sm" className="shrink-0 text-muted-foreground" aria-label={`More actions for ${name}`}>
               <HugeiconsIcon strokeWidth={1.5} icon={MoreHorizontalIcon} />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-fit">
+            {phone && <DropdownMenuItem onSelect={() => void copyPhone()}><HugeiconsIcon strokeWidth={1.5} icon={Copy01Icon} />Copy phone number</DropdownMenuItem>}
+            {phone && manageable && <DropdownMenuSeparator />}
+            {manageable && <>
             {choices.length > 0 && <>
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger><HugeiconsIcon strokeWidth={1.5} icon={SecurityCheckIcon} />Change role</DropdownMenuSubTrigger>
@@ -212,26 +292,25 @@ function MemberCard({ academy, userId, member, onAction, onScope }: {
               ? <DropdownMenuItem onSelect={() => onAction({ member, kind: "restore" })}><HugeiconsIcon strokeWidth={1.5} icon={UserCheck01Icon} />Restore access</DropdownMenuItem>
               : <DropdownMenuItem onSelect={() => onAction({ member, kind: "suspend" })}><HugeiconsIcon strokeWidth={1.5} icon={UserBlock01Icon} />Suspend access</DropdownMenuItem>}
             <DropdownMenuItem variant="destructive" onSelect={() => onAction({ member, kind: "remove" })}><HugeiconsIcon strokeWidth={1.5} icon={UserMinus01Icon} />Remove</DropdownMenuItem>
+            </>}
           </DropdownMenuContent>
         </DropdownMenu>
-      )}
-      {suspended && <Badge variant="destructive" className="absolute top-3 left-3">Suspended</Badge>}
-      <Avatar aria-hidden="true" className={cn("size-20", suspended && "opacity-50 grayscale")}>
-        <AvatarImage src={member.avatarUrl} alt="" />
-        <AvatarFallback className="text-xl">{initials}</AvatarFallback>
-      </Avatar>
-      <div className="mt-4 flex w-full min-w-0 flex-col items-center">
-        <h3 dir="auto" className="w-full truncate text-base font-semibold text-foreground">
-          <StaffPreview userId={suspended ? undefined : member.user_id} name={name} avatarUrl={member.avatarUrl} role={member.role} className="justify-center text-base font-semibold text-foreground" />
-        </h3>
-        <p className={cn("text-sm", member.role === "owner" ? "text-primary" : "text-muted-foreground")}>
-          {ROLE_LABELS[member.role]}{member.user_id === userId && <span className="text-muted-foreground"> · You</span>}
-        </p>
+        )}
       </div>
-      <div className="flex w-full items-center justify-center gap-1.5 pt-5 text-xs text-muted-foreground">
-        <HugeiconsIcon strokeWidth={1.5} icon={Call02Icon} className="size-3.5 shrink-0" aria-hidden="true" />
-        {member.profiles.phone ? <span dir="ltr" className="tabular-nums">{member.profiles.phone}</span> : "No phone"}
-      </div>
-    </Card>
+    </div>
+  );
+}
+
+/** An icon-only row action with a tooltip; a link when it has `href`. */
+function RowAction({ label, href, onClick, children }: { label: string; href?: string; onClick?: () => void; children: ReactNode }) {
+  return (
+    <Tooltip delayDuration={400}>
+      <TooltipTrigger asChild>
+        <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label={label} onClick={onClick} asChild={Boolean(href)}>
+          {href ? <a href={href}>{children}</a> : children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }

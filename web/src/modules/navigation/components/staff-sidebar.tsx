@@ -69,7 +69,7 @@ function StaffLink({ item, icon = STAFF_SIDEBAR_ICONS[item.href], pathname, clos
   const active = [item.href, ...also].some((target) => activeFor(pathname, target));
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild tooltip={item.label} isActive={active} className={icon ? "text-sidebar-foreground/75" : undefined}>
+      <SidebarMenuButton asChild tooltip={item.label} isActive={active} className={icon ? "text-sidebar-foreground/90 dark:text-sidebar-foreground/75" : undefined}>
         <Link href={href(item.href)} onClick={closeMobile} aria-current={pathname === item.href ? "page" : undefined}>
           {icon ? <HugeiconsIcon icon={icon} strokeWidth={1.5} aria-hidden="true" /> : <Icon aria-hidden="true" />}
           <span>{item.label}</span>
@@ -114,14 +114,17 @@ function matchesQuery(entry: ManagementEntry, query: string) {
   return labels.some((label) => label.toLowerCase().includes(query));
 }
 
+const REGISTRATIONS = "/app/manage/bookings";
+
 function ManagementNavigation({ pathname, role, closeMobile, query }: { pathname: string; role: StaffRole | null; closeMobile: () => void; query: string }) {
   const href = useCanonicalHref();
   const registrations = useBookingRegistrationStatus();
   const needle = query.trim().toLowerCase();
   // The longest matching entry wins, so Profile is not also active on its Structure sub-page.
   const current = STAFF_MANAGEMENT_NAV.flatMap((group) => group.items).flatMap((entry) => [entry.href, ...(entry.also ?? [])].filter((target) => activeFor(pathname, target)).map((target) => ({ entry: entry.href, length: target.length }))).sort((a, b) => b.length - a.length)[0]?.entry;
-  const visible = STAFF_MANAGEMENT_NAV.flatMap((group) => group.items).filter((entry) => canViewStaffItem(pageFor(entry.href), role) && matchesQuery(entry, needle));
-  if (needle && visible.length === 0) return <p role="status" className="px-3 py-6 text-center text-sm text-sidebar-foreground/75 group-data-[collapsible=icon]:hidden">No results</p>;
+  const visible = STAFF_MANAGEMENT_NAV.flatMap((group) => group.items).filter((entry) => canViewStaffItem(pageFor(entry.href), role) && matchesQuery(entry, needle)
+    && !(entry.href === REGISTRATIONS && registrations.hidden));
+  if (needle && visible.length === 0) return <p role="status" className="px-3 py-6 text-center text-sm text-sidebar-foreground/90 dark:text-sidebar-foreground/75 group-data-[collapsible=icon]:hidden">No results</p>;
   return (
     <>
       {STAFF_MANAGEMENT_NAV.map((group) => {
@@ -129,25 +132,21 @@ function ManagementNavigation({ pathname, role, closeMobile, query }: { pathname
         if (!entries.length) return null;
         return (
           <SidebarGroup key={group.label}>
-            <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+            <SidebarGroupLabel className="text-sidebar-foreground/80 dark:text-sidebar-foreground/70">{group.label}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 {entries.map((entry) => {
                   const active = entry.href === current;
-                  const isRegistrations = entry.href === "/app/manage/bookings";
+                  const isRegistrations = entry.href === REGISTRATIONS;
                   const icon = <HugeiconsIcon icon={STAFF_SIDEBAR_ICONS[entry.href]} strokeWidth={1.5} aria-hidden="true" />;
                   return (
                     <SidebarMenuItem key={entry.href}>
-                      {isRegistrations && registrations.unavailable ? (
-                        <SidebarMenuButton tooltip={entry.label} disabled aria-disabled="true" className="text-sidebar-foreground/75">{icon}<span>{entry.label}</span></SidebarMenuButton>
-                      ) : (
-                        <SidebarMenuButton asChild tooltip={entry.label} isActive={active} className="text-sidebar-foreground/75">
-                          <Link href={href(entry.href)} onClick={closeMobile} aria-current={active ? "page" : undefined}>
-                            {icon}
-                            <span>{entry.label}</span>
-                          </Link>
-                        </SidebarMenuButton>
-                      )}
+                      <SidebarMenuButton asChild tooltip={entry.label} isActive={active} className="text-sidebar-foreground/90 dark:text-sidebar-foreground/75">
+                        <Link href={href(entry.href)} onClick={closeMobile} aria-current={active ? "page" : undefined}>
+                          {icon}
+                          <span>{entry.label}</span>
+                        </Link>
+                      </SidebarMenuButton>
                       {isRegistrations && registrations.total > 0 && <SidebarMenuBadge aria-label={`${registrations.total} registrations`}>{registrations.total}</SidebarMenuBadge>}
                     </SidebarMenuItem>
                   );
@@ -166,7 +165,7 @@ function BackFooter({ closeMobile, returnTo }: { closeMobile: () => void; return
   const router = useRouter();
   return (
     <div className="flex rounded-lg py-1 group-data-[collapsible=icon]:justify-center">
-      <Button variant="ghost" className="h-9 w-full justify-start gap-1 px-2 text-sidebar-foreground/75 group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0" aria-label="Back" onClick={() => { closeMobile(); router.push(returnTo()); }}>
+      <Button variant="ghost" className="h-9 w-full justify-start gap-1 px-2 text-sidebar-foreground/90 dark:text-sidebar-foreground/75 group-data-[collapsible=icon]:size-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0" aria-label="Back" onClick={() => { closeMobile(); router.push(returnTo()); }}>
         <HugeiconsIcon icon={ArrowLeft02Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
         <span className="group-data-[collapsible=icon]:hidden">Back</span>
       </Button>

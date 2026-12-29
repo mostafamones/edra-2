@@ -99,7 +99,7 @@ export function ParentReportView({ report, loadOlder, announcements }: {
 
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <Card className="min-w-0 gap-4 rounded-2xl p-5 shadow-none sm:p-6">
+    <Card className="min-w-0 gap-4 rounded-2xl p-5 dark:shadow-none sm:p-6">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="font-heading text-lg font-semibold tracking-tight">{title}</h2>
         {aside}
@@ -111,7 +111,7 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
 
 function Stat({ label, value, suffix, detail, children }: { label: string; value: string; suffix?: string; detail: string; children?: ReactNode }) {
   return (
-    <Card className="min-w-0 gap-2 rounded-2xl p-4 shadow-none sm:p-5">
+    <Card className="min-w-0 gap-2 rounded-2xl p-4 dark:shadow-none sm:p-5">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p className="font-heading text-3xl leading-none font-semibold tabular-nums">
         {value}{suffix && <span className="text-base font-normal text-muted-foreground"> {suffix}</span>}

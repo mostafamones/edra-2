@@ -1,9 +1,10 @@
-import { AcademyPending } from "@/routes/-components/academy-pending";
 import { SidePanelSlot } from "@/components/shared/side-panel";
 import { SettingsPage } from "@/routes/-components/settings-page";
 import { createFileRoute } from "@tanstack/react-router";
-import { StudentBookingSettings, StudentCodesSection, StudentEnrollmentPage, StudentSettingsGate } from "@/modules/students";
+import { StudentBookingSettings, StudentCodesSection, StudentEnrollmentPage, StudentSettingsGate, StudentSettingsSkeleton } from "@/modules/students";
 
-function Page() { return <div className="flex flex-1"><SettingsPage title="Students"><StudentSettingsGate><StudentEnrollmentPage /><StudentBookingSettings /><StudentCodesSection /></StudentSettingsGate></SettingsPage><SidePanelSlot /></div>; }
+function Page() { return <div className="flex flex-1"><SettingsPage title="Students"><StudentSettingsGate><StudentEnrollmentPage /><StudentCodesSection /><StudentBookingSettings /></StudentSettingsGate></SettingsPage><SidePanelSlot /></div>; }
 
-export const Route = createFileRoute("/app/$academySlug/manage/enrollment/")({ component: Page, pendingComponent: AcademyPending, pendingMs: 0 });
+function Pending() { return <SettingsPage title="Students"><StudentSettingsSkeleton /></SettingsPage>; }
+
+export const Route = createFileRoute("/app/$academySlug/manage/enrollment/")({ component: Page, pendingComponent: Pending, pendingMs: 0 });

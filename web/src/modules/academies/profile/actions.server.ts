@@ -39,8 +39,9 @@ export async function saveAcademyProfile(academySlug: string, expectedUpdatedAt:
     // A stale client role grants nothing; RLS enforces the same rule below.
     if (!academy || !isAcademyProfileEditor(academy.role)) return { ok: false, code: "forbidden" };
 
-    const { bannerArtwork, bannerColor, ...fields } = parsed.data;
-    const { data, error } = await db.from("academies").update({ ...fields, banner_artwork: bannerArtwork, banner_color: bannerColor })
+    const { bannerArtwork, bannerColor, facebookUrl, instagramUrl, tiktokUrl, locationUrl, ...fields } = parsed.data;
+    const { data, error } = await db.from("academies").update({ ...fields, banner_artwork: bannerArtwork, banner_color: bannerColor,
+      facebook_url: facebookUrl, instagram_url: instagramUrl, tiktok_url: tiktokUrl, location_url: locationUrl })
       .eq("id", academy.id).eq("updated_at", expectedUpdatedAt)
       .select(PROFILE_COLUMNS).maybeSingle();
     if (data) {

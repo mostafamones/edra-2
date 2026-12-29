@@ -1,22 +1,29 @@
 import { useRef, useState } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Add01Icon, MinusSignIcon, TicketStarIcon } from "@hugeicons/core-free-icons";
+import { Add01Icon, MinusSignIcon } from "@hugeicons/core-free-icons";
 import { toast } from "sonner";
 import { newUuid } from "@/lib/uuid";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RadioGroup as RadioGroupPrimitive } from "radix-ui";
+import { cn } from "cn";
+import { CouponTag, couponColor, couponTone } from "./colors";
 import { unwrapContent } from "../types";
 import { generateCoupons } from "./actions";
 import { availableCouponTypes, type CouponBatch, type CouponScope, type CouponType } from "./types";
 
-/** Generates one batch for a program and type; retries reuse the request id until the input changes. */
-export function GenerateDialog({ academyId, programs, allTypes, onGenerated }: { academyId: string; programs: CouponScope[]; allTypes: CouponType[]; onGenerated: (batch: CouponBatch) => Promise<void> }) {
+/**
+ * Generates one batch of a type; retries reuse the request id until the input changes. Opened by the page (New batch or
+ * a ticket's stub, which preselects its type).
+ */
+export function GenerateDialog({ academyId, programs, allTypes, open, initialTypeId, onOpenChange, onGenerated }: {
+  academyId: string; programs: CouponScope[]; allTypes: CouponType[]; open: boolean; initialTypeId?: string; onOpenChange: (open: boolean) => void;
+  onGenerated: (batch: CouponBatch) => Promise<void>;
+}) {
   const request = useRef<{ key: string; id: string } | null>(null);
-  const [open, setOpen] = useState(false);
-  const [typeId, setTypeId] = useState("");
+  const [typeId, setTypeId] = useState(initialTypeId ?? "");
   const [quantity, setQuantity] = useState("10");
   const [busy, setBusy] = useState(false);
   const scope = programs[0];
@@ -27,7 +34,7 @@ export function GenerateDialog({ academyId, programs, allTypes, onGenerated }: {
   // Steps by 5; holding Shift steps by 1.
   function step(event: React.MouseEvent, direction: 1 | -1) { setQuantity(String(Math.min(1000, Math.max(1, count + direction * (event.shiftKey ? 1 : 5))))); }
   function reset(next: boolean) {
-    setOpen(next);
+    onOpenChange(next);
     if (!next) { setTypeId(""); setQuantity("10"); request.current = null; }
   }
   async function generate() {
@@ -45,16 +52,30 @@ export function GenerateDialog({ academyId, programs, allTypes, onGenerated }: {
   }
   return (
     <Dialog open={open} onOpenChange={next => { if (!busy) reset(next); }}>
-      <DialogTrigger asChild><Button disabled={!scope}><HugeiconsIcon icon={TicketStarIcon} strokeWidth={1.5} aria-hidden="true" />Generate coupons</Button></DialogTrigger>
       <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
         <DialogHeader><DialogTitle className="text-xl font-bold leading-tight">Generate coupons</DialogTitle></DialogHeader>
         {scope && <div className="grid gap-5">
           <Field>
-            <FieldLabel htmlFor="generate-type">Coupon type</FieldLabel>
-            <Select value={selectedType?.id ?? ""} disabled={busy || !types.length} onValueChange={setTypeId}>
-              <SelectTrigger id="generate-type" className="w-full"><SelectValue placeholder="No coupon types" /></SelectTrigger>
-              <SelectContent>{types.map(t => <SelectItem key={t.id} value={t.id}>{t.name} · {t.prefix}</SelectItem>)}</SelectContent>
-            </Select>
+            <FieldLabel id="generate-type-label">Coupon type</FieldLabel>
+            {/* Each type as its colored ticket tag, as on the page; the chosen one takes its tint and a ring. */}
+            <RadioGroupPrimitive.Root aria-labelledby="generate-type-label" value={selectedType?.id ?? ""} disabled={busy} onValueChange={setTypeId}
+              className="grid max-h-72 gap-2 overflow-y-auto overscroll-contain p-0.5 sm:grid-cols-2">
+              {types.map((type, index) => {
+                const color = couponColor(type, index);
+                const { tint } = couponTone(color);
+                return (
+                  <RadioGroupPrimitive.Item key={type.id} value={type.id} aria-label={`${type.name} · ${type.prefix}`}
+                    className={cn("flex min-w-0 items-center gap-3 rounded-xl border p-2.5 text-start outline-none transition-colors hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50",
+                      "data-[state=checked]:border-transparent data-[state=checked]:ring-2 data-[state=checked]:ring-ring/60", type.id === selectedType?.id && tint)}>
+                    <CouponTag color={color} className="size-9" />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span dir="auto" className="truncate text-sm font-medium">{type.name}</span>
+                      <span className="text-xs tracking-wider text-muted-foreground">{type.prefix}</span>
+                    </span>
+                  </RadioGroupPrimitive.Item>
+                );
+              })}
+            </RadioGroupPrimitive.Root>
           </Field>
           <Field>
             <FieldLabel htmlFor="generate-quantity">Number of coupons</FieldLabel>

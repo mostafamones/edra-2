@@ -21,7 +21,7 @@ export function DisplaySettings() {
     finally { busy.current = false; setPending(false); }
   }
   return <div>
-    <SettingsRow id="time-format" title="Time format">
+    <SettingsRow id="time-format" title="Time format" description="How times appear across Edra.">
       <Select value={preference.format} onValueChange={value => void change(value)} disabled={pending || preference.isPending || preference.isError}>
         <SelectTrigger id="time-format" aria-label="Time format" className="w-40"><SelectValue /></SelectTrigger>
         <SelectContent><SelectItem value="12h">12-hour (AM/PM)</SelectItem><SelectItem value="24h">24-hour</SelectItem></SelectContent>

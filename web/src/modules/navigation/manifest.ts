@@ -1,4 +1,4 @@
-import { IconChartBar as BarChart3, IconBell as Bell, IconBook as BookOpen, IconBuilding as Building2, IconCalendar as CalendarDays, IconCalendarClock as CalendarClock, IconClipboardCheck as ClipboardCheck, IconClipboardList as ClipboardList, IconFilePencil as FilePenLine, IconFileText as FileText, IconSchool as GraduationCap, IconHome as House, IconId as IdCard, IconUserPlus as UserPlus, IconBooks as Library, IconListCheck as ListChecks, IconMessageCircle as MessageCircle, IconSitemap as Network, IconPlug as Plug, IconZoomCheck as SearchCheck, IconSettings as Settings, IconTicket as Ticket, IconUserCog as UserCog, IconUser as UserRound, IconUsers as Users, IconUsersGroup as UsersRound, type Icon } from "@/components/shared/icons";
+import { IconChartBar as BarChart3, IconBell as Bell, IconBook as BookOpen, IconBuilding as Building2, IconCalendar as CalendarDays, IconCalendarClock as CalendarClock, IconClipboardCheck as ClipboardCheck, IconClipboardList as ClipboardList, IconFilePencil as FilePenLine, IconFileText as FileText, IconSchool as GraduationCap, IconHome as House, IconId as IdCard, IconUserPlus as UserPlus, IconBooks as Library, IconListCheck as ListChecks, IconSitemap as Network, IconZoomCheck as SearchCheck, IconSettings as Settings, IconTicket as Ticket, IconUserCog as UserCog, IconAdjustmentsHorizontal as Sliders, IconLock as Lock, IconUser as UserRound, IconUsers as Users, IconUsersGroup as UsersRound, type Icon } from "@/components/shared/icons";
 
 import type { AcademyRole } from "@/modules/academies/roles";
 
@@ -18,7 +18,6 @@ export const NAV_ICONS = {
   exams: FileText,
   marking: ClipboardCheck,
   results: BarChart3,
-  communications: MessageCircle,
   announcements: Bell,
   access: Ticket,
   settings: Settings,
@@ -28,8 +27,9 @@ export const NAV_ICONS = {
   studentEnrollment: UserPlus,
   team: UserCog,
   notifications: Bell,
-  integrations: Plug,
   account: UserRound,
+  preferences: Sliders,
+  security: Lock,
   ownership: UserCog,
   membership: IdCard,
   learning: GraduationCap,
@@ -38,7 +38,6 @@ export const NAV_ICONS = {
 export type StaffRole = AcademyRole;
 
 /** Ordinary academy management roles (Owner, Head Admin and Admin). */
-const MANAGERS: readonly StaffRole[] = ["owner", "head_admin", "admin"];
 export type NavIcon = keyof typeof NAV_ICONS;
 
 export type PagePreview = {
@@ -97,12 +96,12 @@ export const STAFF_MANAGEMENT_NAV: readonly { label: string; items: readonly Man
       { label: "Parent notifications", href: "/app/manage/notifications" },
     ],
   },
-  { label: "Communication", items: [{ label: "Message log", href: "/app/manage/messages" }] },
-  { label: "Connections", items: [{ label: "Integrations", href: "/app/manage/integrations" }] },
   {
     label: "Personal",
     items: [
       { label: "Account", href: "/app/manage/account" },
+      { label: "Preferences", href: "/app/manage/preferences" },
+      { label: "Security", href: "/app/manage/security" },
       { label: "Membership", href: "/app/manage/membership" },
     ],
   },
@@ -240,11 +239,6 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
     label: "Operations",
     items: [
       {
-        label: "Message log",
-        href: "/app/manage/messages",
-        icon: "communications",
-      },
-      {
         label: "Coupons",
         href: "/app/manage/access",
         icon: "access",
@@ -306,17 +300,6 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
             label: "Parent notifications",
             href: "/app/manage/notifications",
             icon: "notifications",
-            roles: MANAGERS,
-          },
-          {
-            label: "Integrations",
-            href: "/app/manage/integrations",
-            icon: "integrations",
-            roles: MANAGERS,
-            placeholder: {
-              title: "Integrations",
-              sections: [{ title: "WhatsApp" }, { title: "Video providers" }, { title: "AI assistants" }],
-            },
           },
         ],
       },
@@ -330,14 +313,16 @@ export const STAFF_ACCOUNT: NavItem = {
   icon: "account",
   preview: {
     title: "Personal settings",
-    purpose: "Review the personal account used to sign in to Edra.",
-    sections: [
-      "Account identity and contact details.",
-      "Password, recovery, and sign-in security options.",
-      "Session and account preferences relevant to staff work.",
-    ],
+    purpose: "Review how you appear to others in Edra.",
+    sections: ["Profile picture.", "Full name.", "Display name shown across academies."],
   },
 };
+
+export const STAFF_PREFERENCES: NavItem = { label: "Preferences", href: "/app/manage/preferences", icon: "preferences" };
+export const STAFF_SECURITY: NavItem = { label: "Security", href: "/app/manage/security", icon: "security" };
+
+/** The personal pages under Account settings, in sidebar order. */
+export const STAFF_PERSONAL_ITEMS: readonly NavItem[] = [STAFF_ACCOUNT, STAFF_PREFERENCES, STAFF_SECURITY];
 
 export const STAFF_CREATE_ITEMS: readonly NavItem[] = [
   {
@@ -404,7 +389,7 @@ export function canViewStaffItem(item: NavItem, role: StaffRole | null): boolean
 export function allStaffItems(): NavItem[] {
   return [
     ...STAFF_GROUPS.flatMap((group) => group.items.flatMap((item) => [item, ...(item.children ?? [])])),
-    STAFF_ACCOUNT,
+    ...STAFF_PERSONAL_ITEMS,
     ...STAFF_CREATE_ITEMS,
   ];
 }

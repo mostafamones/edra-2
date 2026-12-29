@@ -9,7 +9,12 @@ export function PatternExamples({ pattern, compact = false, inline = false }: { 
   const [first, second, third, last] = exampleStudentCodes(parsed.value);
   const codes = (compact ? [first, second] : [first, second, third]).filter(Boolean);
   if (inline) {
-    return <span className="truncate font-mono text-xs text-muted-foreground">{[first, second].filter(Boolean).join(", ")}</span>;
+    // Codes that don't fit on the one visible line wrap out of sight, so a narrow field shows one example, never a clipped one.
+    return (
+      <span className="flex h-4 min-w-0 flex-wrap justify-end gap-x-2 overflow-hidden font-mono text-xs leading-4 text-muted-foreground">
+        {[first, second].filter(Boolean).map((code) => <span key={code} className="whitespace-nowrap">{code}</span>)}
+      </span>
+    );
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">

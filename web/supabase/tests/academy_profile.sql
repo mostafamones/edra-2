@@ -44,6 +44,10 @@ do $$ begin
     and has_column_privilege('authenticated', 'public.academies', 'whatsapp', 'update')
     and has_column_privilege('authenticated', 'public.academies', 'banner_artwork', 'update')
     and has_column_privilege('authenticated', 'public.academies', 'banner_color', 'update')
+    and has_column_privilege('authenticated', 'public.academies', 'facebook_url', 'update')
+    and has_column_privilege('authenticated', 'public.academies', 'instagram_url', 'update')
+    and has_column_privilege('authenticated', 'public.academies', 'tiktok_url', 'update')
+    and has_column_privilege('authenticated', 'public.academies', 'location_url', 'update')
     and not has_column_privilege('authenticated', 'public.academies', 'slug', 'update')
     and not has_column_privilege('authenticated', 'public.academies', 'id', 'update')
     and not has_column_privilege('authenticated', 'public.academies', 'created_by', 'update')
@@ -91,7 +95,28 @@ begin
   perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set phone = '' where id = %L $s$, p)), 'empty string rejected');
   perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set name = ' ' where id = %L $s$, p)), 'blank name rejected');
   perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set subject = %L where id = %L $s$, repeat('s', 61), p)), 'long subject rejected');
-  perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set icon = 'rocket' where id = %L $s$, p)), 'unknown icon rejected');
+  perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set icon = 'spaceship' where id = %L $s$, p)), 'unknown icon rejected');
+end $$;
+
+-- Profile links default to null and accept only https links on their own site. Uses academy Q so P's
+-- updated_at baseline for the compare-and-update checks below stays untouched.
+do $$
+declare
+  p constant uuid := 'adadadad-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+begin
+  perform pg_temp.check((select facebook_url is null and instagram_url is null and tiktok_url is null and location_url is null
+    from public.academies where id = p), 'links default to null');
+  update public.academies set facebook_url = 'https://www.facebook.com/magd.academy', instagram_url = 'https://instagram.com/magd',
+    tiktok_url = 'https://www.tiktok.com/@magd', location_url = 'https://maps.app.goo.gl/AbC123' where id = p;
+  perform pg_temp.check((select tiktok_url = 'https://www.tiktok.com/@magd' from public.academies where id = p), 'canonical links stored');
+  update public.academies set location_url = 'https://www.google.com/maps/place/Cairo' where id = p;
+  perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set facebook_url = 'http://facebook.com/x' where id = %L $s$, p)), 'http link rejected');
+  perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set instagram_url = 'https://evil.com/instagram.com/x' where id = %L $s$, p)), 'other site rejected');
+  perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set tiktok_url = 'https://tiktok.com.evil.com/@x' where id = %L $s$, p)), 'look-alike host rejected');
+  perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set location_url = 'https://bing.com/maps' where id = %L $s$, p)), 'non-Google map rejected');
+  perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set facebook_url = 'https://facebook.com/' where id = %L $s$, p)), 'bare site rejected');
+  perform pg_temp.check(pg_temp.fails(format($s$ update public.academies set instagram_url = %L where id = %L $s$, 'https://instagram.com/' || repeat('a', 300), p)), 'long link rejected');
+  update public.academies set facebook_url = null, instagram_url = null, tiktok_url = null, location_url = null where id = p;
 end $$;
 
 -- Every academy gets a banner from its subject: English or Arabic keywords pick the artwork subject, Abstract

@@ -105,13 +105,13 @@ export function StudentCodesRow({ academy }: { academy: AcademyEntry }) {
       </SettingsRow>
       <SettingsRow title="Code formats" description="Set code formats and generate codes in bulk.">
         {settings?.enabled ? (
-          <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>Manage<IconChevronRight data-icon="inline-end" /></Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>Manage<IconChevronRight data-icon="inline-end" /></Button>
         ) : (
           <Tooltip>
             {/* Disabled buttons don't receive pointer or focus events, so the wrapper carries the tooltip. */}
             <TooltipTrigger asChild>
               <span tabIndex={0} className="inline-flex rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                <Button type="button" variant="ghost" size="sm" disabled>Manage<IconChevronRight data-icon="inline-end" /></Button>
+                <Button type="button" variant="outline" size="sm" disabled>Manage<IconChevronRight data-icon="inline-end" /></Button>
               </span>
             </TooltipTrigger>
             <TooltipContent>Turn on student codes to manage them.</TooltipContent>
@@ -119,10 +119,9 @@ export function StudentCodesRow({ academy }: { academy: AcademyEntry }) {
         )}
       </SettingsRow>
       <SettingsRow title="Retired codes" description="Codes that were replaced or removed and can’t be reused.">
-        <Button type="button" variant="ghost" size="sm" onClick={() => setRetiredOpen(true)}>View<IconChevronRight data-icon="inline-end" /></Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => setRetiredOpen(true)}>View<IconChevronRight data-icon="inline-end" /></Button>
       </SettingsRow>
-      {open && (
-        <SidePanel title="Code formats" onClose={() => setOpen(false)}>
+      <SidePanel open={open} title="Code formats" onClose={() => setOpen(false)}>
           <div className={cn("-mx-6 flex min-h-0 flex-1 flex-col divide-y [&>*]:px-6 [&>*]:py-6", FILLED_INPUTS)}>
             <div>{body}</div>
             {settings && structureQuery.data && (
@@ -135,16 +134,13 @@ export function StudentCodesRow({ academy }: { academy: AcademyEntry }) {
             )}
           </div>
         </SidePanel>
-      )}
-      {retiredOpen && (
-        <SidePanel title="Retired codes" onClose={() => setRetiredOpen(false)}>
+      <SidePanel open={retiredOpen} title="Retired codes" onClose={() => setRetiredOpen(false)}>
           {structureQuery.data ? (
             <RetiredStudentCodes academyId={academy.id} levelNames={structureQuery.data.levelNames} />
           ) : (
             <Skeleton className="h-40 w-full" />
           )}
         </SidePanel>
-      )}
     </>
   );
 }

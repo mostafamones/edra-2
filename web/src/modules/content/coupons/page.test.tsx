@@ -4,7 +4,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
-const mocks = vi.hoisted(() => ({ loadCouponOptions: vi.fn(), loadCouponBatches: vi.fn(), loadCouponBatch: vi.fn(), createCouponType: vi.fn(), generateCoupons: vi.fn(), revokeCoupon: vi.fn(), changeCouponPrefix: vi.fn(), renameCouponType: vi.fn(), deleteCouponType: vi.fn() }));
+const clipboard = vi.hoisted(() => ({ copyText: vi.fn() }));
+vi.mock("@/lib/clipboard", () => clipboard);
+const mocks = vi.hoisted(() => ({
+  loadCouponOptions: vi.fn(), loadCouponBatches: vi.fn(), loadCouponStock: vi.fn(), createCouponType: vi.fn(), generateCoupons: vi.fn(),
+  changeCouponPrefix: vi.fn(), renameCouponType: vi.fn(), deleteCouponType: vi.fn(), setCouponTypeColor: vi.fn(), issueCoupon: vi.fn(),
+}));
 vi.mock("./actions", () => mocks);
 vi.mock("@/modules/auth", () => ({ useAuth: () => ({ user: { id: "staff" } }), AcademyGate: ({ children }: { children: (academy: { id: string; name: string }) => React.ReactNode }) => children({ id: "academy", name: "Edra Academy" }) }));
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -16,65 +21,74 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   Element.prototype.scrollIntoView = () => {};
+  clipboard.copyText.mockResolvedValue(undefined);
   mocks.loadCouponOptions.mockResolvedValue({ ok: true, value: { userId: "staff", programs: [scope], types: [] } });
   mocks.loadCouponBatches.mockResolvedValue({ ok: true, value: { userId: "staff", manager: true, batches: [], hasMore: false } });
-  mocks.loadCouponBatch.mockResolvedValue({ ok: true, value: { userId: "staff", manager: true, codes: [{ id: "c1", code: "AB7K9M3R", prefix: "REG", status: "unused", redeemed_at: null, student_name: null, lesson_title: null }] } });
+  mocks.loadCouponStock.mockResolvedValue({ ok: true, value: { userId: "staff", stock: [] } });
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const revision = { id: "type", programId: null, yearId: "year", levelId: null, trackId: null, name: "Revision", prefix: "REVS", isDefault: false, allTracks: true };
 const academyPass = { id: "pass", programId: null, yearId: "year", levelId: null, trackId: null, name: "Pass", prefix: "PAS", isDefault: false, allTracks: true };
 function withTypes(types: unknown[]) { mocks.loadCouponOptions.mockResolvedValue({ ok: true, value: { userId: "staff", programs: [scope], types } }); }
 async function openGenerate() {
-  await waitFor(() => expect((screen.getByRole("button", { name: "Generate coupons" }) as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.click(screen.getByRole("button", { name: "Generate coupons" })); return within(await screen.findByRole("dialog"));
+  await waitFor(() => expect((screen.getByRole("button", { name: "New batch" }) as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole("button", { name: "New batch" })); return within(await screen.findByRole("dialog"));
+}
+async function openManage() {
+  fireEvent.click(await screen.findByRole("button", { name: "Manage" }));
+  return within(await screen.findByRole("dialog", { name: "Coupon types" }));
 }
 
 it("shows a retryable loading error and recovers the coupon settings", async () => {
   mocks.loadCouponOptions.mockResolvedValueOnce({ ok: false, message: "Could not load coupon settings. Refresh and try again." });
   open();
   expect(await screen.findByRole("alert")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "New type" })).toBeNull();
+  expect(screen.queryByText("Coupon types")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  expect(await screen.findByRole("button", { name: "New type" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: /^Regular, 0 of 0 left/ })).toBeTruthy();
 });
-it("generates an existing academy-wide type", async () => {
-  withTypes([{ ...academyPass, id: "academy-wide", name: "Regular", prefix: "REG", isDefault: true }]);
-  mocks.generateCoupons.mockResolvedValue({ ok: false, message: "Retry generation." });
-  open(); const dialog = await openGenerate();
-  fireEvent.click(dialog.getByRole("button", { name: "Generate" }));
-  await waitFor(() => expect(mocks.generateCoupons).toHaveBeenCalledWith(expect.objectContaining({ typeId: "academy-wide", levelId: null })));
-});
-it("replaces the whole table with an empty state", async () => {
-  open(); expect(await screen.findByText("No coupons")).toBeTruthy();
-  expect(screen.queryByRole("table")).toBeNull();
-});
-it("does not claim no coupons when the batch read fails", async () => {
-  mocks.loadCouponBatches.mockRejectedValueOnce(new Error("Service unavailable"));
+it("shows each type as a ticket with its stock and copies the next code from the shared rotation", async () => {
+  withTypes([revision]);
+  mocks.loadCouponStock.mockResolvedValue({ ok: true, value: { userId: "staff", stock: [{ type_id: "type", unused: 3, available: 2 }] } });
+  mocks.issueCoupon.mockResolvedValue({ ok: true, value: { reuseRequired: false, couponId: "c1", batchId: "batch", label: "REVS-AB7K-9M3R", reused: false } });
   open();
-  await screen.findByText("Couldn’t load coupon batches");
-  expect(screen.queryByText("No coupons")).toBeNull();
-  expect(screen.queryByRole("table")).toBeNull();
-  expect(screen.getByRole("searchbox", { name: "Search coupons" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-  await screen.findByText("No coupons");
-  expect(mocks.loadCouponOptions).toHaveBeenCalledTimes(1);
+  // The academy Regular has not been created yet, so its ticket cannot copy.
+  expect(((await screen.findByRole("button", { name: /^Regular, 0 of 0 left, No unused codes/ })) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Revision, 2 of 3 left, Copy next" }));
+  await waitFor(() => expect(mocks.issueCoupon).toHaveBeenCalledWith(expect.objectContaining({ academyId: "academy", typeId: "type", reuse: false })));
+  await waitFor(() => expect(clipboard.copyText).toHaveBeenCalledWith("REVS-AB7K-9M3R", expect.anything()));
+  expect(await screen.findByText("REVS-AB7K-9M3R")).toBeTruthy();
+  expect(screen.getByText("Last copied")).toBeTruthy();
+  expect(mocks.loadCouponStock).toHaveBeenCalledWith({ academyId: "academy", yearId: "year" });
 });
-it("debounces remote search and reuses fresh results after clearing it", async () => {
-  open(); await screen.findByText("No coupons");
-  const input = screen.getByRole("searchbox", { name: "Search coupons" });
-  fireEvent.change(input, { target: { value: "r" } });
-  fireEvent.change(input, { target: { value: "re" } });
-  fireEvent.change(input, { target: { value: "revision" } });
-  expect(mocks.loadCouponBatches).toHaveBeenCalledTimes(1);
-  await screen.findByText("No matching coupons");
-  expect(mocks.loadCouponBatches).toHaveBeenCalledTimes(2);
-  expect(mocks.loadCouponBatches).toHaveBeenLastCalledWith(expect.objectContaining({ search: "revision", page: 0 }));
+it("asks before reusing a code once every unused code was copied this round", async () => {
+  withTypes([revision]);
+  mocks.loadCouponStock.mockResolvedValue({ ok: true, value: { userId: "staff", stock: [{ type_id: "type", unused: 2, available: 0 }] } });
+  mocks.issueCoupon.mockResolvedValueOnce({ ok: true, value: { reuseRequired: true, unused: 2 } })
+    .mockResolvedValueOnce({ ok: true, value: { reuseRequired: false, couponId: "c1", batchId: "batch", label: "REVS-AB7K-9M3R", reused: true } });
+  open(); fireEvent.click(await screen.findByRole("button", { name: "Revision, 0 of 2 left, Review reuse" }));
+  const confirm = within(await screen.findByRole("alertdialog"));
+  expect(confirm.getByText("All codes copied")).toBeTruthy();
+  expect(clipboard.copyText).not.toHaveBeenCalled();
+  fireEvent.click(confirm.getByRole("button", { name: "Copy first code again" }));
+  await waitFor(() => expect(mocks.issueCoupon).toHaveBeenLastCalledWith(expect.objectContaining({ typeId: "type", reuse: true })));
+  await waitFor(() => expect(clipboard.copyText).toHaveBeenCalledWith("REVS-AB7K-9M3R", expect.anything()));
 });
-it("defaults generation to the whole academy's Regular and retries with the same request", async () => {
+it("generates from a ticket's stub with its type chosen and refreshes the batches", async () => {
+  withTypes([revision]);
+  mocks.generateCoupons.mockResolvedValue({ ok: true, value: { batchId: "new", codes: [{ id: "c1", code: "AB7K9M3R", prefix: "REG" }] } });
+  open(); fireEvent.click(await screen.findByRole("button", { name: "Generate Revision coupons" }));
+  const dialog = within(await screen.findByRole("dialog"));
+  expect((dialog.getByRole("radio", { name: "Revision · REVS" }) as HTMLElement).getAttribute("aria-checked")).toBe("true");
+  fireEvent.click(dialog.getByRole("button", { name: "Generate" }));
+  await waitFor(() => expect(mocks.generateCoupons).toHaveBeenCalledWith(expect.objectContaining({ levelId: null, trackId: null, typeId: "type" })));
+  await waitFor(() => expect(mocks.loadCouponBatches).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+it("defaults New batch to the whole academy's Regular and retries with the same request", async () => {
   mocks.generateCoupons.mockResolvedValue({ ok: false, message: "Retry generation." });
   open(); const dialog = await openGenerate();
-  expect(dialog.queryByRole("combobox", { name: "Program" })).toBeNull();
-  expect(dialog.getByRole("combobox", { name: "Coupon type" }).textContent).toContain("Regular · REG");
+  expect((dialog.getByRole("radio", { name: "Regular · REG" }) as HTMLElement).getAttribute("aria-checked")).toBe("true");
   expect((dialog.getByLabelText("Number of coupons") as HTMLInputElement).value).toBe("10");
   fireEvent.click(dialog.getByRole("button", { name: "Generate" }));
   await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Retry generation."));
@@ -90,99 +104,72 @@ it("steps the coupon count by five, or by one with Shift, and allows retyping", 
   fireEvent.change(input, { target: { value: "" } }); expect(input.value).toBe("");
   fireEvent.change(input, { target: { value: "25x" } }); expect(input.value).toBe("25");
 });
-it("generates an academy type and opens the new batch", async () => {
-  withTypes([revision]);
-  mocks.generateCoupons.mockResolvedValue({ ok: true, value: { batchId: "new", codes: [{ id: "c1", code: "AB7K9M3R", prefix: "REG" }] } });
-  open(); const dialog = await openGenerate();
-  fireEvent.click(dialog.getByRole("combobox", { name: "Coupon type" }));
-  fireEvent.click(await screen.findByRole("option", { name: "Revision · REVS" }));
-  fireEvent.click(dialog.getByRole("button", { name: "Generate" }));
-  await waitFor(() => expect(mocks.generateCoupons).toHaveBeenCalledWith(expect.objectContaining({ levelId: null, trackId: null, typeId: "type" })));
-  expect(await within(await screen.findByRole("dialog")).findByText("REG-AB7K-9M3R")).toBeTruthy();
-  expect(mocks.loadCouponBatch).toHaveBeenCalledWith({ academyId: "academy", batchId: "new" });
+it("replaces the batch list with an empty state", async () => {
+  open(); expect(await screen.findByText("No coupons")).toBeTruthy();
+  expect(screen.queryByRole("list", { name: "Coupon batches" })).toBeNull();
 });
-it("adds an academy-wide type inline", async () => {
+it("creates a type from the Manage sheet with the next palette color", async () => {
   mocks.createCouponType.mockResolvedValue({ ok: true, value: { id: "pass" } });
-  open(); fireEvent.click(await screen.findByRole("button", { name: "New type" }));
-  fireEvent.change(screen.getByLabelText("New type name"), { target: { value: "Pass" } });
-  fireEvent.change(screen.getByLabelText("New type prefix"), { target: { value: "pas" } });
-  expect(screen.queryByLabelText("All tracks")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Add type" }));
+  mocks.setCouponTypeColor.mockResolvedValue({ ok: true, value: undefined });
+  open(); const sheet = await openManage();
+  fireEvent.click(sheet.getByRole("button", { name: "New type" }));
+  fireEvent.change(sheet.getByLabelText("Name"), { target: { value: "Pass" } });
+  fireEvent.change(sheet.getByLabelText("Prefix"), { target: { value: "pas" } });
+  fireEvent.click(sheet.getByRole("button", { name: "Create type" }));
   await waitFor(() => expect(mocks.createCouponType).toHaveBeenCalledWith(expect.objectContaining({ yearId: "year", name: "Pass", prefix: "PAS" })));
-  await waitFor(() => expect(screen.queryByLabelText("New type name")).toBeNull());
+  await waitFor(() => expect(mocks.setCouponTypeColor).toHaveBeenCalledWith(expect.objectContaining({ typeId: "pass", color: "lilac" })));
 });
-it("cancels an inline type with Escape", async () => {
-  open(); fireEvent.click(await screen.findByRole("button", { name: "New type" }));
-  fireEvent.keyDown(screen.getByLabelText("New type name"), { key: "Escape" });
-  expect(screen.queryByLabelText("New type name")).toBeNull();
-  expect(screen.getByRole("button", { name: "New type" })).toBeTruthy();
-});
-it("edits the academy Regular prefix in place and cannot delete it", async () => {
+it("edits the academy Regular prefix and color, and cannot delete it", async () => {
   mocks.changeCouponPrefix.mockResolvedValue({ ok: true, value: undefined });
-  open(); fireEvent.change(await screen.findByLabelText("Prefix of Regular"), { target: { value: "GEN" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  mocks.setCouponTypeColor.mockResolvedValue({ ok: true, value: undefined });
+  open(); const sheet = await openManage();
+  fireEvent.click(sheet.getByRole("button", { name: /Regular/ }));
+  expect((sheet.getByLabelText("Name") as HTMLInputElement).disabled).toBe(true);
+  expect(sheet.queryByRole("button", { name: "Delete type" })).toBeNull();
+  fireEvent.change(sheet.getByLabelText("Prefix"), { target: { value: "GEN" } });
+  fireEvent.click(sheet.getByRole("radio", { name: "Teal" }));
+  fireEvent.click(sheet.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(mocks.changeCouponPrefix).toHaveBeenCalledWith(expect.objectContaining({ levelId: null, typeId: null, prefix: "GEN" })));
-  expect(screen.queryByRole("button", { name: "Delete Regular" })).toBeNull();
+  await waitFor(() => expect(mocks.setCouponTypeColor).toHaveBeenCalledWith(expect.objectContaining({ typeId: null, color: "teal" })));
 });
 it("renames and deletes a custom type", async () => {
   withTypes([academyPass]);
   mocks.renameCouponType.mockResolvedValue({ ok: true, value: undefined });
   mocks.deleteCouponType.mockResolvedValue({ ok: true, value: undefined });
-  open(); fireEvent.click(await screen.findByRole("button", { name: "Delete Pass" }));
+  open(); let sheet = await openManage();
+  fireEvent.click(sheet.getByRole("button", { name: /Pass/ }));
+  fireEvent.change(sheet.getByLabelText("Name"), { target: { value: "Finals" } });
+  fireEvent.click(sheet.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(mocks.renameCouponType).toHaveBeenCalledWith(expect.objectContaining({ academyId: "academy", typeId: "pass", name: "Finals" })));
+  sheet = within(screen.getByRole("dialog", { name: "Coupon types" }));
+  fireEvent.click(await sheet.findByRole("button", { name: /Pass/ }));
+  fireEvent.click(sheet.getByRole("button", { name: "Delete type" }));
   fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete type" }));
   await waitFor(() => expect(mocks.deleteCouponType).toHaveBeenCalledWith(expect.objectContaining({ academyId: "academy", typeId: "pass" })));
-  fireEvent.change(screen.getByLabelText("Name of Pass"), { target: { value: "Finals" } });
-  expect(screen.queryByRole("button", { name: "Delete Pass" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(mocks.renameCouponType).toHaveBeenCalledWith(expect.objectContaining({ academyId: "academy", typeId: "pass", name: "Finals" })));
 });
 it("does not display batches returned for a different account", async () => {
   mocks.loadCouponBatches.mockResolvedValue({ ok: true, value: { userId: "other", manager: true, hasMore: false, batches: [batch] } });
   open(); expect((await screen.findByRole("alert")).textContent).toContain("Your account changed. Reload this page.");
-  expect(screen.queryByRole("button", { name: /^Details for/ })).toBeNull();
+  expect(screen.queryByRole("list", { name: "Coupon batches" })).toBeNull();
 });
-it("lists batches and opens a batch's coupons in a sheet", async () => {
-  mocks.loadCouponBatches.mockResolvedValue({ ok: true, value: { userId: "staff", manager: true, hasMore: false, batches: [batch, { ...batch, id: "academy-batch", level: null, track: null }] } });
-  open(); expect((await screen.findAllByText("Revision", { selector: "td span[dir]" })).length).toBe(2);
-  fireEvent.click(screen.getAllByRole("button", { name: /^Details for/ })[0]);
-  expect(await within(await screen.findByRole("dialog")).findByText("REG-AB7K-9M3R")).toBeTruthy();
-  expect(mocks.loadCouponBatch).toHaveBeenCalledWith({ academyId: "academy", batchId: "batch" });
-});
-it("filters academy batches by type prefix without a program selector", async () => {
-  withTypes([revision, academyPass]);
-  open(); fireEvent.mouseDown(await screen.findByRole("tab", { name: "REV" }), { button: 0 });
-  await waitFor(() => expect(mocks.loadCouponBatches).toHaveBeenLastCalledWith(expect.objectContaining({ prefix: "REV", yearId: "year", levelId: null, trackId: null, academyWide: true })));
-  expect(screen.queryByRole("button", { name: "Filters" })).toBeNull();
-  expect(screen.queryByRole("combobox", { name: "Program" })).toBeNull();
-});
-it("lets instructors generate existing types without managing them", async () => {
+it("lets instructors copy and generate existing types without managing them", async () => {
   withTypes([academyPass]);
   mocks.loadCouponBatches.mockResolvedValue({ ok: true, value: { userId: "staff", manager: false, batches: [], hasMore: false } });
-  open(); await screen.findByText("Pass");
-  expect(screen.queryByRole("button", { name: "New type" })).toBeNull();
-  expect(screen.queryByLabelText("Name of Pass")).toBeNull();
-  expect(screen.queryByLabelText("Prefix of Pass")).toBeNull();
+  open(); await screen.findByRole("button", { name: /^Pass, / });
+  expect(screen.queryByRole("button", { name: "Manage" })).toBeNull();
   expect((await openGenerate()).getByRole("button", { name: "Generate" })).toBeTruthy();
 });
-it("hides closed-year scopes", async () => {
+it("has no tickets or New batch without an open year", async () => {
   mocks.loadCouponOptions.mockResolvedValue({ ok: true, value: { userId: "staff", programs: [{ ...scope, closed: true }], types: [] } });
-  open(); expect(await screen.findByText("No coupons")).toBeTruthy();
-  expect(screen.queryByText("Coupon types")).toBeNull();
-  expect((screen.getByRole("button", { name: "Generate coupons" }) as HTMLButtonElement).disabled).toBe(true);
+  open(); expect(await screen.findByText("No open academic year")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Manage" })).toBeNull();
+  expect((screen.getByRole("button", { name: "New batch" }) as HTMLButtonElement).disabled).toBe(true);
 });
-it("prints from the batch sheet without changing coupons", async () => {
-  mocks.loadCouponBatches.mockResolvedValue({ ok: true, value: { userId: "staff", manager: true, hasMore: false, batches: [batch] } });
-  const print = vi.fn(); vi.stubGlobal("print", print);
-  open(); fireEvent.click((await screen.findAllByRole("button", { name: /^Details for/ }))[0]);
-  const sheet = within(await screen.findByRole("dialog")); await sheet.findByText("REG-AB7K-9M3R");
-  expect(sheet.getByRole("button", { name: "Copy all" })).toBeTruthy();
-  expect(sheet.getByRole("button", { name: "Export CSV" })).toBeTruthy();
-  fireEvent.click(sheet.getByRole("button", { name: "Print" }));
-  const preview = within(await screen.findByRole("dialog", { name: "Print coupons" }));
-  const action = await preview.findByRole("button", { name: "Print" });
-  await waitFor(() => expect((action as HTMLButtonElement).disabled).toBe(false));
-  expect(preview.getByText("Edra Academy")).toBeTruthy();
-  fireEvent.click(action);
-  await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
-  for (const write of [mocks.generateCoupons, mocks.revokeCoupon, mocks.changeCouponPrefix, mocks.createCouponType, mocks.renameCouponType, mocks.deleteCouponType]) expect(write).not.toHaveBeenCalled();
+it("lists batches as plain rows without search or a batch sheet", async () => {
+  mocks.loadCouponBatches.mockResolvedValue({ ok: true, value: { userId: "staff", manager: true, hasMore: false, batches: [batch, { ...batch, id: "academy-batch", level: null, track: null }] } });
+  open(); const list = await screen.findByRole("list", { name: "Coupon batches" });
+  expect(within(list).getAllByText("Revision · 1").length).toBe(2);
+  expect(within(list).queryAllByRole("button")).toHaveLength(0);
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  expect(mocks.loadCouponBatches).toHaveBeenCalledWith(expect.objectContaining({ search: "", prefix: null, academyWide: true }));
 });

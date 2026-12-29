@@ -5,6 +5,7 @@ import {
   submitStudentBooking as submitStudentBookingServer,
   getStudentBookingSettings as getStudentBookingSettingsServer,
   saveStudentBookingSettings as saveStudentBookingSettingsServer,
+  resetStudentBookingLink as resetStudentBookingLinkServer,
   listStudentBookingRegistrations as listStudentBookingRegistrationsServer,
 } from "./actions.server";
 
@@ -30,6 +31,14 @@ const saveStudentBookingSettingsFn = createServerFn({ method: "POST", strict: fa
 
 export async function saveStudentBookingSettings(...args: Parameters<typeof saveStudentBookingSettingsServer>): Promise<Awaited<ReturnType<typeof saveStudentBookingSettingsServer>>> {
   return saveStudentBookingSettingsFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof saveStudentBookingSettingsServer>>>;
+}
+
+const resetStudentBookingLinkFn = createServerFn({ method: "POST", strict: false })
+  .validator(z.object({ args: z.tuple([z.unknown()]) }))
+  .handler(({ data }) => resetStudentBookingLinkServer(...(data.args as Parameters<typeof resetStudentBookingLinkServer>)));
+
+export async function resetStudentBookingLink(...args: Parameters<typeof resetStudentBookingLinkServer>): Promise<Awaited<ReturnType<typeof resetStudentBookingLinkServer>>> {
+  return resetStudentBookingLinkFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof resetStudentBookingLinkServer>>>;
 }
 
 const listStudentBookingRegistrationsFn = createServerFn({ method: "POST", strict: false })

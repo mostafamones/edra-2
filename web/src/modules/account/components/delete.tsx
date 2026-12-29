@@ -38,7 +38,7 @@ export function AccountDeletion() {
   }
 
   return (
-    <SettingsRow title="Delete account">
+    <SettingsRow title="Delete account" description="Permanently remove your Edra account.">
       <AlertDialog open={open} onOpenChange={(next) => { if (busy) return; setOpen(next); setTyped(""); setError(""); }}>
         <AlertDialogTrigger asChild>
           <Button id="delete-account" variant="destructive" size="sm" disabled={generated}>Delete account</Button>

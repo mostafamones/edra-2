@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { IconInfoCircle } from "@/components/shared/icons";
+import { IconInfoCircle, IconLock } from "@/components/shared/icons";
+import { cn } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Field, FieldLabel, FieldError, FieldDescription } from "@/components/ui/field";
+import { Field, FieldLabel, FieldError } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NumberInput } from "@/components/shared/app-input";
@@ -93,7 +94,7 @@ export function GroupForm({ academy, group, levels, tracks, levelNames, programL
 
   return (
     <form onSubmit={submit} className={sheetLayout ? "flex min-h-0 flex-1 flex-col" : "flex flex-col gap-5"}>
-      <div className={sheetLayout ? "min-h-0 flex-1 space-y-5 overflow-y-auto px-6 pb-5" : "flex flex-col gap-5"}>
+      <div className={sheetLayout ? "min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5" : "flex flex-col gap-5"}>
         <Field>
           <FieldLabel htmlFor="group-name">Group name</FieldLabel>
           <Input id="group-name" value={name} onChange={(event) => setName(event.target.value)} maxLength={100} placeholder="e.g. Sunday A" required />
@@ -101,23 +102,28 @@ export function GroupForm({ academy, group, levels, tracks, levelNames, programL
         <div className={`grid w-full gap-5 ${hasTracks ? "sm:grid-cols-2" : "sm:grid-cols-1"}`}>
           <Field className="w-full">
             <FieldLabel>Level</FieldLabel>
-            <Select value={levelId} onValueChange={(value) => { setLevelId(value); setTrackId(""); }} disabled={Boolean(programLock)}>
-              <SelectTrigger className="w-full"><SelectValue placeholder="Choose a level" /></SelectTrigger>
-              <SelectContent>{levels.map((level) => <SelectItem key={level.level_id} value={level.level_id}>{levelNames[level.level_id] ?? level.level_id}</SelectItem>)}</SelectContent>
-            </Select>
+            <div className="relative">
+              <Select value={levelId} onValueChange={(value) => { setLevelId(value); setTrackId(""); }} disabled={Boolean(programLock)}>
+                <SelectTrigger className={cn("w-full", programLock && "*:data-[slot=select-value]:pr-6")}><SelectValue placeholder="Choose a level" /></SelectTrigger>
+                <SelectContent>{levels.map((level) => <SelectItem key={level.level_id} value={level.level_id}>{levelNames[level.level_id] ?? level.level_id}</SelectItem>)}</SelectContent>
+              </Select>
+              {programLock && <LockHint reason={programLock} />}
+            </div>
           </Field>
           {levelId && hasTracks && <Field>
             <FieldLabel>Track</FieldLabel>
-            <Select value={trackId || LEVEL_WIDE} onValueChange={(value) => setTrackId(value === LEVEL_WIDE ? "" : value)} disabled={Boolean(programLock) || availableTracks.length === 0}>
-              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={LEVEL_WIDE}>Level-wide (all tracks)</SelectItem>
-                {availableTracks.map((track) => <SelectItem key={track.id} value={track.id}>{track.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <div className="relative">
+              <Select value={trackId || LEVEL_WIDE} onValueChange={(value) => setTrackId(value === LEVEL_WIDE ? "" : value)} disabled={Boolean(programLock) || availableTracks.length === 0}>
+                <SelectTrigger className={cn("w-full", programLock && "*:data-[slot=select-value]:pr-6")}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={LEVEL_WIDE}>Level-wide (all tracks)</SelectItem>
+                  {availableTracks.map((track) => <SelectItem key={track.id} value={track.id}>{track.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {programLock && <LockHint reason={programLock} />}
+            </div>
           </Field>}
         </div>
-        {programLock && <FieldDescription>{programLock}</FieldDescription>}
         <Field>
           <FieldLabel htmlFor="group-capacity">Capacity<span className="text-muted-foreground">(optional)</span></FieldLabel>
           <NumberInput id="group-capacity" min={1} step={1} value={capacity} onChange={(event) => setCapacity(event.target.value)} placeholder="No limit" />
@@ -152,5 +158,20 @@ export function GroupForm({ academy, group, levels, tracks, levelNames, programL
         <Button type="submit" className={sheetLayout ? "w-full" : undefined} disabled={saving}>{saving ? "Saving…" : group ? "Save changes" : "Create group"}</Button>
       </div>
     </form>
+  );
+}
+
+/** Sits inside a locked select, beside its chevron: a disabled trigger can't show a tooltip itself. */
+function LockHint({ reason }: { reason: string }) {
+  return (
+    <Tooltip delayDuration={400}>
+      <TooltipTrigger asChild>
+        <button type="button" aria-label={reason}
+          className="absolute top-1/2 right-8 flex size-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+          <IconLock className="size-4" aria-hidden="true" />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64">{reason}</TooltipContent>
+    </Tooltip>
   );
 }

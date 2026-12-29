@@ -13,17 +13,6 @@ export const academyCreationCopy = {
     namePlaceholder: "Your academy’s name",
     iconLabel: "Choose an icon",
     iconGroupLabel: "Academy icon",
-    icons: {
-      school: "School",
-      book: "Book",
-      graduate: "Graduate",
-      science: "Science",
-      code: "Code",
-      art: "Art",
-      music: "Music",
-      trophy: "Trophy",
-      world: "World",
-    },
   },
   profile: {
     subjectLabel: "What do you teach?",

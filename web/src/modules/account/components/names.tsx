@@ -44,10 +44,10 @@ export function ProfileNames({ userId, profile }: { userId: string; profile: Acc
     <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
       {/* The rows alone carry the dividers, so the pinned bar never adds a border under the last row. */}
       <div className="divide-y divide-border/60">
-        <NameRow id="full-name" title="Full name" error={errors.fullName?.message}>
+        <NameRow id="full-name" title="Full name" description="Your name on records and reports." error={errors.fullName?.message}>
           <Input id="full-name" dir="auto" autoComplete="name" required className="h-8 w-48 sm:w-64" aria-invalid={Boolean(errors.fullName)} aria-describedby={errors.fullName ? "full-name-error" : undefined} {...form.register("fullName")} />
         </NameRow>
-        <NameRow id="display-name" title="Display name" error={errors.displayName?.message}>
+        <NameRow id="display-name" title="Display name" description="Shown instead of your full name." error={errors.displayName?.message}>
           <Input id="display-name" dir="auto" autoComplete="nickname" className="h-8 w-48 sm:w-64" aria-invalid={Boolean(errors.displayName)} aria-describedby={errors.displayName ? "display-name-error" : undefined} {...form.register("displayName")} />
         </NameRow>
       </div>
@@ -58,9 +58,9 @@ export function ProfileNames({ userId, profile }: { userId: string; profile: Acc
   );
 }
 
-function NameRow({ id, title, error, children }: { id: string; title: string; error?: string; children: React.ReactNode }) {
+function NameRow({ id, title, description, error, children }: { id: string; title: string; description: string; error?: string; children: React.ReactNode }) {
   return (
-    <SettingsRow id={id} title={title}>
+    <SettingsRow id={id} title={title} description={description}>
       <div className="flex flex-col items-end gap-1">
         {children}
         {error && <span id={`${id}-error`} role="alert" className="text-xs text-destructive">{error}</span>}

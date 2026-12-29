@@ -207,6 +207,8 @@ export const fixtures = {
     : { students: 3, parents: args.p_input?.delivery === "students" ? 0 : 3, staff: 0 }),
   "rpc:get_offering_track_labels": guarded(() => []),
   "rpc:get_student_code_settings": guarded(() => ({ enabled: false, defaultPattern: null, version: 0, levels: [] })),
+  // The staff sidebar and search hide Registrations until the academy has one.
+  "rpc:list_student_booking_registrations": guarded(() => ({ total: 0, rows: [] })),
   "rpc:staff_home": guarded(() => HOME),
   "rpc:list_live_sessions": guarded(() => []),
   "rpc:list_past_sessions": guarded(() => []),

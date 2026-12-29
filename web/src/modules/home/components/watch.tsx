@@ -28,7 +28,7 @@ export function StudentsToWatch({ students, base, rows = 6, onOpen }: { students
     { id: "low", label: "Low average", empty: "No low averages", students: students.filter(low).sort((a, b) => a.score - b.score).slice(0, rows) },
   ] as const;
   const group = groups.find(group => group.id === tab)!;
-  return <Card aria-labelledby="home-watch" className="min-w-0 gap-0 rounded-xl py-0 shadow-none">
+  return <Card aria-labelledby="home-watch" className="min-w-0 gap-0 rounded-xl py-0 dark:shadow-none">
     <div className="flex items-center justify-between gap-2 border-b px-5 py-4"><h2 id="home-watch" className={heading}>Students to watch</h2><Segmented label="Students to watch" value={tab} options={groups.map(({ id, label }) => ({ value: id, label }))} onChange={setTab} /></div>
     {/* Fixed to `rows` 60px rows plus dividers so switching tabs or short lists never resize the row beside it. */}
     <div style={{ height: rows * 61 - 1 }}>

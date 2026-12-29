@@ -8,7 +8,7 @@ import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SettingsSkeleton, SkeletonTable } from "@/components/shared/settings-skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { staffAcademyPath } from "@/lib/routing";
 import type { AcademyEntry } from "@/modules/academies";
@@ -25,7 +25,16 @@ export function BookingRegistrationsList({ academy }: { academy: AcademyEntry })
   const query = useQuery({ ...bookingRegistrationsOptions(academy.id, page), placeholderData: keepPreviousData });
 
   let body;
-  if (query.isPending) body = <Skeleton className="h-32 w-full" />;
+  if (query.isPending) {
+    body = (
+      <SettingsSkeleton label="Loading registrations">
+        <SkeletonTable columns={[
+          { label: "Name", width: "w-32" }, { label: "Mobile", width: "w-24" }, { label: "Program", width: "w-28" },
+          { label: "Group", width: "w-20" }, { label: "Type", width: "w-16" }, { label: "Registered", width: "w-28" },
+        ]} />
+      </SettingsSkeleton>
+    );
+  }
   else if (query.isError) {
     body = (
       <Alert variant="destructive">

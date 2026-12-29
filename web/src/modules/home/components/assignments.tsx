@@ -20,7 +20,7 @@ export function AssignmentPerformance({ items, base }: { items: NonNullable<Over
   const marked = items.reduce((total, item) => total + item.marked, 0);
   const overall = marked ? Math.round(items.reduce((total, item) => total + item.average * item.marked, 0) / marked) : null;
   const series = items.map(item => ({ ...item, label: day.format(new Date(item.at)) }));
-  return <Card aria-labelledby="home-assignments" className="h-full min-w-0 gap-2 rounded-xl pt-4 pb-2 shadow-none">
+  return <Card aria-labelledby="home-assignments" className="h-full min-w-0 gap-2 rounded-xl pt-4 pb-2 dark:shadow-none">
     <div className="flex flex-wrap items-start justify-between gap-4 px-5">
       <div className="space-y-1">
         <h2 id="home-assignments" className="text-sm text-muted-foreground">Performance</h2>

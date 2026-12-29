@@ -25,7 +25,7 @@ export function AttendanceTrend({ weeks, compact = false }: { weeks: Week[]; com
   const overall = rate(shown);
   const sessions = shown.reduce((total, week) => total + week.sessions, 0);
   const marked = shown.some(week => week.present + week.late + week.absent + week.excused > 0);
-  return <Card aria-labelledby="home-trend" className="h-full min-w-0 gap-4 rounded-xl pb-2 shadow-none">
+  return <Card aria-labelledby="home-trend" className="h-full min-w-0 gap-4 rounded-xl pb-2 dark:shadow-none">
     <div className="flex flex-wrap items-start justify-between gap-4 px-6">
       <div className="space-y-1">
         <h2 id="home-trend" className="text-sm text-muted-foreground">Attendance</h2>

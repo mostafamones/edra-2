@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { UnsavedBar } from "@/components/shared/unsaved-bar";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Loading03Icon } from "@hugeicons/core-free-icons";
 import { IconInfoCircle, IconListNumbers, IconRefresh } from "@/components/shared/icons";
 import { toast } from "sonner";
 
@@ -181,11 +182,11 @@ export function StudentCodeSettingsEditor({ academyId, settings, levels, onSaved
                         maxLength={40}
                         autoComplete="off"
                         spellCheck={false}
-                        className="font-mono"
+                        className="min-w-0 font-mono"
                         aria-invalid={Boolean(fieldErrors[key])}
                       />
                       {!fieldErrors[key] && value.trim() && (
-                        <InputGroupAddon align="inline-end"><PatternExamples pattern={value} inline /></InputGroupAddon>
+                        <InputGroupAddon align="inline-end" className="max-w-1/2 min-w-0 shrink justify-end overflow-hidden"><PatternExamples pattern={value} inline /></InputGroupAddon>
                       )}
                     </InputGroup>
                     {fieldErrors[key] && <FieldError>{fieldErrors[key]}</FieldError>}
@@ -210,7 +211,15 @@ export function StudentCodeSettingsEditor({ academyId, settings, levels, onSaved
       )}
       {error && <FieldError>{error}</FieldError>}
 
-      {dirty && <UnsavedBar pending={saving} onDiscard={discard} discardDisabled={!settings.enabled} saveDisabled={stale || !settings.enabled} />}
+      {dirty && (
+        <div className="grid grid-cols-2 gap-2">
+          <Button type="button" variant="outline" disabled={saving || !settings.enabled} onClick={discard}>Discard</Button>
+          <Button type="submit" disabled={saving || stale || !settings.enabled}>
+            {saving && <HugeiconsIcon icon={Loading03Icon} strokeWidth={1.5} className="animate-spin" aria-hidden="true" />}
+            Save formats
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

@@ -34,6 +34,6 @@ Archiving a session stops its pending messages; messages already sent keep their
 
 ## Staff visibility
 
-Parent notifications shows that updates are on and whether delivery is configured. Message log shows delivery status. Owners, Head Admins and Admins inspect permitted diagnostics and retry eligible failures. Instructors see the basic delivery status only.
+Parent notifications is one settings page: for Owners, Head Admins and Admins it shows that updates are on and whether delivery is configured, and for every staff role its Message log shows delivery status. Owners, Head Admins and Admins inspect permitted diagnostics and retry eligible failures. Instructors see the basic delivery status only.
 
 Arbitrary broadcasts, SMS fallback and a parent-facing inbox are outside this release. Staff [announcements](announcements.md) added later reach parents only through the parent report; they create no WhatsApp message.

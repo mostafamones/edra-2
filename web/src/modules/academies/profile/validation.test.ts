@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { academyProfileSchema } from "./validation";
 
-const base = { name: "Magd Academy", icon: "school", subject: "Mathematics", phone: "", whatsapp: "", bannerArtwork: "physics/atom", bannerColor: null };
+const base = { name: "Magd Academy", icon: "school", subject: "Mathematics", phone: "", whatsapp: "", facebookUrl: "", instagramUrl: "", tiktokUrl: "", locationUrl: "", bannerArtwork: "physics/atom", bannerColor: null };
 const parse = (change: Record<string, unknown>) => academyProfileSchema.safeParse({ ...base, ...change });
 
 describe("academy profile validation", () => {
@@ -34,7 +34,8 @@ describe("academy profile validation", () => {
     expect(parse({ subject: " " }).success).toBe(false);
     expect(parse({ subject: "Robotics & AI" }).success).toBe(true);
     expect(parse({ subject: "s".repeat(61) }).success).toBe(false);
-    expect(parse({ icon: "rocket" }).success).toBe(false);
+    expect(parse({ icon: "spaceship" }).success).toBe(false);
+    expect(parse({ icon: "rocket" }).success).toBe(true);
   });
 
   it("accepts only catalog banner artwork and lowercase hex colors, with null keeping the artwork's own", () => {
@@ -49,5 +50,18 @@ describe("academy profile validation", () => {
     for (const field of ["slug", "id", "created_by", "updated_at"]) {
       expect(parse({ [field]: "x" }).success).toBe(false);
     }
+  });
+  it("normalizes profile links to https on their own site", () => {
+    expect(parse({ instagramUrl: "instagram.com/magd/" }).data?.instagramUrl).toBe("https://instagram.com/magd");
+    expect(parse({ facebookUrl: "http://www.Facebook.com/Magd.Academy" }).data?.facebookUrl).toBe("https://www.facebook.com/Magd.Academy");
+    expect(parse({ tiktokUrl: "https://www.tiktok.com/@magd?lang=en#top" }).data?.tiktokUrl).toBe("https://www.tiktok.com/@magd?lang=en");
+    expect(parse({ locationUrl: "https://maps.app.goo.gl/AbC123" }).data?.locationUrl).toBe("https://maps.app.goo.gl/AbC123");
+    expect(parse({ locationUrl: "google.com/maps/place/Cairo" }).data?.locationUrl).toBe("https://google.com/maps/place/Cairo");
+    expect(parse({ facebookUrl: "  " }).data?.facebookUrl).toBeNull();
+    for (const [key, value] of [
+      ["instagramUrl", "https://evil.com/instagram.com/magd"], ["tiktokUrl", "https://tiktok.com.evil.com/@magd"],
+      ["facebookUrl", "facebook.com"], ["locationUrl", "https://www.google.com/search?q=cairo"], ["locationUrl", "https://bing.com/maps"],
+      ["instagramUrl", "https://user:pass@instagram.com/magd"], ["facebookUrl", "facebook.com/a b"], ["instagramUrl", `instagram.com/${"a".repeat(300)}`],
+    ] as const) expect(parse({ [key]: value }).success, `${key} ${value}`).toBe(false);
   });
 });

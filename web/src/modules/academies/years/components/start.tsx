@@ -10,10 +10,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { AcademyGate, useAcademyScope } from "@/modules/auth";
 
-import { getYearLearning, startYearLearning } from "../actions";
+import { startYearLearning } from "../actions";
+import { yearLearningKey, yearLearningOptions } from "../options";
 import type { YearLearning } from "../types";
 
 /** Academic year → student learning: managers start the open year; other staff see its state. */
@@ -24,16 +24,9 @@ export function YearLearningSettings() {
 function YearLearningRow({ academyId }: { academyId: string }) {
   const queryClient = useQueryClient();
   const isCurrent = useAcademyScope();
-  const key = ["year-learning", academyId] as const;
+  const key = yearLearningKey(academyId);
   const [confirm, setConfirm] = useState(false);
-  const query = useQuery({
-    queryKey: key,
-    queryFn: async () => {
-      const result = await getYearLearning(academyId);
-      if (!result.ok) throw new Error(result.error);
-      return result.value;
-    },
-  });
+  const query = useQuery(yearLearningOptions(academyId));
   const start = useMutation({
     mutationFn: async (yearId: string) => {
       const result = await startYearLearning(academyId, yearId);
@@ -49,13 +42,13 @@ function YearLearningRow({ academyId }: { academyId: string }) {
     onError: (error) => toast.error(error.message === "forbidden" ? "You don’t have permission to do that." : "Couldn’t start the year. Try again."),
   });
 
-  if (query.isPending) return <Skeleton className="h-16 w-full" />;
+  if (query.isPending) return null;
   if (query.isError || !query.data.year) return null;
   const { year, canManage } = query.data;
   const label = `${year.startYear}–${year.startYear + 1}`;
   return (
     <SettingsGroup title="Academic year">
-      <Row id="year-learning" title={`Student learning ${label}`}>
+      <Row id="year-learning" title={`Student learning ${label}`} description="Opens lessons and assessments to students this year.">
         {year.startedAt
           ? <Badge>Started</Badge>
           : canManage

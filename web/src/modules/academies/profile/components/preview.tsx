@@ -18,7 +18,7 @@ export function ProfilePreview({ icon, name, subject, slug, bannerArtwork, banne
   const look = artworkLook(bannerArtwork, bannerColor);
   return (
     <div aria-label="Preview" role="figure" className={cn("overflow-hidden rounded-xl bg-card", className)}>
-      <ArtworkArt artwork={bannerArtwork} color={bannerColor} className="h-24" />
+      <ArtworkArt artwork={bannerArtwork} color={bannerColor} className="h-32" />
       <div className="flex flex-col gap-3 px-5 pb-5">
         <div className="flex items-start gap-3">
           <span className="relative z-10 -mt-6 flex size-18 shrink-0 items-center justify-center rounded-2xl bg-primary text-primary-foreground ring-3 ring-card"
@@ -31,13 +31,15 @@ export function ProfilePreview({ icon, name, subject, slug, bannerArtwork, banne
             </p>
           </div>
         </div>
-        <p dir="ltr" className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
-          <IconLink className="size-4 shrink-0" aria-hidden="true" />
-          <span className="truncate">edra.academy/{slug}</span>
-        </p>
-        <Badge dir="auto" variant="secondary" className={cn("max-w-full self-start", !subject.trim() && "text-muted-foreground")}>
-          <span className="truncate">{subject.trim() || "Subject"}</span>
-        </Badge>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
+          <Badge dir="auto" variant="secondary" className={cn("max-w-full", !subject.trim() && "text-muted-foreground")}>
+            <span className="truncate">{subject.trim() || "Subject"}</span>
+          </Badge>
+          <p dir="ltr" className="flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
+            <IconLink className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">goedra.com/{slug}</span>
+          </p>
+        </div>
       </div>
     </div>
   );

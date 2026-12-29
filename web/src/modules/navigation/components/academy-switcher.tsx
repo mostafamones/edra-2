@@ -3,8 +3,8 @@ import Link from "@/components/shared/link";
 import { usePathname, useRouter } from "@/lib/navigation";
 import { onboardingHref } from "@/lib/routing";
 import { academySwitchHref } from "../switch-destination";
-import { ACADEMY_ROLE_LABELS, type AcademyEntry } from "@/modules/academies";
-import { IconBook as BookOpen, IconCheck as Check, IconSelector as ChevronsUpDown, IconCode as Code2, IconWorld as Globe2, IconSchool as GraduationCap, IconMicroscope as Microscope, IconMusic as Music2, IconPalette as Palette, IconPlus as Plus, IconBuildingCommunity as School, IconTrophy as Trophy, type Icon as AppIcon } from "@/components/shared/icons";
+import { ACADEMY_ICONS, ACADEMY_ROLE_LABELS, type AcademyEntry } from "@/modules/academies";
+import { IconCheck as Check, IconSelector as ChevronsUpDown, IconPlus as Plus, IconBuildingCommunity as School } from "@/components/shared/icons";
 
 import {
   DropdownMenu,
@@ -20,20 +20,9 @@ import { artworkLook } from "@/lib/artwork";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/modules/auth";
 
-const academyIcons: Record<string, AppIcon> = {
-  school: School,
-  book: BookOpen,
-  graduate: GraduationCap,
-  science: Microscope,
-  code: Code2,
-  art: Palette,
-  music: Music2,
-  trophy: Trophy,
-  world: Globe2,
-};
 
 export function AcademyIcon({ icon, className = "size-4" }: { icon: string | undefined; className?: string }) {
-  const Icon = academyIcons[icon ?? ""] ?? School;
+  const Icon = ACADEMY_ICONS[icon as keyof typeof ACADEMY_ICONS]?.Icon ?? School;
   return <Icon className={className} aria-hidden="true" />;
 }
 

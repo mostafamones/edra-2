@@ -91,6 +91,7 @@ update public.staff_preferences set push_messages = false where user_id = pg_tem
 reset role;
 select pg_temp.check((select push_messages from public.staff_preferences where user_id = pg_temp.id('member')), 'cross-account preference update');
 select pg_temp.check((select push_mentions and push_added from public.staff_preferences where user_id = pg_temp.id('member')), 'preference defaults on');
+select pg_temp.check((select desktop_messages and desktop_mentions and desktop_added from public.staff_preferences where user_id = pg_temp.id('member')), 'desktop alert defaults on');
 
 -- Devices: validation, idempotent re-registration, rotation by installation, transfer between accounts.
 select pg_temp.check(pg_temp.register('member','member')->>'provider' = 'apns', 'register device');

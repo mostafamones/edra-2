@@ -84,7 +84,7 @@ function StudentEnrollment({ academy }: { academy: AcademyEntry }) {
       )}
 
       {settings && (
-        <SettingsGroup title="Enrollment">
+        <SettingsGroup title="Online enrollment">
           <Row id="enrollment-open" title="Accept new students" description="Let students join the academy online with the invite link.">
             {settings.canManage ? (
               <Switch id="enrollment-open" checked={settings.enrollmentOpen} disabled={busy}

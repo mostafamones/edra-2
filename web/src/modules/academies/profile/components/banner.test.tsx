@@ -12,7 +12,7 @@ function open(value: BannerValue, onChange = vi.fn()) {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
   render(<TooltipProvider><BannerPicker value={value} onChange={onChange} disabled={false}
     preview={draft => <p data-testid="preview">{draft.artwork} {draft.color ?? "own"}</p>} /></TooltipProvider>);
-  fireEvent.click(screen.getByRole("button", { name: "Banner: Atom" }));
+  fireEvent.click(screen.getByRole("button", { name: "Change banner" }));
   return { onChange, dialog: screen.getByRole("dialog", { name: "Banner" }) };
 }
 
@@ -36,14 +36,14 @@ it("drops the draft on Cancel and resets to the artwork's own color", () => {
   fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(onChange).not.toHaveBeenCalled();
   // Reopening starts from the form's value again.
-  fireEvent.click(screen.getByRole("button", { name: "Banner: Atom" }));
+  fireEvent.click(screen.getByRole("button", { name: "Change banner" }));
   expect(within(screen.getByRole("dialog")).getByTestId("preview").textContent).toBe("physics/atom #2f6fe0");
 }, pickerTimeout);
 
 it("filters by subject", () => {
   const { dialog } = open({ artwork: "physics/atom", color: null });
-  fireEvent.mouseDown(within(dialog).getByRole("tab", { name: "Coding" }));
-  fireEvent.click(within(dialog).getByRole("tab", { name: "Coding" }));
-  expect(within(dialog).queryByRole("radio", { name: "Atom" })).toBeNull();
-  expect(within(dialog).getAllByRole("radio").length).toBeGreaterThan(5);
+  fireEvent.click(within(within(dialog).getByRole("radiogroup", { name: "Subject" })).getByRole("radio", { name: "Coding" }));
+  const grid = dialog.querySelector<HTMLElement>("[data-banner-grid]")!;
+  expect(within(grid).queryByRole("radio", { name: "Atom" })).toBeNull();
+  expect(within(grid).getAllByRole("radio").length).toBeGreaterThan(5);
 }, pickerTimeout);

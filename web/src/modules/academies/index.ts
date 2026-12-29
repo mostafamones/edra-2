@@ -3,6 +3,8 @@ export { listUserAcademies } from "./queries";
 export { checkAcademySlugAvailability, createAcademySetup } from "./actions";
 export type { AcademySetupResult } from "./actions";
 export { GLOBAL_LEVELS, GLOBAL_LEVEL_IDS, globalLevelIdSchema } from "./levels";
+export { ACADEMY_ICONS, ACADEMY_ICON_GROUPS } from "./icons";
+export { AcademyIconPicker, academyIconOption } from "./components/icon-picker";
 export { ACADEMY_ROLES, ACADEMY_ROLE_LABELS, academyRoleRank, academyRoleSchema, isAcademyManager, isAcademyRole } from "./roles";
 export type { AcademyRole } from "./roles";
 export { academySlugSchema, RESERVED_ACADEMY_SLUGS } from "./slug";

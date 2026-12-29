@@ -49,7 +49,7 @@ export function DeleteAcademy({ profile }: { profile: AcademyProfile }) {
 
   return (
     <SettingsGroup title="Danger zone">
-      <SettingsRow title="Delete academy">
+      <SettingsRow title="Delete academy" description="Permanently remove the academy and all its data.">
         <AlertDialog open={open} onOpenChange={(next) => { if (busy) return; setOpen(next); setTyped(""); setError(""); }}>
           <AlertDialogTrigger asChild>
             <Button variant="destructive" size="sm">Delete academy</Button>

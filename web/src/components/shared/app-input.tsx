@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
+import { AppCalendar as Calendar } from "@/components/shared/app-calendar";
 
 import { IconCalendar, IconEye, IconEyeOff, IconMinus, IconPlus } from "@/components/shared/icons";
 import { format } from "date-fns";

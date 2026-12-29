@@ -4,7 +4,7 @@ Implements EDRA-231. Product rules: [student intake](../../../../docs/product/do
 
 ## Flow
 
-1. Managers configure the open year on Manage → Bookings (`/<slug>/manage/bookings`). Instructors read the settings and copy the link. The first save creates the academy's stable booking token.
+1. Managers configure the open year on Manage → Bookings (`/<slug>/manage/bookings`). Instructors read the settings and copy the link. The first save creates the academy's booking token; managers can reset it with `reset_student_booking_link`, which replaces the token at once (the old link resolves as `invalid`) and leaves settings, revision and receipts unchanged.
 2. `/invite/booking/<token>` (student host, public) reads the form with `get_student_booking_form`. A signed-in student is classified first with `preview_student_booking_entry`: a first-time student gets the form prefilled (`form`); a student with an academy relationship (`existing`, `enroll`, `connected`, `staff_help`, …) is sent to `/invite/booking/<token>/join`, which stores the booking entry in the pending cookie and opens the shared academy onboarding. Signed-out visitors may use the form or sign in through `/join`.
 3. `submit_student_booking` creates a record-only registration: a new academy profile, or the unique historical profile for the phone. It never creates or links an account or grants access. Signed-in students with a relationship get `continue`.
 4. Successful registrations stay ordinary student records; the page lists them from receipts (form and onboarding creations, not existing-record connections).
@@ -23,4 +23,4 @@ Lock order is documented at the top of `20261025191000_student_booking.sql`. SQL
 
 ## Not implemented
 
-Link rotation, waitlists, custom fields, notifications and approval queues (out of scope by product decision).
+Waitlists, custom fields, notifications and approval queues (out of scope by product decision).

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@/modules/schedules", async () => ({ ...(await import("@/modules/schedules/time")), ...(await import("@/modules/schedules/derive")) }));
-import { calendarEvents, layoutEvents, weekDays, type CalendarEvent } from "./events";
+import { calendarEvents, layoutEvents, monthGrid, weekDays, type CalendarEvent } from "./events";
 import type { Schedule, ScheduleSlot } from "@/modules/schedules";
 import type { AssessmentListItem } from "@/modules/assessments";
 import type { PastSession } from "@/modules/sessions";
@@ -13,6 +13,12 @@ describe("calendar projection", () => {
     expect(weekDays("2026-11-01")).toEqual(["2026-11-01", "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06", "2026-11-07"]);
     expect(weekDays("2026-11-07")[0]).toBe("2026-11-01");
     expect(weekDays("2026-10-30")[0]).toBe("2026-10-25");
+    // 2026-10-30 is a Friday: a Saturday-first week starts the day after the previous Friday, a Monday-first on the 26th.
+    expect(weekDays("2026-10-30", 6)[0]).toBe("2026-10-24");
+    expect(weekDays("2026-10-31", 6)[0]).toBe("2026-10-31");
+    expect(weekDays("2026-10-30", 1)[0]).toBe("2026-10-26");
+    expect(weekDays("2026-11-01", 1)[0]).toBe("2026-10-26");
+    expect(monthGrid("2026-11-15", 6)[0]).toBe("2026-10-31");
   });
   it("projects recurring slots only inside the academic year and retains separate occurrences", () => {
     expect(calendarEvents(input)).toMatchObject([{ day: "2026-10-30", start: 960, end: 1050 }]);

@@ -77,6 +77,10 @@ export type Database = {
           subject: string
           updated_at: string
           whatsapp: string | null
+          facebook_url: string | null
+          instagram_url: string | null
+          tiktok_url: string | null
+          location_url: string | null
         }
         Insert: {
           banner_artwork?: string
@@ -91,6 +95,10 @@ export type Database = {
           subject: string
           updated_at?: string
           whatsapp?: string | null
+          facebook_url?: string | null
+          instagram_url?: string | null
+          tiktok_url?: string | null
+          location_url?: string | null
         }
         Update: {
           banner_artwork?: string
@@ -105,6 +113,10 @@ export type Database = {
           subject?: string
           updated_at?: string
           whatsapp?: string | null
+          facebook_url?: string | null
+          instagram_url?: string | null
+          tiktok_url?: string | null
+          location_url?: string | null
         }
         Relationships: [
           {
@@ -3289,6 +3301,7 @@ export type Database = {
         Row: {
           academic_year_id: string
           academy_id: string
+          color: string | null
           all_tracks: boolean
           created_at: string
           created_by: string
@@ -3304,6 +3317,7 @@ export type Database = {
         Insert: {
           academic_year_id: string
           academy_id: string
+          color?: string | null
           all_tracks?: boolean
           created_at?: string
           created_by: string
@@ -3319,6 +3333,7 @@ export type Database = {
         Update: {
           academic_year_id?: string
           academy_id?: string
+          color?: string | null
           all_tracks?: boolean
           created_at?: string
           created_by?: string
@@ -3381,6 +3396,8 @@ export type Database = {
           academy_id: string
           batch_id: string
           code: string
+          copied_at: string | null
+          copied_by: string | null
           id: string
           revoked_at: string | null
           revoked_by: string | null
@@ -3390,6 +3407,8 @@ export type Database = {
           academy_id: string
           batch_id: string
           code: string
+          copied_at?: string | null
+          copied_by?: string | null
           id?: string
           revoked_at?: string | null
           revoked_by?: string | null
@@ -3399,6 +3418,8 @@ export type Database = {
           academy_id?: string
           batch_id?: string
           code?: string
+          copied_at?: string | null
+          copied_by?: string | null
           id?: string
           revoked_at?: string | null
           revoked_by?: string | null
@@ -5980,6 +6001,7 @@ export type Database = {
           id: string
           phone: string | null
           time_format: string
+          week_start: string
           updated_at: string
         }
         Insert: {
@@ -5990,6 +6012,7 @@ export type Database = {
           id: string
           phone?: string | null
           time_format?: string
+          week_start?: string
           updated_at?: string
         }
         Update: {
@@ -6000,6 +6023,7 @@ export type Database = {
           id?: string
           phone?: string | null
           time_format?: string
+          week_start?: string
           updated_at?: string
         }
         Relationships: []
@@ -9072,6 +9096,9 @@ export type Database = {
         Row: {
           push_added: boolean
           push_mentions: boolean
+          desktop_added: boolean
+          desktop_mentions: boolean
+          desktop_messages: boolean
           push_messages: boolean
           updated_at: string
           user_id: string
@@ -9079,6 +9106,9 @@ export type Database = {
         Insert: {
           push_added?: boolean
           push_mentions?: boolean
+          desktop_added?: boolean
+          desktop_mentions?: boolean
+          desktop_messages?: boolean
           push_messages?: boolean
           updated_at?: string
           user_id: string
@@ -9086,6 +9116,9 @@ export type Database = {
         Update: {
           push_added?: boolean
           push_mentions?: boolean
+          desktop_added?: boolean
+          desktop_mentions?: boolean
+          desktop_messages?: boolean
           push_messages?: boolean
           updated_at?: string
           user_id?: string
@@ -12005,6 +12038,10 @@ export type Database = {
         }
         Returns: Json
       }
+      reset_student_booking_link: {
+        Args: { p_academy_id: string }
+        Returns: Json
+      }
       resolve_assignment_student: {
         Args: { p_academy_id: string; p_assignment_id: string; p_code: string }
         Returns: Json
@@ -12056,6 +12093,39 @@ export type Database = {
           p_reason: string
           p_record_id: string
           p_request_id: string
+        }
+        Returns: Json
+      }
+      set_content_coupon_type_color: {
+        Args: {
+          p_academy_id: string
+          p_color: string | null
+          p_type_id: string | null
+          p_year_id: string | null
+        }
+        Returns: Json
+      }
+      issue_content_coupon: {
+        Args: {
+          p_academy_id: string
+          p_request_id: string
+          p_reuse: boolean
+          p_type_id: string
+        }
+        Returns: Json
+      }
+      mark_content_coupons_copied: {
+        Args: {
+          p_academy_id: string
+          p_coupon_ids: string[]
+          p_request_id: string
+        }
+        Returns: Json
+      }
+      get_content_coupon_stock: {
+        Args: {
+          p_academy_id: string
+          p_year_id: string
         }
         Returns: Json
       }

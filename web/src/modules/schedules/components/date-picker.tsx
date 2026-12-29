@@ -4,7 +4,7 @@ import { cn } from "cn";
 
 import { IconCalendar } from "@/components/shared/icons";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
+import { AppCalendar as Calendar } from "@/components/shared/app-calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type Props = {

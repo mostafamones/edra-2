@@ -21,7 +21,7 @@ import { useScheduleCommands } from "@/modules/schedules";
 import { useContentMenuCommands } from "@/modules/content";
 import { StartSessionCommand, useSessionMenuCommands } from "@/modules/sessions";
 import { useStaffCommands } from "@/modules/staff";
-import { toDomesticPhone, useStudentCodeCommands, useStudentCommands, useStudentInviteCommands, useStudentSearchIndex, type StudentIndexRow } from "@/modules/students";
+import { toDomesticPhone, useBookingRegistrationStatus, useStudentCodeCommands, useStudentCommands, useStudentInviteCommands, useStudentSearchIndex, type StudentIndexRow } from "@/modules/students";
 import { validAcademySlug, publicHref } from "@/lib/routing";
 import { allStudentItems } from "../manifest";
 import { academySwitchHref } from "../switch-destination";
@@ -147,10 +147,13 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     },
   });
 
+  const registrations = useBookingRegistrationStatus(platform === "staff");
   // Only the active academy's functions are listed; other academies are reached through Switch academy.
   const otherAcademies = platform === "staff" ? staffAcademies.filter(a => a.id !== activeAcademy?.id) : academies.filter(a => a.slug !== slug);
   const structuredEntries: CommandEntry[] = structured.map(item => ({ title: item.title, href: `#command:${item.id}`, group: "Actions", keywords: `${item.name} ${item.keywords ?? ""}`, command: "structured" }));
   const catalog = commandEntries(platform, slug, activeAcademy?.role ?? null)
+    // Registrations is only listed once the academy has one, as in the sidebar.
+    .filter(item => !(registrations.hidden && item.href.endsWith("/manage/bookings")))
     // Pages the palette now creates in place are not listed twice.
     .filter(item => !(structured.some(entry => entry.id === "student-create") && item.href.endsWith("/students/new"))
       && !(structured.some(entry => entry.id === "schedule-create") && item.href.endsWith("/schedules?create=open")));

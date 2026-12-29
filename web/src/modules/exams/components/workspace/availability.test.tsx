@@ -7,7 +7,7 @@ import { AvailabilityDialog } from "./availability";
 
 const mocks = vi.hoisted(() => ({ setAvailability: vi.fn() }));
 vi.mock("../../actions", () => ({ setExamAvailability: mocks.setAvailability }));
-vi.mock("@/modules/auth", () => ({ useAcademyScope: () => () => true }));
+vi.mock("@/modules/auth", () => ({ useAcademyScope: () => () => true, useAuth: () => ({ user: null }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 
 beforeEach(() => { vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} }); mocks.setAvailability.mockResolvedValue({ ok: true }); });

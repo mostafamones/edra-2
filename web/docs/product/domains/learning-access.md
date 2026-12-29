@@ -58,13 +58,13 @@ For quiz and exam solutions, availability closure means actual closure after the
 
 ## Coupons
 
-A coupon type belongs to one academy and academic year and covers every grade and track. There are no grade- or track-specific types or selectors. Managers (Owner, Head Admin and Admin) create, rename, change prefixes and remove types. Instructors may generate codes from existing types. Types can distinguish differently priced Regular and Revision content without introducing a wallet or payments. A lesson accepts its selected academy type; students still need the lesson's audience eligibility.
+A coupon type belongs to one academy and academic year and covers every grade and track. There are no grade- or track-specific types or selectors. Managers (Owner, Head Admin and Admin) create, rename, change prefixes and colors of, and remove types. A type's color comes from a fixed palette (green, lilac, blue, amber, rose, teal) and identifies it on the web and in the instructor companion; a type without one alternates green and lilac in list order (owner confirmed 2026-12-22). Instructors may generate codes from existing types. Types can distinguish differently priced Regular and Revision content without introducing a wallet or payments. A lesson accepts its selected academy type; students still need the lesson's audience eligibility.
 
 A new lesson inherits the coupon type from the most recently published lesson in the same academy, academic year, grade and exact track. Drafts and other programs do not affect it. If that publication has no usable active academy type, or no publication exists, use the academy Regular default. Existing lessons keep their selection.
 
 The editor offers an optional coupon suggestion when the lesson title and selected coupon type disagree about revision content. Recognize English revision/review/recap terms and Arabic patterns such as مراجعة and ملخص, comparing coupon names as well as the title. Suggest an available matching type without changing it automatically; the editor may apply the suggestion or keep the current choice.
 
-Each coupon is used once on one eligible lesson the student chooses, using that lesson's current published default access duration at redemption. Two coupons can unlock two chosen lessons. Generate coupons from the academy Coupons page rather than binding each new code to a lesson. Code generation has no duration override. Preserve the existing academy staff generation/distribution and manager-only unused-code revocation permissions.
+Each coupon is used once on one eligible lesson the student chooses, using that lesson's current published default access duration at redemption. Two coupons can unlock two chosen lessons. Generate coupons from the academy Coupons page rather than binding each new code to a lesson. On the web that page shows each type as a ticket (copy the next code, generate a batch) and the batches as a plain list without search or a batch view (owner decision, 2026-12-28). Code generation has no duration override. Preserve the existing academy staff generation/distribution and manager-only unused-code revocation permissions.
 
 New codes contain eight unambiguous uppercase letters/digits with the type's editable two-to-four-letter prefix, such as `REG-AB7K-9M3R`. Regular starts with REG; managers may enter custom prefixes when creating types and edit prefixes later. Each generated batch retains its original prefix, so editing a type does not invalidate printed codes. Redemption accepts lowercase, ignores spaces/hyphens, and accepts the eight-character code without its prefix. When supplied, the prefix must match the original batch. Generate unpredictable codes with collision protection and enforce server-side throttling; denied attempts consume no coupon and disclose no owner.
 
@@ -76,9 +76,17 @@ Each code can be redeemed once and becomes permanently associated with the redee
 
 Owners, Head Admins, Admins and active Instructors may generate and distribute coupons and inspect redemption state. Manager authority to revoke unused codes remains unchanged; this update does not infer instructor code-revocation authority. Students redeem their own codes; staff do not redeem on their behalf or reassign redeemed coupons. Raw codes and exports remain restricted to authorized academy staff and are not exposed through student browsing.
 
+### Coupon distribution rotation
+
+Confirmed with the owner, 2026-12-22. Staff hand codes to students one at a time, often days before a student redeems, so a copied code must not be handed to a second student while the first still holds it.
+
+Copying the next code of a type is shared across all staff, devices and the web. The server offers an unused code (not redeemed, not revoked) that has not been copied in the current round: never-copied codes first, oldest batch and then code, then the code copied longest ago. Each copy records when and by whom. Copying or sharing specific codes, or a batch's codes, also records them as copied. New batches join the rotation immediately. A copy never changes a code's status or redeemability.
+
+When every unused code of a type has been copied in the round, ask before reusing one, because the earlier student may still redeem it. The choices are to generate fresh coupons or to copy the code copied longest ago, which starts a new round. Copying an individual code that was already copied also asks before reusing it.
+
 ### Printable coupon sheets — EDRA-279
 
-Confirmed with the owner, 2026-11-04. This defines the printing delivery for existing academy coupon batches; it does not claim implemented printing controls.
+Confirmed with the owner, 2026-11-04. This defines the printing delivery for existing academy coupon batches; it does not claim implemented printing controls. The owner removed the web batch sheet on 2026-12-28, which held printing, CSV export, copying a batch's codes and revoking unused codes, so the web Coupons page currently has none of these; its batches are a plain list. The rest of this section stays as the agreed printing design for a future delivery.
 
 Owners, Head Admins, Admins and active Instructors may open a print preview for one existing batch. The preview offers a status selector, defaulting to Unused, with Unused, Redeemed, Revoked and All choices. It shows the selected coupon count and page count before opening the browser print dialog. Staff may print or use the browser's Save as PDF destination; a separately generated PDF download is outside this delivery.
 
