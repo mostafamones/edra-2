@@ -179,9 +179,10 @@ import { Route as AppAcademySlugManageAccountIndexRouteImport } from './routes/a
 import { Route as AppAcademySlugManageBookingsIndexRouteImport } from './routes/app/$academySlug/manage/bookings/index'
 import { Route as AppAcademySlugManageEnrollmentIndexRouteImport } from './routes/app/$academySlug/manage/enrollment/index'
 import { Route as AppAcademySlugManageMembershipIndexRouteImport } from './routes/app/$academySlug/manage/membership/index'
-import { Route as AppAcademySlugManageMessagesIndexRouteImport } from './routes/app/$academySlug/manage/messages/index'
 import { Route as AppAcademySlugManageNotificationsIndexRouteImport } from './routes/app/$academySlug/manage/notifications/index'
 import { Route as AppAcademySlugManageOwnershipIndexRouteImport } from './routes/app/$academySlug/manage/ownership/index'
+import { Route as AppAcademySlugManagePreferencesIndexRouteImport } from './routes/app/$academySlug/manage/preferences/index'
+import { Route as AppAcademySlugManageSecurityIndexRouteImport } from './routes/app/$academySlug/manage/security/index'
 import { Route as AppAcademySlugManageTeamIndexRouteImport } from './routes/app/$academySlug/manage/team/index'
 import { Route as AppAcademySlugQuizzesIdIndexRouteImport } from './routes/app/$academySlug/quizzes/$id/index'
 import { Route as AppAcademySlugQuizzesNewIndexRouteImport } from './routes/app/$academySlug/quizzes/new/index'
@@ -269,6 +270,7 @@ import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdSettlementRouteImport 
 import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdTypingRouteImport } from './routes/api/v1/academies/$academyId/concerns/$concernId/typing'
 import { Route as ApiV1AcademiesAcademyIdConcernsLinksCandidatesRouteImport } from './routes/api/v1/academies/$academyId/concerns/links/candidates'
 import { Route as ApiV1AcademiesAcademyIdCouponsBatchesBatchIdRouteImport } from './routes/api/v1/academies/$academyId/coupons/batches/$batchId'
+import { Route as ApiV1AcademiesAcademyIdCouponsCodesCopiedRouteImport } from './routes/api/v1/academies/$academyId/coupons/codes/copied'
 import { Route as ApiV1AcademiesAcademyIdCouponsTypesTypeIdRouteImport } from './routes/api/v1/academies/$academyId/coupons/types/$typeId'
 import { Route as ApiV1AcademiesAcademyIdGroupsGroupIdArchiveRouteImport } from './routes/api/v1/academies/$academyId/groups/$groupId/archive'
 import { Route as ApiV1AcademiesAcademyIdGroupsGroupIdRestoreRouteImport } from './routes/api/v1/academies/$academyId/groups/$groupId/restore'
@@ -305,6 +307,7 @@ import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdMessagesChangesRouteIm
 import { Route as ApiV1AcademiesAcademyIdConcernsConcernIdParticipantsUserIdRouteImport } from './routes/api/v1/academies/$academyId/concerns/$concernId/participants/$userId'
 import { Route as ApiV1AcademiesAcademyIdCouponsCodesCouponIdRevokeRouteImport } from './routes/api/v1/academies/$academyId/coupons/codes/$couponId/revoke'
 import { Route as ApiV1AcademiesAcademyIdCouponsTypesTypeIdDeleteRouteImport } from './routes/api/v1/academies/$academyId/coupons/types/$typeId/delete'
+import { Route as ApiV1AcademiesAcademyIdCouponsTypesTypeIdIssueRouteImport } from './routes/api/v1/academies/$academyId/coupons/types/$typeId/issue'
 import { Route as ApiV1AcademiesAcademyIdSchedulesScheduleIdOccurrencesDateRouteImport } from './routes/api/v1/academies/$academyId/schedules/$scheduleId/occurrences/$date'
 import { Route as ApiV1AcademiesAcademyIdStudentsRecordIdParentReportAttendanceRouteImport } from './routes/api/v1/academies/$academyId/students/$recordId/parent-report/attendance'
 import { Route as ApiV1AcademiesAcademyIdStudentsRecordIdParentReportLinkRouteImport } from './routes/api/v1/academies/$academyId/students/$recordId/parent-report/link'
@@ -1265,12 +1268,6 @@ const AppAcademySlugManageMembershipIndexRoute =
     path: '/manage/membership/',
     getParentRoute: () => AppAcademySlugRouteRoute,
   } as any)
-const AppAcademySlugManageMessagesIndexRoute =
-  AppAcademySlugManageMessagesIndexRouteImport.update({
-    id: '/manage/messages/',
-    path: '/manage/messages/',
-    getParentRoute: () => AppAcademySlugRouteRoute,
-  } as any)
 const AppAcademySlugManageNotificationsIndexRoute =
   AppAcademySlugManageNotificationsIndexRouteImport.update({
     id: '/manage/notifications/',
@@ -1281,6 +1278,18 @@ const AppAcademySlugManageOwnershipIndexRoute =
   AppAcademySlugManageOwnershipIndexRouteImport.update({
     id: '/manage/ownership/',
     path: '/manage/ownership/',
+    getParentRoute: () => AppAcademySlugRouteRoute,
+  } as any)
+const AppAcademySlugManagePreferencesIndexRoute =
+  AppAcademySlugManagePreferencesIndexRouteImport.update({
+    id: '/manage/preferences/',
+    path: '/manage/preferences/',
+    getParentRoute: () => AppAcademySlugRouteRoute,
+  } as any)
+const AppAcademySlugManageSecurityIndexRoute =
+  AppAcademySlugManageSecurityIndexRouteImport.update({
+    id: '/manage/security/',
+    path: '/manage/security/',
     getParentRoute: () => AppAcademySlugRouteRoute,
   } as any)
 const AppAcademySlugManageTeamIndexRoute =
@@ -1817,6 +1826,12 @@ const ApiV1AcademiesAcademyIdCouponsBatchesBatchIdRoute =
     path: '/$batchId',
     getParentRoute: () => ApiV1AcademiesAcademyIdCouponsBatchesRoute,
   } as any)
+const ApiV1AcademiesAcademyIdCouponsCodesCopiedRoute =
+  ApiV1AcademiesAcademyIdCouponsCodesCopiedRouteImport.update({
+    id: '/$academyId/coupons/codes/copied',
+    path: '/$academyId/coupons/codes/copied',
+    getParentRoute: () => ApiV1AcademiesRoute,
+  } as any)
 const ApiV1AcademiesAcademyIdCouponsTypesTypeIdRoute =
   ApiV1AcademiesAcademyIdCouponsTypesTypeIdRouteImport.update({
     id: '/$typeId',
@@ -2035,6 +2050,12 @@ const ApiV1AcademiesAcademyIdCouponsTypesTypeIdDeleteRoute =
   ApiV1AcademiesAcademyIdCouponsTypesTypeIdDeleteRouteImport.update({
     id: '/delete',
     path: '/delete',
+    getParentRoute: () => ApiV1AcademiesAcademyIdCouponsTypesTypeIdRoute,
+  } as any)
+const ApiV1AcademiesAcademyIdCouponsTypesTypeIdIssueRoute =
+  ApiV1AcademiesAcademyIdCouponsTypesTypeIdIssueRouteImport.update({
+    id: '/issue',
+    path: '/issue',
     getParentRoute: () => ApiV1AcademiesAcademyIdCouponsTypesTypeIdRoute,
   } as any)
 const ApiV1AcademiesAcademyIdSchedulesScheduleIdOccurrencesDateRoute =
@@ -2359,9 +2380,10 @@ export interface FileRoutesByFullPath {
   '/app/$academySlug/manage/bookings/': typeof AppAcademySlugManageBookingsIndexRoute
   '/app/$academySlug/manage/enrollment/': typeof AppAcademySlugManageEnrollmentIndexRoute
   '/app/$academySlug/manage/membership/': typeof AppAcademySlugManageMembershipIndexRoute
-  '/app/$academySlug/manage/messages/': typeof AppAcademySlugManageMessagesIndexRoute
   '/app/$academySlug/manage/notifications/': typeof AppAcademySlugManageNotificationsIndexRoute
   '/app/$academySlug/manage/ownership/': typeof AppAcademySlugManageOwnershipIndexRoute
+  '/app/$academySlug/manage/preferences/': typeof AppAcademySlugManagePreferencesIndexRoute
+  '/app/$academySlug/manage/security/': typeof AppAcademySlugManageSecurityIndexRoute
   '/app/$academySlug/manage/team/': typeof AppAcademySlugManageTeamIndexRoute
   '/app/$academySlug/quizzes/$id/': typeof AppAcademySlugQuizzesIdIndexRoute
   '/app/$academySlug/quizzes/new/': typeof AppAcademySlugQuizzesNewIndexRoute
@@ -2446,6 +2468,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/academies/$academyId/concerns/$concernId/typing': typeof ApiV1AcademiesAcademyIdConcernsConcernIdTypingRoute
   '/api/v1/academies/$academyId/concerns/links/candidates': typeof ApiV1AcademiesAcademyIdConcernsLinksCandidatesRoute
   '/api/v1/academies/$academyId/coupons/batches/$batchId': typeof ApiV1AcademiesAcademyIdCouponsBatchesBatchIdRoute
+  '/api/v1/academies/$academyId/coupons/codes/copied': typeof ApiV1AcademiesAcademyIdCouponsCodesCopiedRoute
   '/api/v1/academies/$academyId/coupons/types/$typeId': typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdRouteWithChildren
   '/api/v1/academies/$academyId/groups/$groupId/archive': typeof ApiV1AcademiesAcademyIdGroupsGroupIdArchiveRoute
   '/api/v1/academies/$academyId/groups/$groupId/restore': typeof ApiV1AcademiesAcademyIdGroupsGroupIdRestoreRoute
@@ -2482,6 +2505,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/academies/$academyId/concerns/$concernId/participants/$userId': typeof ApiV1AcademiesAcademyIdConcernsConcernIdParticipantsUserIdRoute
   '/api/v1/academies/$academyId/coupons/codes/$couponId/revoke': typeof ApiV1AcademiesAcademyIdCouponsCodesCouponIdRevokeRoute
   '/api/v1/academies/$academyId/coupons/types/$typeId/delete': typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdDeleteRoute
+  '/api/v1/academies/$academyId/coupons/types/$typeId/issue': typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdIssueRoute
   '/api/v1/academies/$academyId/schedules/$scheduleId/occurrences/$date': typeof ApiV1AcademiesAcademyIdSchedulesScheduleIdOccurrencesDateRoute
   '/api/v1/academies/$academyId/students/$recordId/parent-report/attendance': typeof ApiV1AcademiesAcademyIdStudentsRecordIdParentReportAttendanceRoute
   '/api/v1/academies/$academyId/students/$recordId/parent-report/link': typeof ApiV1AcademiesAcademyIdStudentsRecordIdParentReportLinkRoute
@@ -2674,9 +2698,10 @@ export interface FileRoutesByTo {
   '/app/$academySlug/manage/bookings': typeof AppAcademySlugManageBookingsIndexRoute
   '/app/$academySlug/manage/enrollment': typeof AppAcademySlugManageEnrollmentIndexRoute
   '/app/$academySlug/manage/membership': typeof AppAcademySlugManageMembershipIndexRoute
-  '/app/$academySlug/manage/messages': typeof AppAcademySlugManageMessagesIndexRoute
   '/app/$academySlug/manage/notifications': typeof AppAcademySlugManageNotificationsIndexRoute
   '/app/$academySlug/manage/ownership': typeof AppAcademySlugManageOwnershipIndexRoute
+  '/app/$academySlug/manage/preferences': typeof AppAcademySlugManagePreferencesIndexRoute
+  '/app/$academySlug/manage/security': typeof AppAcademySlugManageSecurityIndexRoute
   '/app/$academySlug/manage/team': typeof AppAcademySlugManageTeamIndexRoute
   '/app/$academySlug/quizzes/$id': typeof AppAcademySlugQuizzesIdIndexRoute
   '/app/$academySlug/quizzes/new': typeof AppAcademySlugQuizzesNewIndexRoute
@@ -2761,6 +2786,7 @@ export interface FileRoutesByTo {
   '/api/v1/academies/$academyId/concerns/$concernId/typing': typeof ApiV1AcademiesAcademyIdConcernsConcernIdTypingRoute
   '/api/v1/academies/$academyId/concerns/links/candidates': typeof ApiV1AcademiesAcademyIdConcernsLinksCandidatesRoute
   '/api/v1/academies/$academyId/coupons/batches/$batchId': typeof ApiV1AcademiesAcademyIdCouponsBatchesBatchIdRoute
+  '/api/v1/academies/$academyId/coupons/codes/copied': typeof ApiV1AcademiesAcademyIdCouponsCodesCopiedRoute
   '/api/v1/academies/$academyId/coupons/types/$typeId': typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdRouteWithChildren
   '/api/v1/academies/$academyId/groups/$groupId/archive': typeof ApiV1AcademiesAcademyIdGroupsGroupIdArchiveRoute
   '/api/v1/academies/$academyId/groups/$groupId/restore': typeof ApiV1AcademiesAcademyIdGroupsGroupIdRestoreRoute
@@ -2797,6 +2823,7 @@ export interface FileRoutesByTo {
   '/api/v1/academies/$academyId/concerns/$concernId/participants/$userId': typeof ApiV1AcademiesAcademyIdConcernsConcernIdParticipantsUserIdRoute
   '/api/v1/academies/$academyId/coupons/codes/$couponId/revoke': typeof ApiV1AcademiesAcademyIdCouponsCodesCouponIdRevokeRoute
   '/api/v1/academies/$academyId/coupons/types/$typeId/delete': typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdDeleteRoute
+  '/api/v1/academies/$academyId/coupons/types/$typeId/issue': typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdIssueRoute
   '/api/v1/academies/$academyId/schedules/$scheduleId/occurrences/$date': typeof ApiV1AcademiesAcademyIdSchedulesScheduleIdOccurrencesDateRoute
   '/api/v1/academies/$academyId/students/$recordId/parent-report/attendance': typeof ApiV1AcademiesAcademyIdStudentsRecordIdParentReportAttendanceRoute
   '/api/v1/academies/$academyId/students/$recordId/parent-report/link': typeof ApiV1AcademiesAcademyIdStudentsRecordIdParentReportLinkRoute
@@ -2993,9 +3020,10 @@ export interface FileRoutesById {
   '/app/$academySlug/manage/bookings/': typeof AppAcademySlugManageBookingsIndexRoute
   '/app/$academySlug/manage/enrollment/': typeof AppAcademySlugManageEnrollmentIndexRoute
   '/app/$academySlug/manage/membership/': typeof AppAcademySlugManageMembershipIndexRoute
-  '/app/$academySlug/manage/messages/': typeof AppAcademySlugManageMessagesIndexRoute
   '/app/$academySlug/manage/notifications/': typeof AppAcademySlugManageNotificationsIndexRoute
   '/app/$academySlug/manage/ownership/': typeof AppAcademySlugManageOwnershipIndexRoute
+  '/app/$academySlug/manage/preferences/': typeof AppAcademySlugManagePreferencesIndexRoute
+  '/app/$academySlug/manage/security/': typeof AppAcademySlugManageSecurityIndexRoute
   '/app/$academySlug/manage/team/': typeof AppAcademySlugManageTeamIndexRoute
   '/app/$academySlug/quizzes/$id/': typeof AppAcademySlugQuizzesIdIndexRoute
   '/app/$academySlug/quizzes/new/': typeof AppAcademySlugQuizzesNewIndexRoute
@@ -3080,6 +3108,7 @@ export interface FileRoutesById {
   '/api/v1/academies/$academyId/concerns/$concernId/typing': typeof ApiV1AcademiesAcademyIdConcernsConcernIdTypingRoute
   '/api/v1/academies/$academyId/concerns/links/candidates': typeof ApiV1AcademiesAcademyIdConcernsLinksCandidatesRoute
   '/api/v1/academies/$academyId/coupons/batches/$batchId': typeof ApiV1AcademiesAcademyIdCouponsBatchesBatchIdRoute
+  '/api/v1/academies/$academyId/coupons/codes/copied': typeof ApiV1AcademiesAcademyIdCouponsCodesCopiedRoute
   '/api/v1/academies/$academyId/coupons/types/$typeId': typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdRouteWithChildren
   '/api/v1/academies/$academyId/groups/$groupId/archive': typeof ApiV1AcademiesAcademyIdGroupsGroupIdArchiveRoute
   '/api/v1/academies/$academyId/groups/$groupId/restore': typeof ApiV1AcademiesAcademyIdGroupsGroupIdRestoreRoute
@@ -3116,6 +3145,7 @@ export interface FileRoutesById {
   '/api/v1/academies/$academyId/concerns/$concernId/participants/$userId': typeof ApiV1AcademiesAcademyIdConcernsConcernIdParticipantsUserIdRoute
   '/api/v1/academies/$academyId/coupons/codes/$couponId/revoke': typeof ApiV1AcademiesAcademyIdCouponsCodesCouponIdRevokeRoute
   '/api/v1/academies/$academyId/coupons/types/$typeId/delete': typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdDeleteRoute
+  '/api/v1/academies/$academyId/coupons/types/$typeId/issue': typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdIssueRoute
   '/api/v1/academies/$academyId/schedules/$scheduleId/occurrences/$date': typeof ApiV1AcademiesAcademyIdSchedulesScheduleIdOccurrencesDateRoute
   '/api/v1/academies/$academyId/students/$recordId/parent-report/attendance': typeof ApiV1AcademiesAcademyIdStudentsRecordIdParentReportAttendanceRoute
   '/api/v1/academies/$academyId/students/$recordId/parent-report/link': typeof ApiV1AcademiesAcademyIdStudentsRecordIdParentReportLinkRoute
@@ -3313,9 +3343,10 @@ export interface FileRouteTypes {
     | '/app/$academySlug/manage/bookings/'
     | '/app/$academySlug/manage/enrollment/'
     | '/app/$academySlug/manage/membership/'
-    | '/app/$academySlug/manage/messages/'
     | '/app/$academySlug/manage/notifications/'
     | '/app/$academySlug/manage/ownership/'
+    | '/app/$academySlug/manage/preferences/'
+    | '/app/$academySlug/manage/security/'
     | '/app/$academySlug/manage/team/'
     | '/app/$academySlug/quizzes/$id/'
     | '/app/$academySlug/quizzes/new/'
@@ -3400,6 +3431,7 @@ export interface FileRouteTypes {
     | '/api/v1/academies/$academyId/concerns/$concernId/typing'
     | '/api/v1/academies/$academyId/concerns/links/candidates'
     | '/api/v1/academies/$academyId/coupons/batches/$batchId'
+    | '/api/v1/academies/$academyId/coupons/codes/copied'
     | '/api/v1/academies/$academyId/coupons/types/$typeId'
     | '/api/v1/academies/$academyId/groups/$groupId/archive'
     | '/api/v1/academies/$academyId/groups/$groupId/restore'
@@ -3436,6 +3468,7 @@ export interface FileRouteTypes {
     | '/api/v1/academies/$academyId/concerns/$concernId/participants/$userId'
     | '/api/v1/academies/$academyId/coupons/codes/$couponId/revoke'
     | '/api/v1/academies/$academyId/coupons/types/$typeId/delete'
+    | '/api/v1/academies/$academyId/coupons/types/$typeId/issue'
     | '/api/v1/academies/$academyId/schedules/$scheduleId/occurrences/$date'
     | '/api/v1/academies/$academyId/students/$recordId/parent-report/attendance'
     | '/api/v1/academies/$academyId/students/$recordId/parent-report/link'
@@ -3628,9 +3661,10 @@ export interface FileRouteTypes {
     | '/app/$academySlug/manage/bookings'
     | '/app/$academySlug/manage/enrollment'
     | '/app/$academySlug/manage/membership'
-    | '/app/$academySlug/manage/messages'
     | '/app/$academySlug/manage/notifications'
     | '/app/$academySlug/manage/ownership'
+    | '/app/$academySlug/manage/preferences'
+    | '/app/$academySlug/manage/security'
     | '/app/$academySlug/manage/team'
     | '/app/$academySlug/quizzes/$id'
     | '/app/$academySlug/quizzes/new'
@@ -3715,6 +3749,7 @@ export interface FileRouteTypes {
     | '/api/v1/academies/$academyId/concerns/$concernId/typing'
     | '/api/v1/academies/$academyId/concerns/links/candidates'
     | '/api/v1/academies/$academyId/coupons/batches/$batchId'
+    | '/api/v1/academies/$academyId/coupons/codes/copied'
     | '/api/v1/academies/$academyId/coupons/types/$typeId'
     | '/api/v1/academies/$academyId/groups/$groupId/archive'
     | '/api/v1/academies/$academyId/groups/$groupId/restore'
@@ -3751,6 +3786,7 @@ export interface FileRouteTypes {
     | '/api/v1/academies/$academyId/concerns/$concernId/participants/$userId'
     | '/api/v1/academies/$academyId/coupons/codes/$couponId/revoke'
     | '/api/v1/academies/$academyId/coupons/types/$typeId/delete'
+    | '/api/v1/academies/$academyId/coupons/types/$typeId/issue'
     | '/api/v1/academies/$academyId/schedules/$scheduleId/occurrences/$date'
     | '/api/v1/academies/$academyId/students/$recordId/parent-report/attendance'
     | '/api/v1/academies/$academyId/students/$recordId/parent-report/link'
@@ -3946,9 +3982,10 @@ export interface FileRouteTypes {
     | '/app/$academySlug/manage/bookings/'
     | '/app/$academySlug/manage/enrollment/'
     | '/app/$academySlug/manage/membership/'
-    | '/app/$academySlug/manage/messages/'
     | '/app/$academySlug/manage/notifications/'
     | '/app/$academySlug/manage/ownership/'
+    | '/app/$academySlug/manage/preferences/'
+    | '/app/$academySlug/manage/security/'
     | '/app/$academySlug/manage/team/'
     | '/app/$academySlug/quizzes/$id/'
     | '/app/$academySlug/quizzes/new/'
@@ -4033,6 +4070,7 @@ export interface FileRouteTypes {
     | '/api/v1/academies/$academyId/concerns/$concernId/typing'
     | '/api/v1/academies/$academyId/concerns/links/candidates'
     | '/api/v1/academies/$academyId/coupons/batches/$batchId'
+    | '/api/v1/academies/$academyId/coupons/codes/copied'
     | '/api/v1/academies/$academyId/coupons/types/$typeId'
     | '/api/v1/academies/$academyId/groups/$groupId/archive'
     | '/api/v1/academies/$academyId/groups/$groupId/restore'
@@ -4069,6 +4107,7 @@ export interface FileRouteTypes {
     | '/api/v1/academies/$academyId/concerns/$concernId/participants/$userId'
     | '/api/v1/academies/$academyId/coupons/codes/$couponId/revoke'
     | '/api/v1/academies/$academyId/coupons/types/$typeId/delete'
+    | '/api/v1/academies/$academyId/coupons/types/$typeId/issue'
     | '/api/v1/academies/$academyId/schedules/$scheduleId/occurrences/$date'
     | '/api/v1/academies/$academyId/students/$recordId/parent-report/attendance'
     | '/api/v1/academies/$academyId/students/$recordId/parent-report/link'
@@ -5352,13 +5391,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAcademySlugManageMembershipIndexRouteImport
       parentRoute: typeof AppAcademySlugRouteRoute
     }
-    '/app/$academySlug/manage/messages/': {
-      id: '/app/$academySlug/manage/messages/'
-      path: '/manage/messages'
-      fullPath: '/app/$academySlug/manage/messages/'
-      preLoaderRoute: typeof AppAcademySlugManageMessagesIndexRouteImport
-      parentRoute: typeof AppAcademySlugRouteRoute
-    }
     '/app/$academySlug/manage/notifications/': {
       id: '/app/$academySlug/manage/notifications/'
       path: '/manage/notifications'
@@ -5371,6 +5403,20 @@ declare module '@tanstack/react-router' {
       path: '/manage/ownership'
       fullPath: '/app/$academySlug/manage/ownership/'
       preLoaderRoute: typeof AppAcademySlugManageOwnershipIndexRouteImport
+      parentRoute: typeof AppAcademySlugRouteRoute
+    }
+    '/app/$academySlug/manage/preferences/': {
+      id: '/app/$academySlug/manage/preferences/'
+      path: '/manage/preferences'
+      fullPath: '/app/$academySlug/manage/preferences/'
+      preLoaderRoute: typeof AppAcademySlugManagePreferencesIndexRouteImport
+      parentRoute: typeof AppAcademySlugRouteRoute
+    }
+    '/app/$academySlug/manage/security/': {
+      id: '/app/$academySlug/manage/security/'
+      path: '/manage/security'
+      fullPath: '/app/$academySlug/manage/security/'
+      preLoaderRoute: typeof AppAcademySlugManageSecurityIndexRouteImport
       parentRoute: typeof AppAcademySlugRouteRoute
     }
     '/app/$academySlug/manage/team/': {
@@ -5982,6 +6028,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AcademiesAcademyIdCouponsBatchesBatchIdRouteImport
       parentRoute: typeof ApiV1AcademiesAcademyIdCouponsBatchesRoute
     }
+    '/api/v1/academies/$academyId/coupons/codes/copied': {
+      id: '/api/v1/academies/$academyId/coupons/codes/copied'
+      path: '/$academyId/coupons/codes/copied'
+      fullPath: '/api/v1/academies/$academyId/coupons/codes/copied'
+      preLoaderRoute: typeof ApiV1AcademiesAcademyIdCouponsCodesCopiedRouteImport
+      parentRoute: typeof ApiV1AcademiesRoute
+    }
     '/api/v1/academies/$academyId/coupons/types/$typeId': {
       id: '/api/v1/academies/$academyId/coupons/types/$typeId'
       path: '/$typeId'
@@ -6234,6 +6287,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdDeleteRouteImport
       parentRoute: typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdRoute
     }
+    '/api/v1/academies/$academyId/coupons/types/$typeId/issue': {
+      id: '/api/v1/academies/$academyId/coupons/types/$typeId/issue'
+      path: '/issue'
+      fullPath: '/api/v1/academies/$academyId/coupons/types/$typeId/issue'
+      preLoaderRoute: typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdIssueRouteImport
+      parentRoute: typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdRoute
+    }
     '/api/v1/academies/$academyId/schedules/$scheduleId/occurrences/$date': {
       id: '/api/v1/academies/$academyId/schedules/$scheduleId/occurrences/$date'
       path: '/occurrences/$date'
@@ -6405,9 +6465,10 @@ interface AppAcademySlugRouteRouteChildren {
   AppAcademySlugManageBookingsIndexRoute: typeof AppAcademySlugManageBookingsIndexRoute
   AppAcademySlugManageEnrollmentIndexRoute: typeof AppAcademySlugManageEnrollmentIndexRoute
   AppAcademySlugManageMembershipIndexRoute: typeof AppAcademySlugManageMembershipIndexRoute
-  AppAcademySlugManageMessagesIndexRoute: typeof AppAcademySlugManageMessagesIndexRoute
   AppAcademySlugManageNotificationsIndexRoute: typeof AppAcademySlugManageNotificationsIndexRoute
   AppAcademySlugManageOwnershipIndexRoute: typeof AppAcademySlugManageOwnershipIndexRoute
+  AppAcademySlugManagePreferencesIndexRoute: typeof AppAcademySlugManagePreferencesIndexRoute
+  AppAcademySlugManageSecurityIndexRoute: typeof AppAcademySlugManageSecurityIndexRoute
   AppAcademySlugManageTeamIndexRoute: typeof AppAcademySlugManageTeamIndexRoute
   AppAcademySlugQuizzesIdIndexRoute: typeof AppAcademySlugQuizzesIdIndexRoute
   AppAcademySlugQuizzesNewIndexRoute: typeof AppAcademySlugQuizzesNewIndexRoute
@@ -6458,12 +6519,14 @@ const AppAcademySlugRouteRouteChildren: AppAcademySlugRouteRouteChildren = {
     AppAcademySlugManageEnrollmentIndexRoute,
   AppAcademySlugManageMembershipIndexRoute:
     AppAcademySlugManageMembershipIndexRoute,
-  AppAcademySlugManageMessagesIndexRoute:
-    AppAcademySlugManageMessagesIndexRoute,
   AppAcademySlugManageNotificationsIndexRoute:
     AppAcademySlugManageNotificationsIndexRoute,
   AppAcademySlugManageOwnershipIndexRoute:
     AppAcademySlugManageOwnershipIndexRoute,
+  AppAcademySlugManagePreferencesIndexRoute:
+    AppAcademySlugManagePreferencesIndexRoute,
+  AppAcademySlugManageSecurityIndexRoute:
+    AppAcademySlugManageSecurityIndexRoute,
   AppAcademySlugManageTeamIndexRoute: AppAcademySlugManageTeamIndexRoute,
   AppAcademySlugQuizzesIdIndexRoute: AppAcademySlugQuizzesIdIndexRoute,
   AppAcademySlugQuizzesNewIndexRoute: AppAcademySlugQuizzesNewIndexRoute,
@@ -7178,12 +7241,15 @@ const ApiV1AcademiesAcademyIdCouponsBatchesRouteWithChildren =
 
 interface ApiV1AcademiesAcademyIdCouponsTypesTypeIdRouteChildren {
   ApiV1AcademiesAcademyIdCouponsTypesTypeIdDeleteRoute: typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdDeleteRoute
+  ApiV1AcademiesAcademyIdCouponsTypesTypeIdIssueRoute: typeof ApiV1AcademiesAcademyIdCouponsTypesTypeIdIssueRoute
 }
 
 const ApiV1AcademiesAcademyIdCouponsTypesTypeIdRouteChildren: ApiV1AcademiesAcademyIdCouponsTypesTypeIdRouteChildren =
   {
     ApiV1AcademiesAcademyIdCouponsTypesTypeIdDeleteRoute:
       ApiV1AcademiesAcademyIdCouponsTypesTypeIdDeleteRoute,
+    ApiV1AcademiesAcademyIdCouponsTypesTypeIdIssueRoute:
+      ApiV1AcademiesAcademyIdCouponsTypesTypeIdIssueRoute,
   }
 
 const ApiV1AcademiesAcademyIdCouponsTypesTypeIdRouteWithChildren =
@@ -7225,6 +7291,7 @@ interface ApiV1AcademiesRouteChildren {
   ApiV1AcademiesAcademyIdAssetsAssetIdRoute: typeof ApiV1AcademiesAcademyIdAssetsAssetIdRoute
   ApiV1AcademiesAcademyIdCouponsBatchesRoute: typeof ApiV1AcademiesAcademyIdCouponsBatchesRouteWithChildren
   ApiV1AcademiesAcademyIdCouponsTypesRoute: typeof ApiV1AcademiesAcademyIdCouponsTypesRouteWithChildren
+  ApiV1AcademiesAcademyIdCouponsCodesCopiedRoute: typeof ApiV1AcademiesAcademyIdCouponsCodesCopiedRoute
   ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRoute: typeof ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRoute
   ApiV1AcademiesAcademyIdCouponsCodesCouponIdRevokeRoute: typeof ApiV1AcademiesAcademyIdCouponsCodesCouponIdRevokeRoute
 }
@@ -7261,6 +7328,8 @@ const ApiV1AcademiesRouteChildren: ApiV1AcademiesRouteChildren = {
     ApiV1AcademiesAcademyIdCouponsBatchesRouteWithChildren,
   ApiV1AcademiesAcademyIdCouponsTypesRoute:
     ApiV1AcademiesAcademyIdCouponsTypesRouteWithChildren,
+  ApiV1AcademiesAcademyIdCouponsCodesCopiedRoute:
+    ApiV1AcademiesAcademyIdCouponsCodesCopiedRoute,
   ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRoute:
     ApiV1AcademiesAcademyIdStaffUserIdAnnouncementScopeRoute,
   ApiV1AcademiesAcademyIdCouponsCodesCouponIdRevokeRoute:

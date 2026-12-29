@@ -1,4 +1,4 @@
-import { allStudentItems, STAFF_ACCOUNT, STAFF_CREATE_ITEMS, STAFF_GROUPS, canViewStaffItem, type StaffRole } from "../manifest";
+import { allStudentItems, STAFF_PERSONAL_ITEMS, STAFF_CREATE_ITEMS, STAFF_GROUPS, canViewStaffItem, type StaffRole } from "../manifest";
 import { STAFF_SIDEBAR_ICONS, STUDENT_SIDEBAR_ICONS, type SidebarIcon } from "../sidebar-icons";
 import { onboardingHref, publicHref } from "@/lib/routing";
 import type { CommandIcon } from "./icons";
@@ -18,7 +18,7 @@ export function commandEntries(platform: "staff" | "student", slug: string | und
         ...(item.href === "/app/assessments" ? { keywords: "assignments exams homework" } : {}),
       };
     }) : []),
-    { title: STAFF_ACCOUNT.label, href: publicHref(STAFF_ACCOUNT.href, slug), group: "Pages", icon: STAFF_SIDEBAR_ICONS[STAFF_ACCOUNT.href] ?? STAFF_ACCOUNT.icon },
+    ...STAFF_PERSONAL_ITEMS.filter(item => slug || item.href === "/app/manage/account").map(item => ({ title: item.label, href: publicHref(item.href, slug), group: "Pages", icon: STAFF_SIDEBAR_ICONS[item.href] ?? item.icon })),
     ...(slug ? STAFF_CREATE_ITEMS.filter(item => canViewStaffItem(item, role)).map(item => ({
       title: ["Assignment", "Exam"].includes(item.label) ? `Create ${item.label.toLowerCase()}` : item.label, href: publicHref(item.href, slug), group: "Actions",
       icon: item.icon,
@@ -33,18 +33,21 @@ export function filteredCommands(entries: CommandEntry[], query: string) {
 
 /** Personal commands; account ones open the settings page focused on that control (see AccountSettings). */
 export function accountEntries(platform: "staff" | "student", slug: string | undefined, options: { switchable: boolean; createAcademy: boolean }): CommandEntry[] {
-  const account = platform === "staff" ? publicHref("/app/manage/account", slug) : publicHref("/learn/profile");
-  const item = (title: string, target: string, icon: CommandIcon, keywords?: string): CommandEntry => ({ title, href: `${account}#${target}`, group: "Account", icon, keywords });
+  // Staff academy settings are split across Account, Preferences and Security; the global /account page and the
+  // student profile hold them all.
+  const pageHref = (page: "account" | "preferences" | "security") => platform === "student" ? publicHref("/learn/profile")
+    : publicHref(slug ? `/app/manage/${page}` : "/app/manage/account", slug);
+  const item = (title: string, target: string, icon: CommandIcon, keywords?: string, page: "account" | "preferences" | "security" = "account"): CommandEntry => ({ title, href: `${pageHref(page)}#${target}`, group: "Account", icon, keywords });
   return [
     ...(options.switchable ? [{ title: "Switch academy", href: "#switch-academy", group: "Account", icon: "switchAcademy" as const, command: "switch-academy" as const, keywords: "change academy" }] : []),
     ...(options.createAcademy ? [{ title: "Create academy", href: onboardingHref("academy/create"), group: "Account", icon: "createAcademy" as const, keywords: "new academy" }] : []),
     item("Change profile picture", "profile-picture", "picture", "avatar photo image upload"),
     item("Change name", "full-name", "name", "display name rename"),
-    item("Change time format", "time-format", "time", "12-hour 24-hour clock"),
-    item("Change phone number", "login_phone-change", "phone", "account phone login mobile"),
+    item("Change time format", "time-format", "time", "12-hour 24-hour clock", "preferences"),
+    item("Change phone number", "login_phone-change", "phone", "account phone login mobile", "security"),
     ...(platform === "student" ? [item("Change parent phone", "parent_phone-change", "parentPhone", "guardian")] : []),
-    item("Change password", "password", "password", "security"),
-    item("Delete account", "delete-account", "deleteAccount", "remove"),
+    item("Change password", "password", "password", "security", "security"),
+    item("Delete account", "delete-account", "deleteAccount", "remove", "security"),
     { title: "Sign out", href: "#sign-out", group: "Account", icon: "signOut", command: "sign-out", keywords: "log out logout" },
   ];
 }

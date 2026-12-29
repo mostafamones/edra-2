@@ -4,6 +4,8 @@ import {
   AssignmentsIcon,
   Book02Icon,
   Building03Icon,
+  SecurityLockIcon,
+  SlidersHorizontalIcon,
   Calendar03Icon,
   ChartHistogramIcon,
   CheckListIcon,
@@ -12,7 +14,6 @@ import {
   Home07Icon,
   Megaphone01Icon,
   IdentityCardIcon,
-  Message01Icon,
   Note01Icon,
   Notification01Icon,
   Structure01Icon,
@@ -49,8 +50,9 @@ export const STAFF_SIDEBAR_ICONS: Record<string, SidebarIcon> = {
   "/app/manage/bookings": Task01Icon,
   "/app/manage/access": Ticket01Icon,
   "/app/manage/notifications": Notification01Icon,
-  "/app/manage/messages": Message01Icon,
   "/app/manage/account": UserCircleIcon,
+  "/app/manage/preferences": SlidersHorizontalIcon,
+  "/app/manage/security": SecurityLockIcon,
   "/app/manage/membership": IdentityCardIcon,
 };
 

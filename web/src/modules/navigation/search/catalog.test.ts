@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { accountEntries, commandEntries, filteredCommands } from "./catalog";
 it("only offers commands permitted by the existing role manifest", () => {
-  expect(commandEntries("staff", "academy", "instructor").some(item => item.title === "Parent notifications")).toBe(false);
-  expect(commandEntries("staff", "academy", "admin").some(item => item.title === "Parent notifications")).toBe(true);
+  expect(commandEntries("staff", "academy", "instructor").some(item => item.title === "Ownership")).toBe(false);
+  expect(commandEntries("staff", "academy", "owner").some(item => item.title === "Ownership")).toBe(true);
 });
 it("does not offer academy mutations without academy context", () => {
   expect(commandEntries("staff", undefined, null).map(item => item.title)).toEqual(["Account"]);

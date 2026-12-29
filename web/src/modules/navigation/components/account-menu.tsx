@@ -56,7 +56,7 @@ export function AccountMenu({ portal }: { portal: "staff" | "student" }) {
             </DropdownMenuItem>
             {portal === "staff" && activeAcademy ? (
               <DropdownMenuItem asChild>
-                <Link href={href("/app/manage/account") + "#notifications"} className="gap-2 py-2">
+                <Link href={href("/app/manage/preferences") + "#notifications"} className="gap-2 py-2">
                   <IconBell className="size-4" />Notifications
                 </Link>
               </DropdownMenuItem>

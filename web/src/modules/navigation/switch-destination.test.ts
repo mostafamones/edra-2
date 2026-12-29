@@ -23,7 +23,7 @@ describe("canonical navigation", () => {
     }
   });
   it("falls back to home for unavailable and unauthorized sections", () => {
-    expect(academySwitchHref("/science/manage/notifications", "science", { slug: "math", role: "instructor" })).toBe("http://app.edra.localhost:3000/math");
+    expect(academySwitchHref("/science/manage/ownership", "science", { slug: "math", role: "instructor" })).toBe("http://app.edra.localhost:3000/math");
     expect(academySwitchHref("/science/unknown/record", "science", { slug: "math", role: "owner" })).toBe("http://app.edra.localhost:3000/math");
   });
   it("preserves the instructor's coupon destination while switching academy scope", () => {
