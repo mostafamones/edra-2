@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { unwrapContent } from "../types";
-import { loadCouponBatch, loadCouponBatches, loadCouponOptions } from "./actions";
+import { loadCouponBatches, loadCouponOptions, loadCouponStock } from "./actions";
 
 export const couponRootKey = (userId: string, academyId: string) => ["content-coupons", userId, academyId] as const;
 
@@ -22,12 +22,12 @@ export function couponBatchesOptions(userId: string, academyId: string, yearId: 
     } });
 }
 
-/** The complete coupon list of one batch; shared by the batch sheet and print preview. */
-export function couponBatchOptions(userId: string, academyId: string, batchId: string) {
-  return queryOptions({ queryKey: [...couponRootKey(userId, academyId), "batch", batchId], enabled: !!userId && !!batchId,
+/** Per-type stock of the open year, for the type tickets. */
+export function couponStockOptions(userId: string, academyId: string, yearId: string | null) {
+  return queryOptions({ queryKey: [...couponRootKey(userId, academyId), "stock", yearId], enabled: !!userId && !!yearId,
     queryFn: async () => {
-      const result = unwrapContent(await loadCouponBatch({ academyId, batchId }));
+      const result = unwrapContent(await loadCouponStock({ academyId, yearId }));
       if (result.userId !== userId) throw new Error("Your account changed. Reload this page.");
-      return result;
+      return result.stock;
     } });
 }

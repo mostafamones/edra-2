@@ -3,7 +3,7 @@ import "@tanstack/react-start/server-only";
 import { z } from "zod";
 import { contentCaller, contentResult } from "../data";
 import { learningError } from "../access/types";
-import { couponBatchCodesSchema, couponBatchPageSchema, couponBatchSchema, couponOptionsSchema, prefixSchema } from "./types";
+import { couponBatchCodesSchema, couponBatchPageSchema, couponBatchSchema, couponColorSchema, couponIssueSchema, couponOptionsSchema, couponStockSchema, formatCoupon, prefixSchema, type CouponIssue } from "./types";
 
 const academyInput = z.object({ academyId: z.guid() });
 const requestInput = academyInput.extend({ requestId: z.guid() });
@@ -73,15 +73,6 @@ export async function generateCoupons(value: unknown) {
   });
 }
 
-export async function revokeCoupon(value: unknown) {
-  return contentResult(async () => {
-    const input = requestInput.extend({ couponId: z.guid() }).parse(value);
-    const { db } = await contentCaller(input.academyId);
-    const { error } = await db.rpc("revoke_content_coupon", { p_academy_id: input.academyId, p_coupon_id: input.couponId, p_request_id: input.requestId });
-    learningError(error);
-  });
-}
-
 export async function renameCouponType(value: unknown) {
   return contentResult(async () => {
     const input = requestInput.extend({ typeId: z.guid(), name: z.string().trim().min(1).max(80) }).parse(value);
@@ -97,5 +88,42 @@ export async function deleteCouponType(value: unknown) {
     const { db } = await contentCaller(input.academyId);
     const { error } = await db.rpc("delete_content_coupon_type", { p_academy_id: input.academyId, p_type_id: input.typeId, p_request_id: input.requestId });
     learningError(error);
+  });
+}
+
+/** Sets a type's color (managers); a null type is the year's academy Regular, created on first use. */
+export async function setCouponTypeColor(value: unknown) {
+  return contentResult(async () => {
+    const input = academyInput.merge(scopeInput).extend({ typeId: z.guid().nullable(), color: couponColorSchema.nullable() }).parse(value);
+    const { db } = await contentCaller(input.academyId);
+    const { error } = await db.rpc("set_content_coupon_type_color", { p_academy_id: input.academyId, p_type_id: input.typeId, p_year_id: input.yearId, p_color: input.color });
+    learningError(error);
+  });
+}
+
+/** Unused and still-uncopied codes per type of the open year, for the type tickets. */
+export async function loadCouponStock(value: unknown) {
+  return contentResult(async () => {
+    const input = academyInput.extend({ yearId: z.guid() }).parse(value);
+    const { db, userId } = await contentCaller(input.academyId);
+    const { data, error } = await db.rpc("get_content_coupon_stock", { p_academy_id: input.academyId, p_year_id: input.yearId });
+    learningError(error);
+    return { stock: couponStockSchema.parse(data), userId };
+  });
+}
+
+/**
+ * Copies the next code of a type from the rotation every staff member shares (never-copied codes first). When every
+ * unused code was copied this round it asks to reuse instead of changing anything; `reuse` starts a new round.
+ */
+export async function issueCoupon(value: unknown) {
+  return contentResult(async (): Promise<CouponIssue> => {
+    const input = requestInput.extend({ typeId: z.guid(), reuse: z.boolean() }).parse(value);
+    const { db } = await contentCaller(input.academyId);
+    const { data, error } = await db.rpc("issue_content_coupon", { p_academy_id: input.academyId, p_type_id: input.typeId, p_reuse: input.reuse, p_request_id: input.requestId });
+    learningError(error);
+    const issued = couponIssueSchema.parse(data);
+    if ("reuse_required" in issued) return { reuseRequired: true, unused: issued.unused };
+    return { reuseRequired: false, couponId: issued.coupon_id, batchId: issued.batch_id, label: formatCoupon(issued.code, issued.prefix), reused: issued.reused };
   });
 }

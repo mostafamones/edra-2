@@ -8,9 +8,11 @@ import {
   createCouponType as createCouponTypeServer,
   changeCouponPrefix as changeCouponPrefixServer,
   generateCoupons as generateCouponsServer,
-  revokeCoupon as revokeCouponServer,
   renameCouponType as renameCouponTypeServer,
   deleteCouponType as deleteCouponTypeServer,
+  setCouponTypeColor as setCouponTypeColorServer,
+  loadCouponStock as loadCouponStockServer,
+  issueCoupon as issueCouponServer,
 } from "./actions.server";
 
 const loadCouponOptionsFn = createServerFn({ method: "POST", strict: false })
@@ -61,14 +63,6 @@ export async function generateCoupons(...args: Parameters<typeof generateCoupons
   return generateCouponsFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof generateCouponsServer>>>;
 }
 
-const revokeCouponFn = createServerFn({ method: "POST", strict: false })
-  .validator(z.object({ args: z.tuple([z.unknown()]) }))
-  .handler(({ data }) => revokeCouponServer(...(data.args as Parameters<typeof revokeCouponServer>)));
-
-export async function revokeCoupon(...args: Parameters<typeof revokeCouponServer>): Promise<Awaited<ReturnType<typeof revokeCouponServer>>> {
-  return revokeCouponFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof revokeCouponServer>>>;
-}
-
 const renameCouponTypeFn = createServerFn({ method: "POST", strict: false })
   .validator(z.object({ args: z.tuple([z.unknown()]) }))
   .handler(({ data }) => renameCouponTypeServer(...(data.args as Parameters<typeof renameCouponTypeServer>)));
@@ -83,4 +77,28 @@ const deleteCouponTypeFn = createServerFn({ method: "POST", strict: false })
 
 export async function deleteCouponType(...args: Parameters<typeof deleteCouponTypeServer>): Promise<Awaited<ReturnType<typeof deleteCouponTypeServer>>> {
   return deleteCouponTypeFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof deleteCouponTypeServer>>>;
+}
+
+const setCouponTypeColorFn = createServerFn({ method: "POST", strict: false })
+  .validator(z.object({ args: z.tuple([z.unknown()]) }))
+  .handler(({ data }) => setCouponTypeColorServer(...(data.args as Parameters<typeof setCouponTypeColorServer>)));
+
+export async function setCouponTypeColor(...args: Parameters<typeof setCouponTypeColorServer>): Promise<Awaited<ReturnType<typeof setCouponTypeColorServer>>> {
+  return setCouponTypeColorFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof setCouponTypeColorServer>>>;
+}
+
+const loadCouponStockFn = createServerFn({ method: "POST", strict: false })
+  .validator(z.object({ args: z.tuple([z.unknown()]) }))
+  .handler(({ data }) => loadCouponStockServer(...(data.args as Parameters<typeof loadCouponStockServer>)));
+
+export async function loadCouponStock(...args: Parameters<typeof loadCouponStockServer>): Promise<Awaited<ReturnType<typeof loadCouponStockServer>>> {
+  return loadCouponStockFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof loadCouponStockServer>>>;
+}
+
+const issueCouponFn = createServerFn({ method: "POST", strict: false })
+  .validator(z.object({ args: z.tuple([z.unknown()]) }))
+  .handler(({ data }) => issueCouponServer(...(data.args as Parameters<typeof issueCouponServer>)));
+
+export async function issueCoupon(...args: Parameters<typeof issueCouponServer>): Promise<Awaited<ReturnType<typeof issueCouponServer>>> {
+  return issueCouponFn({ data: { args } }) as Promise<Awaited<ReturnType<typeof issueCouponServer>>>;
 }

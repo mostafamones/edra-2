@@ -12,12 +12,22 @@ info:
     `get_content_coupon_batches`, `get_content_coupon_batch`, `generate_content_coupons`,
     `generate_academy_default_coupons`, `create_academy_coupon_type`, `rename_content_coupon_type`,
     `change_content_coupon_prefix`, `change_academy_default_prefix`, `delete_content_coupon_type`,
-    `revoke_content_coupon`). Every request needs an active membership of the academy. Owners, Head Admins, Admins
+    `revoke_content_coupon`, `issue_content_coupon`, `mark_content_coupons_copied`, `get_content_coupon_stock`,
+    `set_content_coupon_type_color`).
+    Every request needs an active membership of the academy. Owners, Head Admins, Admins
     and Instructors read types and batches and generate codes; only Owners, Head Admins and Admins create, rename,
     re-prefix and delete types and revoke unused codes (`403 FORBIDDEN` before any database call otherwise). The
     database also enforces both rules and the open academic year.
 
-    **Codes are credentials.** Raw codes appear only in the batch read. Generation answers the batch id and count;
+    **Distribution.** Staff hand codes to students one at a time. Copying the next code of a type is shared by every
+    staff member and device: the server picks an unused code not yet copied in the current round (never copied
+    first, oldest batch then code, then the oldest copy) and records the copy. When every unused code of the type has
+    been copied this round it asks before reusing one, because a copied code may still be with a student who has not
+    redeemed it. Confirming starts a new round with the code copied longest ago. Copying or sharing specific codes
+    from a batch is recorded too. Copies never change a code's status; redeemed and revoked codes are never offered.
+
+    **Codes are credentials.** Raw codes appear only in the batch read and in the answer to copying the next code.
+    Generation answers the batch id and count;
     errors never contain codes. Clients must not log or persist them. Each batch keeps its original prefix:
     changing a type's prefix never changes issued codes. There is no student redemption, assignment or printing
     here: printable sheets stay a browser print preview on the web.
@@ -38,6 +48,7 @@ security:
 tags:
   - name: Types
   - name: Batches
+  - name: Distribution
 paths:
   /api/v1/academies/{academyId}/coupons/types:
     parameters: [{ $ref: "#/components/parameters/AcademyId" }]
@@ -78,6 +89,7 @@ paths:
                 year_id: { type: string, format: uuid }
                 name: { type: string, minLength: 1, maxLength: 80 }
                 prefix: { type: string, pattern: "^[A-Za-z]{2,4}$", description: Stored upper-case. }
+                color: { $ref: "#/components/schemas/CouponColor" }
       responses:
         "200": { description: Created (or replayed); the id is the Idempotency-Key., content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid } } } } } }
         default: { $ref: "#/components/responses/Error" }
@@ -88,8 +100,8 @@ paths:
       - { $ref: "#/components/parameters/IdempotencyKey" }
     patch:
       tags: [Types]
-      summary: Rename or change the prefix of a type (managers)
-      description: Exactly one change per command. `default` takes `prefix` with `year_id`; a type id takes `name` or `prefix` alone.
+      summary: Rename, re-prefix or recolor a type (managers)
+      description: Exactly one change per command. `default` takes `prefix` or `color` with `year_id`; a type id takes `name`, `prefix` or `color` alone. A null `color` restores the client default.
       operationId: changeCouponType
       requestBody:
         required: true
@@ -100,8 +112,10 @@ paths:
                 - { type: object, additionalProperties: false, required: [name], properties: { name: { type: string, minLength: 1, maxLength: 80 } } }
                 - { type: object, additionalProperties: false, required: [prefix], properties: { prefix: { type: string, pattern: "^[A-Za-z]{2,4}$" } } }
                 - { type: object, additionalProperties: false, required: [prefix, year_id], properties: { prefix: { type: string, pattern: "^[A-Za-z]{2,4}$" }, year_id: { type: string, format: uuid } } }
+                - { type: object, additionalProperties: false, required: [color], properties: { color: { $ref: "#/components/schemas/CouponColor" } } }
+                - { type: object, additionalProperties: false, required: [color, year_id], properties: { color: { $ref: "#/components/schemas/CouponColor" }, year_id: { type: string, format: uuid } } }
       responses:
-        "200": { description: The changed field., content: { application/json: { schema: { type: object, properties: { name: { type: string }, prefix: { type: string } } } } } }
+        "200": { description: The changed field., content: { application/json: { schema: { type: object, properties: { name: { type: string }, prefix: { type: string }, color: { $ref: "#/components/schemas/CouponColor" } } } } } }
         default: { $ref: "#/components/responses/Error" }
   /api/v1/academies/{academyId}/coupons/types/{typeId}/delete:
     parameters:
@@ -207,6 +221,7 @@ paths:
                         redeemed_at: { type: [string, "null"], format: date-time }
                         student_name: { type: [string, "null"] }
                         lesson_title: { type: [string, "null"] }
+                        copied_at: { type: [string, "null"], format: date-time, description: When staff last copied or shared this code for distribution. }
         default: { $ref: "#/components/responses/Error" }
   /api/v1/academies/{academyId}/coupons/codes/{couponId}/revoke:
     parameters: [{ $ref: "#/components/parameters/AcademyId" }, { name: couponId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: "#/components/parameters/IdempotencyKey" }]
@@ -218,6 +233,57 @@ paths:
       responses:
         "200": { description: Revoked (or already revoked)., content: { application/json: { schema: { type: object, properties: { revoked: { type: boolean } } } } } }
         default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/coupons/types/{typeId}/issue:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { name: typeId, in: path, required: true, schema: { type: string, format: uuid } }, { $ref: "#/components/parameters/IdempotencyKey" }]
+    post:
+      tags: [Distribution]
+      summary: Copy the next code of a type
+      description: |
+        Picks and records the next code of the shared rotation. When every unused code has been copied this round the
+        answer is `reuse_required` and nothing changes; repeat with `reuse: true` and a new key to start a new round
+        with the code copied longest ago. A type with no unused code is `409 COUPON_UNAVAILABLE`; a closed year is
+        `409 YEAR_CLOSED`. A retry with the same key answers the same code.
+      operationId: issueCoupon
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, additionalProperties: false, properties: { reuse: { type: boolean, default: false } } } } }
+      responses:
+        "200":
+          description: The copied code, or a request to confirm reuse. The code is a credential.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [reuse_required, unused]
+                    properties: { reuse_required: { const: true }, unused: { type: integer, minimum: 0 } }
+                  - type: object
+                    required: [reuse_required, coupon]
+                    properties:
+                      reuse_required: { const: false }
+                      coupon:
+                        type: object
+                        properties:
+                          id: { type: string, format: uuid }
+                          batch_id: { type: string, format: uuid }
+                          display_code: { type: string, description: "Printed form, such as REG-AB7K-9M3R." }
+                          reused: { type: boolean, description: The code had already been copied in an earlier round. }
+        default: { $ref: "#/components/responses/Error" }
+  /api/v1/academies/{academyId}/coupons/codes/copied:
+    parameters: [{ $ref: "#/components/parameters/AcademyId" }, { $ref: "#/components/parameters/IdempotencyKey" }]
+    post:
+      tags: [Distribution]
+      summary: Record codes copied or shared outside the rotation
+      description: Marks the unused codes among `coupon_ids` copied now; redeemed, revoked and unknown codes are ignored.
+      operationId: markCouponsCopied
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [coupon_ids], additionalProperties: false, properties: { coupon_ids: { type: array, minItems: 1, maxItems: 1000, items: { type: string, format: uuid } } } }
+      responses:
+        "200": { description: Unused codes marked., content: { application/json: { schema: { type: object, properties: { copied: { type: integer, minimum: 0 } } } } } }
+        default: { $ref: "#/components/responses/Error" }
 components:
   securitySchemes:
     staffToken: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -225,6 +291,7 @@ components:
     AcademyId: { name: academyId, in: path, required: true, schema: { type: string, format: uuid } }
     IdempotencyKey: { name: Idempotency-Key, in: header, required: true, schema: { type: string, format: uuid } }
   schemas:
+    CouponColor: { type: [string, "null"], enum: [green, lilac, blue, amber, rose, teal, null], description: "One of the coupon palette; null keeps the client's alternating default (green, lilac)." }
     CouponType:
       type: object
       properties:
@@ -232,6 +299,9 @@ components:
         name: { type: string }
         prefix: { type: string, pattern: "^[A-Z]{2,4}$" }
         is_default: { type: boolean }
+        color: { $ref: "#/components/schemas/CouponColor" }
+        unused: { type: integer, minimum: 0, description: Unused codes of the type (not redeemed or revoked). }
+        available: { type: integer, minimum: 0, description: Unused codes not yet copied in the current distribution round. }
   responses:
     Error:
       description: |
