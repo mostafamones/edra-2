@@ -46,7 +46,7 @@ it("compares the last four weeks with the four before and links students to watc
   expect(screen.getByRole("link", { name: /Nour Ali/ }).getAttribute("href")).toBe("/a/students/r1");
   expect(screen.getByRole("link", { name: /Algebra/ }).getAttribute("href")).toBe("/a/attendance/s1");
   expect(screen.getByText("Draft")).toBeTruthy();
-  expect(screen.getAllByText("50%")).toHaveLength(2); // panel and tile, marked-weighted: (40×4 + 90×1) / 5
+  expect(screen.getAllByText("50%").filter(node => !node.closest("[aria-hidden='true']"))).toHaveLength(2); // panel and tile, marked-weighted: (40×4 + 90×1) / 5
   expect(screen.queryByText("3 below 50%")).toBeNull(); // a bare count names no students
 });
 it("never shows a rate without finalized marks, and hides sections the server did not report", () => {

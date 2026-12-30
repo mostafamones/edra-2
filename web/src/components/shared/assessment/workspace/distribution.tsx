@@ -1,16 +1,12 @@
-
 import { useState } from "react";
 import { Segmented } from "@/components/shared/segmented";
-import { Bar, Cell, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { FluidBarChart } from "@/components/shared/fluid-charts";
 import { IconChartBar } from "@/components/shared/icons";
 
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
-import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-
-const config = { students: { label: "Students", color: "var(--chart-2)" } } satisfies ChartConfig;
 
 /** How many students scored in each tenth of the total, from their percentages (0–100). */
 const buckets = (scores: number[]) => Array.from({ length: 10 }, (_, index) => ({
@@ -28,15 +24,14 @@ export type Breakdown = {
   onSelect: (kind: "question" | "part", id: string) => void;
 };
 
-const marksConfig = { percent: { label: "Average", color: "var(--chart-2)" } } satisfies ChartConfig;
 const percent = new Intl.NumberFormat("en", { maximumFractionDigits: 0 });
+const PERCENT_TICKS = [0, 25, 50, 75, 100] as const;
+const PERCENT_DOMAIN = [0, 100] as const;
 
 /** Bars under half marks stand out: they are where students lost the most. */
-const barColor = (value: number) => (value < 50 ? "var(--destructive)" : "var(--color-percent)");
+const barColor = (value: number) => (value < 50 ? "var(--destructive)" : "var(--chart-2)");
 
-function BarTooltip({ active, payload }: { active?: boolean; payload?: { payload: MarkBar }[] }) {
-  const bar = payload?.[0]?.payload;
-  if (!active || !bar) return null;
+function BarTooltip({ bar }: { bar: MarkBar }) {
   return (
     <div className="grid gap-0.5 rounded-lg border bg-background px-2.5 py-1.5 text-xs shadow-xl">
       <span className="font-medium">{bar.title}</span>
@@ -75,21 +70,26 @@ export function ScoreDistribution({ scores, className, breakdown, onSelectRange 
       </CardHeader>
       <CardContent className="flex flex-1 flex-col">
         {shown.length > 0 ? (
-          <ChartContainer config={marksConfig} className="aspect-auto min-h-58 w-full flex-1">
-            <BarChart data={shown} margin={{ top: 8, right: 4, left: -16, bottom: 0 }} accessibilityLayer>
-              <CartesianGrid vertical={false} />
-              <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} interval={0} />
-              <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tickFormatter={(value: number) => `${value}%`} tickLine={false} axisLine={false} />
-              <ChartTooltip cursor={false} content={<BarTooltip />} />
-              <Bar dataKey="percent" radius={4} maxBarSize={48} className="cursor-pointer outline-none"
-                onClick={(entry) => {
-                  const bar = (entry as { payload?: MarkBar } | undefined)?.payload;
-                  if (bar) breakdown?.onSelect(grouping === "questions" ? "question" : "part", bar.id);
-                }}>
-                {shown.map((bar) => <Cell key={bar.id} fill={barColor(bar.percent)} />)}
-              </Bar>
-            </BarChart>
-          </ChartContainer>
+          <FluidBarChart
+            data={shown}
+            itemKey={(bar) => bar.id}
+            label={(bar) => bar.label}
+            value={(bar) => bar.percent}
+            color={(bar) => barColor(bar.percent)}
+            yTicks={PERCENT_TICKS}
+            yDomain={PERCENT_DOMAIN}
+            formatY={(value) => `${value}%`}
+            yAxisWidth={42}
+            maxBarWidth={48}
+            maxXTicks={10}
+            barRadiusClass="rounded"
+            showHoverCursor={false}
+            dashedGrid={false}
+            className="min-h-58 w-full flex-1"
+            onSelect={(bar) => breakdown?.onSelect(grouping === "questions" ? "question" : "part", bar.id)}
+            barAriaLabel={(bar) => `${bar.title}: ${percent.format(bar.percent)}% average`}
+            renderTooltip={(bar) => <BarTooltip bar={bar} />}
+          />
         ) : scores.length === 0 ? (
           <Empty className="min-h-58 flex-1 p-6">
             <EmptyHeader className="gap-1">
@@ -99,20 +99,34 @@ export function ScoreDistribution({ scores, className, breakdown, onSelectRange 
             </EmptyHeader>
           </Empty>
         ) : (
-          <ChartContainer config={config} className="aspect-auto min-h-58 w-full flex-1">
-            <BarChart data={distribution} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} accessibilityLayer>
-              <CartesianGrid vertical={false} />
-              <XAxis dataKey="range" tickLine={false} axisLine={false} tickMargin={8} interval={0} />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={24} />
-              <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-              <Bar dataKey="students" fill="var(--color-students)" radius={4} maxBarSize={48}
-                className={onSelectRange ? "cursor-pointer outline-none" : undefined}
-                onClick={onSelectRange ? (entry) => {
-                  const bucket = (entry as { payload?: { min: number; max: number; students: number } } | undefined)?.payload;
-                  if (bucket && bucket.students > 0) onSelectRange(bucket.min, bucket.max);
-                } : undefined} />
-            </BarChart>
-          </ChartContainer>
+          <FluidBarChart
+            data={distribution}
+            itemKey={(bucket) => bucket.range}
+            label={(bucket) => bucket.range}
+            value={(bucket) => bucket.students}
+            color={() => "var(--chart-2)"}
+            yAxisWidth={28}
+            maxBarWidth={48}
+            maxXTicks={10}
+            barRadiusClass="rounded"
+            showHoverCursor={false}
+            dashedGrid={false}
+            className="min-h-58 w-full flex-1"
+            onSelect={onSelectRange ? (bucket) => { if (bucket.students > 0) onSelectRange(bucket.min, bucket.max); } : undefined}
+            barAriaLabel={(bucket) => `${bucket.range}: ${bucket.students} student${bucket.students === 1 ? "" : "s"}`}
+            renderTooltip={(bucket) => (
+              <div className="grid min-w-32 gap-1 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl">
+                <span className="font-medium">{bucket.range}</span>
+                <span className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-1.5 text-muted-foreground">
+                    <span className="size-2.5 rounded-[2px]" style={{ background: "var(--chart-2)" }} />
+                    Students
+                  </span>
+                  <span className="font-mono font-medium text-foreground tabular-nums">{bucket.students.toLocaleString()}</span>
+                </span>
+              </div>
+            )}
+          />
         )}
       </CardContent>
     </Card>

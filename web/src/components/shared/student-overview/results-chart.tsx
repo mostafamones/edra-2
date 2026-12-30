@@ -1,9 +1,7 @@
 import Link from "@/components/shared/link";
-import { useId } from "react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpRight01Icon, Task01Icon } from "@hugeicons/core-free-icons";
-import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
+import { FluidAreaChart, type AreaSeries } from "@/components/shared/fluid-charts";
 import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { ACADEMY_TIME_ZONE, formatAcademyLong } from "@/lib/academy-time";
@@ -11,6 +9,24 @@ import { assessmentTrend, type StudentResult } from "./trends";
 
 const TYPES: Record<string, string> = { assignment: "Assignments", exam: "Exams", all: "Assessments" };
 const DAY_LABEL = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: ACADEMY_TIME_ZONE });
+const TICKS = [0, 50, 100] as const;
+const DOMAIN = [0, 100] as const;
+
+type ResultPoint = ReturnType<typeof assessmentTrend>["points"][number] & { rounded: number; dateLabel: string };
+
+const SERIES: readonly AreaSeries<ResultPoint>[] = [{
+  key: "rounded",
+  label: "Announced score",
+  color: "var(--chart-2)",
+  value: (point) => point.rounded,
+  strokeWidth: 1.75,
+  fillTopOpacity: 0.28,
+  fillBottomOpacity: 0.02,
+  dot: (point, active) => ({
+    color: point.percent < 50 ? "var(--destructive)" : "var(--chart-2)",
+    size: active ? 10 : point.percent < 50 ? 8 : 6,
+  }),
+}];
 
 /** Home-matched assessment area trend paired with the named latest announced result. */
 export function ResultsChart({
@@ -25,9 +41,8 @@ export function ResultsChart({
   href: (kind: string, id: string) => string | null;
   sampled?: boolean;
 }) {
-  const gradientId = `res${useId().replace(/:/g, "")}`;
   const { points, latest, previous } = assessmentTrend(items, kind);
-  const series = points.map(point => ({
+  const series: ResultPoint[] = points.map(point => ({
     ...point,
     rounded: Math.round(point.percent),
     dateLabel: DAY_LABEL.format(new Date(point.at)),
@@ -77,63 +92,26 @@ export function ResultsChart({
         </div>
       </div>
 
-      <ChartContainer
-        config={{ rounded: { label: "Announced score", color: "var(--chart-2)" } }}
-        className="aspect-auto h-52 max-h-96 w-full xl:h-auto xl:min-h-52 xl:flex-1"
-        role="img"
-        aria-label={`Recent announced ${kind === "all" ? "assessment" : kind} scores: ${points.map(point => `${point.title}, ${point.score}`).join("; ")}`}
-      >
-        <AreaChart data={series} accessibilityLayer margin={{ left: 0, right: 12, top: 12, bottom: 0 }}>
-          <defs>
-            <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-rounded)" stopOpacity={0.28} />
-              <stop offset="100%" stopColor="var(--color-rounded)" stopOpacity={0.02} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid vertical={false} strokeDasharray="3 3" />
-          <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} width={40} tick={{ fontSize: 11 }} />
-          <XAxis dataKey="dateLabel" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} tick={{ fontSize: 11 }} />
-          <ChartTooltip
-            cursor={{ stroke: "var(--border)" }}
-            content={({ active, payload }) => {
-              const point = payload?.[0]?.payload as (typeof series)[number] | undefined;
-              if (!active || !point) return null;
-              return (
-                <div className="grid max-w-64 gap-0.5 rounded-lg border bg-background px-3 py-2 text-xs shadow-xl">
-                  <span dir="auto" className="font-semibold">{point.title}</span>
-                  <span className="text-muted-foreground">{formatAcademyLong(point.at)}{point.academy && <> · <span dir="auto">{point.academy}</span></>}</span>
-                  <span className="mt-0.5 font-medium tabular-nums">
-                    {point.score} · <span className={point.percent < 50 ? "text-destructive" : undefined}>{point.rounded}%</span>
-                  </span>
-                </div>
-              );
-            }}
-          />
-          <Area
-            dataKey="rounded"
-            type="monotone"
-            stroke="var(--color-rounded)"
-            strokeWidth={1.75}
-            fill={`url(#${gradientId})`}
-            dot={({ cx, cy, payload }) => {
-              if (cx == null || cy == null) return <g />;
-              const below = (payload as (typeof series)[number]).percent < 50;
-              return (
-                <circle
-                  key={(payload as (typeof series)[number]).id}
-                  cx={cx}
-                  cy={cy}
-                  r={below ? 4 : 3}
-                  fill={below ? "var(--destructive)" : "var(--color-rounded)"}
-                  strokeWidth={0}
-                />
-              );
-            }}
-            activeDot={{ r: 5 }}
-            isAnimationActive={false}
-          />
-        </AreaChart>
-      </ChartContainer>
+      <FluidAreaChart
+        data={series}
+        series={SERIES}
+        label={(point) => point.dateLabel}
+        yTicks={TICKS}
+        yDomain={DOMAIN}
+        formatY={(tick) => `${tick}%`}
+        yAxisWidth={44}
+        className="h-52 max-h-96 w-full xl:h-auto xl:min-h-52 xl:flex-1"
+        ariaLabel={`Recent announced ${kind === "all" ? "assessment" : kind} scores: ${points.map(point => `${point.title}, ${point.score}`).join("; ")}`}
+        renderTooltip={(point) => (
+          <div className="grid max-w-64 gap-0.5 rounded-lg border bg-background px-3 py-2 text-xs shadow-xl">
+            <span dir="auto" className="font-semibold">{point.title}</span>
+            <span className="text-muted-foreground">{formatAcademyLong(point.at)}{point.academy && <> · <span dir="auto">{point.academy}</span></>}</span>
+            <span className="mt-0.5 font-medium tabular-nums">
+              {point.score} · <span className={point.percent < 50 ? "text-destructive" : undefined}>{point.rounded}%</span>
+            </span>
+          </div>
+        )}
+      />
     </div>
   );
 }
