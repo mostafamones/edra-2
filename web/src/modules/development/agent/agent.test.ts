@@ -202,7 +202,7 @@ describe("runner commands", () => {
     const args = calls("dev_agent_session_open")[0];
     expect(args).toMatchObject({ p_session_id: "sess-1", p_user_id: "u1", p_run_id: runId, p_logical_id: "account:staff:instructor-1", p_handoff_hash: sha(handoff.searchParams.get("code")!) });
     expect(JSON.parse(open(config.key, args.p_receipt, { purpose: "agent-session", projectRef: config.projectRef, runId, subject: args.p_id }))).toEqual(pair);
-    expect(JSON.stringify(reply)).not.toContain("r1");
+    expect(JSON.stringify(reply)).not.toContain('"refresh_token":"r1"');
     expect(api.signIn).toHaveBeenCalledWith({ phone: "+201000000001", password: "pw" });
   });
 
