@@ -2,9 +2,9 @@
 
 Bearer-only endpoints for the staff app's account settings and native push registration. Protected by `withStaffApi`: any signed-in account with a live password session (no academy or membership needed; recovery-only and revoked sessions are refused; mixed cookie + bearer requests are rejected with `400 AMBIGUOUS_AUTHENTICATION`; per-user read/write throttling). Responses are snake_case JSON; errors use the shared envelope (`error.code`, `error.message`, optional `error.details`).
 
-Handlers: `src/modules/account/v1.ts` (`account`, `accountAvatar`, `accountContacts`, `accountPreferences`) and `src/modules/notifications/staff-v1.ts` (`accountPushDevices`). They reuse the student account operations (`saveProfileFor`, `uploadAvatarFor`, `removeAvatarFor`, the `account-contact` Edge Function); the rules are the same as the [Student Account API](student-account.md).
+Handlers: `src/modules/account/v1.ts` (`account`, `accountAvatar`, `accountContacts`, `accountPreferences`, `accountDeletion`) and `src/modules/notifications/staff-v1.ts` (`accountPushDevices`). They reuse the student account operations (`saveProfileFor`, `uploadAvatarFor`, `removeAvatarFor`, the `account-contact` Edge Function); the rules are the same as the [Student Account API](student-account.md).
 
-Requires migrations `20270112120000_staff_account_preferences.sql` and `20270112130000_staff_native_push.sql`.
+Requires migrations `20270112120000_staff_account_preferences.sql`, `20270112130000_staff_native_push.sql` and, for deletion, `20270118120000_account_deletion_device_cleanup.sql`.
 
 ## Endpoints
 
@@ -17,6 +17,7 @@ Requires migrations `20270112120000_staff_account_preferences.sql` and `20270112
 | `GET` | `/api/v1/account/contacts` | `account-contact` `status`: `{ login_phone, parent_phone, operations: [...] }` for this session. |
 | `POST` | `/api/v1/account/contacts` | `{ action: "start", purpose: "login_phone", phone }`, `{ action: "resend" \| "complete" \| "cancel", operation_id }`, `{ action: "verify", operation_id, code }`. Only `login_phone` is accepted here (`parent_phone` → `400`). Errors and `429 THROTTLED` (`details.reason: "cooldown" \| "rate_limited"`, `retry_at`, `Retry-After`) match the student endpoint. |
 | `PATCH` | `/api/v1/account/preferences` | Any non-empty subset of `{ time_format: "12h" \| "24h", push_messages, push_mentions, push_added }` (booleans). Returns `{ preferences: {...} }`. Unknown keys or an empty body → `400`. |
+| `POST` | `/api/v1/account/deletion` | Requires `{ confirmation: "delete my account" }` (case-insensitive, trimmed; no other keys). The same erasure as the web Security page and the student endpoint: deletes avatar objects and calls `delete_my_account()`, which anonymizes the profile to `"Deleted user"`, removes memberships, push devices, web push subscriptions and staff preferences, bans the Auth user and ends every session. Returns `{ deleted: true }`; the app then signs out locally. A wrong phrase → `400 INVALID_REQUEST` (`reason: "invalid_confirmation"`); academy owners → `409 ACCOUNT_CONFLICT` (`reason: "owner_must_transfer"`). |
 | `POST` | `/api/v1/account/push-devices` | Registers or rotates this installation's push token for the staff app. Returns `201`. |
 | `DELETE` | `/api/v1/account/push-devices?device_id=` | Unregisters this installation. Returns `{ removed: boolean }`. |
 

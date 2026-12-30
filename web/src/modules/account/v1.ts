@@ -267,6 +267,28 @@ function contactHandlers(wrap: ApiWrapper, body: typeof studentContactBody | typ
   };
 }
 
+/** Account deletion: the shared `deleteAccount` anonymization after exact phrase confirmation. */
+function deletionHandlers(wrap: ApiWrapper) {
+  return {
+    POST: (request: Request) => wrap(request, POST_ONLY, "write", async (context) => {
+      const parsed = deletionBody.safeParse(await readJson(request, 4 * 1024));
+      if (!parsed.success) return apiError(context, "INVALID_REQUEST");
+      const result = await deleteAccountFor(context.authority, parsed.data.confirmation, { signOutLocal: false });
+      if (!result.ok) {
+        if (result.reason === "invalid_confirmation") {
+          return apiError(context, "INVALID_REQUEST", { message: result.message, details: { reason: result.reason } });
+        }
+        if (result.reason === "owner_must_transfer") {
+          return apiError(context, "ACCOUNT_CONFLICT", { message: result.message, details: { reason: result.reason } });
+        }
+        return apiError(context, "SERVICE_UNAVAILABLE", { message: result.message });
+      }
+      return apiJson(context, { deleted: true });
+    }),
+    OPTIONS: (request: Request) => preflight(request, POST_ONLY),
+  };
+}
+
 /** GET & PATCH /api/v1/student/account — read global student profile + preferences, or update names. */
 export const studentAccount = {
   GET: (request: Request) => withStudentApi(request, READ_PATCH, "read", async (context) => {
@@ -282,24 +304,7 @@ export const studentAccount = {
 };
 
 /** POST /api/v1/student/account/deletion — anonymize the caller's account after exact phrase confirmation. */
-export const studentAccountDeletion = {
-  POST: (request: Request) => withStudentApi(request, POST_ONLY, "write", async (context) => {
-    const parsed = deletionBody.safeParse(await readJson(request, 4 * 1024));
-    if (!parsed.success) return apiError(context, "INVALID_REQUEST");
-    const result = await deleteAccountFor(context.authority, parsed.data.confirmation, { signOutLocal: false });
-    if (!result.ok) {
-      if (result.reason === "invalid_confirmation") {
-        return apiError(context, "INVALID_REQUEST", { message: result.message, details: { reason: result.reason } });
-      }
-      if (result.reason === "owner_must_transfer") {
-        return apiError(context, "ACCOUNT_CONFLICT", { message: result.message, details: { reason: result.reason } });
-      }
-      return apiError(context, "SERVICE_UNAVAILABLE", { message: result.message });
-    }
-    return apiJson(context, { deleted: true });
-  }),
-  OPTIONS: (request: Request) => preflight(request, POST_ONLY),
-};
+export const studentAccountDeletion = deletionHandlers(withStudentApi);
 
 /** POST & DELETE /api/v1/student/account/avatar — upload a square cropped avatar or remove the current one. */
 export const studentAccountAvatar = avatarHandlers(withStudentApi);
@@ -373,6 +378,9 @@ export const account = {
 
 /** POST & DELETE /api/v1/account/avatar — same behaviour as the student avatar endpoints. */
 export const accountAvatar = avatarHandlers(withStaffApi);
+
+/** POST /api/v1/account/deletion — the staff app's account deletion; owners are refused until they transfer. */
+export const accountDeletion = deletionHandlers(withStaffApi);
 
 /** GET & POST /api/v1/account/contacts — verified login phone change via account-contact. */
 export const accountContacts = contactHandlers(withStaffApi, accountContactBody);

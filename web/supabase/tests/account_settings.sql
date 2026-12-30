@@ -257,6 +257,11 @@ begin
   set local role authenticated;
   perform pg_temp.check(pg_temp.fails('select public.delete_my_account()'), 'owner refused');
   reset role;
+  insert into public.staff_push_devices (user_id, platform, provider, token, device_id)
+  values (other, 'ios', 'apns', repeat('a', 64), 'device-other-1');
+  insert into public.push_subscriptions (user_id, endpoint, p256dh, auth)
+  values (other, 'https://fcm.googleapis.com/fcm/send/other', 'B' || repeat('A', 86), repeat('A', 22));
+  insert into public.staff_preferences (user_id, push_messages) values (other, false);
   perform pg_temp.act(other, '9b333333-3333-4333-8333-333333333333');
   set local role authenticated;
   perform public.delete_my_account();
@@ -265,6 +270,9 @@ begin
   perform pg_temp.check((select phone is null and banned_until = 'infinity' and raw_user_meta_data = '{}'::jsonb from auth.users where id = other), 'auth identity erased');
   perform pg_temp.check(not exists (select 1 from auth.sessions where user_id = other), 'sessions revoked');
   perform pg_temp.check(not exists (select 1 from public.academy_memberships where user_id = other), 'memberships removed');
+  perform pg_temp.check(not exists (select 1 from public.staff_push_devices where user_id = other)
+    and not exists (select 1 from public.push_subscriptions where user_id = other)
+    and not exists (select 1 from public.staff_preferences where user_id = other), 'push devices and preferences erased');
 end $$;
 
 rollback;

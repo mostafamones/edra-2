@@ -37,7 +37,7 @@ vi.mock("./edge.server", () => ({
   callAccountEdge: mocks.callAccountEdge,
 }));
 
-import { account, accountAvatar, accountContacts, accountPreferences } from "./v1";
+import { account, accountAvatar, accountContacts, accountDeletion, accountPreferences } from "./v1";
 
 const CONTEXT = {
   requestId: "req-1",
@@ -161,5 +161,26 @@ describe("staff account v1 API", () => {
     const status = await accountContacts.GET(new Request("https://edra.test/api/v1/account/contacts"));
     expect(status.status).toBe(200);
     expect(mocks.callAccountEdge).toHaveBeenLastCalledWith("account-contact", "bearer-token", { action: "status" });
+  });
+  it("POST /deletion confirms the phrase, refuses owners and anonymizes through the staff wrapper", async () => {
+    const url = "https://edra.test/api/v1/account/deletion";
+    expect((await accountDeletion.POST(new Request(url, json("POST", { confirmation: "x", extra: 1 })))).status).toBe(400);
+    expect(mocks.deleteAccountFor).not.toHaveBeenCalled();
+
+    mocks.deleteAccountFor.mockResolvedValueOnce({ ok: false, message: "Type “delete my account” to confirm.", reason: "invalid_confirmation" });
+    expect((await accountDeletion.POST(new Request(url, json("POST", { confirmation: "wrong" })))).status).toBe(400);
+
+    mocks.deleteAccountFor.mockResolvedValueOnce({ ok: false, message: "Transfer first.", reason: "owner_must_transfer" });
+    const conflict = await accountDeletion.POST(new Request(url, json("POST", { confirmation: "delete my account" })));
+    expect(conflict.status).toBe(409);
+    expect((await conflict.json()).error.details).toEqual({ reason: "owner_must_transfer" });
+
+    mocks.deleteAccountFor.mockResolvedValueOnce({ ok: true });
+    const ok = await accountDeletion.POST(new Request(url, json("POST", { confirmation: "delete my account" })));
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toEqual({ deleted: true });
+    expect(mocks.deleteAccountFor).toHaveBeenLastCalledWith(CONTEXT.authority, "delete my account", { signOutLocal: false });
+    expect(mocks.withStaffApi).toHaveBeenCalledWith(expect.any(Request), "POST, OPTIONS", "write", expect.any(Function));
+    expect(mocks.withStudentApi).not.toHaveBeenCalled();
   });
 });
