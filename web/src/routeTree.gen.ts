@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteRouteImport } from './routes/app/route'
 import { Route as AuthRouteRouteImport } from './routes/auth/route'
+import { Route as DeleteAccountRouteImport } from './routes/delete-account'
 import { Route as LearnRouteRouteImport } from './routes/learn/route'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as AccountIndexRouteImport } from './routes/account/index'
@@ -80,6 +81,7 @@ import { Route as ApiStudentsImportsIdRouteImport } from './routes/api/students/
 import { Route as ApiStudentsImportsLogsRouteImport } from './routes/api/students/imports/logs'
 import { Route as ApiV1AccountAvatarRouteImport } from './routes/api/v1/account/avatar'
 import { Route as ApiV1AccountContactsRouteImport } from './routes/api/v1/account/contacts'
+import { Route as ApiV1AccountDeletionRouteImport } from './routes/api/v1/account/deletion'
 import { Route as ApiV1AccountPreferencesRouteImport } from './routes/api/v1/account/preferences'
 import { Route as ApiV1AccountPushDevicesRouteImport } from './routes/api/v1/account/push-devices'
 import { Route as ApiV1AssignmentsAssignmentIdRouteImport } from './routes/api/v1/assignments/$assignmentId'
@@ -342,6 +344,11 @@ const AppRouteRoute = AppRouteRouteImport.update({
 const AuthRouteRoute = AuthRouteRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DeleteAccountRoute = DeleteAccountRouteImport.update({
+  id: '/delete-account',
+  path: '/delete-account',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LearnRouteRoute = LearnRouteRouteImport.update({
@@ -691,6 +698,11 @@ const ApiV1AccountAvatarRoute = ApiV1AccountAvatarRouteImport.update({
 const ApiV1AccountContactsRoute = ApiV1AccountContactsRouteImport.update({
   id: '/contacts',
   path: '/contacts',
+  getParentRoute: () => ApiV1AccountRoute,
+} as any)
+const ApiV1AccountDeletionRoute = ApiV1AccountDeletionRouteImport.update({
+  id: '/deletion',
+  path: '/deletion',
   getParentRoute: () => ApiV1AccountRoute,
 } as any)
 const ApiV1AccountPreferencesRoute = ApiV1AccountPreferencesRouteImport.update({
@@ -2211,6 +2223,7 @@ export interface FileRoutesByFullPath {
   '/app': typeof AppRouteRouteWithChildren
   '/auth': typeof AuthRouteRouteWithChildren
   '/learn': typeof LearnRouteRouteWithChildren
+  '/delete-account': typeof DeleteAccountRoute
   '/pricing': typeof PricingRoute
   '/app/$academySlug': typeof AppAcademySlugRouteRouteWithChildren
   '/api/sessions': typeof ApiSessionsRouteWithChildren
@@ -2278,6 +2291,7 @@ export interface FileRoutesByFullPath {
   '/api/students/imports/logs': typeof ApiStudentsImportsLogsRoute
   '/api/v1/account/avatar': typeof ApiV1AccountAvatarRoute
   '/api/v1/account/contacts': typeof ApiV1AccountContactsRoute
+  '/api/v1/account/deletion': typeof ApiV1AccountDeletionRoute
   '/api/v1/account/preferences': typeof ApiV1AccountPreferencesRoute
   '/api/v1/account/push-devices': typeof ApiV1AccountPushDevicesRoute
   '/api/v1/assignments/$assignmentId': typeof ApiV1AssignmentsAssignmentIdRouteWithChildren
@@ -2530,6 +2544,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRouteRouteWithChildren
+  '/delete-account': typeof DeleteAccountRoute
   '/pricing': typeof PricingRoute
   '/api/sessions': typeof ApiSessionsRouteWithChildren
   '/api/students': typeof ApiStudentsRouteWithChildren
@@ -2596,6 +2611,7 @@ export interface FileRoutesByTo {
   '/api/students/imports/logs': typeof ApiStudentsImportsLogsRoute
   '/api/v1/account/avatar': typeof ApiV1AccountAvatarRoute
   '/api/v1/account/contacts': typeof ApiV1AccountContactsRoute
+  '/api/v1/account/deletion': typeof ApiV1AccountDeletionRoute
   '/api/v1/account/preferences': typeof ApiV1AccountPreferencesRoute
   '/api/v1/account/push-devices': typeof ApiV1AccountPushDevicesRoute
   '/api/v1/assignments/$assignmentId': typeof ApiV1AssignmentsAssignmentIdRouteWithChildren
@@ -2851,6 +2867,7 @@ export interface FileRoutesById {
   '/app': typeof AppRouteRouteWithChildren
   '/auth': typeof AuthRouteRouteWithChildren
   '/learn': typeof LearnRouteRouteWithChildren
+  '/delete-account': typeof DeleteAccountRoute
   '/pricing': typeof PricingRoute
   '/app/$academySlug': typeof AppAcademySlugRouteRouteWithChildren
   '/api/sessions': typeof ApiSessionsRouteWithChildren
@@ -2918,6 +2935,7 @@ export interface FileRoutesById {
   '/api/students/imports/logs': typeof ApiStudentsImportsLogsRoute
   '/api/v1/account/avatar': typeof ApiV1AccountAvatarRoute
   '/api/v1/account/contacts': typeof ApiV1AccountContactsRoute
+  '/api/v1/account/deletion': typeof ApiV1AccountDeletionRoute
   '/api/v1/account/preferences': typeof ApiV1AccountPreferencesRoute
   '/api/v1/account/push-devices': typeof ApiV1AccountPushDevicesRoute
   '/api/v1/assignments/$assignmentId': typeof ApiV1AssignmentsAssignmentIdRouteWithChildren
@@ -3174,6 +3192,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/auth'
     | '/learn'
+    | '/delete-account'
     | '/pricing'
     | '/app/$academySlug'
     | '/api/sessions'
@@ -3241,6 +3260,7 @@ export interface FileRouteTypes {
     | '/api/students/imports/logs'
     | '/api/v1/account/avatar'
     | '/api/v1/account/contacts'
+    | '/api/v1/account/deletion'
     | '/api/v1/account/preferences'
     | '/api/v1/account/push-devices'
     | '/api/v1/assignments/$assignmentId'
@@ -3493,6 +3513,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/auth'
+    | '/delete-account'
     | '/pricing'
     | '/api/sessions'
     | '/api/students'
@@ -3559,6 +3580,7 @@ export interface FileRouteTypes {
     | '/api/students/imports/logs'
     | '/api/v1/account/avatar'
     | '/api/v1/account/contacts'
+    | '/api/v1/account/deletion'
     | '/api/v1/account/preferences'
     | '/api/v1/account/push-devices'
     | '/api/v1/assignments/$assignmentId'
@@ -3813,6 +3835,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/auth'
     | '/learn'
+    | '/delete-account'
     | '/pricing'
     | '/app/$academySlug'
     | '/api/sessions'
@@ -3880,6 +3903,7 @@ export interface FileRouteTypes {
     | '/api/students/imports/logs'
     | '/api/v1/account/avatar'
     | '/api/v1/account/contacts'
+    | '/api/v1/account/deletion'
     | '/api/v1/account/preferences'
     | '/api/v1/account/push-devices'
     | '/api/v1/assignments/$assignmentId'
@@ -4135,6 +4159,7 @@ export interface RootRouteChildren {
   AppRouteRoute: typeof AppRouteRouteWithChildren
   AuthRouteRoute: typeof AuthRouteRouteWithChildren
   LearnRouteRoute: typeof LearnRouteRouteWithChildren
+  DeleteAccountRoute: typeof DeleteAccountRoute
   PricingRoute: typeof PricingRoute
   ApiSessionsRoute: typeof ApiSessionsRouteWithChildren
   ApiStudentsRoute: typeof ApiStudentsRouteWithChildren
@@ -4220,6 +4245,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/delete-account': {
+      id: '/delete-account'
+      path: '/delete-account'
+      fullPath: '/delete-account'
+      preLoaderRoute: typeof DeleteAccountRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/learn': {
@@ -4696,6 +4728,13 @@ declare module '@tanstack/react-router' {
       path: '/contacts'
       fullPath: '/api/v1/account/contacts'
       preLoaderRoute: typeof ApiV1AccountContactsRouteImport
+      parentRoute: typeof ApiV1AccountRoute
+    }
+    '/api/v1/account/deletion': {
+      id: '/api/v1/account/deletion'
+      path: '/deletion'
+      fullPath: '/api/v1/account/deletion'
+      preLoaderRoute: typeof ApiV1AccountDeletionRouteImport
       parentRoute: typeof ApiV1AccountRoute
     }
     '/api/v1/account/preferences': {
@@ -7343,6 +7382,7 @@ const ApiV1AcademiesRouteWithChildren = ApiV1AcademiesRoute._addFileChildren(
 interface ApiV1AccountRouteChildren {
   ApiV1AccountAvatarRoute: typeof ApiV1AccountAvatarRoute
   ApiV1AccountContactsRoute: typeof ApiV1AccountContactsRoute
+  ApiV1AccountDeletionRoute: typeof ApiV1AccountDeletionRoute
   ApiV1AccountPreferencesRoute: typeof ApiV1AccountPreferencesRoute
   ApiV1AccountPushDevicesRoute: typeof ApiV1AccountPushDevicesRoute
 }
@@ -7350,6 +7390,7 @@ interface ApiV1AccountRouteChildren {
 const ApiV1AccountRouteChildren: ApiV1AccountRouteChildren = {
   ApiV1AccountAvatarRoute: ApiV1AccountAvatarRoute,
   ApiV1AccountContactsRoute: ApiV1AccountContactsRoute,
+  ApiV1AccountDeletionRoute: ApiV1AccountDeletionRoute,
   ApiV1AccountPreferencesRoute: ApiV1AccountPreferencesRoute,
   ApiV1AccountPushDevicesRoute: ApiV1AccountPushDevicesRoute,
 }
@@ -7808,6 +7849,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRouteRoute: AppRouteRouteWithChildren,
   AuthRouteRoute: AuthRouteRouteWithChildren,
   LearnRouteRoute: LearnRouteRouteWithChildren,
+  DeleteAccountRoute: DeleteAccountRoute,
   PricingRoute: PricingRoute,
   ApiSessionsRoute: ApiSessionsRouteWithChildren,
   ApiStudentsRoute: ApiStudentsRouteWithChildren,

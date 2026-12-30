@@ -6,6 +6,7 @@ const links = [
   { label: "Soon", href: "/#soon" },
   { label: "Questions", href: "/#questions" },
   { label: "Pricing", href: "/pricing" },
+  { label: "Delete account", href: "/delete-account" },
 ];
 
 export function MarketingFooter({ isSignedIn, signInHref }: { isSignedIn: boolean; signInHref: string }) {
