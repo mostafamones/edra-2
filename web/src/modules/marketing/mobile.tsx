@@ -1,17 +1,27 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowLeft01Icon, QrCodeIcon, ScanIcon, SmartPhone01Icon, TeachingIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeft01Icon, AssignmentsIcon, BookOpen01Icon, ChartLineData01Icon, Link01Icon, Notification01Icon, QrCodeIcon, ScanIcon, SmartPhone01Icon, TeachingIcon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/utils";
 import { Reveal } from "./reveal";
+import { mobile } from "./catalog";
+import { Button } from "@/components/ui/button";
 
 const accent = "#30D158";
 const students: [string, boolean][] = [["Adam Youssef", true], ["Farida Kamal", true], ["Hana Mostafa", false], ["Karim Adel", true], ["Laila Samir", false], ["Mariam Hassan", true]];
 
-const steps = [
+const staffSteps = [
   { title: "Run a live session", detail: "Tap a student’s name to mark them present.", icon: TeachingIcon, screen: SessionScreen },
   { title: "Scan to check in", detail: "Point the camera at a student code. Done.", icon: QrCodeIcon, screen: ScannerScreen },
   { title: "Grade paper exams", detail: "Scan a student code and enter marks part by part.", icon: ScanIcon, screen: MarkingScreen },
+  { title: "Post an announcement", detail: "Send a reminder to the class before the next session.", icon: Notification01Icon, screen: () => <AppList title="Announcements" rows={[["Grade 10 Maths", "Bring a calculator tomorrow", "Today"], ["Grade 10 Maths", "Revision session on Friday", "Yesterday"]]} /> },
+];
+
+const studentSteps = [
+  { title: "Join your academy", detail: "Open your invitation to connect with your class.", icon: Link01Icon, screen: () => <AppList title="My academies" rows={[["Invitation", "Horizon Academy", "Grade 10 Maths"]]} /> },
+  { title: "Continue a lesson", detail: "Return to the video and open the worksheet alongside it.", icon: BookOpen01Icon, screen: () => <AppList title="Grade 10 Maths" rows={[["Lesson", "Quadratic equations", "Video · 12 min"], ["Worksheet", "Factoring quadratics", "PDF"]]} /> },
+  { title: "Check what’s due", detail: "See upcoming assignments and exam dates.", icon: AssignmentsIcon, screen: () => <AppList title="Assessments" rows={[["Assignment", "Solving equations", "Due Friday"], ["Exam", "Algebra", "Monday · 9:00 am"]]} /> },
+  { title: "Review your results", detail: "See your marks as soon as your teacher releases them.", icon: ChartLineData01Icon, screen: () => <AppList title="Results" rows={[["Quiz", "Algebra", "18 / 20"], ["Assignment", "Solving equations", "9 / 10"]]} /> },
 ];
 
 const cycle = 5000;
@@ -84,8 +94,20 @@ function MarkingScreen() {
 
 const depth = 22;
 
-/** A CSS 3D phone: stacked layers give the body real thickness and side buttons, and it turns toward the pointer. */
-function Phone({ children }: { children: ReactNode }) {
+function AppList({ title, rows }: { title: string; rows: [string, string, string][] }) {
+  return (
+    <div className="px-4 pt-4">
+      <p className="mt-1 text-xl font-bold">{title}</p>
+      {rows.map(([label, name, value]) => (
+        <div key={name} className="mt-4 rounded-2xl bg-white/10 p-4 text-[13px]">
+          <p className="text-white/60">{label}</p><p className="mt-2 font-semibold">{name}</p><p style={{ color: accent }}>{value}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Phone({ children, label }: { children: ReactNode; label: string }) {
   const body = useRef<HTMLDivElement>(null);
   const turn = (x: number, y: number) => {
     body.current?.style.setProperty("--x", String(x));
@@ -113,7 +135,7 @@ function Phone({ children }: { children: ReactNode }) {
         ))}
         <div className="rounded-[3.1rem] bg-gradient-to-br from-neutral-400 via-neutral-700 to-neutral-900 p-[3px]">
           <div className="rounded-[2.95rem] bg-black p-2.5">
-            <div role="img" aria-label="Edra instructor app" className="relative h-[35rem] overflow-hidden rounded-[2.45rem] bg-black font-sans text-white antialiased">
+            <div role="img" aria-label={label} className="relative h-[35rem] overflow-hidden rounded-[2.45rem] bg-black font-sans text-white antialiased">
               <div aria-hidden="true" className="flex h-11 items-center px-7 text-[12px] font-semibold">
                 9:41<span className="absolute left-1/2 top-2.5 h-[1.6rem] w-[5.5rem] -translate-x-1/2 rounded-full bg-[#0b0b0b]" />
               </div>
@@ -128,29 +150,49 @@ function Phone({ children }: { children: ReactNode }) {
   );
 }
 
-/** The instructor companion: a drawn phone running the app's screens, stepped through by the feature list. */
 export function MobileShowcase({ className }: { className?: string }) {
+  const phone = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: phone, offset: ["start end", "center center", "end start"] });
+  const rotation = useTransform(scrollYProgress, [0, 0.5, 1], [-10, 0, 5]);
+  const lift = useTransform(scrollYProgress, [0, 0.5, 1], [70, 0, -40]);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const reduceMotion = useReducedMotion();
+  const [student, setStudent] = useState(false);
+  const steps = student ? studentSteps : staffSteps;
   const Screen = steps[active].screen;
+
+  useEffect(() => {
+    const sync = () => {
+      if (location.hash !== "#students-app" && location.hash !== "#instructors") return;
+      setStudent(location.hash === "#students-app");
+      setActive(0);
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
 
   useEffect(() => {
     if (paused || reduceMotion) return;
     const timer = setTimeout(() => setActive(current => (current + 1) % steps.length), cycle);
     return () => clearTimeout(timer);
-  }, [active, paused, reduceMotion]);
+  }, [active, paused, reduceMotion, steps]);
 
   return (
     <section id="mobile" aria-labelledby="mobile-heading" className={cn("relative isolate scroll-mt-16 overflow-hidden py-20 sm:py-28", className)}>
+      {mobile.map(app => <span key={app.href} id={app.href.slice(2)} className="absolute top-0 scroll-mt-20" />)}
       <div aria-hidden="true" className="absolute right-[10%] top-1/2 -z-10 size-[34rem] -translate-y-1/2 rounded-full bg-primary/15 blur-[140px]" />
       <div className="mx-auto grid w-full max-w-[76rem] items-center gap-14 px-4 sm:px-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-28 lg:px-10">
         <Reveal>
           <p className="mb-4 flex items-center gap-2 text-sm font-medium text-primary dark:text-emerald-300">
             <span className="grid size-8 place-items-center rounded-lg bg-primary/10"><HugeiconsIcon icon={SmartPhone01Icon} size={18} strokeWidth={1.5} aria-hidden="true" /></span>
-            Companion App
+            Mobile apps · iOS & Android
           </p>
-          <h2 id="mobile-heading" className="text-balance font-heading text-[clamp(2rem,4.4vw,3.4rem)] font-semibold leading-[1.04] tracking-[-0.045em]">Leave the laptop at your desk.</h2>
+          <h2 id="mobile-heading" className="text-balance font-heading text-[clamp(2rem,4.4vw,3.4rem)] font-semibold leading-[1.04] tracking-[-0.045em]">Two sides of the same class.</h2>
+          <div className="mt-6 flex gap-2">
+            {mobile.map((app, index) => <Button asChild key={app.href} variant={Number(student) === index ? "default" : "outline"} className="rounded-full"><a href={app.href} aria-current={Number(student) === index ? "true" : undefined}>{app.title}</a></Button>)}
+          </div>
           <ul className="mt-8 space-y-1.5" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false); }}>
             {steps.map((step, index) => {
               const current = index === active;
@@ -174,11 +216,11 @@ export function MobileShowcase({ className }: { className?: string }) {
             })}
           </ul>
         </Reveal>
-        <Reveal delay={120}>
-          <Phone>
+        <motion.div ref={phone} style={{ rotate: rotation, y: lift }} className="relative motion-reduce:transform-none!">
+          <Phone label={mobile[Number(student)].title}>
             <AnimatePresence initial={false}>
               <motion.div
-                key={active}
+                key={steps[active].title}
                 className="absolute inset-0"
                 initial={{ opacity: 0, x: reduceMotion ? 0 : 8 }}
                 animate={{ opacity: 1, x: 0 }}
@@ -189,7 +231,7 @@ export function MobileShowcase({ className }: { className?: string }) {
               </motion.div>
             </AnimatePresence>
           </Phone>
-        </Reveal>
+        </motion.div>
       </div>
     </section>
   );

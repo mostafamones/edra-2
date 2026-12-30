@@ -2,6 +2,8 @@
 
 ## Product
 
+- [Edra future scope](../../docs/edra-future-scope.md): games, student and teacher AI, and interactive coding lessons. Not MVP requirements.
+
 - [Web MVP](product/goals.md): full approved goal and scope.
 - [Academy and academic structure](product/domains/academy.md).
 - [Personal account settings](product/domains/account-settings.md): names, profile pictures, password and verified contact changes.
