@@ -1,11 +1,9 @@
 import Link from "@/components/shared/link";
-import { useId } from "react";
 import { rise } from "@/lib/rise";
-import { Area, AreaChart } from "recharts";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { Card } from "@/components/ui/card";
-import { ChartContainer } from "@/components/ui/chart";
+import { Sparkline } from "@/components/shared/sparkline";
 import { rate, type Overview, type Week } from "../overview";
 import { focus } from "./shared";
 
@@ -26,11 +24,11 @@ export function HomeStats({ data, base }: { data: Overview; base: string }) {
   const marks = data.assignments, recent = average(marks?.slice(-4) ?? []), earlier = average(marks?.slice(-8, -4) ?? []);
   const stats: Stat[] = [
     ...(weeks ? [{
-      label: "Attendance · 4 weeks", value: now === null ? "—" : `${now}%`, href: `${base}/attendance`,
+      label: "Attendance", value: now === null ? "—" : `${now}%`, href: `${base}/attendance`,
       ...(now !== null && then !== null ? { change: `${signed(now - then)} pts`, tone: tone(now - then) } : { change: null, tone: "flat" as const }),
       spark: weeks.map(week => rate([week])),
     }, {
-      label: "Sessions · 4 weeks", value: String(sum(last, "sessions")), href: `${base}/attendance`,
+      label: "Sessions", value: String(sum(last, "sessions")), href: `${base}/attendance`,
       change: signed(sum(last, "sessions") - sum(before, "sessions")), tone: tone(sum(last, "sessions") - sum(before, "sessions")),
       spark: weeks.map(week => week.sessions),
     }] : []),
@@ -48,7 +46,7 @@ export function HomeStats({ data, base }: { data: Overview; base: string }) {
   return <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
     {stats.map((stat, index) => {
       const body = <>
-        {stat.spark && <Spark values={stat.spark} />}
+        {stat.spark && <Sparkline values={stat.spark} className="absolute right-0 bottom-0 -z-10 h-12 w-4/5" />}
         <span className="relative flex items-center justify-between gap-2 text-sm text-muted-foreground">{stat.label}{stat.href && <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />}</span>
         <span className="relative block font-heading text-3xl font-semibold tabular-nums tracking-tight">{stat.value}</span>
         <span className={`relative block h-4 text-xs font-medium tabular-nums ${tones[stat.tone]}`}>{stat.change}{stat.change && stat.spark && <span className="font-normal text-muted-foreground"> {stat.versus ?? "vs prior 4 weeks"}</span>}</span>
@@ -59,17 +57,4 @@ export function HomeStats({ data, base }: { data: Overview; base: string }) {
       </Card>;
     })}
   </div>;
-}
-
-/** A faint full-bleed trend behind the figures, read as texture rather than a separate chart. */
-function Spark({ values }: { values: (number | null)[] }) {
-  const id = `spark${useId().replace(/:/g, "")}`;
-  // Weeks without a value are skipped so the texture spans the tile instead of stopping early.
-  const series = values.filter(value => value !== null).map((value, index) => ({ index, value }));
-  return <ChartContainer config={{ value: { label: "Trend", color: "var(--muted-foreground)" } }} className="pointer-events-none absolute right-0 bottom-0 -z-10 aspect-auto h-12 w-4/5 [mask-image:linear-gradient(to_right,transparent,black_45%)]" aria-hidden="true">
-    <AreaChart accessibilityLayer={false} data={series} margin={{ top: 2, right: 0, bottom: 6, left: 0 }}>
-      <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.28} /><stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} /></linearGradient></defs>
-      <Area dataKey="value" type="monotone" stroke="var(--color-value)" strokeOpacity={0.7} strokeWidth={1.25} fill={`url(#${id})`} connectNulls dot={false} isAnimationActive={false} />
-    </AreaChart>
-  </ChartContainer>;
 }

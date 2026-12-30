@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { AcademyEntry } from "@/modules/academies";
 import { QuickActions, useCanonicalHref } from "@/modules/navigation";
@@ -24,9 +24,12 @@ function HomeContent({ academy }: { academy: AcademyEntry }) {
   const overview = useQuery(homeOverviewOptions(academy.id));
   // The id outlives `open` so the sheet keeps its content while it animates closed.
   const [sheet, setSheet] = useState<{ recordId: string; tab: StudentSheetTab; open: boolean } | null>(null);
+  const liveData = useMemo(() => live.data?.pages.flatMap(page => page.sessions), [live.data]);
+  const liveRead = useMemo(() => ({ ...live, data: liveData }), [live, liveData]);
+  const onOpenStudent = useCallback((recordId: string) => setSheet({ recordId, tab: "overview", open: true }), []);
   return <>
     <HeaderActions><TodayEvents academy={academy} /></HeaderActions>
-    <HomeView name={account.name} actions={<QuickActions />} concerns={user && <HomeConcerns scope={{ academyId: academy.id, userId: user.id }} />} academyName={academy.name} base={href("/app")} live={{ ...live, data: live.data?.pages.flatMap(page => page.sessions) }} overview={overview} onOpenStudent={recordId => setSheet({ recordId, tab: "overview", open: true })} />
+    <HomeView name={account.name} actions={<QuickActions />} concerns={user && <HomeConcerns scope={{ academyId: academy.id, userId: user.id }} />} academyName={academy.name} base={href("/app")} live={liveRead} overview={overview} onOpenStudent={onOpenStudent} />
     {sheet && <StudentSheet academy={academy} recordId={sheet.recordId} base={href("/app")} tab={sheet.tab} onTabChange={tab => setSheet({ ...sheet, tab })} open={sheet.open} onOpenChange={open => setSheet({ ...sheet, open })} recordLink />}
   </>;
 }
