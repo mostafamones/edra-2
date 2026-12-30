@@ -2,6 +2,8 @@ import type { ExpoConfig } from "expo/config";
 
 const appId = "com.mostafamones.edra";
 const signingTeam = process.env.EDRA_APPLE_TEAM_ID || undefined;
+// The iPhone icon's background (assets/Edra.icon), shared by the Android launcher and notification icons.
+const BRAND_GREEN = "#258960";
 
 const config: ExpoConfig = {
   name: "Edra",
@@ -25,6 +27,13 @@ const config: ExpoConfig = {
   android: {
     package: appId,
     userInterfaceStyle: "automatic",
+    // Rendered from the iPhone icon's mark by `npm run sync:android-icons` (assets/android/README.md).
+    icon: "./assets/android/icon.png",
+    adaptiveIcon: {
+      foregroundImage: "./assets/android/adaptive-foreground.png",
+      monochromeImage: "./assets/android/adaptive-monochrome.png",
+      backgroundColor: BRAND_GREEN,
+    },
     // Firebase config for FCM device tokens: deployment-only, supplied as a path at build time. Without it Android
     // builds run normally but register no push device.
     ...(process.env.EDRA_STAFF_GOOGLE_SERVICES_FILE?.trim() ? { googleServicesFile: process.env.EDRA_STAFF_GOOGLE_SERVICES_FILE.trim() } : {}),
@@ -66,6 +75,8 @@ const config: ExpoConfig = {
     // Concern pushes (messages, mentions, being added). Permission is asked only from Settings > Notifications.
     ["expo-notifications", {
       defaultChannel: "edra-staff-default",
+      icon: "./assets/android/notification-icon.png",
+      color: BRAND_GREEN,
       enableRemoteNotifications: true,
       enableBackgroundRemoteNotifications: false,
     }],
