@@ -85,7 +85,6 @@ const WorkspaceNavigation = memo(function WorkspaceNavigation({ pathname, role, 
   closeMobile: () => void;
 }) {
   const questionBank = pageFor("/app/question-bank");
-  const parentMessages = pageFor("/app/messages");
   const unread = useStaffAnnouncementUnread();
   const link = (path: string, props: Partial<Parameters<typeof StaffLink>[0]> = {}) => <StaffLink item={pageFor(path)} pathname={pathname} closeMobile={closeMobile} {...props} />;
   return (
@@ -109,7 +108,6 @@ const WorkspaceNavigation = memo(function WorkspaceNavigation({ pathname, role, 
       </WorkspaceGroup>
       <WorkspaceGroup label="Communication">
         {link("/app/announcements", { badge: unread > 0 ? <SidebarMenuBadge className={`${LATE_FADE} group-data-[collapsible=icon]:flex`} aria-label={`${unread} unread announcements`}>{unread}</SidebarMenuBadge> : undefined })}
-        {canViewStaffItem(parentMessages, role) && link("/app/messages")}
       </WorkspaceGroup>
     </>
   );
