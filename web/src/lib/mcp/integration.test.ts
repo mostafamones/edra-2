@@ -55,7 +55,7 @@ function post(path: string, data: Record<string, string>, originHeader?: string)
 async function consent(override: Record<string, string> = {}, source = origin) {
   return post("/authorize", {
     client_id: clientId, redirect_uri: redirectUri, resource, scope, response_type: "code", code_challenge_method: "S256",
-    code_challenge: await challenge(), state: "oauth-state", academy_id: academy.id, decision: "allow", ...override,
+    code_challenge: await challenge(), state: "oauth-state", decision: "allow", ...override,
   }, source);
 }
 async function issueCode(permissions: Record<string, string> = {}) {
@@ -90,7 +90,8 @@ it("challenges unauthenticated clients, publishes discovery, and refuses foreign
   expect((await consent({ scope: draftScope })).status).toBe(400);
   expect((await consent({ resource: "https://foreign.example/mcp" })).status).toBe(400);
   expect((await consent({ redirect_uri: "https://foreign.example" })).status).toBe(400);
-  const denied = await consent({ academy_id: otherAcademy.id });
+  mocks.academies.mockResolvedValueOnce([]);
+  const denied = await consent();
   expect(denied.headers.get("location")).toContain("error=access_denied");
   expect((mocks.namespace.EDRA_MCP_GRANTS as ReturnType<typeof namespace>).grants.size).toBe(0);
 });
@@ -120,7 +121,7 @@ it("checks PKCE, spends a code once under a race, and stores neither raw credent
   expect(stored).not.toContain(token.split(".")[1]);
 });
 
-it("round-trips the SDK through Edra OAuth and guards a versioned write, other academies, and revocation", async () => {
+it("round-trips the SDK through Edra OAuth across the member's academies and guards a versioned write, unknown academies, and revocation", async () => {
   mocks.academies.mockResolvedValue([academy, otherAcademy]);
   const draft = { title: "Roots", description: "", items: [], accessDays: 11 };
   const row = { id: lessonId, version: 3, state: "draft", draft };
@@ -161,18 +162,20 @@ it("round-trips the SDK through Edra OAuth and guards a versioned write, other a
       expect((await readonly.callTool({ name: "update_lesson_draft", arguments: { id: lessonId, version: 3, title: "Denied" } })).isError).toBe(true);
     } finally { await readonly.close(); }
     expect((await client.listTools()).tools.map(tool => tool.name)).toContain("update_lesson_draft");
-    expect((await client.callTool({ name: "list_lessons", arguments: { cursor: lessonId, search: " Roots " } })).structuredContent).toEqual({
+    expect((await client.callTool({ name: "list_academies", arguments: {} })).structuredContent).toEqual({ academies: [academy, otherAcademy] });
+    expect((await client.callTool({ name: "list_lessons", arguments: { academyId: "11111111-1111-4111-8111-111111111111" } })).isError).toBe(true);
+    expect((await client.callTool({ name: "list_lessons", arguments: { academyId: academy.id, cursor: lessonId, search: " Roots " } })).structuredContent).toEqual({
       lessons: page.slice(0, 20), nextCursor: page[19].id,
     });
     expect(listQuery.eq).toHaveBeenCalledWith("academy_id", academy.id);
     expect(listQuery.gt).toHaveBeenCalledWith("id", lessonId);
     expect(listQuery.ilike).toHaveBeenCalledWith("draft->>title", "%Roots%");
     expect(listQuery.limit).toHaveBeenCalledWith(21);
-    expect((await client.callTool({ name: "get_lesson", arguments: { id: lessonId } })).structuredContent).toMatchObject({ title: "Roots", version: 3 });
-    expect((await client.callTool({ name: "update_lesson_draft", arguments: { id: otherId, version: 3, title: "Wrong academy" } })).isError).toBe(true);
-    expect((await client.callTool({ name: "update_lesson_draft", arguments: { id: lessonId, version: 2, title: "Stale" } })).isError).toBe(true);
+    expect((await client.callTool({ name: "get_lesson", arguments: { academyId: academy.id, id: lessonId } })).structuredContent).toMatchObject({ title: "Roots", version: 3 });
+    expect((await client.callTool({ name: "update_lesson_draft", arguments: { academyId: academy.id, id: otherId, version: 3, title: "Wrong academy" } })).isError).toBe(true);
+    expect((await client.callTool({ name: "update_lesson_draft", arguments: { academyId: academy.id, id: lessonId, version: 2, title: "Stale" } })).isError).toBe(true);
     expect(rpc.mock.calls.filter(([name]) => name === "save_content_lesson")).toHaveLength(0);
-    expect((await client.callTool({ name: "update_lesson_draft", arguments: { id: lessonId, version: 3, title: "Square roots" } })).structuredContent).toEqual({ id: lessonId, version: 4, title: "Square roots" });
+    expect((await client.callTool({ name: "update_lesson_draft", arguments: { academyId: academy.id, id: lessonId, version: 3, title: "Square roots" } })).structuredContent).toEqual({ id: lessonId, version: 4, title: "Square roots" });
     expect(rpc).toHaveBeenCalledWith("save_content_lesson", { p_academy_id: academy.id, p_lesson_id: lessonId, p_version: 3, p_document: { ...draft, title: "Square roots" } });
     const grants = (mocks.namespace.EDRA_MCP_GRANTS as ReturnType<typeof namespace>).grants;
     const readId = readToken.split(".")[0];
@@ -180,7 +183,7 @@ it("round-trips the SDK through Edra OAuth and guards a versioned write, other a
     grants.set(readId, { ...readGrant, scope: [scope, draftScope].join(" ") });
     const alteredGrant = await handleMcp(new Request(resource, { method: "POST", headers: { Authorization: "Bearer " + readToken } }));
     expect(alteredGrant.status).toBe(401);
-    mocks.academies.mockResolvedValueOnce([otherAcademy]);
+    mocks.academies.mockResolvedValueOnce([]);
     const authenticated = () => handleMcp(new Request(resource, { method: "POST", headers: { Authorization: `Bearer ${token}` } }));
     expect((await authenticated()).status).toBe(401);
     rpc.mockResolvedValueOnce({ data: { allowed: false }, error: null });
