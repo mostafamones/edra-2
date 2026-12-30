@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
+import { ConsentFailure, ConsentHeader, TerminalMark } from "@/modules/auth/components/consent";
 import { loadDevAgentConsent } from "../-functions/dev-agent";
 
 // Local agent runner consent (docs/technical/dev-agent-cli.md). Local development app only.
@@ -18,18 +19,17 @@ const FAILURES = { unavailable: "Local agent verification is unavailable.", inva
 
 function Consent() {
   const result = Route.useLoaderData();
-  return <section>
-    <h1 className="text-2xl font-semibold">Authorize local agent</h1>
-    {result.status === "ready" ? <form className="mt-6 space-y-5" action="/api/development/agent/authorize" method="post">
-      {result.fields.map(([key, value]) => <input key={key} name={key} type="hidden" value={value} />)}
-      <dl className="text-sm">
-        <dt className="text-muted-foreground">Runner</dt>
-        <dd className="font-medium">{result.label}</dd>
-      </dl>
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" name="decision" value="deny" type="submit">Decline</Button>
-        <Button name="decision" value="allow" type="submit">Authorize</Button>
-      </div>
-    </form> : <p role="alert" className="mt-4">{FAILURES[result.status]}</p>}
-  </section>;
+  if (result.status !== "ready") return <ConsentFailure message={FAILURES[result.status]} />;
+  return <form className="space-y-6" action="/api/development/agent/authorize" method="post">
+    {result.fields.map(([key, value]) => <input key={key} name={key} type="hidden" value={value} />)}
+    <ConsentHeader mark={<TerminalMark />} title="Authorize local agent" />
+    <dl className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm">
+      <dt className="text-muted-foreground">Runner</dt>
+      <dd className="truncate font-mono text-[0.8125rem]">{result.label}</dd>
+    </dl>
+    <div className="grid gap-2">
+      <Button className="h-10" name="decision" value="allow" type="submit">Authorize</Button>
+      <Button variant="ghost" name="decision" value="deny" type="submit">Decline</Button>
+    </div>
+  </form>;
 }
