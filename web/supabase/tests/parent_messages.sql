@@ -294,7 +294,7 @@ set local role authenticated;
 select pg_temp.check(exists (select 1 from jsonb_array_elements(public.list_parent_messages(pg_temp.id('academy'),null,null,null,25)->'items') i
   where (i->>'retryable')::boolean and jsonb_array_length(i->'attempts') = 2 and i->'attempts'->1->>'errorCode' = '131026'), 'manager diagnostics');
 select pg_temp.check((select (c->>'failed')::int >= 1 and (c->>'sent')::int + (c->>'failed')::int + (c->>'waiting')::int
-  <= (select count(*) from public.parent_messages where academy_id = pg_temp.id('academy') and status <> 'stopped')
+  <= jsonb_array_length(public.list_parent_messages(pg_temp.id('academy'),null,null,null,25)->'items')
   from (select public.parent_message_counts(pg_temp.id('academy')) c) x), 'manager delivery counts');
 select pg_temp.expect_error($s$ select public.parent_message_counts(pg_temp.id('other')) $s$, 'forbidden');
 select pg_temp.check(public.retry_parent_message(pg_temp.id('academy'),(pg_temp.message('r1','result')).id), 'manager retry');
