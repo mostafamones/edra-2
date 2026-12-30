@@ -17,7 +17,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   loader: () => getRootShell(),
   shouldReload: false,
   head: ({ loaderData }) => ({ meta: [{ charSet: "utf-8" }, { name: "viewport", content: "width=device-width, initial-scale=1" }, { title: "Edra" }, { name: "description", content: "One place to run your academy." }, ...(loaderData?.platform ? [{ name: "edra-platform", content: loaderData.platform }] : [])], links: [
-    { rel: "stylesheet", href: globals }, { rel: "stylesheet", href: fonts }, { rel: "icon", href: "/favicon.ico" },
+    { rel: "stylesheet", href: globals }, { rel: "stylesheet", href: fonts }, { rel: "icon", href: "/favicon.ico", sizes: "32x32" }, { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
     ...["/fonts/figtree/figtree-latin-wght-normal.woff2", poppins600].map(href => ({ rel: "preload", href, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const })),
   ] }),
   shellComponent: Document,
