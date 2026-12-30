@@ -56,7 +56,7 @@ create table public.parent_message_template_choices (
   academy_id uuid not null references public.academies (id) on delete cascade,
   kind public.parent_message_kind not null,
   edra_option smallint not null default 1 check (edra_option between 1 and 10),
-  own_name text check (own_name ~ '^[a-z0-9_]{1,512}$'),
+  own_name text check (own_name is null or (length(own_name) between 1 and 512 and own_name ~ '^[a-z0-9_]+$')),
   own_language text check (own_language ~ '^[a-z]{2,3}(_[A-Z]{2})?$'),
   -- approved: usable; problem: a send or check found it unusable (own_problem says why).
   own_status text check (own_status in ('approved', 'problem')),
