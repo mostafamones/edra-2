@@ -2,7 +2,6 @@ import "@tanstack/react-start/server-only";
 
 import { z } from "zod";
 
-import { whatsappConfig } from "@/lib/messaging/whatsapp";
 import { afterResponse } from "@/lib/server/after-response";
 import type { Database } from "@/lib/supabase/database.types";
 import { academyMember } from "@/lib/supabase/membership";
@@ -13,25 +12,10 @@ const fail = (code: string, message: string) => ({ ok: false as const, code, mes
 const forbidden = () => fail("forbidden", "You do not have permission to do this.");
 const unavailable = () => fail("unavailable", "Couldn’t reach Edra. Check your connection and try again.");
 
-const settingsSchema = z.object({ development: z.boolean() });
-export type MessageSettings = z.infer<typeof settingsSchema> & { delivery: "live" | "test" | "off" };
-
-// Delivery readiness only; credentials and template ids never leave the server.
-const delivery = () => whatsappConfig()?.mode ?? "off";
-
-export async function getMessageSettings(academyId: unknown): Promise<FamilyResult<MessageSettings>> {
-  if (typeof academyId !== "string") return fail("validation", "Check the request and try again.");
-  const actor = await academyMember(academyId);
-  if (!actor) return forbidden();
-  const { data, error } = await actor.db.rpc("get_parent_message_settings", { p_academy_id: academyId });
-  const parsed = settingsSchema.safeParse(data);
-  return error || !parsed.success ? unavailable() : { ok: true, data: { ...parsed.data, delivery: delivery() } };
-}
-
 const status = z.enum(["queued", "sending", "accepted", "sent", "delivered", "read", "failed", "uncertain", "stopped"]);
 const messageSchema = z.object({
   id: z.string(), recordId: z.string(), studentName: z.string(),
-  kind: z.enum(["absence", "absence_correction", "recovery", "result", "result_correction"]),
+  kind: z.enum(["present", "late", "absence", "absence_correction", "recovery", "result", "result_correction"]),
   title: z.string().nullable(), eventAt: z.string(), createdAt: z.string(), updatedAt: z.string(), status, retryable: z.boolean(),
   // Managers only.
   recipient: z.string().optional(), reason: z.string().nullable().optional(),
@@ -57,6 +41,19 @@ export async function listMessages(value: unknown): Promise<FamilyResult<Message
   } as unknown as Database["public"]["Functions"]["list_parent_messages"]["Args"]);
   const parsed = pageSchema.safeParse(data);
   return error || !parsed.success ? unavailable() : { ok: true, data: parsed.data };
+}
+
+const countsSchema = z.object({ sent: z.number(), failed: z.number(), waiting: z.number() });
+export type MessageCounts = z.infer<typeof countsSchema>;
+/** Parent messages sent, failed and waiting over the last 7 days. Managers only. */
+export async function getMessageCounts(academyId: unknown): Promise<FamilyResult<MessageCounts>> {
+  if (typeof academyId !== "string") return fail("validation", "Check the request and try again.");
+  const actor = await academyMember(academyId);
+  if (!actor) return forbidden();
+  const { data, error } = await actor.db.rpc("parent_message_counts", { p_academy_id: academyId });
+  if (error) return error.message === "forbidden" ? forbidden() : unavailable();
+  const parsed = countsSchema.safeParse(data);
+  return parsed.success ? { ok: true, data: parsed.data } : unavailable();
 }
 
 const retryInput = z.object({ academyId: z.guid(), messageId: z.guid() });

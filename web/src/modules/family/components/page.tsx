@@ -1,11 +1,11 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { SectionHeader } from "@/components/shared/section-header";
-import { SettingsSkeleton, SkeletonGroup, SkeletonHeader, SkeletonRow, SkeletonTable } from "@/components/shared/settings-skeleton";
+import { SettingsSkeleton, SkeletonHeader, SkeletonTable } from "@/components/shared/settings-skeleton";
 import { isAcademyManager, type AcademyEntry } from "@/modules/academies";
 import { AcademyGate } from "@/modules/auth";
 
 import { MessageLog, messageLogOptions } from "./message-log";
-import { DeliverySettings, messageSettingsOptions } from "./settings";
+import { DeliverySettings, DeliverySkeleton, messageSettingsOptions } from "./settings";
 
 /** Parent notifications: delivery readiness for managers, then the message log every staff role can see. */
 export function ParentNotificationsPage() {
@@ -33,10 +33,7 @@ function ParentNotificationsSkeleton({ manager }: { manager: boolean }) {
   return (
     <SettingsSkeleton label="Loading parent notifications">
       {manager && (
-        <SkeletonGroup title="w-36">
-          <SkeletonRow title="w-32" description="w-56" control="h-5 w-20 rounded-sm" />
-          <SkeletonRow title="w-16" description="w-48" control="h-5 w-12 rounded-sm" />
-        </SkeletonGroup>
+        <DeliverySkeleton />
       )}
       <div className="flex flex-col gap-2">
         <SkeletonHeader title="w-24" />

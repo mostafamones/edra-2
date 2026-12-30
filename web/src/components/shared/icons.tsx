@@ -1,5 +1,6 @@
 import { forwardRef, type ComponentProps, type FunctionComponent, type ForwardRefExoticComponent, type RefAttributes } from "react";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import { WhatsappOutlineIcon } from "./brands/outline";
 import {
   Add01Icon,
   Alert02Icon,
@@ -203,6 +204,7 @@ export const IconLockOpen = /*#__PURE__*/ createIcon(LockKeyholeOpenIcon);
 export const IconLogout = /*#__PURE__*/ createIcon(Logout01Icon);
 export const IconMapPin = /*#__PURE__*/ createIcon(Location01Icon);
 export const IconMessageCircle = /*#__PURE__*/ createIcon(Message01Icon);
+export const IconWhatsapp = /*#__PURE__*/ createIcon(WhatsappOutlineIcon);
 export const IconMicroscope = /*#__PURE__*/ createIcon(MicroscopeIcon);
 export const IconMinus = /*#__PURE__*/ createIcon(MinusSignIcon);
 export const IconMusic = /*#__PURE__*/ createIcon(MusicNote01Icon);
