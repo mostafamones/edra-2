@@ -1,8 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { redirect } from "@/lib/navigation";
-import { staffAcademyPath } from "@/lib/routing";
+import { SettingsEntry } from "@/routes/-components/settings-entry";
 
-/** The pre-split Enrollment address; keeps its query string. */
-export const Route = createFileRoute("/app/$academySlug/manage/academy/enrollment/")({
-  loader: ({ params: { academySlug }, location }) => redirect(staffAcademyPath(academySlug, `/manage/enrollment${location.searchStr}`)),
-});
+/** Settings open over the staff page they are chosen from; this address alone opens them over Home. */
+export const Route = createFileRoute("/app/$academySlug/manage/academy/enrollment/")({ component: SettingsEntry });

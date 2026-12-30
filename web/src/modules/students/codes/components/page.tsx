@@ -7,7 +7,7 @@ import { SettingsRow } from "@/components/shared/settings-row";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { SidePanel } from "@/components/shared/side-panel";
+import { StackedPage } from "@/components/shared/settings-stack";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { AcademyEntry } from "@/modules/academies";
@@ -105,7 +105,7 @@ export function StudentCodesRow({ academy }: { academy: AcademyEntry }) {
       </SettingsRow>
       <SettingsRow title="Code formats" description="Set code formats and generate codes in bulk.">
         {settings?.enabled ? (
-          <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>Manage<IconChevronRight data-icon="inline-end" /></Button>
+          <Button id="student-code-formats" type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>Manage<IconChevronRight data-icon="inline-end" /></Button>
         ) : (
           <Tooltip>
             {/* Disabled buttons don't receive pointer or focus events, so the wrapper carries the tooltip. */}
@@ -119,9 +119,9 @@ export function StudentCodesRow({ academy }: { academy: AcademyEntry }) {
         )}
       </SettingsRow>
       <SettingsRow title="Retired codes" description="Codes that were replaced or removed and can’t be reused.">
-        <Button type="button" variant="outline" size="sm" onClick={() => setRetiredOpen(true)}>View<IconChevronRight data-icon="inline-end" /></Button>
+        <Button id="student-retired-codes" type="button" variant="outline" size="sm" onClick={() => setRetiredOpen(true)}>View<IconChevronRight data-icon="inline-end" /></Button>
       </SettingsRow>
-      <SidePanel open={open} title="Code formats" onClose={() => setOpen(false)}>
+      <StackedPage open={open} title="Code formats" onClose={() => setOpen(false)}>
           <div className={cn("-mx-6 flex min-h-0 flex-1 flex-col divide-y [&>*]:px-6 [&>*]:py-6", FILLED_INPUTS)}>
             <div>{body}</div>
             {settings && structureQuery.data && (
@@ -133,14 +133,14 @@ export function StudentCodesRow({ academy }: { academy: AcademyEntry }) {
               />
             )}
           </div>
-        </SidePanel>
-      <SidePanel open={retiredOpen} title="Retired codes" onClose={() => setRetiredOpen(false)}>
+        </StackedPage>
+      <StackedPage open={retiredOpen} title="Retired codes" onClose={() => setRetiredOpen(false)}>
           {structureQuery.data ? (
             <RetiredStudentCodes academyId={academy.id} levelNames={structureQuery.data.levelNames} />
           ) : (
             <Skeleton className="h-40 w-full" />
           )}
-        </SidePanel>
+        </StackedPage>
     </>
   );
 }

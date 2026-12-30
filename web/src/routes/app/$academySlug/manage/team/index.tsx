@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { TeamPage } from "@/modules/staff";
+import { SettingsEntry } from "@/routes/-components/settings-entry";
 
-function Page() { return <TeamPage />; }
-
-export const Route = createFileRoute("/app/$academySlug/manage/team/")({ component: Page });
+/** Settings open over the staff page they are chosen from; this address alone opens them over Home. */
+export const Route = createFileRoute("/app/$academySlug/manage/team/")({ component: SettingsEntry });

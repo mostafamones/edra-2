@@ -1,7 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AccountSettings } from "@/modules/account";
+import { SettingsEntry } from "@/routes/-components/settings-entry";
 
-/** Personal settings are global; the academy layout only supplies the shell and already requires staff membership. */
-function Page() { return <AccountSettings staff page="profile" />; }
-
-export const Route = createFileRoute("/app/$academySlug/manage/account/")({ component: Page });
+/** Settings open over the staff page they are chosen from; this address alone opens them over Home. */
+export const Route = createFileRoute("/app/$academySlug/manage/account/")({ component: SettingsEntry });

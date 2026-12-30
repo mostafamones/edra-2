@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useImperativeHandle, type Ref } from "react";
 const mocks = vi.hoisted(() => ({ search: vi.fn(), push: vi.fn(), closeMobile: vi.fn(), auth: vi.fn(), index: vi.fn(), create: vi.fn(), move: vi.fn(), toast: vi.fn(), live: vi.fn(), team: vi.fn(), startConcern: vi.fn(), direct: vi.fn(), endSession: vi.fn(), checkIn: vi.fn(), invite: vi.fn(), schedule: vi.fn(), role: vi.fn(), codeSettings: vi.fn(), codePreview: vi.fn(), codeGenerate: vi.fn() }));
 const enrollment = vi.hoisted(() => ({ settings: vi.fn(), clipboard: vi.fn(), inScope: vi.fn() }));
-vi.mock("@/lib/navigation", () => ({ usePathname: () => "/academy", useRouter: () => ({ push: mocks.push }) }));
+vi.mock("@/lib/navigation", () => ({ usePathname: () => "/academy", useRouter: () => ({ push: mocks.push }), useSettingsSection: () => null }));
 vi.mock("./actions", () => ({ searchAcademy: mocks.search }));
 vi.mock("@/modules/auth", () => ({ useAuth: mocks.auth, useAcademyScope: () => enrollment.inScope }));
 vi.mock("sonner", () => ({ toast: { success: mocks.toast, error: vi.fn() } }));
@@ -44,7 +44,6 @@ vi.mock("@/modules/sessions", async (original) => ({ ...(await original<typeof i
   return <><button onClick={onBack}>Back to search</button><button onClick={() => onBusyChange(true)}>Start test request</button><button onClick={() => onBusyChange(false)}>Finish test request</button></>;
 } }));
 import { SearchMenu } from "./menu";
-beforeAll(async () => { await import("./dialog"); }, 30_000);
 const nour = { id: "nour", name: "Nour Online", phone: "+201012345678", parentPhone: "+201112345678", levelId: "sec-1", trackId: null, groupId: null, placement: "Secondary 1", archived: false, version: 3 };
 beforeEach(() => {
   vi.clearAllMocks();
@@ -170,7 +169,7 @@ async function openAndType(value: string) {
 }
 it("warms the student index at launch, before the menu opens, and answers locally before the server", async () => {
   render(<QueryClientProvider client={new QueryClient()}><SearchMenu platform="staff" /></QueryClientProvider>);
-  await waitFor(() => expect(mocks.index).toHaveBeenCalledWith({ academyId: "academy-id", page: 0 }, expect.anything()), { timeout: 4000 });
+  await waitFor(() => expect(mocks.index).toHaveBeenCalledWith({ academyId: "academy-id", page: 0 }, expect.anything()));
   expect(screen.queryByRole("dialog")).toBeNull();
   mocks.search.mockReturnValue(new Promise(() => {}));
   fireEvent.click(screen.getByRole("button", { name: "Search and commands" }));
@@ -279,7 +278,7 @@ it("shows no student data from an index read for the previous academy", async ()
   mocks.index.mockReturnValueOnce(new Promise(resolve => { late = resolve; }));
   const client = new QueryClient();
   const view = render(<QueryClientProvider client={client}><SearchMenu platform="staff" /></QueryClientProvider>);
-  await waitFor(() => expect(mocks.index).toHaveBeenCalledTimes(1), { timeout: 4000 });
+  await waitFor(() => expect(mocks.index).toHaveBeenCalledTimes(1));
   mocks.auth.mockReturnValue({ user: { id: "user" }, loading: false, activeAcademy: { id: "other-id", name: "Other", slug: "other", role: "admin" } });
   mocks.index.mockResolvedValue({ ok: true, data: { academicYearId: "year-2", total: 0, nextPage: null, rows: [] } });
   view.rerender(<QueryClientProvider client={client}><SearchMenu platform="staff" /></QueryClientProvider>);

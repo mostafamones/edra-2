@@ -1,9 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { redirect } from "@/lib/navigation";
+import { SettingsEntry } from "@/routes/-components/settings-entry";
 
-import { staffAcademyPath } from "@/lib/routing";
-
-// Bookings register students directly; there is no review queue. Keep older links working.
-
-
-export const Route = createFileRoute("/app/$academySlug/manage/bookings/review/")({ loader: async ({ params: { academySlug }, parentMatchPromise }) => (await parentMatchPromise).loaderData?.status === "ok" ? redirect(staffAcademyPath(academySlug, "/manage/bookings")) : undefined });
+/** Settings open over the staff page they are chosen from; this address alone opens them over Home. */
+export const Route = createFileRoute("/app/$academySlug/manage/bookings/review/")({ component: SettingsEntry });
