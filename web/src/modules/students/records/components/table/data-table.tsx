@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { memo, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { flexRender, type Column, type Row, type Table as TanstackTable } from "@tanstack/react-table";
 import { cn } from "cn";
 
@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { SortDescriptor } from "../../list-params";
 import type { StudentRecordRow } from "../../types";
 import { COLUMN_LABELS, COLUMN_WIDTHS, isDataColumn, RESIZE_STEP, SELECT_COLUMN } from "../../table/config";
-import { clampTrade, fitWidths } from "../../table/layout";
+import { clampTrade } from "../../table/layout";
 import { HeaderMenu } from "./header-menu";
 import { StudentRowMenu, type RowActions } from "./row-menu";
 
@@ -41,42 +41,37 @@ export function StudentsDataTable({ empty, ...props }: Props) {
   return <PopulatedTable {...props} />;
 }
 
-/** Owns the container measurement so the observer attaches whenever the table mounts after an empty state. */
+/** Owns the container refs so column resizing reads live geometry on demand without a ResizeObserver. */
 function PopulatedTable({ table, sorts, onSortsChange, loading, fetching, skeletonRows, isSelected, rowActions, rowHref, onOpen }: Omit<Props, "empty">) {
   const containerRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLTableElement>(null);
-  const [available, setAvailable] = useState(0);
   const [guideHeight, setGuideHeight] = useState(0);
   const columns = table.getVisibleLeafColumns();
   const rows = table.getRowModel().rows;
 
-  useLayoutEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-    const measure = () => setAvailable(container.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
-
-  const { widths, scale } = fitWidths(
-    columns.map((column) => ({ size: column.getSize(), fixed: !isDataColumn(column.id) })),
-    available,
-  );
+  const fixedPx = columns.reduce((sum, column) => sum + (isDataColumn(column.id) ? 0 : column.getSize()), 0);
+  const weights = columns.reduce((sum, column) => sum + (isDataColumn(column.id) ? column.getSize() : 0), 0);
+  const readScale = () => {
+    const available = containerRef.current?.clientWidth ?? 0;
+    if (weights <= 0 || available <= 0) return 1;
+    return Math.max(0, available - fixedPx) / weights;
+  };
 
   return (
     <div ref={containerRef} className="min-w-0 overflow-hidden">
       <Table
         ref={tableRef}
         aria-busy={loading || fetching || undefined}
-        className="table-fixed"
-        style={available ? { width: available } : undefined}
+        className="w-full table-fixed"
       >
         <colgroup>
-          {columns.map((column, index) => (
-            <col key={column.id} style={available ? { width: widths[index] } : undefined} />
-          ))}
+          {columns.map((column) => {
+            const size = column.getSize();
+            const width = !isDataColumn(column.id) || weights <= 0
+              ? `${size}px`
+              : `calc((100% - ${fixedPx}px) * ${size / weights})`;
+            return <col key={column.id} style={{ width }} />;
+          })}
         </colgroup>
         <TableHeader>
           {table.getHeaderGroups().map((group) => (
@@ -103,13 +98,12 @@ function PopulatedTable({ table, sorts, onSortsChange, loading, fetching, skelet
                       />
                     ) : flexRender(header.column.columnDef.header, header.getContext())}
                   </div>
-                  {available > 0 && header.column.getCanResize() && next?.getCanResize() && (
+                  {header.column.getCanResize() && next?.getCanResize() && (
                     <ResizeHandle
                       column={header.column}
                       next={next}
                       table={table}
-                      width={widths[index]}
-                      scale={scale}
+                      readScale={readScale}
                       guideHeight={guideHeight}
                       onResizeStart={() => setGuideHeight(tableRef.current?.offsetHeight ?? 0)}
                     />
@@ -214,10 +208,8 @@ type HandleProps = {
   /** The column to the right, which gives or takes the width. */
   next: Column<StudentRecordRow, unknown>;
   table: TanstackTable<StudentRecordRow>;
-  /** Rendered width in pixels. */
-  width: number;
-  /** Rendered pixels per lesson of column size. */
-  scale: number;
+  /** Reads rendered pixels per unit of data column size on demand. */
+  readScale: () => number;
   guideHeight: number;
   onResizeStart: () => void;
 };
@@ -232,14 +224,14 @@ const sized = (column: Column<StudentRecordRow, unknown>) => {
  * column, within both columns' limits. During a drag a guide line spans the table where the boundary
  * will land.
  */
-function ResizeHandle({ column, next, table, width, scale, guideHeight, onResizeStart }: HandleProps) {
-  const [drag, setDrag] = useState<{ startX: number; delta: number } | null>(null);
+function ResizeHandle({ column, next, table, readScale, guideHeight, onResizeStart }: HandleProps) {
+  const [drag, setDrag] = useState<{ startX: number; delta: number; scale: number } | null>(null);
   const current = sized(column);
   const neighbour = sized(next);
   const label = isDataColumn(column.id) ? COLUMN_LABELS[column.id] : column.id;
   /** Clamped size change for a boundary move of `pixels`. */
-  const trade = (pixels: number) => (scale > 0 ? clampTrade(current, neighbour, pixels / scale) : 0);
-  const offset = drag ? Math.round(trade(drag.delta) * scale) : 0;
+  const trade = (pixels: number, scale: number) => (scale > 0 ? clampTrade(current, neighbour, pixels / scale) : 0);
+  const offset = drag ? Math.round(trade(drag.delta, drag.scale) * drag.scale) : 0;
 
   function commit(delta: number) {
     if (delta === 0) return;
@@ -256,7 +248,7 @@ function ResizeHandle({ column, next, table, width, scale, guideHeight, onResize
     event.stopPropagation();
     event.currentTarget.setPointerCapture(event.pointerId);
     onResizeStart();
-    setDrag({ startX: event.clientX, delta: 0 });
+    setDrag({ startX: event.clientX, delta: 0, scale: readScale() });
   }
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
@@ -265,17 +257,18 @@ function ResizeHandle({ column, next, table, width, scale, guideHeight, onResize
 
   function onPointerUp() {
     if (!drag) return;
-    commit(trade(drag.delta));
+    commit(trade(drag.delta, drag.scale));
     setDrag(null);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const scale = readScale();
     const step = (event.shiftKey ? RESIZE_STEP * 5 : RESIZE_STEP) * scale;
     const keys: Record<string, () => void> = {
-      ArrowLeft: () => commit(trade(-step)),
-      ArrowRight: () => commit(trade(step)),
-      Home: () => commit(trade(-Infinity)),
-      End: () => commit(trade(Infinity)),
+      ArrowLeft: () => commit(trade(-step, scale)),
+      ArrowRight: () => commit(trade(step, scale)),
+      Home: () => commit(trade(-Infinity, scale)),
+      End: () => commit(trade(Infinity, scale)),
       Enter: () => column.resetSize(),
     };
     const action = keys[event.key];
@@ -285,13 +278,14 @@ function ResizeHandle({ column, next, table, width, scale, guideHeight, onResize
     action();
   }
 
+  const size = Math.round(column.getSize());
   return (
     <div
       role="separator"
       aria-orientation="vertical"
       aria-label={`Resize ${label} column`}
-      aria-valuenow={width}
-      aria-valuetext={`${width} pixels`}
+      aria-valuenow={size}
+      aria-valuetext={`${size} pixels`}
       title="Drag to resize · double-click to reset"
       tabIndex={0}
       onPointerDown={onPointerDown}

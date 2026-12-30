@@ -115,10 +115,13 @@ function Timeline({ data, days }: { data: StudentActivity; days: number }) {
   useEffect(() => {
     const element = trackRef.current;
     if (!element) return;
-    const measure = () => { if (element.clientWidth > 0) setTrackWidth(element.clientWidth); };
-    measure();
+    const commit = (width: number) => { if (width > 0) setTrackWidth((current) => (current === width ? current : width)); };
+    commit(element.clientWidth);
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      commit(entry ? Math.round(entry.contentRect.width) : element.clientWidth);
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
