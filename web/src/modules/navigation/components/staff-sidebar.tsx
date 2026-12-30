@@ -12,7 +12,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
@@ -94,36 +93,34 @@ const WorkspaceNavigation = memo(function WorkspaceNavigation({ pathname, role, 
           <SidebarMenu>
             {link("/app")}
             {link("/app/calendar")}
+            <WorkspaceGroup label="Classes">
+              {link("/app/schedules", { also: ["/app/attendance"] })}
+              {link("/app/students")}
+            </WorkspaceGroup>
+            <WorkspaceGroup label="Learning">
+              {link("/app/content")}
+              {link("/app/assessments", { also: ASSESSMENT_PATHS })}
+              {canViewStaffItem(questionBank, role) && link("/app/question-bank", { badge: <SidebarMenuBadge className={`${LATE_FADE} group-data-[collapsible=icon]:flex`}><Badge variant="secondary" className="h-4 px-1.5 text-[10px]">BETA</Badge></SidebarMenuBadge> })}
+            </WorkspaceGroup>
+            <WorkspaceGroup label="Communication">
+              {link("/app/announcements", { badge: unread > 0 ? <SidebarMenuBadge className={`${LATE_FADE} group-data-[collapsible=icon]:flex`} aria-label={`${unread} unread announcements`}>{unread}</SidebarMenuBadge> : undefined })}
+            </WorkspaceGroup>
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>
-      <WorkspaceGroup label="Classes">
-        {link("/app/schedules", { also: ["/app/attendance"] })}
-        {link("/app/students")}
-      </WorkspaceGroup>
-      <WorkspaceGroup label="Learning">
-        {link("/app/content")}
-        {link("/app/assessments", { also: ASSESSMENT_PATHS })}
-        {canViewStaffItem(questionBank, role) && link("/app/question-bank", { badge: <SidebarMenuBadge className={`${LATE_FADE} group-data-[collapsible=icon]:flex`}><Badge variant="secondary" className="h-4 px-1.5 text-[10px]">BETA</Badge></SidebarMenuBadge> })}
-      </WorkspaceGroup>
-      <WorkspaceGroup label="Communication">
-        {link("/app/announcements", { badge: unread > 0 ? <SidebarMenuBadge className={`${LATE_FADE} group-data-[collapsible=icon]:flex`} aria-label={`${unread} unread announcements`}>{unread}</SidebarMenuBadge> : undefined })}
-      </WorkspaceGroup>
     </>
   );
 });
 
 function WorkspaceGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <SidebarGroup className="py-0.5">
-      <SidebarGroupLabel className="text-sidebar-foreground/80 dark:text-sidebar-foreground/70">
+    <>
+      <SidebarMenuItem className="px-2 pt-2 first:pt-0">
         {/* The label fades across the whole collapse; its text waits on expand so it never shows squeezed. */}
-        <span className={`truncate ${LATE_FADE}`}>{label}</span>
-      </SidebarGroupLabel>
-      <SidebarGroupContent>
-        <SidebarMenu>{children}</SidebarMenu>
-      </SidebarGroupContent>
-    </SidebarGroup>
+        <span className={`block truncate text-xs font-medium text-sidebar-foreground/80 ${LATE_FADE}`}>{label}</span>
+      </SidebarMenuItem>
+      {children}
+    </>
   );
 }
 
