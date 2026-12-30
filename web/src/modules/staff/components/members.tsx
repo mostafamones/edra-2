@@ -48,7 +48,7 @@ const STATUS_OPTIONS = [
 ];
 
 /** One card per section, its rows split by dividers like a settings group. */
-const LIST = "divide-y divide-border/60 overflow-hidden rounded-lg bg-card";
+const LIST = "divide-y divide-border/60 overflow-hidden rounded-lg border bg-transparent";
 
 export function TeamMembers({ academy, userId, canManage }: {
   academy: AcademyEntry;
@@ -96,13 +96,13 @@ export function TeamMembers({ academy, userId, canManage }: {
       {!settled ? (
         <div role="status" aria-label="Loading team" className="flex flex-col gap-8">
           <div aria-hidden="true" className="flex flex-col gap-2">
-            <div className="flex h-8 items-center px-2"><Skeleton className="h-4 w-20" /></div>
-            <CardsSkeleton count={4} />
+            <div className="flex h-6 items-center"><Skeleton className="h-4 w-20" /></div>
+            <CardsSkeleton count={4} rows="members" />
           </div>
           {canManage && (
             <div aria-hidden="true" className="flex flex-col gap-2">
-              <div className="flex h-8 items-center justify-between px-2"><Skeleton className="h-4 w-24" /><Skeleton className="size-8" /></div>
-              <CardsSkeleton count={2} />
+              <div className="flex h-9 items-center justify-between"><Skeleton className="h-4 w-24" /><Skeleton className="size-8" /></div>
+              <CardsSkeleton count={2} rows="invitations" />
             </div>
           )}
         </div>
@@ -157,7 +157,7 @@ function Panel<T>({ query, label, empty, children }: {
 }) {
   if (query.isPending && !query.isError) {
     return (
-      <div role="status" aria-label={`Loading ${label}`}><CardsSkeleton count={3} /></div>
+      <div role="status" aria-label={`Loading ${label}`}><CardsSkeleton count={3} rows={label === "invitations" ? "invitations" : "members"} /></div>
     );
   }
   return (
@@ -178,16 +178,17 @@ function Panel<T>({ query, label, empty, children }: {
 }
 
 /** Placeholders shaped like `MemberCard` and `InvitationCard`: avatar beside name and role badge, then phone. */
-function CardsSkeleton({ count }: { count: number }) {
+/** Mirrors the loaded rows: a member's name sits in its 24px preview button, an invitation's phone in plain 20px text. */
+function CardsSkeleton({ count, rows }: { count: number; rows: "members" | "invitations" }) {
   return (
     <ul aria-hidden="true" className={LIST}>
       {Array.from({ length: count }, (_, key) => (
         <li key={key}>
           <div className="flex items-center gap-3 px-4 py-3">
             <Skeleton className="size-11 shrink-0 rounded-full" />
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <Skeleton className="h-3.5 w-36" />
-              <Skeleton className="h-3 w-48" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className={cn("flex items-center", rows === "members" ? "h-6" : "h-5")}><Skeleton className="h-3.5 w-36" /></div>
+              <div className="flex h-5 items-center"><Skeleton className="h-3 w-48" /></div>
             </div>
           </div>
         </li>

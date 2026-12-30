@@ -199,11 +199,6 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
         icon: "questionBank",
       },
       {
-        label: "Announcements",
-        href: "/app/announcements",
-        icon: "announcements",
-      },
-      {
         label: "Marking queue",
         href: "/app/marking",
         icon: "marking",
@@ -232,6 +227,16 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
           ],
           actions: ["Open a result, publish complete marks, or correct a published result."],
         },
+      },
+    ],
+  },
+  {
+    label: "Communication",
+    items: [
+      {
+        label: "Announcements",
+        href: "/app/announcements",
+        icon: "announcements",
       },
     ],
   },

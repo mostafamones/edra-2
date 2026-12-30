@@ -17,22 +17,31 @@ import { NotificationBell } from "@/modules/notifications";
 
 import { useCanonicalHref } from "../use-routing";
 
-/** Portal footer; the collapsed sidebar keeps just the account trigger. */
+/** Portal footer; the collapsed sidebar keeps Manage (staff) above the account trigger, sliding between the two layouts. */
 export function PortalFooter({ portal = "staff" }: { portal?: "staff" | "student" }) {
   const href = useCanonicalHref();
   const { setOpenMobile } = useSidebar();
 
+  const staff = portal === "staff";
+  // Absolutely placed so collapsing slides Manage up above the account trigger on the GPU compositor. In the collapsed rail
+  // the footer is 2rem wide, so the account trigger stays anchored at end-0 and Manage moves by a fixed offset.
+  // Same duration and curve as the sidebar's width, so both buttons move with the rail as one motion.
+  const slide = "absolute transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none";
   return (
-    <div className="flex items-center gap-0 rounded-lg py-1 group-data-[collapsible=icon]:justify-center">
-      {portal === "staff" && <Button asChild variant="ghost" size="icon" className="text-sidebar-foreground/90 dark:text-sidebar-foreground/75 group-data-[collapsible=icon]:hidden" aria-label="Manage">
+    <div className={`relative h-11 transition-[height] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none ${staff ? "group-data-[collapsible=icon]:h-[5.5rem]" : ""}`}>
+      {staff && <Button asChild variant="ghost" size="icon" className={`${slide} start-0 bottom-1 text-sidebar-foreground/90 group-data-[collapsible=icon]:-translate-y-11 ltr:group-data-[collapsible=icon]:-translate-x-0.5 rtl:group-data-[collapsible=icon]:translate-x-0.5 dark:text-sidebar-foreground/75`} aria-label="Manage">
         <Link href={href("/app/manage/academy")} onClick={() => setOpenMobile(false)}>
           <HugeiconsIcon icon={Settings01Icon} size={20} strokeWidth={1.5} aria-hidden="true" />
         </Link>
       </Button>}
-      {portal === "student" ? <StudentNotifications className="group-data-[collapsible=icon]:hidden" /> : <NotificationBell className="group-data-[collapsible=icon]:hidden" />}
-      <DeveloperModeButton className="group-data-[collapsible=icon]:hidden" />
-      <div className="flex-1 group-data-[collapsible=icon]:hidden" />
-      <ProfileMenu portal={portal} />
+      {/* Fades out at once on collapse and back in once Manage has slid clear, so the two never overlap. */}
+      <div className={`absolute inset-y-0 flex items-center transition-[opacity,visibility] delay-150 duration-150 group-data-[collapsible=icon]:invisible group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:delay-0 group-data-[collapsible=icon]:duration-75 motion-reduce:transition-none ${staff ? "start-9" : "start-0"}`}>
+        {staff ? <NotificationBell /> : <StudentNotifications />}
+        <DeveloperModeButton />
+      </div>
+      <span className="absolute end-0 bottom-1.5 flex">
+        <ProfileMenu portal={portal} />
+      </span>
     </div>
   );
 }
