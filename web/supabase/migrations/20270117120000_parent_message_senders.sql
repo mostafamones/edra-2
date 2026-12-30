@@ -436,7 +436,8 @@ begin
   if not edra_private.parent_sender_editor(p_academy_id) then raise exception using errcode = 'P0001', message = 'forbidden'; end if;
   if p_kind is null or (p_edra_option is not null and p_edra_option not between 1 and 10)
     or (p_own_name is null) <> (p_own_language is null)
-    or (p_own_name is not null and (p_own_name !~ '^[a-z0-9_]{1,512}$' or p_own_language !~ '^[a-z]{2,3}(_[A-Z]{2})?$')) then
+    or (p_own_name is not null and (length(p_own_name) not between 1 and 512 or p_own_name !~ '^[a-z0-9_]+$'
+      or p_own_language !~ '^[a-z]{2,3}(_[A-Z]{2})?$')) then
     raise exception using errcode = 'P0001', message = 'validation';
   end if;
   if p_own_name is not null and not exists (select 1 from public.parent_message_senders where academy_id = p_academy_id and phone_number_id is not null) then
