@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import type { HugeiconsIcon } from "@hugeicons/react";
+import { WhatsappOutlineIcon } from "@/components/shared/brands/outline";
 import {
   AssignmentsIcon,
   Book02Icon,
@@ -33,6 +34,7 @@ export const STAFF_SIDEBAR_ICONS: Record<string, SidebarIcon> = {
   "/app": Home07Icon,
   "/app/calendar": Calendar03Icon,
   "/app/announcements": Megaphone01Icon,
+  "/app/messages": WhatsappOutlineIcon,
   "/app/students": StudentsIcon,
   "/app/students?groups=open": UserGroupIcon,
   "/app/schedules": TeachingIcon,

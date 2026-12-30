@@ -1,4 +1,4 @@
-import { IconChartBar as BarChart3, IconBell as Bell, IconBook as BookOpen, IconBuilding as Building2, IconCalendar as CalendarDays, IconCalendarClock as CalendarClock, IconClipboardCheck as ClipboardCheck, IconClipboardList as ClipboardList, IconFilePencil as FilePenLine, IconFileText as FileText, IconSchool as GraduationCap, IconHome as House, IconId as IdCard, IconUserPlus as UserPlus, IconBooks as Library, IconListCheck as ListChecks, IconSitemap as Network, IconZoomCheck as SearchCheck, IconSettings as Settings, IconTicket as Ticket, IconUserCog as UserCog, IconAdjustmentsHorizontal as Sliders, IconLock as Lock, IconUser as UserRound, IconUsers as Users, IconUsersGroup as UsersRound, type Icon } from "@/components/shared/icons";
+import { IconChartBar as BarChart3, IconBell as Bell, IconBook as BookOpen, IconBuilding as Building2, IconCalendar as CalendarDays, IconCalendarClock as CalendarClock, IconClipboardCheck as ClipboardCheck, IconClipboardList as ClipboardList, IconFilePencil as FilePenLine, IconFileText as FileText, IconSchool as GraduationCap, IconHome as House, IconId as IdCard, IconUserPlus as UserPlus, IconBooks as Library, IconListCheck as ListChecks, IconWhatsapp as Whatsapp, IconSitemap as Network, IconZoomCheck as SearchCheck, IconSettings as Settings, IconTicket as Ticket, IconUserCog as UserCog, IconAdjustmentsHorizontal as Sliders, IconLock as Lock, IconUser as UserRound, IconUsers as Users, IconUsersGroup as UsersRound, type Icon } from "@/components/shared/icons";
 
 import type { AcademyRole } from "@/modules/academies/roles";
 
@@ -18,6 +18,7 @@ export const NAV_ICONS = {
   exams: FileText,
   marking: ClipboardCheck,
   results: BarChart3,
+  whatsapp: Whatsapp,
   announcements: Bell,
   access: Ticket,
   settings: Settings,
@@ -199,11 +200,6 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
         icon: "questionBank",
       },
       {
-        label: "Announcements",
-        href: "/app/announcements",
-        icon: "announcements",
-      },
-      {
         label: "Marking queue",
         href: "/app/marking",
         icon: "marking",
@@ -232,6 +228,22 @@ export const STAFF_GROUPS: readonly NavGroup[] = [
           ],
           actions: ["Open a result, publish complete marks, or correct a published result."],
         },
+      },
+    ],
+  },
+  {
+    label: "Communication",
+    items: [
+      {
+        label: "Announcements",
+        href: "/app/announcements",
+        icon: "announcements",
+      },
+      {
+        label: "Parent updates",
+        href: "/app/messages",
+        icon: "whatsapp",
+        roles: ["owner", "head_admin", "admin"],
       },
     ],
   },
