@@ -22,11 +22,16 @@ export function LabelOverflow({ labels, className, trailing }: { labels: readonl
     // A trailing control sits right after the badges, so it shares their width (plus the 4px gap).
     const measure = () => setOverflowing(needed.offsetWidth + (tail.current ? tail.current.offsetWidth + 4 : 0) > available.clientWidth);
     measure();
-    const observer = new ResizeObserver(measure);
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; measure(); });
+    };
+    const observer = new ResizeObserver(schedule);
     observer.observe(available);
     observer.observe(needed);
     if (tail.current) observer.observe(tail.current);
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); if (frame) cancelAnimationFrame(frame); };
   }, [hasLabels]);
 
   if (!hasLabels && !trailing) return null;
