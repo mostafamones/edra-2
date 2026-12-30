@@ -13,6 +13,7 @@ import { SectionHeader } from "@/components/shared/section-header";
 import { SettingsSkeleton, SkeletonHeader } from "@/components/shared/settings-skeleton";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { unwrapContent } from "../types";
 import { issueCoupon } from "./actions";
@@ -93,16 +94,16 @@ function CouponWorkspace({ academy }: { academy: AcademyEntry }) {
 
   return <>
     <HeaderActions>
-      <Button disabled={!scope || !types.length} onClick={() => openGenerate()}>
+      <Button id="coupon-new-batch" disabled={!scope || !types.length} onClick={() => openGenerate()}>
         <HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} aria-hidden="true" />New batch
       </Button>
     </HeaderActions>
-    {!settled ? <CouponsSkeleton /> : <QueryContent query={options} label="coupon settings" isEmpty={() => false} emptyTitle="No coupon settings">{() => (
+    {!settled ? <CouponsSkeleton manager={academy.role !== "instructor"} /> : <QueryContent query={options} label="coupon settings" isEmpty={() => false} emptyTitle="No coupon settings">{() => (
       <div className="flex flex-col gap-8">
         <section aria-labelledby="coupon-types-title" className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3 px-2">
             <h2 id="coupon-types-title" className="text-base font-semibold">Coupon types</h2>
-            {manager && scope && <Button variant="ghost" size="sm" className="-me-2 text-muted-foreground" onClick={() => setManaging(true)}>Manage</Button>}
+            {manager && scope && <Button id="coupon-types-manage" variant="ghost" size="sm" className="-me-2 text-muted-foreground" onClick={() => setManaging(true)}>Manage</Button>}
           </div>
           {!scope ? <p className="px-2 text-sm text-muted-foreground">No open academic year</p>
             : !types.length ? <p className="px-2 text-sm text-muted-foreground">No coupon types</p>
@@ -170,23 +171,29 @@ function CouponWorkspace({ academy }: { academy: AcademyEntry }) {
   </>;
 }
 
-function CouponsSkeleton() {
+/** Mirrors the loaded page: the types header holds Manage for managers, tickets are 10rem tall, and batches have no search. */
+function CouponsSkeleton({ manager }: { manager: boolean }) {
   return (
     <SettingsSkeleton label="Loading coupons">
       <div className="flex flex-col gap-3">
-        <SkeletonHeader title="w-28" action="h-5 w-16 rounded-sm" />
-        <div className="flex gap-3 overflow-hidden">
-          {[0, 1, 2].map(key => <Skeleton key={key} className="h-[9.5rem] w-56 shrink-0 rounded-[1.25rem]" />)}
+        <div className={cn("flex items-center justify-between gap-3 px-2", manager ? "h-8" : "h-6")}>
+          <Skeleton className="h-4 w-28" />
+          {manager && <Skeleton className="h-5 w-16 rounded-sm" />}
+        </div>
+        <div className="flex gap-3 overflow-hidden pb-1">
+          {[0, 1, 2].map(key => <Skeleton key={key} className="h-40 w-56 shrink-0 rounded-[1.25rem]" />)}
         </div>
       </div>
       <div className="flex flex-col gap-3">
         <SkeletonHeader title="w-20" />
-        <Skeleton className="h-9 w-full" />
-        <div className="divide-y divide-border/60 overflow-hidden rounded-lg bg-card">
+        <div className="divide-y divide-border/60 overflow-hidden rounded-lg border bg-transparent">
           {["w-40", "w-32", "w-36", "w-28"].map(title => (
             <div key={title} className="flex items-center gap-3 px-4 py-3">
               <Skeleton className="size-10 shrink-0 rounded-[0.85rem]" />
-              <div className="flex min-w-0 flex-1 flex-col gap-1.5"><Skeleton className={`h-4 ${title}`} /><Skeleton className="h-3 w-48" /></div>
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <div className="flex h-5 items-center"><Skeleton className={`h-3.5 ${title}`} /></div>
+                <div className="flex h-4 items-center"><Skeleton className="h-3 w-48" /></div>
+              </div>
               <Skeleton className="h-3 w-14" />
             </div>
           ))}

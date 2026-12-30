@@ -1,5 +1,6 @@
 import { forwardRef, type AnchorHTMLAttributes, type MouseEvent } from 'react'
-import { Link as RouterLink, useRouter, type LinkProps } from '@tanstack/react-router'
+import { Link as RouterLink, useLocation, useRouter, type LinkProps } from '@tanstack/react-router'
+import { settingsNavigation } from '@/lib/routing'
 import { legacyDocumentPath } from '@/lib/document-navigation'
 import { rememberCrumb } from '@/components/shared/breadcrumb-title'
 
@@ -25,6 +26,16 @@ const Link = forwardRef<HTMLAnchorElement, Props>(function Link({ href, replace,
   if ((absolute && (!target || target.origin !== origin)) || legacyDocumentPath(internal)) return <a {...props} href={value} ref={ref} />
   // Router's typed `to` cannot express Edra's public hrefs; buildLocation parses `href` through the rewrite.
   const link = { ...props, href: internal, replace, resetScroll: scroll, preload: prefetch === false ? false : prefetch ? 'intent' : undefined } as unknown as LinkProps
+  if (SETTINGS_PATH.test(internal)) return <SettingsLink link={link} internal={internal} ref={ref} />
   return <RouterLink {...link} ref={ref} />
+})
+
+const SETTINGS_PATH = /^\/[^/?#]+\/manage(?:[/?#]|$)/
+/** Settings links open over the page they are clicked on, so they follow the current location. */
+const SettingsLink = forwardRef<HTMLAnchorElement, { link: LinkProps; internal: string }>(function SettingsLink({ link, internal }, ref) {
+  const current = useLocation({ select: location => location.publicHref })
+  const url = new URL(current, 'http://localhost')
+  const settings = settingsNavigation(internal, { pathname: url.pathname, search: url.search })
+  return <RouterLink {...({ ...link, href: settings?.href ?? internal, mask: settings?.mask } as LinkProps)} ref={ref} />
 })
 export default Link

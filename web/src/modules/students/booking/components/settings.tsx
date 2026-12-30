@@ -6,7 +6,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, Copy01Icon, Tick02Icon, ViewIcon } from "@hugeicons/core-free-icons";
 import { toast } from "sonner";
 
-import { IconChevronRight, IconRefresh } from "@/components/shared/icons";
+import { IconChevronDown, IconChevronRight, IconRefresh } from "@/components/shared/icons";
+import { cardVariant } from "@/components/shared/card-variant";
 import { SettingsGroup } from "@/components/shared/settings-group";
 import { SettingsRow as Row } from "@/components/shared/settings-row";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -16,8 +17,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { SidePanel } from "@/components/shared/side-panel";
+import { StackedPage } from "@/components/shared/settings-stack";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -211,11 +214,11 @@ function OfferingsSheet({ catalog, ...props }: { catalog: BookingCatalog } & Off
         {props.manage ? "Manage" : "View"}
         <IconChevronRight data-icon="inline-end" />
       </Button>
-      <SidePanel open={open} title="Levels and groups" onClose={() => setOpen(false)}>
+      <StackedPage open={open} title="Levels and groups" onClose={() => setOpen(false)}>
           {catalog.length === 0
             ? <p className="p-2 text-sm text-muted-foreground">No levels are offered.</p>
             : catalog.map((level) => <LevelOfferings key={level.id} level={level} {...props} />)}
-        </SidePanel>
+        </StackedPage>
     </>
   );
 }
@@ -237,15 +240,28 @@ function LevelOfferings({ level, value, manage, disabled, onToggle }: { level: B
   const reachable = (trackId: string | null) =>
     trackless ? !value.excludedLevelIds.includes(level.id) : trackId ? trackOffered(trackId) : level.tracks.some((track) => trackOffered(track.id));
   const control = { manage, disabled };
+  const [open, setOpen] = useState(false);
+  const offeredGroups = groups.filter((group) => !value.excludedGroupIds.includes(group.id)).length;
+  const offeredTracks = level.tracks.filter((track) => trackOffered(track.id)).length;
+  const summary = [
+    !trackless && `${offeredTracks} of ${level.tracks.length} tracks`,
+    groups.length > 0 && `${offeredGroups} of ${groups.length} groups`,
+  ].filter(Boolean).join(" · ");
   return (
-    <section className="overflow-hidden rounded-lg border bg-card">
-      <div className="flex min-h-12 items-center justify-between gap-4 px-4 py-2.5">
-        <h3 className="text-sm font-semibold">
-          {trackless ? <Label htmlFor={manage ? `booking-level-${level.id}` : undefined} className="font-semibold">{level.name}</Label> : level.name}
-        </h3>
-        {trackless && <Toggle id={`booking-level-${level.id}`} offered={!value.excludedLevelIds.includes(level.id)}
+    <Collapsible asChild open={open} onOpenChange={setOpen}>
+      <Card className={cn(cardVariant("border"), "gap-0 py-0")}>
+      <div className="flex min-h-12 items-center gap-2 pr-4">
+        <CollapsibleTrigger asChild>
+          <button type="button" className="flex min-h-12 min-w-0 flex-1 items-center gap-2 px-4 py-2.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50">
+            <IconChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} aria-hidden="true" />
+            <h3 className="truncate text-sm font-semibold">{level.name}</h3>
+            {summary && <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">{summary}</span>}
+          </button>
+        </CollapsibleTrigger>
+        {trackless && <Toggle id={`booking-level-${level.id}`} label={level.name} offered={!value.excludedLevelIds.includes(level.id)}
           onChange={(on) => onToggle("excludedLevelIds", level.id, on)} {...control} />}
       </div>
+      <CollapsibleContent>
       {!trackless && (
         <OfferingList title="Tracks">
           {level.tracks.map((track) => (
@@ -271,7 +287,9 @@ function LevelOfferings({ level, value, manage, disabled, onToggle }: { level: B
           })}
         </OfferingList>
       )}
-    </section>
+      </CollapsibleContent>
+      </Card>
+    </Collapsible>
   );
 }
 
@@ -298,9 +316,9 @@ function Offering({ id, label, meta, offered, muted, manage, disabled, onChange 
   );
 }
 
-function Toggle({ id, offered, manage, disabled, onChange }: { id: string; offered: boolean; manage: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
+function Toggle({ id, label, offered, manage, disabled, onChange }: { id: string; label?: string; offered: boolean; manage: boolean; disabled: boolean; onChange: (on: boolean) => void }) {
   return manage
-    ? <Switch id={id} checked={offered} disabled={disabled} onCheckedChange={onChange} />
+    ? <Switch id={id} aria-label={label} checked={offered} disabled={disabled} onCheckedChange={onChange} />
     : <Badge variant={offered ? "default" : "secondary"}>{offered ? "On" : "Off"}</Badge>;
 }
 

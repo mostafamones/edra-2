@@ -147,3 +147,62 @@ export function validateReturnDestination(value: unknown, platform: "staff" | "s
   } catch { return null; }
 }
 export function returnDestinationHref(destination: ReturnDestination) { return platformOrigin(destination.platform) + destination.path; }
+
+/** Settings sections, as the part of a `/manage/…` address after `/manage/`. They open over the current staff page. */
+export const SETTINGS_SECTIONS = ["academy", "academy/structure", "team", "ownership", "enrollment", "bookings", "access", "notifications", "account", "preferences", "security", "membership"] as const;
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+const LEGACY_SECTIONS: Record<string, SettingsSection> = { "": "academy", "academy/enrollment": "enrollment", "bookings/review": "bookings" };
+
+/** A `?settings=` value or the rest of a `/manage/` address as a known section, or null. */
+export function settingsSection(value: string | null | undefined): SettingsSection | null {
+  if (value == null) return null;
+  const rest = value.replace(/^\/+|\/+$/g, "");
+  if (rest in LEGACY_SECTIONS) return LEGACY_SECTIONS[rest];
+  return (SETTINGS_SECTIONS as readonly string[]).includes(rest) ? rest as SettingsSection : null;
+}
+
+/** The address bar's form of a settings section; the page underneath stays the router's real location. */
+export function settingsManagePath(slug: string, section: SettingsSection) {
+  return `${staffAcademyPath(slug)}/manage/${section}`;
+}
+
+/** The section a `/{slug}/manage/…` address names, or null. */
+export function manageSection(pathname: string): { slug: string; section: SettingsSection } | null {
+  const match = /^\/([^/]+)\/manage(?:\/(.*))?$/.exec(pathname);
+  const section = match && settingsSection(match[2] ?? "");
+  return match && section ? { slug: match[1], section } : null;
+}
+
+/**
+ * A settings link as a masked navigation: the router opens `?settings=` over the current page while the address
+ * bar shows `/{slug}/manage/…`. A reload unmasks to that address, which opens the section over Home.
+ */
+export function settingsNavigation(target: string, current: { pathname: string; search: string }) {
+  const href = settingsOverlayHref(target, current);
+  const url = new URL(target, "https://routing.invalid");
+  const entry = manageSection(url.pathname);
+  return href && entry ? { href, mask: { href: settingsManagePath(entry.slug, entry.section) + url.hash, unmaskOnReload: true } } : null;
+}
+
+/** Where a settings section opens when nothing is underneath it, such as a bookmarked `/manage/…` address. */
+export function settingsEntryPath(slug: string, section: SettingsSection) {
+  return `${staffAcademyPath(slug)}?settings=${encodeURIComponent(section)}`;
+}
+
+/**
+ * A `/{slug}/manage/…` link as the current staff page with `?settings=…`, so the page stays mounted under Settings.
+ * Returns null for any other link, or when the current page belongs to another academy.
+ */
+export function settingsOverlayHref(target: string, current: { pathname: string; search: string }): string | null {
+  const url = new URL(target, "https://routing.invalid");
+  if (url.origin !== "https://routing.invalid") return null;
+  const entry = manageSection(url.pathname);
+  if (!entry) return null;
+  const { slug, section } = entry;
+  if (current.pathname !== `/${slug}` && !current.pathname.startsWith(`/${slug}/`)) return null;
+  const page = /^\/[^/]+\/manage(?:\/|$)/.test(current.pathname) ? `/${slug}` : current.pathname;
+  const params = new URLSearchParams(current.search);
+  url.searchParams.forEach((value, key) => params.set(key, value));
+  params.set("settings", section);
+  return `${page}?${params.toString().replace(/%2F/g, "/")}${url.hash}`;
+}
