@@ -29,4 +29,3 @@ export function useSettingsChange(academyId: string) {
     onError: error => { if (isCurrent(academyId)) toast.error(error.message); },
   });
 }
-
