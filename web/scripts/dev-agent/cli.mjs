@@ -15,6 +15,7 @@ import {
   CALLBACK_PORT, EXIT, PORTS, UsageError, authorizeUrl, chooseServer, credentialPath, filterPersonas, isUuid, loadCredential, localOrigin,
   parseOptions, removeCredential, resolvePersona, sameCheckout, saveCredential, stateDir, studentOriginOf,
 } from "./lib.mjs";
+import { callbackCopy, callbackPage } from "../callback-page.mjs";
 
 const WEB = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const CALLBACK_HOST = "127.0.0.1";
@@ -253,7 +254,7 @@ async function authorize(options) {
       if (callback.pathname !== "/callback") { res.writeHead(404).end(); return; }
       const params = Object.fromEntries(callback.searchParams);
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" })
-        .end(`<!doctype html><title>Edra local agent</title><p>${params.code && params.state === state ? "Runner authorized. You can close this tab." : "Authorization did not complete."}</p>`);
+        .end(callbackPage({ app: "Edra local agent", ...callbackCopy({ ok: Boolean(params.code) && params.state === state, error: params.error }, { done: "Runner authorized", retry: "Run <code>authorize</code> again." }) }));
       clearTimeout(timer);
       done(params);
     });

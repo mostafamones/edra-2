@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { ConsentFailure, ConsentHeader, ConsentList, TerminalMark } from "@/modules/auth/components/consent";
 import { loadDevCliConsent } from "../-functions/dev-cli";
 
 // Developer data CLI consent (docs/technical/dev-data-cli.md). Local development app only.
@@ -23,26 +24,28 @@ function Consent() {
   const result = Route.useLoaderData();
   // Selection order is kept: the first selected academy is the CLI's default.
   const [runs, setRuns] = useState<string[]>([]);
+  if (result.status !== "ready") return <ConsentFailure message={FAILURES[result.status]} />;
   const toggle = (id: string, checked: boolean) => setRuns((current) => checked ? [...current.filter((run) => run !== id), id] : current.filter((run) => run !== id));
-  return <section>
-    <h1 className="text-2xl font-semibold">Connect developer CLI</h1>
-    {result.status === "ready" ? <form className="mt-6 space-y-5" action="/api/development/cli/authorize" method="post">
-      {result.fields.map(([key, value]) => <input key={key} name={key} type="hidden" value={value} />)}
-      <input name="run_ids" type="hidden" value={runs.join(",")} />
-      {result.runs.length > 0 ? <FieldSet>
-        <FieldLegend variant="label">Academies</FieldLegend>
-        <FieldGroup className="gap-3">
-          {result.runs.map((item) => <Field key={item.id} orientation="horizontal">
-            <Checkbox id={`dev-cli-${item.id}`} checked={runs.includes(item.id)} disabled={!runs.includes(item.id) && runs.length >= result.maxRuns}
-              onCheckedChange={(checked) => toggle(item.id, checked === true)} />
-            <FieldLabel htmlFor={`dev-cli-${item.id}`} className="font-normal">{item.academySlug}</FieldLabel>
-          </Field>)}
-        </FieldGroup>
-      </FieldSet> : <p role="status">No synthetic academies available.</p>}
-      <div className="flex justify-end gap-2">
-        <Button variant="outline" name="decision" value="deny" type="submit">Decline</Button>
-        <Button name="decision" value="allow" type="submit" disabled={!runs.length}>Connect</Button>
-      </div>
-    </form> : <p role="alert" className="mt-4">{FAILURES[result.status]}</p>}
-  </section>;
+  return <form className="space-y-6" action="/api/development/cli/authorize" method="post">
+    {result.fields.map(([key, value]) => <input key={key} name={key} type="hidden" value={value} />)}
+    <input name="run_ids" type="hidden" value={runs.join(",")} />
+    <ConsentHeader mark={<TerminalMark />} title="Connect developer CLI" />
+    {result.runs.length > 0 ? <ConsentList label="Academies" aside={`${runs.length}/${result.maxRuns}`} className="max-h-72 overflow-y-auto">
+      {result.runs.map((item) => {
+        const checked = runs.includes(item.id);
+        return <li key={item.id}>
+          <label htmlFor={`dev-cli-${item.id}`} className="flex cursor-pointer items-center gap-3 px-3 py-2.5 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50">
+            <Checkbox id={`dev-cli-${item.id}`} checked={checked} disabled={!checked && runs.length >= result.maxRuns}
+              onCheckedChange={(value) => toggle(item.id, value === true)} />
+            <span className="flex-1 truncate font-mono text-[0.8125rem]">{item.academySlug}</span>
+            {runs[0] === item.id && <Badge variant="secondary">Default</Badge>}
+          </label>
+        </li>;
+      })}
+    </ConsentList> : <p role="status" className="rounded-lg border px-3 py-6 text-center text-sm text-muted-foreground">No synthetic academies available.</p>}
+    <div className="grid gap-2">
+      <Button className="h-10" name="decision" value="allow" type="submit" disabled={!runs.length}>Connect</Button>
+      <Button variant="ghost" name="decision" value="deny" type="submit">Decline</Button>
+    </div>
+  </form>;
 }
