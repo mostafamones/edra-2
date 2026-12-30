@@ -13,7 +13,7 @@ const modules = import.meta.glob([
 
 describe("HTTP route method responses", () => {
   it("covers all 231 migrated handlers", () => {
-    expect(Object.keys(modules)).toHaveLength(231);
+    expect(Object.keys(modules)).toHaveLength(232);
   });
 
   it.each(["attendance", "results", "search", "academic-notes"])("exposes student %s as a read-only route", (name) => {
