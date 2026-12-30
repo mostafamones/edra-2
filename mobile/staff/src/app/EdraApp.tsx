@@ -50,7 +50,7 @@ import { StartSessionSheet } from '../features/sessions/screens/StartSessionScre
 import type { AppChrome, AppServices, EdraAppProps, ShellTab } from './contract.ts'
 import {
   AnnouncementsScreen, AssignmentsScreen, ComposeButton, ConcernRouteScreen, ConcernsScreen, ConversationRoute, ConversationScreen, CouponRouteScreen,
-  EditProfileScreen, ExamWorkspaceRoute, LearningRouteScreen, LearningScreen, NotificationsScreen, PhoneScreen, SessionLessons, SessionScreen,
+  DeleteAccountScreen, EditProfileScreen, ExamWorkspaceRoute, LearningRouteScreen, LearningScreen, NotificationsScreen, PhoneScreen, SessionLessons, SessionScreen,
   SettingsScreen, StudentForm, StudentProfile, StudentsActions, StudentsScreen, TeachingPageScreen, TeachingScreen, WorkspaceScreen,
 } from './screens.ts'
 import type { Chat } from '../features/home/api.ts'
@@ -640,6 +640,8 @@ function SignedInShell({ auth, scope, client, live, selection, services, chrome,
       ? <EditProfileScreen key={route.key} model={shell.account} api={shell.accountApi} platform={sessionsPlatform} onClose={() => shell.popAccount(index)} />
       : route.page === 'phone'
         ? <PhoneScreen key={route.key} model={shell.account} api={shell.accountApi} platform={sessionsPlatform} onChanged={() => void profile.load()} />
+        : route.page === 'delete'
+          ? <DeleteAccountScreen key={route.key} model={shell.account} api={shell.accountApi} platform={sessionsPlatform} onDeleted={shell.accountDeleted} />
         : <NotificationsScreen key={route.key} model={shell.account} permission={shell.pushPermission} platform={sessionsPlatform}
             onCheckPermission={() => void shell.refreshPush()}
             onRequestPermission={() => void nativePush.request().then(shell.setPushPermission)}

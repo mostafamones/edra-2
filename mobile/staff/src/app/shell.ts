@@ -433,6 +433,9 @@ export class Shell extends Model {
   }
 
   /** Settings' Sign out; also reachable with zero academies. This device's push token goes first (bounded). */
+  /** The server erased this account and its push devices and ended every session: only local sign-out remains. */
+  accountDeleted = () => void this.deps.auth.signOut()
+
   signOut = () => {
     if (!this.push) return void this.deps.auth.signOut()
     void this.push.unregister().catch(() => {}).finally(() => void this.deps.auth.signOut())

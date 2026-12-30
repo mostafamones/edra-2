@@ -39,7 +39,7 @@ type Props = {
 }
 
 /** The account pages pushed from Settings on the same stack. */
-export type AccountPage = 'profile' | 'phone' | 'notifications'
+export type AccountPage = 'profile' | 'phone' | 'notifications' | 'delete'
 
 const TIME_SAMPLES = { '12h': '4:30 PM', '24h': '16:30' } as const
 
@@ -123,6 +123,7 @@ export function SettingsScreen({ platform, name, avatarUrl, academies = [], sele
               <SettingsRow title="Phone number" icon="smart-phone-01" chevron onPress={() => open('phone')} value={displayPhone(details.loginPhone) ?? 'Not set'} />
               <SettingsRow title="Time format" icon="clock-01" chevron onPress={chooseTimeFormat} value={TIME_FORMAT_TITLES[details.preferences.timeFormat]} />
               <SettingsRow title="Notifications" icon="notification-02" chevron onPress={() => open('notifications')} />
+              <SettingsRow title="Delete account" icon="delete-02" destructive chevron onPress={() => open('delete')} />
             </View>
           </View>
         )}

@@ -47,6 +47,9 @@ export type ContactActionValue =
   | Readonly<{ kind: 'completed' }>
   | Readonly<{ kind: 'canceled' }>
 
+/** The exact phrase the server checks before deleting an account. */
+export const DELETE_CONFIRMATION = 'delete my account'
+
 export type PushPlatform = 'ios' | 'android'
 export type PushProvider = 'apns' | 'fcm' | 'expo'
 export type PushDevice = Readonly<{ platform: PushPlatform; provider: PushProvider; token: string; deviceId: string }>
@@ -326,6 +329,20 @@ export class AccountApi {
       : action.action === 'verify' ? { action: 'verify', operation_id: action.operationId, code: action.code }
         : { action: action.action, operation_id: action.operationId }
     return this.run(() => this.deps.api.post('api/v1/account/contacts', body, this.deps.newId(), { signal: this.deps.signal, structuredErrors: true, decode: decodeContactAction }))
+  }
+
+  /**
+   * Erases this account (`POST /api/v1/account/deletion`): the server anonymizes it, removes its push devices and
+   * ends every session, so the caller signs out locally afterwards. Owners are refused (`owner_must_transfer`).
+   */
+  deleteAccount(confirmation: string): Promise<AccountResult<true>> {
+    return this.run(() => this.deps.api.post('api/v1/account/deletion', { confirmation }, this.deps.newId(), {
+      signal: this.deps.signal, structuredErrors: true,
+      decode: (json) => {
+        if (object(json, 'deletion').deleted !== true) throw new TypeError('deleted')
+        return true as const
+      },
+    }))
   }
 
   registerPushDevice(device: PushDevice): Promise<AccountResult<true>> {

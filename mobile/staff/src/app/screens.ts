@@ -29,6 +29,7 @@ const settings = lazyModule(() => import('../features/home/SettingsScreen.tsx'))
 const editProfile = lazyModule(() => import('../features/account/EditProfileScreen.tsx'))
 const phone = lazyModule(() => import('../features/account/PhoneScreen.tsx'))
 const notifications = lazyModule(() => import('../features/account/NotificationsScreen.tsx'))
+const deleteAccount = lazyModule(() => import('../features/account/DeleteAccountScreen.tsx'))
 
 export const TeachingScreen = lazyScreen(teaching, (m) => m.TeachingScreen)
 export const TeachingPageScreen = lazyScreen(teachingPage, (m) => m.TeachingPageScreen)
@@ -58,4 +59,5 @@ export const SettingsScreen = lazyScreen(settings, (m) => m.SettingsScreen)
 export const EditProfileScreen = lazyScreen(editProfile, (m) => m.EditProfileScreen)
 export const PhoneScreen = lazyScreen(phone, (m) => m.PhoneScreen)
 export const NotificationsScreen = lazyScreen(notifications, (m) => m.NotificationsScreen)
+export const DeleteAccountScreen = lazyScreen(deleteAccount, (m) => m.DeleteAccountScreen)
 

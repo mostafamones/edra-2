@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { ApiClient } from '../../core/api.ts'
 import { AccountScope } from '../../core/ownership.ts'
-import { AccountApi, decodeAccount, decodeContacts, displayPhone, endsContactOperation, failureMessage, type Preferences, type Upload } from './api.ts'
+import { AccountApi, DELETE_CONFIRMATION, decodeAccount, decodeContacts, displayPhone, endsContactOperation, failureMessage, type Preferences, type Upload } from './api.ts'
 import { clampOffset, cropRect, imageLayout, zoomOffset } from './crop.ts'
 import { AccountModel, clockOptions } from './model.ts'
 import { PushDevices, pushTarget, type NativeToken } from './push.ts'
@@ -142,6 +142,22 @@ test('contact actions post the login-phone flow and map reasons', async () => {
   const done = await api.contactAction({ action: 'verify', operationId: 'op1', code: '123456' })
   assert.deepEqual(done, { ok: true, value: { kind: 'completed' } })
   assert.equal(displayPhone('+201001234567'), '01001234567')
+})
+
+test('deleteAccount posts the exact phrase with a key and surfaces the owner refusal', async () => {
+  let owner = true
+  const { api, requests } = setup({
+    'POST api/v1/account/deletion': () => owner
+      ? error(409, 'ACCOUNT_CONFLICT', { reason: 'owner_must_transfer' }, 'Transfer or delete the academies you own first.')
+      : json({ deleted: true }),
+  })
+  const refused = await api.deleteAccount(DELETE_CONFIRMATION)
+  assert.equal(!refused.ok && refused.error.kind, 'conflict')
+  assert.equal(!refused.ok && failureMessage(refused.error), 'Transfer or delete the academies you own first.')
+  assert.deepEqual(requests[0]!.body, { confirmation: 'delete my account' })
+  assert.ok(requests[0]!.headers['Idempotency-Key'])
+  owner = false
+  assert.deepEqual(await api.deleteAccount(DELETE_CONFIRMATION), { ok: true, value: true })
 })
 
 test('AccountModel applies a preference change at once and rolls back only its own fields on refusal', async () => {
