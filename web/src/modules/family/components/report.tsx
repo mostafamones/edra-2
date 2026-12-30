@@ -1,5 +1,4 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   ArrowDown01Icon, ArrowDownRight01Icon, ArrowReloadHorizontalIcon, ArrowUpRight01Icon, BookOpen01Icon, Calendar03Icon,
@@ -7,7 +6,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
+import { FluidAreaChart, type AreaSeries } from "@/components/shared/fluid-charts";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Progress } from "@/components/ui/progress";
@@ -32,6 +31,18 @@ const STATUS: Record<ReportAttendanceStatus, { label: string; icon: Icon; tile: 
   excused: { label: "Excused", icon: Calendar03Icon, tile: "bg-sky-500/10 text-sky-600 dark:text-sky-400", text: "text-muted-foreground", dot: "bg-sky-500" },
 };
 const TYPE_LABEL: Record<ReportResult["type"], string> = { exam: "Exam", assignment: "Assignment" };
+const REPORT_TICKS = [0, 50, 100] as const;
+const REPORT_DOMAIN = [0, 100] as const;
+const REPORT_SERIES: readonly AreaSeries<{ rounded: number }>[] = [{
+  key: "rounded",
+  label: "Score",
+  color: "var(--primary)",
+  value: (point) => point.rounded,
+  strokeWidth: 2,
+  fillTopOpacity: 0.14,
+  fillBottomOpacity: 0.04,
+  dot: (_, active) => ({ color: "var(--primary)", size: active ? 10 : 6 }),
+}];
 const ACCESS_LABEL = { locked: "Not unlocked", active: "Open", expired: "Access expired", revoked: "Access removed" } as const;
 
 /** The parent report, shared verbatim by the private link and the staff preview. No staff links. */
@@ -321,33 +332,24 @@ function TrendSection({ title, summary }: { title: string; summary: ReturnType<t
             </div>
           </div>
           {points.length > 1 && (
-            <ChartContainer
-              config={{ rounded: { label: "Score", color: "var(--primary)" } }}
-              className="aspect-auto h-32 w-full"
-              role="img"
-              aria-label={`Recent ${title.toLowerCase()}: ${points.map(point => `${point.title}, ${score(point.score)} of ${score(point.maxScore)}`).join("; ")}`}
-            >
-              <AreaChart data={points} accessibilityLayer margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                <YAxis domain={[0, 100]} ticks={[0, 50, 100]} tickFormatter={value => `${value}%`} tickLine={false} axisLine={false} width={36} tick={{ fontSize: 11 }} />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={8} minTickGap={12} tick={{ fontSize: 11 }} />
-                <ChartTooltip
-                  cursor={{ stroke: "var(--border)" }}
-                  content={({ active, payload }) => {
-                    const point = payload?.[0]?.payload as (typeof points)[number] | undefined;
-                    if (!active || !point) return null;
-                    return (
-                      <div className="grid max-w-56 gap-0.5 rounded-lg border bg-background px-3 py-2 text-xs shadow-xl">
-                        <span dir="auto" className="font-semibold">{point.title}</span>
-                        <span className="text-muted-foreground">{formatDate(point.announcedAt)}</span>
-                        <span className="font-medium tabular-nums">{score(point.score)}/{score(point.maxScore)} · {point.rounded}%</span>
-                      </div>
-                    );
-                  }}
-                />
-                <Area dataKey="rounded" type="monotone" stroke="var(--color-rounded)" fill="var(--color-rounded)" fillOpacity={0.1} strokeWidth={2} dot={{ r: 3, strokeWidth: 0, fill: "var(--color-rounded)" }} activeDot={{ r: 5 }} isAnimationActive={false} />
-              </AreaChart>
-            </ChartContainer>
+            <FluidAreaChart
+              data={points}
+              series={REPORT_SERIES}
+              label={(point) => point.label}
+              yTicks={REPORT_TICKS}
+              yDomain={REPORT_DOMAIN}
+              formatY={(value) => `${value}%`}
+              yAxisWidth={40}
+              className="h-32 w-full"
+              ariaLabel={`Recent ${title.toLowerCase()}: ${points.map(point => `${point.title}, ${score(point.score)} of ${score(point.maxScore)}`).join("; ")}`}
+              renderTooltip={(point) => (
+                <div className="grid max-w-56 gap-0.5 rounded-lg border bg-background px-3 py-2 text-xs shadow-xl">
+                  <span dir="auto" className="font-semibold">{point.title}</span>
+                  <span className="text-muted-foreground">{formatDate(point.announcedAt)}</span>
+                  <span className="font-medium tabular-nums">{score(point.score)}/{score(point.maxScore)} · {point.rounded}%</span>
+                </div>
+              )}
+            />
           )}
           <Disclosure label="Recent scores">
             <ul className="divide-y divide-border/60">

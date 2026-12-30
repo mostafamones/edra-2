@@ -15,6 +15,10 @@ Trademarks remain their owners' property. Source availability is not a trademark
 
 The official artwork replaces the earlier Simple Icons copies. Contact marks therefore have some visible differences, particularly TikTok's colored circular asset and Google's multicolor map pin. Compare them in the owner's running application; that visual check has not yet run.
 
+## Outline WhatsApp mark
+
+The owner asked (2026-12-29) for the real WhatsApp mark in the staff sidebar, matching the sidebar's color and stroke weight. `outline.ts` is built from the Simple Icons WhatsApp path in `mono.tsx` as a Hugeicons-format icon. The bubble is the mark's outer contour, scaled to the ring's centre line and drawn as a 1.5 round-joined stroke, so the ring and tail have one thickness. Its tail tip is pulled 9% toward the tail's base to soften it. The handset is the mark's filled handset at 90%, with `strokeOpacity: 0` hiding the stroke `HugeiconsIcon` adds.
+
 ## Monochrome contact marks
 
 The owner asked (2026-12-28) for one uniform, single-color style for the academy profile's contact list instead of the colored assets above. `mono.tsx` holds those marks: the single `path` of each icon from [Simple Icons](https://simpleicons.org/) 16.41.0, licensed CC0-1.0, drawn in `currentColor`. The colored assets above stay in use everywhere else (for example the WhatsApp buttons in sign-in and parent linking). The same trademark notes apply.
@@ -26,3 +30,13 @@ The owner asked (2026-12-28) for one uniform, single-color style for the academy
 | Instagram | `simple-icons@16.41.0/icons/instagram.svg` | `f53af2d1fc5292ba1433b5c1faf50005ce6a997fa302d1816989929f379a59dc` |
 | TikTok | `simple-icons@16.41.0/icons/tiktok.svg` | `6f54ac8d325faacea8935bdc44cbed60206a6b408641799e5fea1cba7c1a0af7` |
 | Google Maps | `simple-icons@16.41.0/icons/googlemaps.svg` | `26bfa6c871fba0bbd47d931e408b3e704abdcc1693353cc8f9d1846c2faaa732` |
+
+## AI provider marks
+
+The owner asked (2026-12-29) for the assistant's provider mark in Account → Connected assistants (ChatGPT, Claude, Gemini; other assistants keep the generic Hugeicons AI icon). `mono.tsx` holds them in the same `currentColor` style as the contact marks, using each icon's single `path` from Simple Icons (CC0-1.0). OpenAI's mark left Simple Icons in 16.0.0, so it comes from 15.22.0, the last release that includes it. The same trademark notes apply.
+
+| Mark | Source file | SHA-256 of the source SVG |
+| --- | --- | --- |
+| OpenAI | `simple-icons@15.22.0/icons/openai.svg` | `2b4a04ddc2395b20d168694d3850ce2050a702c4a0cdeb4d8b31b9a970481a8c` |
+| Anthropic | `simple-icons@16.41.0/icons/anthropic.svg` | `1cc599f6ebce2016dc388cf84e54a52c6b13487655c7e243554d654c7bce1882` |
+| Google Gemini | `simple-icons@16.41.0/icons/googlegemini.svg` | `a6228d8846040401e941a39ed17459785e8324dbb7b870ce84233c9b3e9863a0` |
