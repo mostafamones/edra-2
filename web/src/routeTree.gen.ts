@@ -98,7 +98,6 @@ import { Route as ApiV1StudentPushDevicesRouteImport } from './routes/api/v1/stu
 import { Route as ApiV1StudentResultsRouteImport } from './routes/api/v1/student/results'
 import { Route as ApiV1StudentSearchRouteImport } from './routes/api/v1/student/search'
 import { Route as ApiV1StudentSetupRouteImport } from './routes/api/v1/student/setup'
-import { Route as ApiWebhooksWhatsappKeyRouteImport } from './routes/api/webhooks/whatsapp.$key'
 import { Route as AppAcademySlugAnnouncementsIndexRouteImport } from './routes/app/$academySlug/announcements/index'
 import { Route as AppAcademySlugAssessmentsIndexRouteImport } from './routes/app/$academySlug/assessments/index'
 import { Route as AppAcademySlugAssignmentsIndexRouteImport } from './routes/app/$academySlug/assignments/index'
@@ -106,7 +105,6 @@ import { Route as AppAcademySlugAttendanceIndexRouteImport } from './routes/app/
 import { Route as AppAcademySlugCalendarIndexRouteImport } from './routes/app/$academySlug/calendar/index'
 import { Route as AppAcademySlugContentIndexRouteImport } from './routes/app/$academySlug/content/index'
 import { Route as AppAcademySlugExamsIndexRouteImport } from './routes/app/$academySlug/exams/index'
-import { Route as AppAcademySlugMessagesIndexRouteImport } from './routes/app/$academySlug/messages/index'
 import { Route as AppAcademySlugQuestionBankIndexRouteImport } from './routes/app/$academySlug/question-bank/index'
 import { Route as AppAcademySlugQuestionBankImportRouteImport } from './routes/app/$academySlug/question-bank/import'
 import { Route as AppAcademySlugQuizzesIndexRouteImport } from './routes/app/$academySlug/quizzes/index'
@@ -788,11 +786,6 @@ const ApiV1StudentSetupRoute = ApiV1StudentSetupRouteImport.update({
   path: '/api/v1/student/setup',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiWebhooksWhatsappKeyRoute = ApiWebhooksWhatsappKeyRouteImport.update({
-  id: '/$key',
-  path: '/$key',
-  getParentRoute: () => ApiWebhooksWhatsappRoute,
-} as any)
 const AppAcademySlugAnnouncementsIndexRoute =
   AppAcademySlugAnnouncementsIndexRouteImport.update({
     id: '/announcements/',
@@ -833,12 +826,6 @@ const AppAcademySlugExamsIndexRoute =
   AppAcademySlugExamsIndexRouteImport.update({
     id: '/exams/',
     path: '/exams/',
-    getParentRoute: () => AppAcademySlugRouteRoute,
-  } as any)
-const AppAcademySlugMessagesIndexRoute =
-  AppAcademySlugMessagesIndexRouteImport.update({
-    id: '/messages/',
-    path: '/messages/',
     getParentRoute: () => AppAcademySlugRouteRoute,
   } as any)
 const AppAcademySlugQuestionBankIndexRoute =
@@ -2260,7 +2247,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/account': typeof ApiV1AccountRouteWithChildren
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/webhooks/bunny': typeof ApiWebhooksBunnyRoute
-  '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRouteWithChildren
+  '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRoute
   '/app/$academySlug/$': typeof AppAcademySlugSplatRoute
   '/auth/recover/verify': typeof AuthRecoverVerifyRoute
   '/invite/staff/$token': typeof InviteStaffTokenRoute
@@ -2309,7 +2296,6 @@ export interface FileRoutesByFullPath {
   '/api/v1/student/results': typeof ApiV1StudentResultsRoute
   '/api/v1/student/search': typeof ApiV1StudentSearchRoute
   '/api/v1/student/setup': typeof ApiV1StudentSetupRouteWithChildren
-  '/api/webhooks/whatsapp/$key': typeof ApiWebhooksWhatsappKeyRoute
   '/app/$academySlug/question-bank/import': typeof AppAcademySlugQuestionBankImportRoute
   '/invite/booking/$token/join': typeof InviteBookingTokenJoinRoute
   '/learn/academy/$academySlug/$': typeof LearnAcademyAcademySlugSplatRoute
@@ -2321,7 +2307,6 @@ export interface FileRoutesByFullPath {
   '/app/$academySlug/calendar/': typeof AppAcademySlugCalendarIndexRoute
   '/app/$academySlug/content/': typeof AppAcademySlugContentIndexRoute
   '/app/$academySlug/exams/': typeof AppAcademySlugExamsIndexRoute
-  '/app/$academySlug/messages/': typeof AppAcademySlugMessagesIndexRoute
   '/app/$academySlug/question-bank/': typeof AppAcademySlugQuestionBankIndexRoute
   '/app/$academySlug/quizzes/': typeof AppAcademySlugQuizzesIndexRoute
   '/app/$academySlug/schedules/': typeof AppAcademySlugSchedulesIndexRoute
@@ -2580,7 +2565,7 @@ export interface FileRoutesByTo {
   '/api/v1/account': typeof ApiV1AccountRouteWithChildren
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/webhooks/bunny': typeof ApiWebhooksBunnyRoute
-  '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRouteWithChildren
+  '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRoute
   '/app/$academySlug/$': typeof AppAcademySlugSplatRoute
   '/auth/recover/verify': typeof AuthRecoverVerifyRoute
   '/invite/staff/$token': typeof InviteStaffTokenRoute
@@ -2629,7 +2614,6 @@ export interface FileRoutesByTo {
   '/api/v1/student/results': typeof ApiV1StudentResultsRoute
   '/api/v1/student/search': typeof ApiV1StudentSearchRoute
   '/api/v1/student/setup': typeof ApiV1StudentSetupRouteWithChildren
-  '/api/webhooks/whatsapp/$key': typeof ApiWebhooksWhatsappKeyRoute
   '/app/$academySlug/question-bank/import': typeof AppAcademySlugQuestionBankImportRoute
   '/invite/booking/$token/join': typeof InviteBookingTokenJoinRoute
   '/learn/academy/$academySlug/$': typeof LearnAcademyAcademySlugSplatRoute
@@ -2641,7 +2625,6 @@ export interface FileRoutesByTo {
   '/app/$academySlug/calendar': typeof AppAcademySlugCalendarIndexRoute
   '/app/$academySlug/content': typeof AppAcademySlugContentIndexRoute
   '/app/$academySlug/exams': typeof AppAcademySlugExamsIndexRoute
-  '/app/$academySlug/messages': typeof AppAcademySlugMessagesIndexRoute
   '/app/$academySlug/question-bank': typeof AppAcademySlugQuestionBankIndexRoute
   '/app/$academySlug/quizzes': typeof AppAcademySlugQuizzesIndexRoute
   '/app/$academySlug/schedules': typeof AppAcademySlugSchedulesIndexRoute
@@ -2904,7 +2887,7 @@ export interface FileRoutesById {
   '/api/v1/account': typeof ApiV1AccountRouteWithChildren
   '/api/v1/me': typeof ApiV1MeRoute
   '/api/webhooks/bunny': typeof ApiWebhooksBunnyRoute
-  '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRouteWithChildren
+  '/api/webhooks/whatsapp': typeof ApiWebhooksWhatsappRoute
   '/app/$academySlug/$': typeof AppAcademySlugSplatRoute
   '/auth/recover/verify': typeof AuthRecoverVerifyRoute
   '/invite/staff/$token': typeof InviteStaffTokenRoute
@@ -2953,7 +2936,6 @@ export interface FileRoutesById {
   '/api/v1/student/results': typeof ApiV1StudentResultsRoute
   '/api/v1/student/search': typeof ApiV1StudentSearchRoute
   '/api/v1/student/setup': typeof ApiV1StudentSetupRouteWithChildren
-  '/api/webhooks/whatsapp/$key': typeof ApiWebhooksWhatsappKeyRoute
   '/app/$academySlug/question-bank/import': typeof AppAcademySlugQuestionBankImportRoute
   '/invite/booking/$token/join': typeof InviteBookingTokenJoinRoute
   '/learn/academy/$academySlug/$': typeof LearnAcademyAcademySlugSplatRoute
@@ -2965,7 +2947,6 @@ export interface FileRoutesById {
   '/app/$academySlug/calendar/': typeof AppAcademySlugCalendarIndexRoute
   '/app/$academySlug/content/': typeof AppAcademySlugContentIndexRoute
   '/app/$academySlug/exams/': typeof AppAcademySlugExamsIndexRoute
-  '/app/$academySlug/messages/': typeof AppAcademySlugMessagesIndexRoute
   '/app/$academySlug/question-bank/': typeof AppAcademySlugQuestionBankIndexRoute
   '/app/$academySlug/quizzes/': typeof AppAcademySlugQuizzesIndexRoute
   '/app/$academySlug/schedules/': typeof AppAcademySlugSchedulesIndexRoute
@@ -3278,7 +3259,6 @@ export interface FileRouteTypes {
     | '/api/v1/student/results'
     | '/api/v1/student/search'
     | '/api/v1/student/setup'
-    | '/api/webhooks/whatsapp/$key'
     | '/app/$academySlug/question-bank/import'
     | '/invite/booking/$token/join'
     | '/learn/academy/$academySlug/$'
@@ -3290,7 +3270,6 @@ export interface FileRouteTypes {
     | '/app/$academySlug/calendar/'
     | '/app/$academySlug/content/'
     | '/app/$academySlug/exams/'
-    | '/app/$academySlug/messages/'
     | '/app/$academySlug/question-bank/'
     | '/app/$academySlug/quizzes/'
     | '/app/$academySlug/schedules/'
@@ -3598,7 +3577,6 @@ export interface FileRouteTypes {
     | '/api/v1/student/results'
     | '/api/v1/student/search'
     | '/api/v1/student/setup'
-    | '/api/webhooks/whatsapp/$key'
     | '/app/$academySlug/question-bank/import'
     | '/invite/booking/$token/join'
     | '/learn/academy/$academySlug/$'
@@ -3610,7 +3588,6 @@ export interface FileRouteTypes {
     | '/app/$academySlug/calendar'
     | '/app/$academySlug/content'
     | '/app/$academySlug/exams'
-    | '/app/$academySlug/messages'
     | '/app/$academySlug/question-bank'
     | '/app/$academySlug/quizzes'
     | '/app/$academySlug/schedules'
@@ -3921,7 +3898,6 @@ export interface FileRouteTypes {
     | '/api/v1/student/results'
     | '/api/v1/student/search'
     | '/api/v1/student/setup'
-    | '/api/webhooks/whatsapp/$key'
     | '/app/$academySlug/question-bank/import'
     | '/invite/booking/$token/join'
     | '/learn/academy/$academySlug/$'
@@ -3933,7 +3909,6 @@ export interface FileRouteTypes {
     | '/app/$academySlug/calendar/'
     | '/app/$academySlug/content/'
     | '/app/$academySlug/exams/'
-    | '/app/$academySlug/messages/'
     | '/app/$academySlug/question-bank/'
     | '/app/$academySlug/quizzes/'
     | '/app/$academySlug/schedules/'
@@ -4177,7 +4152,7 @@ export interface RootRouteChildren {
   ApiV1AccountRoute: typeof ApiV1AccountRouteWithChildren
   ApiV1MeRoute: typeof ApiV1MeRoute
   ApiWebhooksBunnyRoute: typeof ApiWebhooksBunnyRoute
-  ApiWebhooksWhatsappRoute: typeof ApiWebhooksWhatsappRouteWithChildren
+  ApiWebhooksWhatsappRoute: typeof ApiWebhooksWhatsappRoute
   InviteStaffTokenRoute: typeof InviteStaffTokenRoute
   InviteStudentTokenRoute: typeof InviteStudentTokenRoute
   OnboardingAcademyCreateRoute: typeof OnboardingAcademyCreateRoute
@@ -4849,13 +4824,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1StudentSetupRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/webhooks/whatsapp/$key': {
-      id: '/api/webhooks/whatsapp/$key'
-      path: '/$key'
-      fullPath: '/api/webhooks/whatsapp/$key'
-      preLoaderRoute: typeof ApiWebhooksWhatsappKeyRouteImport
-      parentRoute: typeof ApiWebhooksWhatsappRoute
-    }
     '/app/$academySlug/announcements/': {
       id: '/app/$academySlug/announcements/'
       path: '/announcements'
@@ -4903,13 +4871,6 @@ declare module '@tanstack/react-router' {
       path: '/exams'
       fullPath: '/app/$academySlug/exams/'
       preLoaderRoute: typeof AppAcademySlugExamsIndexRouteImport
-      parentRoute: typeof AppAcademySlugRouteRoute
-    }
-    '/app/$academySlug/messages/': {
-      id: '/app/$academySlug/messages/'
-      path: '/messages'
-      fullPath: '/app/$academySlug/messages/'
-      preLoaderRoute: typeof AppAcademySlugMessagesIndexRouteImport
       parentRoute: typeof AppAcademySlugRouteRoute
     }
     '/app/$academySlug/question-bank/': {
@@ -6487,7 +6448,6 @@ interface AppAcademySlugRouteRouteChildren {
   AppAcademySlugCalendarIndexRoute: typeof AppAcademySlugCalendarIndexRoute
   AppAcademySlugContentIndexRoute: typeof AppAcademySlugContentIndexRoute
   AppAcademySlugExamsIndexRoute: typeof AppAcademySlugExamsIndexRoute
-  AppAcademySlugMessagesIndexRoute: typeof AppAcademySlugMessagesIndexRoute
   AppAcademySlugQuestionBankIndexRoute: typeof AppAcademySlugQuestionBankIndexRoute
   AppAcademySlugQuizzesIndexRoute: typeof AppAcademySlugQuizzesIndexRoute
   AppAcademySlugSchedulesIndexRoute: typeof AppAcademySlugSchedulesIndexRoute
@@ -6537,7 +6497,6 @@ const AppAcademySlugRouteRouteChildren: AppAcademySlugRouteRouteChildren = {
   AppAcademySlugCalendarIndexRoute: AppAcademySlugCalendarIndexRoute,
   AppAcademySlugContentIndexRoute: AppAcademySlugContentIndexRoute,
   AppAcademySlugExamsIndexRoute: AppAcademySlugExamsIndexRoute,
-  AppAcademySlugMessagesIndexRoute: AppAcademySlugMessagesIndexRoute,
   AppAcademySlugQuestionBankIndexRoute: AppAcademySlugQuestionBankIndexRoute,
   AppAcademySlugQuizzesIndexRoute: AppAcademySlugQuizzesIndexRoute,
   AppAcademySlugSchedulesIndexRoute: AppAcademySlugSchedulesIndexRoute,
@@ -7399,17 +7358,6 @@ const ApiV1AccountRouteWithChildren = ApiV1AccountRoute._addFileChildren(
   ApiV1AccountRouteChildren,
 )
 
-interface ApiWebhooksWhatsappRouteChildren {
-  ApiWebhooksWhatsappKeyRoute: typeof ApiWebhooksWhatsappKeyRoute
-}
-
-const ApiWebhooksWhatsappRouteChildren: ApiWebhooksWhatsappRouteChildren = {
-  ApiWebhooksWhatsappKeyRoute: ApiWebhooksWhatsappKeyRoute,
-}
-
-const ApiWebhooksWhatsappRouteWithChildren =
-  ApiWebhooksWhatsappRoute._addFileChildren(ApiWebhooksWhatsappRouteChildren)
-
 interface ApiV1AssignmentsAssignmentIdRouteChildren {
   ApiV1AssignmentsAssignmentIdCorrectionsRoute: typeof ApiV1AssignmentsAssignmentIdCorrectionsRoute
   ApiV1AssignmentsAssignmentIdMarksRoute: typeof ApiV1AssignmentsAssignmentIdMarksRoute
@@ -7877,7 +7825,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1AccountRoute: ApiV1AccountRouteWithChildren,
   ApiV1MeRoute: ApiV1MeRoute,
   ApiWebhooksBunnyRoute: ApiWebhooksBunnyRoute,
-  ApiWebhooksWhatsappRoute: ApiWebhooksWhatsappRouteWithChildren,
+  ApiWebhooksWhatsappRoute: ApiWebhooksWhatsappRoute,
   InviteStaffTokenRoute: InviteStaffTokenRoute,
   InviteStudentTokenRoute: InviteStudentTokenRoute,
   OnboardingAcademyCreateRoute: OnboardingAcademyCreateRoute,
