@@ -1,4 +1,4 @@
-/* next/font scoped its family name, so globals.css's literal "Noto Sans Arabic" never matched this face; scoped here too to keep Arabic rendering unchanged. */
+/* Arabic text renders in this self-hosted Noto Sans Arabic face through globals.css's --font-arabic-fallback. */
 @font-face {
   font-family: 'Figtree';
   font-style: normal;
