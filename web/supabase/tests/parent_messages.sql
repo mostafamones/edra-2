@@ -57,7 +57,7 @@ do $$ begin
 end $$;
 
 create temporary table ids(name text primary key, id uuid not null default gen_random_uuid());
-insert into ids(name) values ('owner'),('instructor'),('owner-b'),('academy'),('other'),('run'),('a1'),('e1'),('sub');
+insert into ids(name) values ('owner'),('instructor'),('admin'),('owner-b'),('academy'),('other'),('run'),('a1'),('e1'),('sub');
 grant select, insert on pg_temp.ids to authenticated;
 create function pg_temp.id(label text) returns uuid language sql as $$ select id from pg_temp.ids where name = label $$;
 create function pg_temp.act(label text) returns void language sql as $$ select set_config('request.jwt.claim.sub', coalesce(pg_temp.id(label)::text, ''), true) $$;
