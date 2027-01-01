@@ -33,7 +33,7 @@ The owner asked (2026-12-28) for one uniform, single-color style for the academy
 
 ## AI provider marks
 
-The owner asked (2026-12-29) for the assistant's provider mark in Account → Connected assistants (ChatGPT, Claude, Gemini; other assistants keep the generic Hugeicons AI icon). `mono.tsx` holds them in the same `currentColor` style as the contact marks, using each icon's single `path` from Simple Icons (CC0-1.0). OpenAI's mark left Simple Icons in 16.0.0, so it comes from 15.22.0, the last release that includes it. The same trademark notes apply.
+The owner asked (2026-12-29) for the assistant's provider mark in Account → AI assistants (ChatGPT, Claude, Gemini; other assistants keep the generic Hugeicons AI icon). `mono.tsx` holds them in the same `currentColor` style as the contact marks, using each icon's single `path` from Simple Icons (CC0-1.0). OpenAI's mark left Simple Icons in 16.0.0, so it comes from 15.22.0, the last release that includes it. The same trademark notes apply.
 
 | Mark | Source file | SHA-256 of the source SVG |
 | --- | --- | --- |

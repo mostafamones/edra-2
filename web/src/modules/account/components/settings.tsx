@@ -13,6 +13,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/modules/auth";
 
 import { useDesktopAlerts, useTimeFormat, useWeekStart } from "../preferences";
+import { AiAssistantSettings, useAiAssistants } from "./ai-assistants";
 import { AppearanceSettings } from "./appearance";
 import { DesktopAlertSettings } from "./desktop-alerts";
 import { WeekStartSettings } from "./week-start";
@@ -35,12 +36,14 @@ export function AccountSettings({ staff = false, page = "all" }: { staff?: boole
   // Display reads the time format; waiting for it keeps the page appearing as one.
   const timeFormat = useTimeFormat();
   const weekStart = useWeekStart();
+  // AI assistant connections are a staff Account (profile) section.
+  const assistants = useAiAssistants(page === "profile");
   // Desktop alerts are staff settings on the Preferences page only.
   const desktopAlerts = useDesktopAlerts(page === "preferences");
   const queryClient = useQueryClient();
   const resumed = (purpose: string) => contacts.data?.operations.find((operation) => operation.purpose === purpose) ?? null;
   const failed = Boolean(error || contacts.error);
-  const ready = Boolean(user && !isLoading && profile && contacts.data && !timeFormat.isPending && !weekStart.isPending && (page !== "preferences" || !desktopAlerts.isPending));
+  const ready = Boolean(user && !isLoading && profile && contacts.data && !timeFormat.isPending && !weekStart.isPending && (page !== "preferences" || !desktopAlerts.isPending) && (page !== "profile" || !assistants.isPending));
   const hash = useHash();
   // Search menu commands link to a control by id (e.g. #profile-picture); focusing it also scrolls it into view.
   useEffect(() => { if (ready && hash) document.getElementById(hash.replace(/^#/, ""))?.focus(); }, [ready, hash]);
@@ -90,6 +93,11 @@ export function AccountSettings({ staff = false, page = "all" }: { staff?: boole
                 {/* Keyed by account so a switch never shows the previous account's draft. */}
                 <ProfileNames key={user.id} userId={user.id} profile={profile} />
               </SettingsGroup>
+            )}
+            {page === "profile" && (
+              <section id="ai-assistants" tabIndex={-1} className="flex flex-col gap-8 outline-none">
+                <AiAssistantSettings key={`assistants:${user.id}`} />
+              </section>
             )}
             {page === "all" && (
               <SettingsGroup title="Phone">
@@ -158,6 +166,10 @@ function AccountSettingsSkeleton({ staff, page }: { staff: boolean; page: Accoun
           <SkeletonRow title="w-24" control="h-8 w-48 sm:w-64" />
         </SkeletonGroup>
       )}
+      {page === "profile" && <>
+        <SkeletonGroup title="w-28"><SkeletonRow title="w-28" description="w-64" control="h-8 w-56" /></SkeletonGroup>
+        <SkeletonGroup title="w-40"><SkeletonRow title="w-40" description="w-48" control="h-8 w-24" /></SkeletonGroup>
+      </>}
       {all && (
         <SkeletonGroup title="w-14">
           <SkeletonRow title="w-28" description="w-32" />
