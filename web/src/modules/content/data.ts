@@ -2,6 +2,7 @@ import "@tanstack/react-start/server-only";
 import { z } from "zod";
 import { knownArtworkId } from "@/lib/artwork/schema";
 import { cookieAuthority, type Authority } from "@/lib/supabase/authority";
+import { academyMember } from "@/lib/supabase/membership";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import { isAcademyManager } from "@/modules/academies/roles";
 import { readOfferingTrackLabels } from "@/modules/academies/structure";
@@ -23,9 +24,9 @@ export async function contentCaller(academyId: string, authority?: Authority | n
 export async function contentCallerAs(caller: Authority | null, academyId: string) {
   if (!z.guid().safeParse(academyId).success) throw new Error("Invalid academy.");
   if (!caller) throw new Error("Sign in to continue.");
-  const { data, error } = await caller.db.from("academy_memberships").select("role").eq("academy_id", academyId).eq("user_id", caller.userId).is("suspended_at", null).maybeSingle();
-  if (error || !data) throw new Error("You no longer have access to this academy.");
-  return { ...caller, manager: isAcademyManager(data.role) };
+  const member = await academyMember(academyId, caller);
+  if (!member) throw new Error("You no longer have access to this academy.");
+  return { ...caller, manager: isAcademyManager(member.role) };
 }
 const MESSAGES: Record<string, string> = {
     coupon_type_mismatch: "Choose a coupon type from this lesson’s academic scope.",
@@ -48,16 +49,25 @@ export function contentError(error: { message?: string } | null) {
  */
 export async function readContentWorkspace(academyId: string, authority?: Authority | null, scope?: { year: string | null }) {
   const { db, userId, manager } = await contentCaller(academyId, authority);
-  const yearsQuery = db.from("academic_years").select("id,start_year,closed_at").eq("academy_id", academyId).order("start_year", { ascending: false });
+  const yearsPromise = db.from("academic_years").select("id,start_year,closed_at").eq("academy_id", academyId).order("start_year", { ascending: false });
   const readPrograms = (yearId?: string) => fetchAllPages((from, to) => {
     const query = db.from("content_programs").select("*").eq("academy_id", academyId);
     return (yearId ? query.eq("academic_year_id", yearId) : query).order("id").range(from, to);
   });
+  // Start academy-wide metadata reads immediately in parallel with years/programs to avoid a serial wave.
+  const metadataPromise = Promise.all([
+    db.from("academy_levels").select("level_id,sort_order").eq("academy_id", academyId).is("stopped_at", null).order("sort_order"),
+    db.from("academy_tracks").select("id,level_id,name,retired_at").eq("academy_id", academyId),
+    db.from("global_levels").select("id,name"),
+    readOfferingTrackLabels(academyId, db),
+    fetchAllPages((from, to) => db.from("content_lesson_labels").select("lesson_id,label_id").eq("academy_id", academyId).order("lesson_id").order("label_id").range(from, to)),
+    manager ? fetchAllPages((from, to) => db.from("content_publication_schedules").select("lesson_id,state,scheduled_for").eq("academy_id", academyId).in("state", ["pending", "stopped"]).order("lesson_id").range(from, to)) : Promise.resolve([]),
+  ]);
   let programIds: string[] | null = null;
-  let yearsResult: Awaited<typeof yearsQuery> | null = null;
   let programs: Awaited<ReturnType<typeof readPrograms>> = [];
+  let yearsResult: Awaited<typeof yearsPromise>;
   if (scope) {
-    yearsResult = await yearsQuery;
+    yearsResult = await yearsPromise;
     contentError(yearsResult.error);
     const all = yearsResult.data ?? [];
     const chosen = scope.year ? all.find((y) => y.id === scope.year) : all.find((y) => !y.closed_at) ?? all[0];
@@ -65,23 +75,18 @@ export async function readContentWorkspace(academyId: string, authority?: Author
     programIds = programs.map((p) => p.id);
   } else {
     // Read revisions before placements so a concurrent move always invalidates the displayed revision.
-    programs = await readPrograms();
+    [programs, yearsResult] = await Promise.all([readPrograms(), yearsPromise]);
   }
   // Scoped reads filter by the year's programs (none: nothing to read).
   const inPrograms = <Q extends { in: (column: string, values: string[]) => Q }>(query: Q) => (programIds ? query.in("program_id", programIds.length ? programIds : ["00000000-0000-0000-0000-000000000000"]) : query);
-  const [lessons, years, levels, tracks, names, trackYearLabels, lessonLabels, openSchedules, sections, placements] = await Promise.all([
+  const [lessons, sections, placements, [levels, tracks, names, trackYearLabels, lessonLabels, openSchedules]] = await Promise.all([
     fetchAllPages((from, to) => inPrograms(db.from("content_lessons").select("*").eq("academy_id", academyId)).order("updated_at", { ascending: false }).order("id").range(from, to)),
-    yearsResult ? Promise.resolve(yearsResult) : yearsQuery,
-    db.from("academy_levels").select("level_id,sort_order").eq("academy_id", academyId).is("stopped_at", null).order("sort_order"),
-    db.from("academy_tracks").select("id,level_id,name,retired_at").eq("academy_id", academyId),
-    db.from("global_levels").select("id,name"),
-    readOfferingTrackLabels(academyId, db),
-    fetchAllPages((from, to) => db.from("content_lesson_labels").select("lesson_id,label_id").eq("academy_id", academyId).order("lesson_id").order("label_id").range(from, to)),
-    manager ? fetchAllPages((from, to) => db.from("content_publication_schedules").select("lesson_id,state,scheduled_for").eq("academy_id", academyId).in("state", ["pending", "stopped"]).order("lesson_id").range(from, to)) : [],
     fetchAllPages((from, to) => inPrograms(db.from("content_curriculum_sections").select("id,program_id,name,require_lesson_order,created_by,artwork,artwork_color").eq("academy_id", academyId)).order("id").range(from, to)),
     fetchAllPages((from, to) => inPrograms(db.from("content_curriculum_placements").select("program_id,lesson_id,section_id,parent_section_id,position,optional_review").eq("academy_id", academyId))
       .order("program_id").order("parent_section_id").order("position").range(from, to)),
+    metadataPromise,
   ]);
+  const years = yearsResult;
   for (const response of [years, levels, tracks, names]) contentError(response.error);
   const schedules: Record<string, { state: string; scheduledFor: string }> = {};
   for (const { lesson_id, state, scheduled_for } of openSchedules) schedules[lesson_id] = { state, scheduledFor: scheduled_for };
@@ -104,7 +109,7 @@ export async function readContentLesson(academyId: string, lessonId: string, aut
   if (!lesson) throw new Error("Lesson not found.");
   const document = documentSchema.parse(lesson.draft);
   const referencedAssets = [...new Set(document.items.flatMap(item => item.assetId ? [item.assetId] : []))];
-  const [program, assets, feedback, revisions, labels, placements, sections] = await Promise.all([
+  const [program, assets, feedback, revisions, labels, placements, sections, levelsRes, tracksRes, historicalLabels] = await Promise.all([
     db.from("content_programs").select("*,academic_years(start_year,closed_at)").eq("id", lesson.program_id).single(),
     fetchAllPages((from, to) => db.from("content_assets").select("*").eq("academy_id", academyId)
       .or(`lesson_id.eq.${lessonId}${referencedAssets.length ? `,id.in.(${referencedAssets.join(",")})` : ""}`).order("created_at").order("id").range(from, to)),
@@ -113,17 +118,17 @@ export async function readContentLesson(academyId: string, lessonId: string, aut
     // The program's tree, for the artwork the lesson follows from its sections.
     fetchAllPages((from, to) => db.from("content_curriculum_placements").select("program_id,lesson_id,section_id,parent_section_id,position,optional_review").eq("program_id", lesson.program_id).order("position").range(from, to)),
     fetchAllPages((from, to) => db.from("content_curriculum_sections").select("id,program_id,name,require_lesson_order,created_by,artwork,artwork_color").eq("program_id", lesson.program_id).order("id").range(from, to)),
-  ]);
-  for (const response of [program, feedback, revisions, labels]) contentError(response.error);
-  const inheritedArtwork = lessonInheritedArtwork(lessonId, placements as CurriculumPlacement[], sections as CurriculumSection[], artwork => !!knownArtworkId(artwork));
-  const [level, track, historicalLabels] = await Promise.all([
-    db.from("global_levels").select("name").eq("id", program.data!.level_id).single(),
-    program.data!.track_id ? db.from("academy_tracks").select("name").eq("id", program.data!.track_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    // Fetch small lookup tables in parallel with program/assets to eliminate the trailing serial wave.
+    db.from("global_levels").select("id,name"),
+    db.from("academy_tracks").select("id,name").eq("academy_id", academyId),
     readOfferingTrackLabels(academyId, db),
   ]);
-  contentError(level.error); contentError(track.error);
-  const trackName = historicalLabels.find(label => label.track_id === program.data!.track_id && label.academic_year_id === program.data!.academic_year_id)?.name ?? track.data?.name;
-  const programLabel = `${level.data?.name ?? program.data!.level_id}${trackName ? ` · ${trackName}` : " · All tracks"}`;
+  for (const response of [program, feedback, revisions, labels, levelsRes, tracksRes]) contentError(response.error);
+  const inheritedArtwork = lessonInheritedArtwork(lessonId, placements as CurriculumPlacement[], sections as CurriculumSection[], artwork => !!knownArtworkId(artwork));
+  const levelName = (levelsRes.data ?? []).find((l) => l.id === program.data!.level_id)?.name;
+  const currentTrackName = program.data!.track_id ? (tracksRes.data ?? []).find((t) => t.id === program.data!.track_id)?.name : undefined;
+  const trackName = historicalLabels.find(label => label.track_id === program.data!.track_id && label.academic_year_id === program.data!.academic_year_id)?.name ?? currentTrackName;
+  const programLabel = `${levelName ?? program.data!.level_id}${trackName ? ` · ${trackName}` : " · All tracks"}`;
   return { lesson: { ...lesson, draft: document } as ContentLesson, program: program.data!, programLabel, assets, feedback: feedback.data ?? [], revisions: revisions.data ?? [], labelIds: (labels.data ?? []).map(label => label.label_id), inheritedArtwork, userId, manager };
 }
 export type ContentDetail = Awaited<ReturnType<typeof readContentLesson>>;

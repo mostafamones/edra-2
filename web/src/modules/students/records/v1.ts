@@ -172,6 +172,27 @@ const attendanceRow = z.object({
   mandatory: z.boolean(), schedule_id: z.string().nullable(), origin: z.string().nullable(),
 });
 
+const attendancePageRpcSchema = z.object({
+  academic_year_id: z.string(),
+  total: z.number().int().nonnegative(),
+  summary: z.object({
+    present: z.number().int().nonnegative(),
+    late: z.number().int().nonnegative(),
+    absent: z.number().int().nonnegative(),
+    excused: z.number().int().nonnegative(),
+    unknown: z.number().int().nonnegative(),
+    rate: z.number().nullable(),
+  }),
+  sessions: z.array(z.object({
+    session_id: z.string(),
+    title: z.string().nullable(),
+    started_at: z.string(),
+    status: z.enum(["present", "late", "absent", "excused", "unknown"]),
+    mandatory: z.boolean(),
+    origin: z.string().nullable(),
+  })),
+});
+
 /**
  * GET /api/v1/academies/{academyId}/students/{recordId}/attendance?limit=&offset= — official (finalized, counted)
  * attendance of the record's own year, newest first. The summary covers the whole year; rows are paged.
@@ -183,6 +204,28 @@ export async function studentAttendanceResponse(context: StaffApiContext, academ
   return withRecord(context, academyId, recordId, async (record) => {
     const db = context.authority.db;
     try {
+      // Single-query SQL summary + paginated rows + session titles; fall back to full scan if un-migrated.
+      const rpc = await (db as unknown as {
+        rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+      }).rpc("get_student_attendance_page", {
+        p_academy_id: academyId,
+        p_record_id: recordId,
+        p_limit: limit,
+        p_offset: offset,
+      });
+      if (!rpc.error && rpc.data) {
+        const parsed = attendancePageRpcSchema.parse(rpc.data);
+        return apiJson(context, {
+          academic_year_id: parsed.academic_year_id,
+          summary: parsed.summary,
+          total: parsed.total,
+          limit,
+          offset,
+          sessions: parsed.sessions,
+        });
+      }
+      if (rpc.error && rpc.error.code !== "PGRST202") return apiError(context, "INTERNAL");
+
       const rows = (await fetchAllPages((from, to) => db.from("counted_attendance")
         .select("session_id,session_started_at,status,mandatory,schedule_id,origin")
         .eq("academy_id", academyId).eq("academic_year_id", record.academic_year_id).eq("annual_student_record_id", recordId)

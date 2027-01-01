@@ -137,7 +137,23 @@ export async function getStaffInvitationLinks(academyId: string, invitationIds: 
   if (!uuid.safeParse(academyId).success || !z.array(z.guid()).max(1000).safeParse(invitationIds).success) {
     return { ok: false, message: "Invalid invitation." };
   }
+  if (invitationIds.length === 0) return { ok: true, links: {} };
   const db = await createClient();
+  // Prefer single batched RPC; fall back to per-invitation RPC if migration is not yet applied.
+  const batched = await (db as unknown as {
+    rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+  }).rpc("staff_invitation_link_ciphertexts", { p_academy_id: academyId, p_invitation_ids: invitationIds });
+  if (!batched.error && batched.data && typeof batched.data === "object") {
+    const map = batched.data as Record<string, string | null>;
+    return {
+      ok: true,
+      links: Object.fromEntries(invitationIds.map((id) => {
+        const ciphertext = typeof map[id] === "string" ? map[id] : null;
+        const token = ciphertext ? decryptInviteToken(ciphertext, academyId) : null;
+        return [id, token ? staffInviteLink(token) : null] as const;
+      })),
+    };
+  }
   const links = await Promise.all(invitationIds.map(async (invitationId) => {
     const { data, error } = await db.rpc("staff_invitation_link_ciphertext", { p_academy_id: academyId, p_invitation_id: invitationId });
     const result = data as { result?: string; ciphertext?: string } | null;

@@ -137,14 +137,21 @@ describe("GET /api/v1/student/academies/{academyId}/units/{unitId}", () => {
   const params = (academyId = ACADEMY, unitId = UNIT) => ({ academyId, unitId });
 
   it("cannot establish a missing unit from an incomplete read", async () => {
-    database({ list_my_student_academies: { data: academies }, list_my_lesson_curriculum: { data: curriculum({ total: 3 }) }, list_my_curriculum_artwork: { data: artwork } });
+    database({
+      list_my_student_academies: { data: academies },
+      get_my_curriculum_unit: { error: { code: "PGRST202", message: "missing" } },
+      list_my_lesson_curriculum: { data: curriculum({ total: 3 }) },
+      list_my_curriculum_artwork: { data: artwork },
+    });
     expect((await v1.unit.GET(unitUrl(ACADEMY, id(99)), params(ACADEMY, id(99)))).status).toBe(503);
   });
 
-  it("returns the banner, nested sections and lesson states", async () => {
-    database({ list_my_student_academies: { data: academies }, list_my_lesson_curriculum: { data: curriculum() }, list_my_curriculum_artwork: { data: artwork } });
+  it("returns the banner, nested sections and lesson states in one RPC via get_my_curriculum_unit", async () => {
+    database({ list_my_student_academies: { data: academies }, get_my_curriculum_unit: { data: curriculum() }, list_my_curriculum_artwork: { data: artwork } });
     const { status, json } = await body(await v1.unit.GET(unitUrl(), params()));
     expect(status).toBe(200);
+    expect(calls("get_my_curriculum_unit")).toEqual([{ p_academy_id: ACADEMY, p_unit_id: UNIT, p_scope: "mine" }]);
+    expect(calls("list_my_lesson_curriculum")).toHaveLength(0);
     expect(json).toMatchObject({
       scope: "mine", truncated: false, expand: [SECTION],
       academy: { id: ACADEMY, name: "Newton", artwork: { id: ART, color: null } },
@@ -165,13 +172,14 @@ describe("GET /api/v1/student/academies/{academyId}/units/{unitId}", () => {
     expect([paused.status, paused.json.error.code, paused.json.error.details]).toEqual([403, "LEARNING_UNAVAILABLE", { reason: "suspended" }]);
     expect((await body(await v1.unit.GET(unitUrl(id(99)), params(id(99))))).status).toBe(404);
     expect((await body(await v1.unit.GET(unitUrl("x"), params("x")))).status).toBe(404);
+    expect(calls("get_my_curriculum_unit")).toHaveLength(0);
     expect(calls("list_my_lesson_curriculum")).toHaveLength(0);
   });
 
   it("answers 404 for a unit with nothing visible and maps a database refusal", async () => {
-    database({ list_my_student_academies: { data: academies }, list_my_lesson_curriculum: { data: curriculum() }, list_my_curriculum_artwork: { data: artwork } });
+    database({ list_my_student_academies: { data: academies }, get_my_curriculum_unit: { data: curriculum() }, list_my_curriculum_artwork: { data: artwork } });
     expect((await body(await v1.unit.GET(unitUrl(ACADEMY, SECTION), params(ACADEMY, SECTION)))).status).toBe(404);
-    database({ list_my_student_academies: { data: academies }, list_my_lesson_curriculum: { error: { message: "student_unavailable" } }, list_my_curriculum_artwork: { data: artwork } });
+    database({ list_my_student_academies: { data: academies }, get_my_curriculum_unit: { error: { message: "student_unavailable" } }, list_my_curriculum_artwork: { data: artwork } });
     const refused = await body(await v1.unit.GET(unitUrl(), params()));
     expect([refused.status, refused.json.error.details]).toEqual([403, { reason: "unavailable" }]);
     expect((await body(await v1.unit.GET(unitUrl(ACADEMY, UNIT, "?show=x"), params()))).status).toBe(400);

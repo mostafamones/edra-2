@@ -279,6 +279,65 @@ export async function listSessionHistory(query: SessionHistoryQuery = {}, author
   }
 }
 
+const summaryRpcSchema = z.object({
+  session: detailSchema.shape.session,
+  roster_count: z.number().int().nonnegative(),
+});
+
+/** Lightweight session snapshot + rosterCount for bearer v1 endpoints (avoids fetching & parsing full student roster). */
+export async function getSessionSummary(
+  academyId: string,
+  sessionId: string,
+  authority?: Authority | null,
+): Promise<ReadResult<Omit<SessionDetail, "roster" | "archiveEvents" | "archiveImpact" | "permittedActions" | "yearOpen"> & { rosterCount: number }>> {
+  if (!z.guid().safeParse(sessionId).success) return { ok: false, status: 400 };
+  const actor = await sessionActor(academyId, authority);
+  if (!actor) return { ok: false, status: 403 };
+  try {
+    const rpc = await (actor.db as unknown as {
+      rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+    }).rpc("get_session_summary", { p_academy_id: academyId, p_session_id: sessionId });
+    if (!rpc.error) {
+      if (rpc.data === null) return { ok: false, status: 404 };
+      const { session, roster_count } = summaryRpcSchema.parse(rpc.data);
+      return {
+        ok: true,
+        data: {
+          ...toSummary(session),
+          endedAt: session.ended_at,
+          endedBy: session.ended_by,
+          endedByName: session.ended_by_name,
+          endReason: session.end_reason,
+          sessionArchivedAt: session.archived_at ?? null,
+          sessionArchivedByName: session.archived_by_name ?? null,
+          archiveNote: session.archive_note ?? null,
+          rosterCount: roster_count,
+        },
+      };
+    }
+    if (rpc.error.code !== "PGRST202") return { ok: false, status: 500 };
+    const fallback = await getSession(academyId, sessionId, authority);
+    if (!fallback.ok) return fallback;
+    const d = fallback.data;
+    return {
+      ok: true,
+      data: {
+        id: d.id, academyId: d.academyId, academicYearId: d.academicYearId, scheduleId: d.scheduleId,
+        scheduleTitle: d.scheduleTitle, scheduleKind: d.scheduleKind, audience: d.audience,
+        groupId: d.groupId, groupName: d.groupName, levelId: d.levelId, levelName: d.levelName,
+        trackId: d.trackId, trackName: d.trackName, mandatory: d.mandatory, location: d.location,
+        state: d.state, startedAt: d.startedAt, startedBy: d.startedBy, startedByName: d.startedByName,
+        autoEndAt: d.autoEndAt, metadataVersion: d.metadataVersion,
+        endedAt: d.endedAt, endedBy: d.endedBy, endedByName: d.endedByName, endReason: d.endReason,
+        sessionArchivedAt: d.sessionArchivedAt, sessionArchivedByName: d.sessionArchivedByName, archiveNote: d.archiveNote,
+        rosterCount: d.roster.length,
+      },
+    };
+  } catch {
+    return { ok: false, status: 500 };
+  }
+}
+
 /** One session with its historical roster, by tenant and stable id. */
 export async function getSession(academyId: string, sessionId: string, authority?: Authority | null): Promise<ReadResult<SessionDetail>> {
   if (!z.guid().safeParse(sessionId).success) return { ok: false, status: 400 };

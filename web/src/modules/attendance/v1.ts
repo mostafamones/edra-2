@@ -3,7 +3,7 @@ import "@tanstack/react-start/server-only";
 import { z } from "zod";
 
 import type { StaffApiContext } from "@/lib/api/handler";
-import { apiError, apiJson, readJson, snakeKeys, type ApiErrorCode } from "@/lib/api/http";
+import { apiError, apiJson, apiNotModified, readJson, snakeKeys, type ApiErrorCode } from "@/lib/api/http";
 import { normalizeStudentCode } from "@/modules/students/contract";
 import {
   addAttendee, changeAttendance, checkIn, getAttendance, markUnrecordedAbsent, MAX_ATTENDEE_PAGE, MAX_ATTENDEE_QUERY_LENGTH, MAX_BULK_CHANGES,
@@ -48,10 +48,16 @@ function idempotencyKey(request: Request) {
 const missingKey = (context: StaffApiContext) =>
   apiError(context, "INVALID_REQUEST", { message: "Send an Idempotency-Key header containing a UUID; reuse it when retrying." });
 
-export async function attendanceResponse(context: StaffApiContext, academyId: string, sessionId: string) {
+export async function attendanceResponse(context: StaffApiContext, academyId: string, sessionId: string, ifNoneMatch?: string | null) {
   const result = await getAttendance(academyId, sessionId, context.authority);
   if (!result.ok) return apiError(context, result.status === 403 ? "FORBIDDEN" : result.status === 404 ? "NOT_FOUND" : result.status === 400 ? "INVALID_REQUEST" : "INTERNAL");
-  return apiJson(context, snakeKeys(result.data));
+  const { session, revision, publishedRevision, entries } = result.data;
+  // Weak ETag keyed on session lifecycle + attendance revision + publishedRevision + roster length (checked after full auth & RLS).
+  const etag = `W/"att-${session.id}-${session.state}-${session.archivedAt ?? "0"}-${revision}-${publishedRevision ?? 0}-${entries.length}"`;
+  if (ifNoneMatch && ifNoneMatch.split(",").some((tag) => tag.trim() === etag || tag.trim() === "*")) {
+    return apiNotModified(context, etag);
+  }
+  return apiJson(context, snakeKeys(result.data), 200, { ETag: etag });
 }
 
 /**

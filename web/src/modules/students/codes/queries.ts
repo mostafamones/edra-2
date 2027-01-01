@@ -27,9 +27,23 @@ export async function fetchStudentCodeSettings(academyId: string, signal?: Abort
 
 /** Active (unarchived) students per level in the open academic year; empty when no year is open. */
 export async function fetchLevelStudentCounts(academyId: string, levelIds: string[]): Promise<Record<string, number>> {
+  if (levelIds.length === 0) return {};
   const year = await loadActiveYear(academyId);
   if (!year) return {};
   const db = createClient();
+  // Prefer single GROUP BY RPC; fall back to per-level count queries if migration is not yet applied.
+  const rpc = await (db as unknown as {
+    rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message: string } | null }>;
+  }).rpc("get_level_student_counts", {
+    p_academy_id: academyId,
+    p_academic_year_id: year.id,
+    p_level_ids: levelIds,
+  });
+  if (!rpc.error && rpc.data && typeof rpc.data === "object") {
+    return z.record(z.string(), z.number().int().nonnegative()).parse(rpc.data);
+  }
+  if (rpc.error && rpc.error.code !== "PGRST202") throw new Error(rpc.error.message);
+
   const counts = await Promise.all(levelIds.map(async (levelId) => {
     const { count, error } = await db.from("annual_student_records").select("id", { count: "exact", head: true })
       .eq("academy_id", academyId).eq("academic_year_id", year.id).eq("level_id", levelId).is("archived_at", null);

@@ -67,7 +67,7 @@ export async function searchAcademy(value: unknown): Promise<SearchOutcome> {
           return result.data.exams.map(item => ({ id: item.id, title: item.title, detail: item.phase, path: `exams/${item.id}` }));
         }),
         collect("Schedules", async () => {
-          const result = await listStartableSchedules({ academyId, search: query, limit: 6 }, caller);
+          const result = await listStartableSchedules({ academyId, search: query, limit: 6, includeDetails: false }, caller);
           if (!result.ok) throw new Error("unavailable");
           return result.data.schedules.map(item => ({
             id: item.id, title: item.title,

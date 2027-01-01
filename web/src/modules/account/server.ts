@@ -168,17 +168,6 @@ export type StudentPreferencesPatch = Partial<StudentPreferences>;
 /** Updates any subset of the caller's time format and student preferences atomically per table. */
 export async function saveStudentPreferencesFor(authority: Authority, patch: StudentPreferencesPatch): Promise<StudentPreferences> {
   const { db, userId } = authority;
-  let timeFormat: TimeFormat;
-  if (patch.timeFormat !== undefined) {
-    const { data, error } = await db.from("profiles").update({ time_format: patch.timeFormat }).eq("id", userId).select("time_format").maybeSingle();
-    if (error || !data) throw error ?? new Error("profile_unavailable");
-    timeFormat = parseTimeFormat(data.time_format);
-  } else {
-    const { data, error } = await db.from("profiles").select("time_format").eq("id", userId).maybeSingle();
-    if (error) throw error;
-    timeFormat = parseTimeFormat(data?.time_format);
-  }
-
   const rowPatch: Record<string, unknown> = {};
   if (patch.autoAdvance !== undefined) rowPatch.auto_advance = patch.autoAdvance;
   if (patch.playbackSpeed !== undefined) rowPatch.playback_speed = patch.playbackSpeed;
@@ -189,21 +178,23 @@ export async function saveStudentPreferencesFor(authority: Authority, patch: Stu
   if (patch.classReminderMinutes !== undefined) rowPatch.class_reminder_minutes = patch.classReminderMinutes;
   if (patch.saveRecentSearches !== undefined) rowPatch.save_recent_searches = patch.saveRecentSearches;
 
-  if (Object.keys(rowPatch).length > 0) {
-    const { data, error } = await db.from("student_preferences")
-      .upsert({ user_id: userId, ...rowPatch, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
-      .select("auto_advance, playback_speed, push_classes, push_assignments, push_exams, push_announcements, class_reminder_minutes, save_recent_searches")
-      .single();
-    if (error || !data) throw error ?? new Error("preferences_unavailable");
-    return mapPreferences(timeFormat, data);
-  }
-
-  const { data, error } = await db.from("student_preferences")
-    .select("auto_advance, playback_speed, push_classes, push_assignments, push_exams, push_announcements, class_reminder_minutes, save_recent_searches")
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (error) throw error;
-  return mapPreferences(timeFormat, data);
+  const STUDENT_PREF_COLUMNS = "auto_advance, playback_speed, push_classes, push_assignments, push_exams, push_announcements, class_reminder_minutes, save_recent_searches";
+  const [profileRes, prefsRes] = await Promise.all([
+    patch.timeFormat !== undefined
+      ? db.from("profiles").update({ time_format: patch.timeFormat }).eq("id", userId).select("time_format").maybeSingle()
+      : db.from("profiles").select("time_format").eq("id", userId).maybeSingle(),
+    Object.keys(rowPatch).length > 0
+      ? db.from("student_preferences")
+          .upsert({ user_id: userId, ...rowPatch, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
+          .select(STUDENT_PREF_COLUMNS)
+          .single()
+      : db.from("student_preferences").select(STUDENT_PREF_COLUMNS).eq("user_id", userId).maybeSingle(),
+  ]);
+  if (patch.timeFormat !== undefined && (profileRes.error || !profileRes.data)) throw profileRes.error ?? new Error("profile_unavailable");
+  if (profileRes.error) throw profileRes.error;
+  if (Object.keys(rowPatch).length > 0 && (prefsRes.error || !prefsRes.data)) throw prefsRes.error ?? new Error("preferences_unavailable");
+  if (prefsRes.error) throw prefsRes.error;
+  return mapPreferences(parseTimeFormat(profileRes.data?.time_format), prefsRes.data);
 }
 
 /** Staff app preferences: the shared time format plus concern push choices (a missing row means on). */
@@ -269,32 +260,25 @@ export type AccountPreferencesPatch = Partial<AccountPreferences>;
 /** Updates any subset of the caller's time format and staff push preferences, per table. */
 export async function saveAccountPreferencesFor(authority: Authority, patch: AccountPreferencesPatch): Promise<AccountPreferences> {
   const { db, userId } = authority;
-  let timeFormat: TimeFormat;
-  if (patch.timeFormat !== undefined) {
-    const { data, error } = await db.from("profiles").update({ time_format: patch.timeFormat }).eq("id", userId).select("time_format").maybeSingle();
-    if (error || !data) throw error ?? new Error("profile_unavailable");
-    timeFormat = parseTimeFormat(data.time_format);
-  } else {
-    const { data, error } = await db.from("profiles").select("time_format").eq("id", userId).maybeSingle();
-    if (error) throw error;
-    timeFormat = parseTimeFormat(data?.time_format);
-  }
-
   const rowPatch: { push_messages?: boolean; push_mentions?: boolean; push_added?: boolean } = {};
   if (patch.pushMessages !== undefined) rowPatch.push_messages = patch.pushMessages;
   if (patch.pushMentions !== undefined) rowPatch.push_mentions = patch.pushMentions;
   if (patch.pushAdded !== undefined) rowPatch.push_added = patch.pushAdded;
 
-  if (Object.keys(rowPatch).length > 0) {
-    const { data, error } = await db.from("staff_preferences")
-      .upsert({ user_id: userId, ...rowPatch, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
-      .select(STAFF_PREFERENCE_COLUMNS)
-      .single();
-    if (error || !data) throw error ?? new Error("preferences_unavailable");
-    return mapAccountPreferences(timeFormat, data);
-  }
-
-  const { data, error } = await db.from("staff_preferences").select(STAFF_PREFERENCE_COLUMNS).eq("user_id", userId).maybeSingle();
-  if (error) throw error;
-  return mapAccountPreferences(timeFormat, data);
+  const [profileRes, prefsRes] = await Promise.all([
+    patch.timeFormat !== undefined
+      ? db.from("profiles").update({ time_format: patch.timeFormat }).eq("id", userId).select("time_format").maybeSingle()
+      : db.from("profiles").select("time_format").eq("id", userId).maybeSingle(),
+    Object.keys(rowPatch).length > 0
+      ? db.from("staff_preferences")
+          .upsert({ user_id: userId, ...rowPatch, updated_at: new Date().toISOString() }, { onConflict: "user_id" })
+          .select(STAFF_PREFERENCE_COLUMNS)
+          .single()
+      : db.from("staff_preferences").select(STAFF_PREFERENCE_COLUMNS).eq("user_id", userId).maybeSingle(),
+  ]);
+  if (patch.timeFormat !== undefined && (profileRes.error || !profileRes.data)) throw profileRes.error ?? new Error("profile_unavailable");
+  if (profileRes.error) throw profileRes.error;
+  if (Object.keys(rowPatch).length > 0 && (prefsRes.error || !prefsRes.data)) throw prefsRes.error ?? new Error("preferences_unavailable");
+  if (prefsRes.error) throw prefsRes.error;
+  return mapAccountPreferences(parseTimeFormat(profileRes.data?.time_format), prefsRes.data);
 }

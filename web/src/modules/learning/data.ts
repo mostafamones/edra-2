@@ -16,7 +16,8 @@ export type AcademyItems<T> = { academy: StudentAcademyLink; items: T[] | null; 
 async function perAcademy<T>(scope: Scope, read: (academyId: string, page: number) => Promise<{ items: T[]; hasMore: boolean } | null>, only = scope?.slug): Promise<AcademyItems<T>[]> {
   const academies = (await listMyStudentAcademies()).filter((academy) => !only || academy.slug === only);
   return Promise.all(academies.map(async (academy) => {
-    // A suspended or pending academy refuses the read; the others still show.
+    // Skip academies whose access state already rules out learning/work reads instead of issuing doomed RPCs.
+    if (academy.access && academy.access !== "active") return { academy, items: null, hasMore: false };
     const page = await read(academy.id, scope?.page ?? 1).catch(() => null);
     return { academy, items: page?.items ?? null, hasMore: page?.hasMore ?? false };
   }));
