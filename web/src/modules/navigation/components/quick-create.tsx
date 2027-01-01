@@ -45,9 +45,10 @@ export function QuickCreate({ labeled = false }: { labeled?: boolean }) {
             {labeled ? <Button type="button" size="sm" style={academyColors.style} className={cn("flex-1 gap-0 overflow-hidden transition-[filter] group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-full group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:px-0", academyColors.className)}>
               <HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} aria-hidden="true" />
               {/* The label's width grows and shrinks with the rail (same timing), so the centred icon glides instead of jumping;
-                  its text fades in once there is room and vanishes at once on collapse. */}
+                  its text fades in once there is room and vanishes at once on collapse. The gap sits inside the clipped span so the
+                  collapsed track is truly zero and the icon stays centred. */}
               <span className="grid grid-cols-[1fr] transition-[grid-template-columns] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group-data-[collapsible=icon]:grid-cols-[0fr] motion-reduce:transition-none">
-                <span className="overflow-hidden whitespace-nowrap ps-1.5 transition-opacity delay-150 duration-150 group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:delay-0 group-data-[collapsible=icon]:duration-0 motion-reduce:transition-none">Quick Create</span>
+                <span className="overflow-hidden whitespace-nowrap transition-opacity delay-150 duration-150 group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:delay-0 group-data-[collapsible=icon]:duration-0 motion-reduce:transition-none"><span className="ps-1.5">Quick Create</span></span>
               </span>
             </Button> : <Button type="button" size="icon-sm" aria-label="Quick Create" style={academyColors.style} className={cn("transition-[filter]", academyColors.className)}>
               <HugeiconsIcon icon={Add01Icon} strokeWidth={1.5} aria-hidden="true" />

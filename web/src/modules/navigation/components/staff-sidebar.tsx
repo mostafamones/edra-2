@@ -115,8 +115,9 @@ const WorkspaceNavigation = memo(function WorkspaceNavigation({ pathname, role, 
 function WorkspaceGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
-      <SidebarMenuItem className="px-2 pt-2 first:pt-0">
-        {/* The label fades across the whole collapse; its text waits on expand so it never shows squeezed. */}
+      <SidebarMenuItem className="h-6 overflow-hidden px-2 pt-2 transition-[height] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] group-data-[collapsible=icon]:h-2 motion-reduce:transition-none">
+        {/* The label fades across the whole collapse; its text waits on expand so it never shows squeezed. Collapsed, the row
+            shrinks to a small gap between the icon groups, with the rail's timing. */}
         <span className={`block truncate text-xs font-medium text-sidebar-foreground/80 ${LATE_FADE}`}>{label}</span>
       </SidebarMenuItem>
       {children}

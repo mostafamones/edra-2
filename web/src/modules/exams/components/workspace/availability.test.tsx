@@ -10,8 +10,9 @@ vi.mock("../../actions", () => ({ setExamAvailability: mocks.setAvailability }))
 vi.mock("@/modules/auth", () => ({ useAcademyScope: () => () => true, useAuth: () => ({ user: null }) }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn() } }));
 
-beforeEach(() => { vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} }); mocks.setAvailability.mockResolvedValue({ ok: true }); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
+// The picker opens on the current month and labels are year-relative, so pin the clock to the fixture's month.
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-01T08:00:00Z")); vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} }); mocks.setAvailability.mockResolvedValue({ ok: true }); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 const exam = {
   id: "e1", academyId: "a1", version: 3, opensAt: "2026-12-10T08:00:00Z", closesAt: "2026-12-10T10:00:00Z",
