@@ -2,8 +2,25 @@ import { getQueryClient } from "@/lib/query-client";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/paginate";
 import { readOfferingTrackLabels } from "@/modules/academies/structure";
+import {
+  METADATA_STALE_MS,
+  academicYearQueryKey,
+  groupDependencyQueryKey,
+  groupListQueryKey,
+  groupQueryKey,
+  groupsRootKey,
+  structureQueryKey,
+} from "./query-keys";
 
-export const METADATA_STALE_MS = 5 * 60_000;
+export {
+  METADATA_STALE_MS,
+  academicYearQueryKey,
+  groupDependencyQueryKey,
+  groupListQueryKey,
+  groupQueryKey,
+  groupsRootKey,
+  structureQueryKey,
+};
 
 export type AcademicYear = { id: string; academy_id: string; start_year: number; starts_on: string; ends_on: string };
 export type Level = { level_id: string; sort_order: number };
@@ -21,16 +38,6 @@ export type Group = {
 };
 
 const GROUP_COLUMNS = "id,academy_id,academic_year_id,level_id,track_id,name,capacity,notes,archived_at";
-
-// Every key is prefixed by ["groups", academyId] so one invalidation covers an academy's group data.
-export const groupsRootKey = (academyId: string) => ["groups", academyId] as const;
-export const academicYearQueryKey = (academyId: string) => [...groupsRootKey(academyId), "year"] as const;
-export const structureQueryKey = (academyId: string) => [...groupsRootKey(academyId), "structure"] as const;
-export const groupListQueryKey = (academyId: string, archived: boolean) =>
-  [...groupsRootKey(academyId), "list", archived ? "archived" : "active"] as const;
-export const groupQueryKey = (academyId: string, groupId: string) => [...groupsRootKey(academyId), "detail", groupId] as const;
-/** What references each group. Schedule and student-record mutations invalidate this key. */
-export const groupDependencyQueryKey = (academyId: string) => [...groupsRootKey(academyId), "dependencies"] as const;
 
 async function fetchActiveYear(academyId: string): Promise<AcademicYear | null> {
   const { data, error } = await createClient()

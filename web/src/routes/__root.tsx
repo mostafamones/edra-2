@@ -1,12 +1,13 @@
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useRouter } from "@tanstack/react-router";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { academyQueryKeys, type AcademyEntry } from "@/modules/academies";
+import { academyQueryKeys } from "@/modules/academies/query-keys";
+import type { AcademyEntry } from "@/modules/academies/queries";
 import { academicYearQueryKey } from "@/modules/groups/year";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/modules/auth";
-import { DeveloperPreviewFrame, FailureStatusChip } from "@/modules/development";
+import { DeveloperPreviewFrame, FailureStatusChip } from "@/modules/development/shell";
 import { PortalTransition } from "@/components/shared/portal-transition";
 import { getRootShell } from "@/routes/-functions/shell";
 import globals from "@/styles/globals.css?url";

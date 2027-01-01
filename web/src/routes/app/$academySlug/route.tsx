@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { NoteProvider } from "@/modules/notes/provider";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -6,14 +7,16 @@ import { ScopedAcademyProvider } from "@/modules/auth/components/provider";
 import { SuspendedAccess } from "@/modules/auth/components/suspended-access";
 import { PortalHeader } from "@/modules/navigation/components/header";
 import { StaffSidebar } from "@/modules/navigation/components/staff-sidebar";
-import { SettingsOverlay, useRememberSettingsBackground } from "@/modules/navigation/components/settings-overlay";
+import { useRememberSettingsBackground } from "@/modules/navigation/use-settings-background";
 import { useSettingsSection } from "@/lib/navigation";
-import { SettingsSectionContent } from "@/routes/-components/settings-sections";
-import { ConcernPanelProvider } from "@/modules/concerns";
-import { NotificationCenter } from "@/modules/notifications";
-import { AnnouncementComposerProvider } from "@/modules/announcements";
+import { ConcernPanelProvider } from "@/modules/concerns/shell";
+import { NotificationCenter } from "@/modules/notifications/shell";
+import { AnnouncementComposerProvider } from "@/modules/announcements/shell";
 import { loadStaffAcademy } from "@/routes/-functions/staff";
 import { StaffEntitySheets } from "@/routes/-components/entity-sheets";
+
+const SettingsOverlay = lazy(() => import("@/modules/navigation/components/settings-overlay").then((m) => ({ default: m.SettingsOverlay })));
+const SettingsSectionContent = lazy(() => import("@/routes/-components/settings-sections").then((m) => ({ default: m.SettingsSectionContent })));
 
 /**
  * The page, and Settings over it when a section is open; the page stays mounted underneath. The router keeps the
@@ -29,7 +32,7 @@ function AcademyContent({ slug }: { slug: string }) {
         <PortalHeader portal="staff" />
         <div className="flex flex-1 flex-col"><Outlet /></div>
       </SidebarInset>
-      {section && <SettingsOverlay section={section}><SettingsSectionContent key={section} section={section} slug={slug} /></SettingsOverlay>}
+      {section && <Suspense fallback={null}><SettingsOverlay section={section}><SettingsSectionContent key={section} section={section} slug={slug} /></SettingsOverlay></Suspense>}
     </>
   );
 }

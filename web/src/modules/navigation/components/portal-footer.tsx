@@ -9,11 +9,11 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useSidebar } from "@/components/ui/sidebar";
-import { useAccountProfile } from "@/modules/account";
+import { useAccountProfile } from "@/modules/account/queries";
 import { useAuth } from "@/modules/auth";
-import { DeveloperModeButton } from "@/modules/development";
-import { StudentNotifications } from "@/modules/announcements";
-import { NotificationBell } from "@/modules/notifications";
+import { DeveloperModeButton } from "@/modules/development/components/footer-button";
+import { StudentNotifications } from "@/modules/announcements/components/student-inbox";
+import { NotificationBell } from "@/modules/notifications/shell";
 
 import { useCanonicalHref } from "../use-routing";
 

@@ -9,7 +9,7 @@ import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/compone
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/modules/auth";
-import { useConcernPanel } from "@/modules/concerns";
+import { useConcernPanel } from "@/modules/concerns/shell";
 
 import { useMarkNotificationsRead, useNotificationList, useNotificationUnread } from "../queries";
 import { notificationLine } from "../text";

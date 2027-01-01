@@ -16,7 +16,8 @@ const base = { available: true as const, active: true as const, run: { id: runId
 const original = { kind: "original" as const, logicalId: null, displayName: "Dev Owner", role: "instructor" as const };
 const studentIdentity = { kind: "student" as const, logicalId: "account:student:ana", displayName: "Ana Student", role: "student" as const };
 
-beforeAll(() => {
+beforeAll(async () => {
+  await import("./bar");
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
   HTMLElement.prototype.scrollIntoView ??= vi.fn();
 });
@@ -29,7 +30,7 @@ describe("DeveloperPreviewFrame", () => {
   it("selects an older academy with the current revision and resets to its Owner", async () => {
     const older = "22345678-1234-4123-8123-123456789012";
     mount({ ...base, current: original, academies: [base.run, { id: older, academySlug: "older-dev" }] });
-    fireEvent.click(screen.getByRole("combobox", { name: "Preview academy" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Preview academy" }));
     fireEvent.click(await screen.findByRole("option", { name: "older-dev" }));
     expect(api.run).toHaveBeenCalledWith("switch", { runId, targetRunId: older,
       logicalId: "account:staff:owner", expectedRevision: 7, returnTo: null });
@@ -41,18 +42,20 @@ describe("DeveloperPreviewFrame", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(api.expired).toHaveBeenCalledWith("preview");
   });
-  it("remembers whether the bar is hidden across mounts", () => {
+  it("remembers whether the bar is hidden across mounts", async () => {
     localStorage.clear();
     const status = { ...base, current: original, staffTargets: [] };
     mount(status);
+    await screen.findByRole("region", { name: "Developer preview" });
     fireEvent.keyDown(window, { key: ".", ctrlKey: true });
-    expect(screen.getByRole("button", { name: "Show developer preview" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Show developer preview" })).toBeTruthy();
     cleanup();
     mount(status);
-    expect(screen.getByRole("button", { name: "Show developer preview" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Show developer preview" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Show developer preview" }));
     cleanup();
     mount(status);
+    await screen.findByRole("region", { name: "Developer preview" });
     expect(screen.queryByRole("button", { name: "Show developer preview" })).toBeNull();
   });
   it("renders children without the bar when Developer mode is unavailable", () => {
@@ -61,27 +64,27 @@ describe("DeveloperPreviewFrame", () => {
     expect(screen.queryByRole("region", { name: "Developer preview" })).toBeNull();
   });
 
-  it("shows the student state with return and exit actions", () => {
+  it("shows the student state with return and exit actions", async () => {
     mount({ ...base, current: studentIdentity, priorStaff: original, staffTargets: [], students: [{ logicalId: studentIdentity.logicalId, displayName: studentIdentity.displayName, annualStudentRecordId: "record", participationType: "online_only" }] });
-    expect(screen.getByRole("combobox", { name: "Preview identity" })).toBeTruthy();
+    expect(await screen.findByRole("combobox", { name: "Preview identity" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Return to staff" }));
     expect(api.run).toHaveBeenCalledWith("return", { runId, expectedRevision: 7 });
     fireEvent.click(screen.getByRole("button", { name: "Exit preview" }));
     expect(api.run).toHaveBeenCalledWith("exit", { runId });
   });
 
-  it("disables actions and shows the switching label while pending", () => {
+  it("disables actions and shows the switching label while pending", async () => {
     api.pending = true;
     mount({ ...base, current: studentIdentity, staffTargets: [] });
-    expect((screen.getByRole("button", { name: "Return to staff" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((await screen.findByRole("button", { name: "Return to staff" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Exit preview" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByLabelText("Switching")).toBeTruthy();
     expect(screen.queryByText("App content")).toBeNull();
   });
 
-  it("shows the identity selector for staff and no return action", () => {
+  it("shows the identity selector for staff and no return action", async () => {
     mount({ ...base, current: original, staffTargets: [{ logicalId: "account:staff:owner", displayName: "Dev Owner", role: "owner" }] });
-    expect(screen.getByRole("combobox", { name: "Preview identity" })).toBeTruthy();
+    expect(await screen.findByRole("combobox", { name: "Preview identity" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Return to staff" })).toBeNull();
   });
 
@@ -89,7 +92,7 @@ describe("DeveloperPreviewFrame", () => {
     const owner = { logicalId: "account:staff:owner", displayName: "Generated name", role: "owner" as const };
     const status = { ...base, current: { kind: "staff" as const, ...owner }, staffTargets: [owner] };
     const view = mount(status);
-    expect(screen.getByRole("combobox", { name: "Preview identity" }).textContent).toContain("Generated name");
+    expect((await screen.findByRole("combobox", { name: "Preview identity" })).textContent).toContain("Generated name");
     api.status.mockReturnValue({ ...status, current: { ...status.current, displayName: "Current profile" }, staffTargets: [{ ...owner, displayName: "Current profile" }] });
     view.rerender(<DeveloperPreviewFrame><p>App content</p></DeveloperPreviewFrame>);
     expect(await screen.findByText("Current profile · Owner")).toBeTruthy();
@@ -99,7 +102,7 @@ describe("DeveloperPreviewFrame", () => {
   it("sends the current account page when selecting another staff identity", async () => {
     window.history.replaceState(null, "", "/account?tab=profile");
     mount({ ...base, current: original, staffTargets: [{ logicalId: "account:staff:owner", displayName: "Dev Owner", role: "owner" }] });
-    fireEvent.click(screen.getByRole("combobox", { name: "Preview identity" }));
+    fireEvent.click(await screen.findByRole("combobox", { name: "Preview identity" }));
     expect(api.refetch).toHaveBeenCalledOnce();
     fireEvent.click(await screen.findByRole("option", { name: "Dev Owner · Owner" }));
     expect(api.run).toHaveBeenCalledWith("switch", {

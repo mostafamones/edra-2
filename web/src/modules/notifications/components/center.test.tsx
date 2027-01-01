@@ -16,7 +16,7 @@ vi.mock("@/lib/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }), usePathname: () => state.pathname, useSearchParams: () => new URLSearchParams(state.search),
 }));
 vi.mock("../actions", () => ({ loadPushPublicKey: vi.fn(async () => state.publicKey) }));
-vi.mock("@/modules/concerns", async (original) => ({ ...await original<typeof import("@/modules/concerns")>(), useConcernPanel: () => ({ openConcern: state.openConcern }) }));
+vi.mock("@/modules/concerns/shell", async (original) => ({ ...await original<typeof import("@/modules/concerns/shell")>(), useConcernPanel: () => ({ openConcern: state.openConcern }) }));
 
 const { NotificationCenter } = await import("./center");
 const { usePushSubscription } = await import("../push");

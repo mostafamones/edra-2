@@ -10,7 +10,7 @@ const ids = { academy: "11111111-1111-4111-8111-111111111111", concern: "2222222
 const state = vi.hoisted(() => ({ rpc: vi.fn(), openConcern: vi.fn() }));
 vi.mock("@/modules/auth", () => ({ useAuth: () => ({ user: { id: "user-a" }, activeAcademy: { id: "11111111-1111-4111-8111-111111111111", slug: "north" } }) }));
 vi.mock("@/lib/supabase/client", () => ({ createClient: () => ({ rpc: state.rpc }) }));
-vi.mock("@/modules/concerns", async (original) => ({ ...await original<typeof import("@/modules/concerns")>(), useConcernPanel: () => ({ openConcern: state.openConcern }) }));
+vi.mock("@/modules/concerns/shell", async (original) => ({ ...await original<typeof import("@/modules/concerns/shell")>(), useConcernPanel: () => ({ openConcern: state.openConcern }) }));
 
 const { NotificationBell } = await import("./bell");
 

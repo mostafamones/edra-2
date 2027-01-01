@@ -19,7 +19,7 @@ import { SidebarTrigger } from "@/components/shared/sidebar-trigger";
 import { useBreadcrumbOverride, useBreadcrumbParent, useBreadcrumbTrailValue } from "@/components/shared/breadcrumb-title";
 import { HEADER_ACTIONS_ID } from "@/components/shared/header-actions";
 import { SearchMenu } from "../search/menu";
-import { ConcernLauncher } from "@/modules/concerns";
+import { ConcernLauncher } from "@/modules/concerns/shell";
 
 import { findStaffItem, findStudentItem, parentHref } from "../manifest";
 import { studentBreadcrumbs } from "../student-breadcrumbs";

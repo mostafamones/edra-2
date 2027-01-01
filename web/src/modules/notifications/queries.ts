@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { browserScopeGeneration } from "@/lib/browser-scope";
 import { createClient } from "@/lib/supabase/client";
-import { concernKeys, type ConcernScope } from "@/modules/concerns";
+import { concernKeys, type ConcernScope } from "@/modules/concerns/shell";
 import { notificationPageSchema, notificationUnreadSchema } from "./validation";
 
 /**

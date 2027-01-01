@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { browserScopeGeneration } from "@/lib/browser-scope";
 import { DirectMessageContext } from "@/components/shared/direct-message";
 import { useAuth } from "@/modules/auth";
-import { isAcademyManager } from "@/modules/academies";
+import { isAcademyManager } from "@/modules/academies/roles";
 import type { ConcernTarget } from "../contracts";
 import type { ConcernDetail, ConcernInboxPage } from "../validation";
 import type { InfiniteData } from "@tanstack/react-query";

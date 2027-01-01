@@ -3,7 +3,7 @@ import { SheetStackProvider, type SheetLayer } from "@/components/shared/sheet-s
 import type { AcademyEntry } from "@/modules/academies";
 import type { AssessmentSheetTab } from "@/modules/assessments/sheet";
 import type { LessonSheetTab } from "@/modules/content/sheet";
-import { useCanonicalHref } from "@/modules/navigation";
+import { useCanonicalHref } from "@/modules/navigation/use-routing";
 import type { StudentSheetTab } from "@/modules/students/sheet";
 
 const AssessmentSheet = lazy(() => import("@/modules/assessments/sheet").then(m => ({ default: m.AssessmentSheet })));

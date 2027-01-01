@@ -15,13 +15,16 @@ import { usePathname, useRouter, useSearchParams } from "@/lib/navigation";
 import { manageSection, type SettingsSection } from "@/lib/routing";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/modules/auth";
-import { useBookingRegistrationStatus } from "@/modules/students";
+import { useBookingRegistrationStatus } from "@/modules/students/sidebar";
 
 import { canViewStaffItem, findStaffItem, STAFF_MANAGEMENT_NAV, type ManagementEntry } from "../manifest";
 import { STAFF_SIDEBAR_ICONS } from "../sidebar-icons";
 import { openSearch } from "../search/types";
 import { useSettingsTarget } from "../use-settings-target";
 import { useCanonicalHref } from "../use-routing";
+import { getSettingsBackground, historyIndex, useRememberSettingsBackground } from "../use-settings-background";
+
+export { useRememberSettingsBackground };
 
 const REGISTRATIONS = "/app/manage/bookings";
 
@@ -63,24 +66,6 @@ function EntryLink({ entry, active, badge, className }: { entry: ManagementEntry
 
 const SETTINGS_HEADER_ACTIONS_ID = "settings-header-actions";
 
-/** The last page shown without Settings, by its history position, so closing can return to that entry. */
-let background: { index: number; href: string } | null = null;
-function historyIndex(state: unknown) { return (state as { __TSR_index?: number }).__TSR_index ?? 0; }
-
-/** Remembers the page under Settings while no section is open. */
-export function useRememberSettingsBackground(active: boolean) {
-  const router = useTanStackRouter();
-  const href = useLocationHref();
-  useEffect(() => {
-    if (active) background = { index: historyIndex(router.state.location.state), href };
-  }, [active, href, router]);
-}
-function useLocationHref() {
-  const pathname = usePathname();
-  const search = useSearchParams().toString();
-  return `${pathname}${search ? `?${search}` : ""}`;
-}
-
 /**
  * Settings open over the current staff page, which stays mounted underneath: the router keeps the section in
  * `?settings=` while the address bar shows `/{slug}/manage/…`. Sections keep their own breadcrumb title and header actions, apart from the page's.
@@ -113,6 +98,7 @@ function Overlay({ section, children }: { section: SettingsSection; children: Re
     const entry = manageSection(page);
     const href = entry ? `/${entry.slug}` : `${page}${query ? `?${query}` : ""}`;
     const index = historyIndex(history.state.location.state);
+    const background = getSettingsBackground();
     if (background?.href === href && background.index < index) history.history.go(background.index - index);
     else router.push(href, { scroll: false });
   }, [history, router, page, search]);

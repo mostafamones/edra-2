@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent } from "react";
 
 import { usePathname, useRouter, useSearchParams } from "@/lib/navigation";
-import { useConcernPanel, type ConcernScope } from "@/modules/concerns";
+import { useConcernPanel, type ConcernScope } from "@/modules/concerns/shell";
 import { useMarkNotificationsRead } from "../queries";
 
 export const OPEN_MESSAGE = "edra-notification-open";

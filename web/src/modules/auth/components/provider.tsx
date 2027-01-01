@@ -3,7 +3,8 @@ import { usePathname, useRouter } from "@/lib/navigation";
 import { useQuery } from "@tanstack/react-query";
 import type { Session, User } from "@supabase/supabase-js";
 
-import { academyQueryKeys, listUserAcademies, type AcademyEntry } from "@/modules/academies";
+import { academyQueryKeys } from "@/modules/academies/query-keys";
+import { listUserAcademies, type AcademyEntry } from "@/modules/academies/queries";
 import { purgeAssignmentDrafts } from "@/modules/assignments/browser";
 import { installExamSignOutCleanup, setExamJournalAccount } from "@/modules/exams/browser";
 import { clearBrowserQueryCache } from "@/lib/query-client";

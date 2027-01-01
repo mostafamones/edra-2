@@ -33,9 +33,9 @@ import { STAFF_SIDEBAR_ICONS, type SidebarIcon } from "../sidebar-icons";
 import { AcademySwitcher } from "./academy-switcher";
 import { QuickCreate } from "./quick-create";
 import { PortalFooter } from "./portal-footer";
-import { LiveSessionCard } from "@/modules/sessions";
-import { UploadCard } from "@/modules/content";
-import { useStaffAnnouncementUnread } from "@/modules/announcements";
+import { LiveSessionCard } from "@/modules/sessions/sidebar";
+import { UploadCard } from "@/modules/content/sidebar";
+import { useStaffAnnouncementUnread } from "@/modules/announcements/shell";
 
 function pageFor(href: string): NavItem {
   const item = findStaffItem(href);

@@ -4,7 +4,7 @@ const redirect = vi.hoisted(() => vi.fn((path: string) => { throw new Error(`red
 const notFound = vi.hoisted(() => vi.fn(() => { throw new Error("not-found"); }));
 const findRetiredQuizExam = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/navigation", () => ({ redirect, notFound }));
-vi.mock("@/modules/exams", () => ({ findRetiredQuizExam }));
+vi.mock("@/modules/exams/actions", () => ({ findRetiredQuizExam }));
 
 import { Route as Assignments } from "@/routes/app/$academySlug/assignments/index";
 import { Route as Exams } from "@/routes/app/$academySlug/exams/index";
