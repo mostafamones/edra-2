@@ -1,11 +1,12 @@
 import { createRouter } from "@tanstack/react-router";
 import { getQueryClient } from "@/lib/query-client";
+import { parseMaskedPublicHref } from "@/lib/routing/masked";
 import { routerRewrite } from "@/lib/routing/rewrite";
 import { searchRecord, stringifySearch } from "@/routes/-functions/search";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
-  return createRouter({
+  return parseMaskedPublicHref(createRouter({
     routeTree,
     context: { queryClient: getQueryClient() },
     rewrite: routerRewrite,
@@ -14,7 +15,7 @@ export function getRouter() {
     scrollRestoration: true,
     defaultPreload: "intent",
     defaultPreloadStaleTime: 30_000,
-  });
+  }));
 }
 
 declare module "@tanstack/react-router" {
