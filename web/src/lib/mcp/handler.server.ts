@@ -15,7 +15,7 @@ export async function handleMcp(request: Request) {
     if ("error" in context) return new Response(null, { status: context.error, headers: context.error === 429 ? { "Retry-After": "60" } : {} });
     if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
     const { serveTools } = await import("./tools.server");
-    const response = await serveTools(request, context.authority, context.academies, context.canEdit);
+    const response = await serveTools(request, context.authority, context.academies, context.canEdit, context.pending);
     response.headers.set("Cache-Control", "no-store");
     return response;
   } catch (error) {
