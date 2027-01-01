@@ -45,7 +45,13 @@ export function createPlatformAccess(): PlatformAccess {
 
   const TOKEN_REFRESH_MARGIN_MS = 60_000
   let cachedSession: { accessToken: string; expiresAtMs: number } | null = null
-  const rememberSession = (value: { access_token: string; expires_at?: number } | null) => {
+  let cacheEpoch = 0
+  const invalidateCache = () => {
+    cacheEpoch += 1
+    cachedSession = null
+  }
+  const rememberSession = (value: { access_token: string; expires_at?: number } | null, expectedEpoch?: number) => {
+    if (expectedEpoch !== undefined && expectedEpoch !== cacheEpoch) return
     cachedSession = value
       ? { accessToken: value.access_token, expiresAtMs: typeof value.expires_at === 'number' ? value.expires_at * 1000 : 0 }
       : null
@@ -54,29 +60,30 @@ export function createPlatformAccess(): PlatformAccess {
     cachedSession && Date.now() + TOKEN_REFRESH_MARGIN_MS < cachedSession.expiresAtMs ? cachedSession.accessToken : null
 
   client.auth.onAuthStateChange((event, value) => {
-    if (event === 'SIGNED_OUT' || event === 'PASSWORD_RECOVERY') cachedSession = null
+    if (event === 'SIGNED_OUT' || event === 'PASSWORD_RECOVERY') invalidateCache()
     else rememberSession(value)
   })
 
   const session = async (forceRefresh: boolean) => {
-    if (forceRefresh) cachedSession = null
+    if (forceRefresh) invalidateCache()
+    const epoch = cacheEpoch
     let response
     try {
       response = forceRefresh ? await client.auth.refreshSession() : await client.auth.getSession()
     } catch (error) {
-      cachedSession = null
+      if (epoch === cacheEpoch) cachedSession = null
       throw new AuthFailure(classifySessionError(error))
     }
     if (response.error) {
-      cachedSession = null
+      if (epoch === cacheEpoch) cachedSession = null
       throw new AuthFailure(classifySessionError(response.error))
     }
     // No stored session at all; a rejected refresh was already removed by the SDK.
     if (!response.data.session) {
-      cachedSession = null
+      if (epoch === cacheEpoch) cachedSession = null
       throw new AuthFailure('signedOut')
     }
-    rememberSession(response.data.session)
+    rememberSession(response.data.session, epoch)
     return response.data.session
   }
 
@@ -85,12 +92,13 @@ export function createPlatformAccess(): PlatformAccess {
       await session(false)
     },
     async signIn(phone, password) {
-      cachedSession = null
+      invalidateCache()
+      const epoch = cacheEpoch
       let error: unknown
       try {
         const result = await client.auth.signInWithPassword({ phone, password })
         error = result.error
-        if (!error) rememberSession(result.data.session)
+        if (!error) rememberSession(result.data.session, epoch)
       } catch (thrown) {
         error = thrown
       }
@@ -104,7 +112,7 @@ export function createPlatformAccess(): PlatformAccess {
       return (await session(forceRefresh)).access_token
     },
     async signOut() {
-      cachedSession = null
+      invalidateCache()
       try {
         await client.auth.signOut({ scope: 'local' })
       } catch {}

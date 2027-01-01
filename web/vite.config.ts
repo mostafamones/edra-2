@@ -51,6 +51,25 @@ export default defineConfig(async ({ mode, command }) => {
     define,
     // Academy slugs may be "assets". Keep framework assets in an invalid slug namespace.
     build: { assetsDir: "_build/assets" },
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              // Consolidate core framework chunks without pulling authenticated-app modules into marketing routes.
+              codeSplitting: {
+                minSize: 8000,
+                groups: [
+                  { name: "vendor-react", test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/, priority: 30 },
+                  { name: "vendor-tanstack", test: /node_modules[\\/]@tanstack[\\/]/, priority: 25 },
+                  { name: "vendor-supabase", test: /node_modules[\\/]@supabase[\\/]/, priority: 20 },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
     resolve: { tsconfigPaths: true },
     server: { host: "127.0.0.1", port: devPort, strictPort: true, allowedHosts: ["edra.localhost", "app.edra.localhost", "learn.edra.localhost", ...(tunnel ? [tunnel.split(":")[0]] : [])] },
     plugins: [

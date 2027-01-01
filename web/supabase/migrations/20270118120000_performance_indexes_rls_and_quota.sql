@@ -44,7 +44,7 @@ create index if not exists student_notification_deliveries_prune_idx
   on public.student_notification_deliveries (updated_at)
   where status in ('sent', 'skipped', 'failed');
 
--- Trigram GIN indexes for ILIKE '%...%' search paths
+-- Trigram GIN indexes strictly on high-cardinality ILIKE '%...%' tables (avoiding write amplification on small academy-scoped metadata tables)
 create index if not exists annual_student_records_full_name_trgm_idx
   on public.annual_student_records using gin (full_name extensions.gin_trgm_ops);
 
@@ -53,18 +53,6 @@ create index if not exists concern_messages_body_trgm_idx
 
 create index if not exists concerns_title_trgm_idx
   on public.concerns using gin (title extensions.gin_trgm_ops);
-
-create index if not exists announcements_title_trgm_idx
-  on public.announcements using gin (title extensions.gin_trgm_ops);
-
-create index if not exists assignments_title_trgm_idx
-  on public.assignments using gin (title extensions.gin_trgm_ops);
-
-create index if not exists schedules_title_trgm_idx
-  on public.schedules using gin (title extensions.gin_trgm_ops);
-
-create index if not exists content_lessons_draft_title_trgm_idx
-  on public.content_lessons using gin (((draft ->> 'title')) extensions.gin_trgm_ops);
 
 -- 2. Include student_notification_deliveries in hourly notification pruning ----------------------
 create or replace function edra_private.prune_notification_state() returns void
@@ -158,7 +146,8 @@ begin
   if claims is null or claims->>'role' is distinct from 'authenticated' then
     return true;
   end if;
-  if current_setting('edra.verified_session', true) = claims->>'session_id' then
+  if nullif(current_setting('edra.verified_claims_raw', true), '') is null
+     and current_setting('edra.verified_session', true) = claims->>'session_id' then
     return true;
   end if;
   if jsonb_path_exists(claims, '$.amr[*] ? (@.method == "otp" || @.method == "recovery" || @.method == "magiclink")') then
@@ -261,43 +250,43 @@ language sql stable security definer set search_path = '' as $$
     and edra_auth.session_allowed();
 $$;
 
--- Rewrite high-volume multi-row SELECT policies to use InitPlan-hoisted academy_id = ANY((select ...))
+-- Rewrite high-volume multi-row SELECT policies to use InitPlan-hoisted ScalarArrayOpExpr (explicit ::uuid[] guarantees array ANY)
 alter policy academic_years_select_members on public.academic_years
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy groups_select_members on public.groups
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy schedules_select_members on public.schedules
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy slots_select_members on public.schedule_slots
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy sessions_select_members on public.schedule_sessions
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy occurrence_names_select_members on public.schedule_occurrence_names
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy annual_student_records_select_members on public.annual_student_records
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy sessions_select_members on public.sessions
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy attendance_sheets_select_members on public.attendance_sheets
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy assignments_select_members on public.assignments
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy exams_select_staff on public.exams
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy content_programs_staff on public.content_programs
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy content_units_staff on public.content_lessons
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy content_revisions_staff on public.content_revisions
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy content_assets_staff on public.content_assets
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy labels_select_staff on public.labels
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy content_curriculum_sections_staff on public.content_curriculum_sections
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy content_curriculum_placements_staff on public.content_curriculum_placements
-  using (academy_id = any((select public.my_active_academy_ids())));
+  using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 
 -- Wrap bare auth.uid() in schedules_insert_staff
 alter policy schedules_insert_staff on public.schedules
