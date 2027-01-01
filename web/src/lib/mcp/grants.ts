@@ -1,6 +1,6 @@
 /** Private Worker binding. Only the Edra Worker can send requests to this object. */
 export interface Grant {
-  academyId: string;
+  clientId: string;
   sealedSession: number[];
   resource: string;
   scope: string;
@@ -49,10 +49,16 @@ export class McpGrantStore {
         }
         case "/read": {
           if (!grant?.accessHash || grant.sessionExpires <= now || grant.accessHash !== input.hash) break;
-          return Response.json({ academyId: grant.academyId, sealedSession: grant.sealedSession, resource: grant.resource, scope: grant.scope });
+          return Response.json({ clientId: grant.clientId, redirectUri: grant.redirectUri, sealedSession: grant.sealedSession, resource: grant.resource, scope: grant.scope });
         }
         case "/revoke": {
           if (grant?.accessHash && grant.accessHash === input.hash) await tx.delete("grant");
+          return new Response(null, { status: 204 });
+        }
+        // Disconnect from Edra's Account page. Only the Edra Worker can reach this object, and it checks that the
+        // signed-in person owns the connection (their RLS-visible record) before dropping the grant.
+        case "/drop": {
+          if (grant) await tx.delete("grant");
           return new Response(null, { status: 204 });
         }
       }

@@ -48,8 +48,9 @@ export async function gateway(request: Request, downstream: (request: Request) =
   const session = await updateSession(request, descriptor)
   if (url.pathname === '/auth/chatgpt') {
     if (platform !== 'staff') return new Response(null, { status: 404 })
-    session.responseHeaders.set('content-security-policy', "frame-ancestors 'none'; form-action 'self' https://chatgpt.com; base-uri 'none'")
-    session.responseHeaders.set('referrer-policy', 'no-referrer')
+    session.responseHeaders.set('content-security-policy', "frame-ancestors 'none'; form-action 'self' https://chatgpt.com https://claude.ai; base-uri 'none'")
+    // no-referrer would send the consent POST with Origin: null; strict-origin keeps it without exposing the query.
+    session.responseHeaders.set('referrer-policy', 'strict-origin')
   }
   if (url.pathname === '/auth/dev-cli' || url.pathname === '/auth/dev-agent') {
     if (platform !== 'staff') return new Response(null, { status: 404 })
