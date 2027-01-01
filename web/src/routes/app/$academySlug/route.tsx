@@ -62,6 +62,6 @@ export const Route = createFileRoute("/app/$academySlug")({
     }
     return result;
   },
-  shouldReload: ({ cause }) => cause !== "stay",
+  shouldReload: ({ cause }) => cause === "enter",
   component: AcademyLayout,
 });

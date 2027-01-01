@@ -32,6 +32,8 @@ let nextKey = 0;
 export function SheetStackProvider({ render, children }: { render: (layer: SheetLayer, close: () => void) => ReactNode; children: ReactNode }) {
   const [layers, setLayers] = useState<SheetLayer[]>([]);
   const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  useEffect(() => { pathnameRef.current = pathname; }, [pathname]);
   const [path, setPath] = useState(pathname);
   if (path !== pathname) { setPath(pathname); setLayers([]); }
   const router = useRouter();
@@ -56,10 +58,10 @@ export function SheetStackProvider({ render, children }: { render: (layer: Sheet
     },
     // The same page doesn't change the path, so the sheets are left here once their guards allow it.
     leave: (href, close) => {
-      if (new URL(href, window.location.href).pathname !== pathname) { router.push(href); return; }
+      if (new URL(href, window.location.href).pathname !== pathnameRef.current) { router.push(href); return; }
       void allow().then(ok => { if (ok) { close(); setLayers([]); } });
     },
-  }), [allow, open, pathname, router]);
+  }), [allow, open, router]);
   return (
     <StackContext.Provider value={stack}>
       {children}

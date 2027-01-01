@@ -1,4 +1,5 @@
-import { IconAlertCircle, IconRefresh } from "@/components/shared/icons";
+import { AlertCircleIcon, RefreshIcon } from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 
 import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,11 +22,11 @@ export function StudentExamsError({ retry }: { retry: () => void }) {
   return (
     <main className="page-shell">
       <Alert variant="destructive">
-        <IconAlertCircle aria-hidden="true" />
+        <HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" />
         <AlertTitle>Could not load exams. Check your connection and try again.</AlertTitle>
       </Alert>
       <Button variant="outline" className="self-start" onClick={() => retry()}>
-        <IconRefresh aria-hidden="true" />Try again
+        <HugeiconsIcon icon={RefreshIcon} strokeWidth={1.5} aria-hidden="true" />Try again
       </Button>
     </main>
   );

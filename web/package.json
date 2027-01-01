@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "src/instrumentation-client.ts"
+  ],
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
@@ -30,6 +34,7 @@
     "test:ui:unit": "vitest run src/components/shared/query-content.test.tsx src/modules/content/coupons/page.test.tsx src/modules/content/coupons/queries.test.ts src/modules/content/coupons/pages.test.ts src/modules/content/panels.test.tsx src/modules/content/components/editor.test.tsx",
     "preview": "vite preview",
     "test:workers": "node workers-test/run.mjs",
+    "check:perf-budgets": "node workers-test/perf-budgets.mjs",
     "check:client-secrets": "node workers-test/client-secrets.mjs",
     "test:e2e:smoke": "playwright test --config playwright.smoke.config.ts",
     "test:e2e:staff": "playwright test --config playwright.staff.config.ts",

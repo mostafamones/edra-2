@@ -2,7 +2,8 @@ import { SettingsPage } from "@/routes/-components/settings-page";
 import { YearLearningSettings, yearLearningOptions } from "@/modules/academies/years";
 import { QueryGate } from "@/components/shared/query-gate";
 import { createFileRoute } from "@tanstack/react-router";
-import { AcademyStructurePage, AcademyStructureSkeleton } from "@/modules/academies/structure";
+import { AcademyStructurePage } from "@/modules/academies/structure";
+import { AcademyStructureSkeleton } from "@/modules/academies/structure/components/skeleton";
 import { AcademyGate } from "@/modules/auth";
 import { loadAcademyStructure } from "@/routes/-functions/staff";
 

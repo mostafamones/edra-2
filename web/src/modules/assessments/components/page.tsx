@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -30,7 +30,8 @@ import type { AssessmentEditHandler, RowActions, SheetTab } from "./menu";
 import { AssessmentTable } from "./table";
 import { AssessmentToolbar } from "./toolbar";
 import { AssessmentPagination } from "./pagination";
-import { AssessmentSheet } from "./sheet";
+
+const AssessmentSheet = lazy(() => import("./sheet").then((m) => ({ default: m.AssessmentSheet })));
 
 /** `/app/assessments`: every assignment and exam in the academy, as a table or cards. */
 export function AssessmentsPage() {
@@ -205,7 +206,7 @@ function ListContent({ academy }: { academy: AcademyEntry }) {
           <AssessmentPagination params={params} total={data.total} disabled={listQuery.isFetching || listQuery.isPlaceholderData} onChange={update} />
         </div>
       ))}
-      {editing && <AssessmentSheet academy={academy} type={editing.row.item.type} id={editing.row.item.id} tab={editing.tab} opener={editing.opener} onClose={() => setEditing(null)} />}
+      {editing && <Suspense fallback={null}><AssessmentSheet academy={academy} type={editing.row.item.type} id={editing.row.item.id} tab={editing.tab} opener={editing.opener} onClose={() => setEditing(null)} /></Suspense>}
       <LifecycleDialog academyId={academyId} pending={lifecycle} onClose={() => setLifecycle(null)} />
     </main>
   );

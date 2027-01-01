@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -14,9 +14,10 @@ type Props = ScoringProps & {
 
 const Scoring = createContext<(Omit<Props, "children" | "questions"> & { byId: Map<string, CorrectionQuestion> }) | null>(null);
 
-export function ScoringProvider({ children, questions, ...props }: Props) {
-  const byId = new Map(questions.map(q => [q.id, q]));
-  return <Scoring.Provider value={{ ...props, byId }}>{children}</Scoring.Provider>;
+export function ScoringProvider({ children, questions, canCorrect, history, dialog, openEditor }: Props) {
+  const byId = useMemo(() => new Map(questions.map(q => [q.id, q])), [questions]);
+  const value = useMemo(() => ({ canCorrect, history, dialog, openEditor, byId }), [canCorrect, history, dialog, openEditor, byId]);
+  return <Scoring.Provider value={value}>{children}</Scoring.Provider>;
 }
 
 export function useScoringQuestion(id?: string) {

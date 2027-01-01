@@ -30,14 +30,23 @@ export function mathDirection(value: string): "rtl" | "ltr" {
   return firstLetter && /[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(firstLetter) ? "rtl" : "ltr";
 }
 
+const MATH_CACHE_LIMIT = 512;
+const mathCache = new Map<string, string>();
+
 /** Generate only MathML, with no trusted HTML/URL commands or external font dependency. */
 export function renderMath(value: string, display = false): string {
   if (value.length > 2500) throw new Error("Equation exceeds the rendering limit");
   if (/[\u0008\u000b\u000c]|\t(?:imes|heta|ext)\b/u.test(value)) throw new Error("Damaged LaTeX escape");
-  return katex.renderToString(value, {
+  const cacheKey = `${display ? "1" : "0"}:${value}`;
+  const cached = mathCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const html = katex.renderToString(value, {
     output: "mathml", displayMode: display, trust: false, throwOnError: true,
     strict: "ignore", maxExpand: 500, maxSize: 20,
   });
+  if (mathCache.size >= MATH_CACHE_LIMIT) mathCache.delete(mathCache.keys().next().value!);
+  mathCache.set(cacheKey, html);
+  return html;
 }
 
 export function mathIssue(value: string): string | undefined {

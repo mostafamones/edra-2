@@ -1,5 +1,5 @@
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname } from "@/lib/navigation";
 
 type Parent = { label: string; href: string };
@@ -45,8 +45,10 @@ export function BreadcrumbTitleProvider({ children }: { children: ReactNode }) {
   }, []);
   const current = entry?.path === path ? entry : null;
   const title = current && !current.loading ? current.title : crumbs.get(path) ?? current?.title ?? null;
+  const parent = entry?.path === path ? entry.parent ?? null : null;
   const trail = trailEntry?.path === path ? trailEntry.trail : null;
-  return <Context.Provider value={{ title, parent: entry?.path === path ? entry.parent ?? null : null, trail, publish, publishTrail }}>{children}</Context.Provider>;
+  const value = useMemo(() => ({ title, parent, trail, publish, publishTrail }), [title, parent, trail, publish, publishTrail]);
+  return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
 export const useBreadcrumbOverride = () => useContext(Context).title;

@@ -77,13 +77,13 @@ function Details({ academy, recordId, returnQuery }: { academy: AcademyEntry; re
   const placement = student ? studentPlacement(student) : "";
   const learning = useQuery({ ...studentLearningOptions(academy.id, recordId, 0, placement), enabled: Boolean(student) });
   const attendance = useQuery({ ...studentAttendanceOptions(academy.id, student?.academicYearId ?? "", recordId), enabled: physical });
-  const assessments = useQuery({ ...studentAssessmentOptions(academy.id, recordId), enabled: Boolean(student) });
+  const assessments = useQuery(studentAssessmentOptions(academy.id, recordId));
   const activity = useQuery({ ...studentActivityOptions(academy.id, recordId, placement), enabled: Boolean(student) && !physical });
   const codesEnabled = useStudentCodeSettings(academy.id).data?.enabled ?? false;
   const codes = useQuery({
     queryKey: [...studentCodeQueryKeys.listCodes(academy.id), [recordId]],
     queryFn: ({ signal }) => fetchStudentCodes(academy.id, [recordId], signal),
-    enabled: codesEnabled && Boolean(student),
+    enabled: codesEnabled,
   });
   const studentCode = codes.data?.[recordId] ?? null;
   // Hold the page until its first sections have loaded so they don't land one by one and shift the layout; latched so later refetches never hide it.

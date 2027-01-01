@@ -15,7 +15,7 @@ export function ArtworkArt({ artwork, color, variant = "banner", className, styl
   const look = artworkLook(artwork, color);
   return (
     <div {...props} className={cn("relative isolate overflow-hidden", !look && "bg-muted", className)} style={{ ...style, background: look?.background }}>
-      {look?.src && <img src={look.src} alt="" aria-hidden="true" draggable={false}
+      {look?.src && <img src={look.src} alt="" aria-hidden="true" draggable={false} loading="lazy" decoding="async"
         className={cn("pointer-events-none absolute -z-10 select-none",
           variant === "banner" ? "end-[2%] top-1/2 aspect-square h-[118%] -translate-y-1/2" : "inset-0 size-full")} />}
       {children}

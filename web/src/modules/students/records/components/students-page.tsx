@@ -2,7 +2,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Add01Icon, AlertCircleIcon, Archive02Icon, SearchRemoveIcon, UserGroupIcon } from "@hugeicons/core-free-icons";
 import { useCanonicalHref } from "@/modules/navigation";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import Link from "@/components/shared/link";
 import { usePathname, useRouter, useSearchParams } from "@/lib/navigation";
@@ -23,7 +23,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { OverlayPanel } from "@/components/ui/overlay-panel";
 import { AcademyGate, useAuth } from "@/modules/auth";
 import type { AcademyEntry } from "@/modules/academies";
-import { GroupsBoard, groupListQueryKey, loadGroups, loadStructure, METADATA_STALE_MS, structureQueryKey } from "@/modules/groups";
+import { groupListQueryKey, loadGroups, loadStructure, METADATA_STALE_MS, structureQueryKey } from "@/modules/groups";
 import { canManageLabels, LabelManager, useLabels, type Label } from "@/modules/labels";
 import {
   clampPageIndex, DEFAULT_PAGE_SIZE, isFiltering, NONE, type PageSize, type SortDescriptor, type StudentListParams,
@@ -46,7 +46,10 @@ import { StudentCodeDialog, type CodeTarget } from "../../codes/components/dialo
 import { fetchStudentCodes, studentCodeQueryKeys } from "../../codes/queries";
 import { useStudentCodeSettings } from "../../codes/use-settings";
 import { StudentEditSheet } from "./edit-sheet";
-import { StudentSheet, type StudentSheetTab } from "./student-sheet";
+import type { StudentSheetTab } from "./student-sheet";
+
+const StudentSheet = lazy(() => import("./student-sheet").then((m) => ({ default: m.StudentSheet })));
+const GroupsBoard = lazy(() => import("@/modules/groups").then((m) => ({ default: m.GroupsBoard })));
 import { useViewAsStudent } from "@/modules/development";
 import { GroupChangeDialog } from "./group-dialog";
 import { AddStudentMenu } from "./add-menu";
@@ -450,7 +453,7 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
 
         <StudentCodeDialog academy={academy} target={codeTarget} onClose={() => setCodeTarget(null)} />
         <StudentEditSheet academy={academy} recordId={editingId} onClose={() => setEditingId(null)} />
-        {sheet && <StudentSheet academy={academy} recordId={sheet.recordId} base={href("/app")} tab={sheet.tab} onTabChange={tab => setSheet({ ...sheet, tab })} open={sheet.open} onOpenChange={open => setSheet({ ...sheet, open })} recordLink />}
+        {sheet && <Suspense fallback={null}><StudentSheet academy={academy} recordId={sheet.recordId} base={href("/app")} tab={sheet.tab} onTabChange={tab => setSheet({ ...sheet, tab })} open={sheet.open} onOpenChange={open => setSheet({ ...sheet, open })} recordLink /></Suspense>}
         {canChangeStudentGroups(academy.role) && (
           <GroupChangeDialog
             academyId={academyId}
@@ -479,7 +482,8 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
       </main>
       {groupsOpen && (
         <OverlayPanel aria-label="Groups">
-          <GroupsBoard
+          <Suspense fallback={<Skeleton className="h-64 w-full rounded-lg" />}>
+            <GroupsBoard
             academy={academy}
             compact
             title={<h2 className="font-semibold">Groups</h2>}
@@ -490,7 +494,8 @@ function StudentsContent({ academy }: { academy: AcademyEntry }) {
               ...(params.levelId && params.levelId !== group.level_id ? { levelId: null, track: null } : {}),
               ...(params.track && params.track !== (group.track_id ?? NONE) ? { track: null } : {}),
             })}
-          />
+            />
+          </Suspense>
         </OverlayPanel>
       )}
     </div>

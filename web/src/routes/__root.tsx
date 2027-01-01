@@ -1,17 +1,30 @@
+import { lazy, Suspense, type ReactNode } from "react";
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts, useRouter } from "@tanstack/react-router";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { academyQueryKeys, type AcademyEntry } from "@/modules/academies";
+import { academyQueryKeys } from "@/modules/academies/query-keys";
+import type { AcademyEntry } from "@/modules/academies/queries";
 import { academicYearQueryKey } from "@/modules/groups/year";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
-import { AuthProvider } from "@/modules/auth";
-import { DeveloperPreviewFrame, FailureStatusChip } from "@/modules/development";
+import { AuthProvider } from "@/modules/auth/components/provider";
 import { PortalTransition } from "@/components/shared/portal-transition";
 import { getRootShell } from "@/routes/-functions/shell";
 import globals from "@/styles/globals.css?url";
 import fonts from "@/styles/fonts.css?url";
 import poppins600 from "@fontsource/poppins/files/poppins-latin-600-normal.woff2?url";
+
+const DevPreviewFrame = import.meta.env.DEV
+  ? lazy(() => import("@/modules/development/components/frame").then((m) => ({ default: m.DeveloperPreviewFrame })))
+  : null;
+const DevFailureStatusChip = import.meta.env.DEV
+  ? lazy(() => import("@/modules/development/failures/components/status").then((m) => ({ default: m.FailureStatusChip })))
+  : null;
+
+function PreviewFrame({ children }: { children: ReactNode }) {
+  if (!DevPreviewFrame) return <>{children}</>;
+  return <Suspense fallback={children}><DevPreviewFrame>{children}</DevPreviewFrame></Suspense>;
+}
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   loader: () => getRootShell(),
@@ -42,7 +55,7 @@ function Root() {
       }
     }
   }
-  return <ThemeProvider><QueryClientProvider client={queryClient}><TooltipProvider><AuthProvider initialPlatform={initialPlatform} initialUserId={initialUserId}><DeveloperPreviewFrame><PortalTransition><Outlet /></PortalTransition></DeveloperPreviewFrame></AuthProvider><Toaster /><FailureStatusChip /></TooltipProvider></QueryClientProvider></ThemeProvider>;
+  return <ThemeProvider><QueryClientProvider client={queryClient}><TooltipProvider><AuthProvider initialPlatform={initialPlatform} initialUserId={initialUserId}><PreviewFrame><PortalTransition><Outlet /></PortalTransition></PreviewFrame></AuthProvider><Toaster />{DevFailureStatusChip && <Suspense fallback={null}><DevFailureStatusChip /></Suspense>}</TooltipProvider></QueryClientProvider></ThemeProvider>;
 }
 function Document({ children }: { children: React.ReactNode }) { return <html lang="en" suppressHydrationWarning className="h-full antialiased"><head><HeadContent /></head><body suppressHydrationWarning className="flex min-h-full flex-col">{children}<Scripts /></body></html>; }
 // A root-level not-found can replace Root, so it carries the theme itself; next-themes ignores a nested provider.

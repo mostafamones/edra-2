@@ -1,6 +1,7 @@
 import { SettingsPage } from "@/routes/-components/settings-page";
 import { createFileRoute } from "@tanstack/react-router";
-import { AcademyOwnership, AcademyOwnershipSkeleton } from "@/modules/academies/profile";
+import { AcademyOwnership } from "@/modules/academies/profile";
+import { AcademyOwnershipSkeleton } from "@/modules/academies/profile/components/skeleton";
 import { loadAcademyProfile } from "@/routes/-functions/staff";
 
 function Page() {
