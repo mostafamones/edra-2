@@ -1,5 +1,3 @@
-import { PDFDocument } from "pdf-lib";
-
 export const maxBytes = 8 * 1024 * 1024;
 
 export class CaptureError extends Error {}
@@ -27,6 +25,7 @@ export function detectMime(header: Uint8Array) {
 }
 
 export async function makePdf(pages: string[], read: (uri: string) => Promise<Uint8Array>) {
+  const { PDFDocument } = await import("pdf-lib");
   const pdf = await PDFDocument.create();
   let total = 0;
   for (const uri of pages) {

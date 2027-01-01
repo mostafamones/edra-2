@@ -112,6 +112,8 @@ export class SessionDetailModel extends Model {
   savingEntries = new Set<string>()
 
   private generation = 0
+  private checkedInCache: { entries: AttendanceEntry[] | undefined; value: AttendanceEntry[] } | null = null
+  private visibleCache: { entries: AttendanceEntry[] | undefined; filter: RosterFilter; sort: RosterSort; value: AttendanceEntry[] } | null = null
   private readonly deps: Required<Omit<SessionDeps, 'lateAfter'>> & { lateAfter?: LateAfterStore }
 
   constructor(session: SessionRouteTarget, deps: SessionDeps) {
@@ -139,18 +141,28 @@ export class SessionDetailModel extends Model {
   }
   /** Present or Late, newest check-in first. */
   get checkedIn() {
-    return (this.sheet?.entries ?? []).filter(isCheckedIn).sort((a, b) => time(b.checked_in_at) - time(a.checked_in_at))
+    const entries = this.sheet?.entries
+    if (this.checkedInCache && this.checkedInCache.entries === entries) return this.checkedInCache.value
+    const value = (entries ?? []).filter(isCheckedIn).sort((a, b) => time(b.checked_in_at) - time(a.checked_in_at))
+    this.checkedInCache = { entries, value }
+    return value
   }
   /** The loaded roster filtered and sorted locally; `recent` = checked in first, newest check-in first, then by name. */
   get visibleEntries() {
-    const { filter } = this
-    return (this.sheet?.entries ?? [])
+    const entries = this.sheet?.entries
+    const { filter, sort } = this
+    if (this.visibleCache && this.visibleCache.entries === entries && this.visibleCache.filter === filter && this.visibleCache.sort === sort) {
+      return this.visibleCache.value
+    }
+    const value = (entries ?? [])
       .filter((e) => filter === 'all' || (filter === 'checkedIn' ? isCheckedIn(e) : e.status === filter))
       .sort((a, b) =>
-        this.sort === 'name'
+        sort === 'name'
           ? byName(a, b)
           : Number(isCheckedIn(b)) - Number(isCheckedIn(a)) || time(b.checked_in_at) - time(a.checked_in_at) || byName(a, b),
       )
+    this.visibleCache = { entries, filter, sort, value }
+    return value
   }
   /** Expected students still Unknown in a mandatory session (never eligible or added students). */
   get unrecordedCount() {
@@ -223,13 +235,13 @@ export class SessionDetailModel extends Model {
     this.changed()
   }
 
-  /** Reloads every `intervalMs` while the screen is visible; returns a stop function. */
+  /** Reloads every `intervalMs` while the screen is visible (stops once the session is archived/read-only); returns a stop function. */
   refreshWhileVisible(intervalMs = 10_000) {
     let stopped = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const tick = async () => {
       await this.load()
-      if (!stopped) timer = setTimeout(tick, intervalMs)
+      if (!stopped && !this.isArchived) timer = setTimeout(tick, intervalMs)
     }
     void tick()
     return () => {

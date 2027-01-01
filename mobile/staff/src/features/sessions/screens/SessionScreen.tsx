@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { FlatList, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native'
+import { AppState, FlatList, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Card, CenterState, InlineBone, Notice, Text } from '../../../design/components.tsx'
 import { useTheme } from '../../../design/theme.ts'
@@ -60,7 +60,24 @@ export function SessionScreen({ session, makeModel, platform, lessons, onAnnounc
   const [presented, present] = useState<Presented>(null)
   const close = () => present(null)
 
-  useEffect(() => (focused ? model.refreshWhileVisible() : undefined), [focused, model])
+  useEffect(() => {
+    if (!focused) return
+    let stop: (() => void) | undefined
+    const sync = (state: string) => {
+      if (state === 'active') {
+        if (!stop) stop = model.refreshWhileVisible()
+      } else if (stop) {
+        stop()
+        stop = undefined
+      }
+    }
+    sync(AppState.currentState)
+    const subscription = AppState.addEventListener('change', sync)
+    return () => {
+      subscription.remove()
+      stop?.()
+    }
+  }, [focused, model])
 
   // One alert at a time: status problems first, then notices, then finalize results (never over the review).
   useMessageDialog(

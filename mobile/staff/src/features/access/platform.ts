@@ -43,16 +43,40 @@ export function createPlatformAccess(): PlatformAccess {
   AppState.addEventListener('change', lifecycle)
   lifecycle(AppState.currentState)
 
+  const TOKEN_REFRESH_MARGIN_MS = 60_000
+  let cachedSession: { accessToken: string; expiresAtMs: number } | null = null
+  const rememberSession = (value: { access_token: string; expires_at?: number } | null) => {
+    cachedSession = value
+      ? { accessToken: value.access_token, expiresAtMs: typeof value.expires_at === 'number' ? value.expires_at * 1000 : 0 }
+      : null
+  }
+  const liveCachedToken = () =>
+    cachedSession && Date.now() + TOKEN_REFRESH_MARGIN_MS < cachedSession.expiresAtMs ? cachedSession.accessToken : null
+
+  client.auth.onAuthStateChange((event, value) => {
+    if (event === 'SIGNED_OUT' || event === 'PASSWORD_RECOVERY') cachedSession = null
+    else rememberSession(value)
+  })
+
   const session = async (forceRefresh: boolean) => {
+    if (forceRefresh) cachedSession = null
     let response
     try {
       response = forceRefresh ? await client.auth.refreshSession() : await client.auth.getSession()
     } catch (error) {
+      cachedSession = null
       throw new AuthFailure(classifySessionError(error))
     }
-    if (response.error) throw new AuthFailure(classifySessionError(response.error))
+    if (response.error) {
+      cachedSession = null
+      throw new AuthFailure(classifySessionError(response.error))
+    }
     // No stored session at all; a rejected refresh was already removed by the SDK.
-    if (!response.data.session) throw new AuthFailure('signedOut')
+    if (!response.data.session) {
+      cachedSession = null
+      throw new AuthFailure('signedOut')
+    }
+    rememberSession(response.data.session)
     return response.data.session
   }
 
@@ -61,18 +85,26 @@ export function createPlatformAccess(): PlatformAccess {
       await session(false)
     },
     async signIn(phone, password) {
+      cachedSession = null
       let error: unknown
       try {
-        error = (await client.auth.signInWithPassword({ phone, password })).error
+        const result = await client.auth.signInWithPassword({ phone, password })
+        error = result.error
+        if (!error) rememberSession(result.data.session)
       } catch (thrown) {
         error = thrown
       }
       if (error) throw new SignInFailure(classifySignInError(error))
     },
     async accessToken(forceRefresh) {
+      if (!forceRefresh) {
+        const cached = liveCachedToken()
+        if (cached) return cached
+      }
       return (await session(forceRefresh)).access_token
     },
     async signOut() {
+      cachedSession = null
       try {
         await client.auth.signOut({ scope: 'local' })
       } catch {}

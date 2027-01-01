@@ -81,6 +81,7 @@ final class ScannerSession: NSObject, AVCaptureMetadataOutputObjectsDelegate, @u
     /// Queue-confined.
     private var device: AVCaptureDevice?
     private var failed = false
+    private var lastCodes: [String]?
     private var observers: [NSObjectProtocol] = []
 
     override init() {
@@ -113,7 +114,9 @@ final class ScannerSession: NSObject, AVCaptureMetadataOutputObjectsDelegate, @u
     }
 
     func start() {
-        queue.async { [self] in
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.lastCodes = nil
             if device == nil, !failed {
                 guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
                       let input = try? AVCaptureDeviceInput(device: device),
@@ -122,7 +125,7 @@ final class ScannerSession: NSObject, AVCaptureMetadataOutputObjectsDelegate, @u
                 let output = AVCaptureMetadataOutput()
                 guard session.canAddOutput(output) else { return fail("Code scanning isn't supported") }
                 session.addOutput(output)
-                output.setMetadataObjectsDelegate(self, queue: .main)
+                output.setMetadataObjectsDelegate(self, queue: queue)
                 let wanted: [AVMetadataObject.ObjectType] = [
                     .qr, .code128, .code39, .code93, .ean13, .ean8, .upce, .pdf417, .dataMatrix, .interleaved2of5,
                 ]
@@ -132,7 +135,8 @@ final class ScannerSession: NSObject, AVCaptureMetadataOutputObjectsDelegate, @u
             guard let device, !session.isRunning else { return }
             session.startRunning()
             guard session.isRunning else { return } // an interruption notification explains why
-            DispatchQueue.main.async {
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
                 self.onDevice(device)
                 self.onStatus(["status": "ready"])
             }
@@ -140,18 +144,24 @@ final class ScannerSession: NSObject, AVCaptureMetadataOutputObjectsDelegate, @u
     }
 
     func stop() {
-        queue.async { [session] in if session.isRunning { session.stopRunning() } }
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.lastCodes = nil
+            if self.session.isRunning { self.session.stopRunning() }
+        }
     }
 
     private func fail(_ message: String) {
         failed = true
-        DispatchQueue.main.async { self.onStatus(["status": "failed", "message": message]) }
+        DispatchQueue.main.async { [weak self] in self?.onStatus(["status": "failed", "message": message]) }
     }
 
     func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput objects: [AVMetadataObject],
                         from connection: AVCaptureConnection) {
         let codes = objects.compactMap { ($0 as? AVMetadataMachineReadableCodeObject)?.stringValue }
-        MainActor.assumeIsolated { onCodes(codes) }
+        guard codes != lastCodes else { return }
+        lastCodes = codes
+        DispatchQueue.main.async { [weak self] in self?.onCodes(codes) }
     }
 
     private static func reason(_ reason: AVCaptureSession.InterruptionReason?) -> String {

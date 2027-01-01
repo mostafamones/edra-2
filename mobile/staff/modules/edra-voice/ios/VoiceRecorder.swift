@@ -7,6 +7,7 @@ final class VoiceRecorder {
     private var engine: AVAudioEngine?
     private let encoder: OpusEncoder
     private let queue = DispatchQueue(label: "edra.voice.recorder")
+    private let metricsLock = NSLock()
     private let target: AVAudioFormat
     private let maxSamples: Int
     private var converter: AVAudioConverter?
@@ -23,9 +24,18 @@ final class VoiceRecorder {
         self.encoder = try OpusEncoder(bitRate: 32_000)
     }
 
-    var level: Double { queue.sync { currentLevel } }
-    var elapsed: Double { queue.sync { Double(samples) / OpusCodec.sampleRate } }
-    var reachedLimit: Bool { queue.sync { limit } }
+    var level: Double {
+        metricsLock.lock(); defer { metricsLock.unlock() }
+        return currentLevel
+    }
+    var elapsed: Double {
+        metricsLock.lock(); defer { metricsLock.unlock() }
+        return Double(samples) / OpusCodec.sampleRate
+    }
+    var reachedLimit: Bool {
+        metricsLock.lock(); defer { metricsLock.unlock() }
+        return limit
+    }
 
     func start() throws {
         // expo-audio selects playAndRecord, but the input route may still be inactive.
@@ -54,7 +64,9 @@ final class VoiceRecorder {
         if let data = buffer.floatChannelData?[0] {
             var peak: Float = 0
             for i in 0..<Int(buffer.frameLength) { peak = max(peak, abs(data[i])) }
+            metricsLock.lock()
             currentLevel = Double(min(1, peak))
+            metricsLock.unlock()
         }
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * target.sampleRate / buffer.format.sampleRate) + 64
         guard let converted = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: capacity) else { return }
@@ -68,12 +80,14 @@ final class VoiceRecorder {
         }
         guard converted.frameLength > 0, let channel = converted.int16ChannelData?[0] else { return }
         var count = Int(converted.frameLength)
+        metricsLock.lock()
         if samples + count >= maxSamples {
             count = max(0, maxSamples - samples)
             limit = true
         }
-        let chunk = Array(UnsafeBufferPointer(start: channel, count: count))
         samples += count
+        metricsLock.unlock()
+        let chunk = Array(UnsafeBufferPointer(start: channel, count: count))
         if let out = try? encoder.push(chunk) { packets += out }
     }
 
