@@ -7,7 +7,7 @@ import { draftScope, loadMcpConsent, scope } from "./oauth.server";
 import { handleMcp } from "./handler.server";
 
 const { mocks, origin, clientId, redirectUri } = vi.hoisted(() => ({
-  mocks: { academies: vi.fn(), bearer: vi.fn(), cookie: vi.fn(), signIn: vi.fn(), refresh: vi.fn(), signOut: vi.fn(), namespace: { EDRA_MCP_GRANTS: undefined as unknown } },
+  mocks: { academies: vi.fn(), bearer: vi.fn(), cookie: vi.fn(), getAttendance: vi.fn(), publishAttendance: vi.fn(), listStudents: vi.fn(), writeNote: vi.fn(), getExam: vi.fn(), listExamStudents: vi.fn(), announceResults: vi.fn(), getSession: vi.fn(), archiveSession: vi.fn(), getReportLink: vi.fn(), changeReportLink: vi.fn(), parentReport: vi.fn(), sendConcern: vi.fn(), listGroups: vi.fn(), saveAnnouncement: vi.fn(), previewAudience: vi.fn(), signIn: vi.fn(), refresh: vi.fn(), signOut: vi.fn(), namespace: { EDRA_MCP_GRANTS: undefined as unknown } },
   origin: "https://app.edra.example",
   clientId: "https://chatgpt.com/oauth/client.json",
   redirectUri: "https://chatgpt.com/connector_platform_oauth_redirect",
@@ -15,6 +15,30 @@ const { mocks, origin, clientId, redirectUri } = vi.hoisted(() => ({
 vi.mock("cloudflare:workers", () => ({ env: mocks.namespace }));
 vi.mock("@/lib/routing", () => ({ platformOrigin: () => origin }));
 vi.mock("@/modules/academies/server", () => ({ listStaffAcademies: mocks.academies }));
+vi.mock("@/modules/attendance/data", () => ({
+  getAttendance: mocks.getAttendance, publishAttendance: mocks.publishAttendance, checkIn: vi.fn(), changeAttendance: vi.fn(), markUnrecordedAbsent: vi.fn(),
+}));
+vi.mock("@/modules/sessions/data", () => ({ listLiveSessions: vi.fn(), listSessionHistory: vi.fn() }));
+vi.mock("@/modules/sessions/server", () => ({ getSession: mocks.getSession, archiveSession: mocks.archiveSession, restoreSession: vi.fn(), runEndSession: vi.fn(), runStartSession: vi.fn() }));
+vi.mock("@/modules/family/report.server", () => ({ getReportLinkAs: mocks.getReportLink, changeReportLinkAs: mocks.changeReportLink, getStaffParentReportAs: mocks.parentReport }));
+vi.mock("@/modules/concerns/actions.server", () => ({ sendConcernMessage: mocks.sendConcern, createConcern: vi.fn(), settleConcern: vi.fn(), reopenConcern: vi.fn() }));
+vi.mock("@/modules/concerns/mcp.server", () => ({ listConcernInbox: vi.fn(), readConcern: vi.fn(), readConcernMessages: vi.fn(), searchConcernThreads: vi.fn() }));
+vi.mock("@/modules/groups/actions.server", () => ({ archiveGroup: vi.fn(), createGroup: vi.fn(), restoreGroup: vi.fn(), updateGroup: vi.fn() }));
+vi.mock("@/modules/groups/read.server", () => ({ listGroupsAs: mocks.listGroups, getGroupAs: vi.fn() }));
+vi.mock("@/modules/schedules/server", () => ({ listStartableSchedules: vi.fn() }));
+vi.mock("@/modules/exams/server", () => ({
+  getExam: mocks.getExam, listStudents: mocks.listExamStudents, announceResults: mocks.announceResults, getStudent: vi.fn(), listExams: vi.fn(), saveMarks: vi.fn(),
+}));
+vi.mock("@/modules/students/records/data", () => ({ listStudentRecords: mocks.listStudents, getStudentRecord: vi.fn() }));
+vi.mock("@/modules/students/records/list-params", () => ({ readListParams: () => ({ params: { pageSize: 30 }, valid: true }) }));
+vi.mock("@/modules/students/records/suspension-operations.server", () => ({ previewStudentSuspensionAs: vi.fn(), setStudentSuspensionAs: vi.fn() }));
+vi.mock("@/modules/notes/server", () => ({ writeNote: mocks.writeNote }));
+vi.mock("@/modules/assignments/data", () => ({ getAssignment: vi.fn(), listAssignments: vi.fn(), listMarks: vi.fn(), publishResults: vi.fn(), saveMarks: vi.fn() }));
+vi.mock("@/modules/content/publication.server", () => ({ loadLessonPublicationAs: vi.fn(), scheduleLessonPublicationAs: vi.fn(), cancelLessonPublicationAs: vi.fn() }));
+vi.mock("@/modules/announcements/server", () => ({
+  saveAnnouncement: mocks.saveAnnouncement, previewAudience: mocks.previewAudience,
+  cancelSchedule: vi.fn(), getAnnouncement: vi.fn(), listAnnouncements: vi.fn(), searchAudience: vi.fn(),
+}));
 vi.mock("@/lib/supabase/authority", () => ({ bearerAuthority: mocks.bearer, cookieAuthority: mocks.cookie }));
 vi.mock("@/lib/server/request", () => ({ getRequest: () => new Request(origin + "/auth/chatgpt") }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: {
@@ -279,6 +303,181 @@ it("keeps a password-confirmed connection for 7 days on its own refreshed sessio
   expect((await post("/revoke", { client_id: clientId, token: token.access_token })).status).toBe(200);
   expect(mocks.signOut).toHaveBeenCalledWith("own-access-2", "local");
   expect((await handleMcp(new Request(resource, { method: "POST", headers: { Authorization: `Bearer ${token.access_token}` } }))).status).toBe(401);
+});
+
+async function connectClient(token: string) {
+  const client = new Client({ name: "assistant", version: "1" });
+  await client.connect(new StreamableHTTPClientTransport(new URL(resource), {
+    requestInit: { headers: { Authorization: `Bearer ${token}` } }, fetch: (input, init) => handleMcp(new Request(input, init)),
+  }));
+  return client;
+}
+
+it("runs announcement sends only through a single-use, connection-bound confirmation of the previewed input", async () => {
+  withDb();
+  const recipients = { students: 12, parents: 9, staff: 0 };
+  mocks.previewAudience.mockResolvedValue({ ok: true, data: recipients });
+  const saved = { id: "8c4b7c8e-6a8e-4c1f-9d61-3f2f5f8d3a11", state: "published", title: "Exam moved", mode: "students", delivery: "both", version: 1,
+    scheduledFor: null, publishedAt: "2026-12-29T10:00:00Z", updatedAt: "2026-12-29T10:00:00Z", targets: [{ kind: "academy", id: null, label: "Everyone" }] };
+  mocks.saveAnnouncement.mockResolvedValue({ ok: true, data: saved });
+  const editToken = (await (await exchange(await issueCode({ scope: [scope, draftScope].join(" "), allow_draft_edits: "yes" }))).json()).access_token;
+  const readToken = (await (await exchange(await issueCode())).json()).access_token;
+
+  const reader = await connectClient(readToken);
+  try {
+    const names = (await reader.listTools()).tools.map(tool => tool.name);
+    expect(names).toContain("list_announcements");
+    for (const write of ["prepare_send_announcement", "confirm_action", "save_announcement_draft"]) expect(names).not.toContain(write);
+  } finally { await reader.close(); }
+
+  const client = await connectClient(editToken);
+  try {
+    const send = { academyId: academy.id, title: "Exam moved", body: "The exam is now on Sunday.", mode: "students", delivery: "both", targets: [{ kind: "academy" }] };
+    const prepared = await client.callTool({ name: "prepare_send_announcement", arguments: send });
+    const { confirmationId, preview } = prepared.structuredContent as { confirmationId: string; preview: Record<string, unknown> };
+    expect(preview).toMatchObject({ action: "Publish announcement now", title: "Exam moved", recipients, academy: academy.name });
+    expect(mocks.saveAnnouncement).not.toHaveBeenCalled();
+
+    // Another connection of the same member can't use this confirmation.
+    const other = await connectClient(readToken);
+    try { expect((await other.listTools()).tools.map(tool => tool.name)).not.toContain("confirm_action"); } finally { await other.close(); }
+    const secondEdit = await connectClient((await (await exchange(await issueCode({ scope: [scope, draftScope].join(" "), allow_draft_edits: "yes" }))).json()).access_token);
+    try { expect((await secondEdit.callTool({ name: "confirm_action", arguments: { confirmationId } })).isError).toBe(true); } finally { await secondEdit.close(); }
+
+    const confirmed = await client.callTool({ name: "confirm_action", arguments: { confirmationId } });
+    expect(confirmed.isError).toBeFalsy();
+    expect(confirmed.structuredContent).toMatchObject({ confirmed: "announcement.send", announcement: { id: saved.id, state: "published" } });
+    expect(mocks.saveAnnouncement).toHaveBeenCalledTimes(1);
+    const [value, authority] = mocks.saveAnnouncement.mock.calls[0];
+    expect(value).toMatchObject({ academyId: academy.id, action: "publish", scheduledFor: null, expectedVersion: null,
+      input: { title: "Exam moved", body: "The exam is now on Sunday.", mode: "students", delivery: "both", targets: [{ kind: "academy", id: null }] } });
+    expect(authority).toMatchObject({ userId: "staff" });
+
+    // Single use.
+    const again = await client.callTool({ name: "confirm_action", arguments: { confirmationId } });
+    expect(again.isError).toBe(true);
+    expect(JSON.stringify(again.content)).toContain("already used");
+    expect(mocks.saveAnnouncement).toHaveBeenCalledTimes(1);
+
+    // Domain messages (permission, stale version) reach the assistant as written; nothing else leaks.
+    mocks.saveAnnouncement.mockResolvedValueOnce({ ok: false, message: "Someone changed this announcement. Reload and try again." });
+    const stale = await client.callTool({ name: "save_announcement_draft", arguments: { ...send, id: saved.id, expectedVersion: 1 } });
+    expect(JSON.stringify(stale.content)).toContain("Someone changed this announcement.");
+    mocks.saveAnnouncement.mockRejectedValueOnce(new Error("relation secret_table does not exist"));
+    const crash = await client.callTool({ name: "save_announcement_draft", arguments: send });
+    expect(JSON.stringify(crash.content)).not.toContain("secret_table");
+  } finally { await client.close(); }
+});
+
+it("publishes attendance only after confirmation against the previewed revision, keeps private notes direct and hides phones", async () => {
+  withDb();
+  const sessionId = "4d6a0b1e-2f5c-4b7a-9a3e-1c2d3e4f5a6b", recordId = "7e8f9a0b-1c2d-4e3f-8a5b-6c7d8e9f0a1b";
+  const counts = { unknown: 1, present: 18, late: 2, absent: 3, excused: 0, total: 24 };
+  mocks.getAttendance.mockResolvedValue({ ok: true, data: {
+    session: { scheduleTitle: "Algebra A", groupName: "A1", startedAt: "2026-12-29T08:00:00Z" }, revision: 41, publishedRevision: null,
+    lastPublishedAt: null, counts, entries: [{ annualStudentRecordId: recordId, fullName: "Mona", status: "unknown", archived: false, version: 3 }],
+  } });
+  mocks.publishAttendance.mockResolvedValue({ ok: true, outcome: "published", publicationId: "p", revision: 41, itemCount: 24, replayed: false });
+  mocks.listStudents.mockResolvedValue({ ok: true, data: { academicYearId: "y", total: 1, pageSize: 30, rows: [{
+    id: recordId, fullName: "Mona", studentPhone: "+201111111111", parentPhone: "+201222222222", levelId: "g10", levelName: "Grade 10", primaryGroupId: null,
+    participationType: "regular", archivedAt: null, version: 3, onlineAccount: "connected", manuallySuspended: false, suspensionRevision: 0, labelIds: [], standing: null,
+  }] } });
+  mocks.writeNote.mockResolvedValue(null);
+  const client = await connectClient((await (await exchange(await issueCode({ scope: [scope, draftScope].join(" "), allow_draft_edits: "yes" }))).json()).access_token);
+  try {
+    const listed = await client.callTool({ name: "list_students", arguments: { academyId: academy.id, search: "Mona" } });
+    expect(JSON.stringify(listed.structuredContent)).toContain("Mona");
+    expect(JSON.stringify(listed.content)).not.toMatch(/\+20111|\+20122/);
+    expect(mocks.listStudents.mock.calls[0][1]).toMatchObject({ search: "Mona", status: "active", pageIndex: 0 });
+
+    const prepared = await client.callTool({ name: "prepare_publish_attendance", arguments: { academyId: academy.id, sessionId } });
+    const { confirmationId, preview } = prepared.structuredContent as { confirmationId: string; preview: Record<string, unknown> };
+    expect(preview).toMatchObject({ action: "Publish attendance", session: "Algebra A", counts });
+    expect(mocks.publishAttendance).not.toHaveBeenCalled();
+    expect((await client.callTool({ name: "confirm_action", arguments: { confirmationId } })).structuredContent)
+      .toMatchObject({ confirmed: "attendance.publish", outcome: "published", students: 24 });
+    expect(mocks.publishAttendance.mock.calls[0][0]).toMatchObject({ academyId: academy.id, sessionId, expectedRevision: 41 });
+
+    // A private note saves directly and is never shared; a shared one needs confirmation.
+    await client.callTool({ name: "add_student_note", arguments: { academyId: academy.id, studentRecordId: recordId, body: "Needs help with factoring." } });
+    expect(mocks.writeNote.mock.calls[0][0].note).toMatchObject({ studentId: recordId, student: false, parent: false });
+    const tools = (await client.listTools()).tools.map(tool => tool.name);
+    for (const name of ["prepare_share_student_note", "prepare_set_student_suspension", "prepare_publish_assignment_results", "save_student_marks", "set_attendance"]) expect(tools).toContain(name);
+  } finally { await client.close(); }
+});
+
+it("announces exam results only through a confirmation pinned to the scoring revision, and defaults the academy for single-academy staff", async () => {
+  withDb();
+  const examId = "2b3c4d5e-6f70-4a81-9b2c-3d4e5f607182", done = "8a9b0c1d-2e3f-4a5b-8c6d-7e8f9a0b1c2d", marking = "9b0c1d2e-3f4a-4b5c-9d6e-8f9a0b1c2d3e";
+  const row = (recordId: string, complete: boolean) => ({
+    recordId, fullName: complete ? "Mona" : "Omar", groupName: null, studentCode: null, archived: false, eligible: true, version: 5, attempt: null, physicalDraft: null,
+    submission: { id: "s", source: "online", reason: "submitted", submittedAt: "2026-12-28T10:00:00Z", processedAt: "2026-12-28T10:00:00Z", originalDeadlineAt: null, scoringRevision: 2 },
+    result: { complete, total: "17", maxScore: "20", marked: complete ? 2 : 1, required: 2 }, feedback: "", publication: null, publicationState: "unpublished", solutionsQualified: false, updatedAt: null,
+  });
+  mocks.getExam.mockResolvedValue({ ok: true, data: { title: "Midterm", scoringRevision: 2, effectiveMaxScore: "20" } });
+  mocks.listExamStudents.mockResolvedValue({ ok: true, data: { total: 2, students: [row(done, true), row(marking, false)] } });
+  mocks.announceResults.mockResolvedValue({ ok: true, outcome: "published", results: [{ recordId: done, outcome: "published", revision: 1 }], replayed: false });
+  mocks.getSession.mockResolvedValue({ ok: true, data: {
+    scheduleTitle: "Algebra A", groupName: "A1", startedAt: "2026-12-29T08:00:00Z", state: "ended", metadataVersion: 4, sessionArchivedAt: null,
+    permittedActions: { archive: false, restore: false }, archiveImpact: null, roster: [],
+  } });
+  const client = await connectClient((await (await exchange(await issueCode({ scope: [scope, draftScope].join(" "), allow_draft_edits: "yes" }))).json()).access_token);
+  try {
+    expect(client.getInstructions()).toContain(`"Algebra Academy" (id ${academy.id}, instructor)`);
+    const prepared = await client.callTool({ name: "prepare_announce_exam_results", arguments: { examId } });
+    const { confirmationId, preview } = prepared.structuredContent as { confirmationId: string; preview: Record<string, unknown> };
+    expect(preview).toMatchObject({ action: "Announce exam results", exam: "Midterm", students: 1, results: [{ name: "Mona", total: "17" }] });
+    expect(mocks.announceResults).not.toHaveBeenCalled();
+    expect((await client.callTool({ name: "confirm_action", arguments: { confirmationId } })).structuredContent)
+      .toMatchObject({ confirmed: "exam.announce_results", outcome: "published", published: 1 });
+    expect(mocks.announceResults.mock.calls[0][0]).toMatchObject({ academyId: academy.id, examId, expectedScoringRevision: 2, items: [{ recordId: done, expectedVersion: 5 }] });
+
+    // Archiving is refused at preview time when the member may not archive; nothing is stored or run.
+    const archive = await client.callTool({ name: "prepare_archive_session", arguments: { sessionId: "4d6a0b1e-2f5c-4b7a-9a3e-1c2d3e4f5a6b" } });
+    expect(archive.isError).toBe(true);
+    expect(mocks.archiveSession).not.toHaveBeenCalled();
+  } finally { await client.close(); }
+  // With two academies the academy must be named.
+  mocks.academies.mockResolvedValue([academy, otherAcademy]);
+  const second = await connectClient((await (await exchange(await issueCode({ scope: [scope, draftScope].join(" "), allow_draft_edits: "yes" }))).json()).access_token);
+  try {
+    const refused = await second.callTool({ name: "list_exam_students", arguments: { examId } });
+    expect(refused).toMatchObject({ isError: true, content: [{ text: "Pass an academyId; you are staff at more than one academy." }] });
+  } finally { await second.close(); }
+});
+
+it("replaces a parent report link only after confirmation, keeps concern messages direct and hides link tools from read-only connections", async () => {
+  withDb();
+  const recordId = "7e8f9a0b-1c2d-4e3f-8a5b-6c7d8e9f0a1b", concernId = "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f";
+  mocks.getReportLink.mockResolvedValue({ ok: true, data: { available: true, link: { url: "https://edra.example/report/OLDLINK12345", createdAt: "2026-12-01T00:00:00Z" } } });
+  mocks.changeReportLink.mockResolvedValue({ ok: true, data: { available: true, link: { url: "https://edra.example/report/NEWLINK12345", createdAt: "2026-12-29T00:00:00Z" } } });
+  mocks.parentReport.mockResolvedValue({ ok: true, data: { student: { name: "Mona", participation: "in_person" }, academy: { name: "Algebra Academy", icon: "x" } } });
+  mocks.sendConcern.mockResolvedValue({ ok: true, message: { id: "m", seq: 4, authorName: "Staff", body: "On it.", createdAt: "2026-12-29T00:00:00Z", editedAt: null, deletedAt: null, replyTo: null, attachments: [], records: [] } });
+  mocks.listGroups.mockResolvedValue({ ok: true, data: { academicYear: null, levels: [], tracks: [], groups: [], canManage: false } });
+
+  const readOnly = await connectClient((await (await exchange(await issueCode())).json()).access_token);
+  try {
+    const tools = (await readOnly.listTools()).tools.map(tool => tool.name);
+    expect(tools).toEqual(expect.arrayContaining(["get_parent_report", "list_concerns", "get_concern", "list_groups", "get_group"]));
+    for (const name of ["get_parent_report_link", "prepare_replace_parent_report_link", "send_concern_message", "create_group"]) expect(tools).not.toContain(name);
+    expect((await readOnly.callTool({ name: "list_groups", arguments: {} })).structuredContent).toMatchObject({ groups: [] });
+  } finally { await readOnly.close(); }
+
+  const client = await connectClient((await (await exchange(await issueCode({ scope: [scope, draftScope].join(" "), allow_draft_edits: "yes" }))).json()).access_token);
+  try {
+    const prepared = await client.callTool({ name: "prepare_replace_parent_report_link", arguments: { studentRecordId: recordId } });
+    const { confirmationId, preview } = prepared.structuredContent as { confirmationId: string; preview: Record<string, unknown> };
+    expect(preview).toMatchObject({ action: "Replace parent report link", student: "Mona", currentLinkCreatedAt: "2026-12-01T00:00:00Z" });
+    expect(JSON.stringify(preview)).not.toContain("OLDLINK");
+    expect(mocks.changeReportLink).not.toHaveBeenCalled();
+    expect((await client.callTool({ name: "confirm_action", arguments: { confirmationId } })).structuredContent)
+      .toMatchObject({ confirmed: "report.replace_link", link: { url: "https://edra.example/report/NEWLINK12345" } });
+    expect(mocks.changeReportLink.mock.calls[0][1]).toEqual({ academyId: academy.id, recordId, action: "replace" });
+
+    const sent = await client.callTool({ name: "send_concern_message", arguments: { concernId, body: "On it." } });
+    expect(sent.structuredContent).toMatchObject({ message: { seq: 4, body: "On it." } });
+    expect(mocks.sendConcern.mock.calls[0][0]).toMatchObject({ academyId: academy.id, concernId, body: "On it.", replyToId: null, mentions: [] });
+  } finally { await client.close(); }
 });
 
 it("checks PKCE, spends a code once under a race, and stores neither raw credential nor Supabase bearer", async () => {
