@@ -109,6 +109,19 @@ export class AssignmentsModel extends Observable {
     return true
   }
 
+  /** Adopts a freshly loaded active-filter snapshot from another model to avoid duplicate startup requests. */
+  mirrorFrom(source: AssignmentsModel): void {
+    if (this._filter !== 'active' || source.filter !== 'active') return
+    this.slot.cancel()
+    this._context = source.context
+    this._assignments = source.assignments
+    this._total = source.total
+    this._state = source.state
+    this._isLoadingMore = false
+    this._loadMoreError = null
+    this.changed()
+  }
+
   /** Loads the first page for `context`. A different context drops the list and any open draft first. */
   async load(context: AcademyContext | null): Promise<void> {
     if (!sameContext(context, this._context)) {

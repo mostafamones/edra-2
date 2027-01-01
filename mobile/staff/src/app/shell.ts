@@ -184,7 +184,7 @@ export class Shell extends Model {
       scope,
       onUnauthenticated,
       // A new name or picture shows in Settings and every top bar (the profile also renews the picture URL).
-      onIdentityChanged: () => void this.profile.load(),
+      onIdentityChanged: () => void this.loadAccountAndProfile(),
       onPreferences: (preferences) => void this.push?.sync(this.pushPermission, preferences),
     })
     // A started (or opened) session: its identity comes from the server acknowledgment.
@@ -219,6 +219,7 @@ export class Shell extends Model {
   setTeachingView = (view: TeachingView) => {
     if (view === this.teachingView) return
     this.teachingView = view
+    if (view === 'schedules' && this.academies.context) void this.directory.load(this.academies.context)
     this.changed()
   }
 
@@ -439,12 +440,27 @@ export class Shell extends Model {
   }
 
   /**
+   * Loads `/api/v1/account` and hydrates `profile` from it to avoid a duplicate `/api/v1/me` call.
+   * Falls back to `/api/v1/me` on older servers that do not expose `/api/v1/account`.
+   */
+  loadAccountAndProfile = async () => {
+    await this.account.load()
+    if (!this.deps.scope.isActive) return
+    if (this.account.status === 'ready' && this.account.account) {
+      this.profile.applyAccount(this.account.account)
+      return
+    }
+    if (this.account.status === 'unsupported') {
+      await this.profile.load()
+    }
+  }
+
+  /**
    * The app became active: revalidate access (missed changes surface here or as a 403), then refresh live sessions
-   * and Home. The profile reloads alongside, which also renews its one-hour picture URL (chats renew theirs).
+   * and Home. The account reloads alongside, renewing the one-hour picture URL and hydrating `profile`.
    */
   foreground = async () => {
-    void this.profile.load()
-    void this.account.load()
+    void this.loadAccountAndProfile()
     void this.refreshPush()
     if (!(await this.academies.revalidate())) return
     const context = this.academies.context
@@ -480,12 +496,20 @@ export class Shell extends Model {
     this.agendaDay = null
     this.start.reset()
     void this.sessions.load(context)
-    // Prefetch the start picker's schedules so it opens already populated.
-    if (context) void this.schedules.load(context)
     void this.timetable.load(context)
-    void this.directory.load(context)
-    void this.assignments.load(context)
-    void this.activeAssignments.load(context)
+    // Load the archived-inclusive directory only while Teaching > Schedules is active; clear stale academy data otherwise.
+    void this.directory.load(this.teachingView === 'schedules' ? context : null)
+    // Avoid duplicate active-assignments requests when the Assessments filter is already on the default active view.
+    if (this.assignments.filter === 'active') {
+      void this.assignments.load(context).then(() => {
+        if (this.academies.context === context && this.assignments.filter === 'active') {
+          this.activeAssignments.mirrorFrom(this.assignments)
+        }
+      })
+    } else {
+      void this.assignments.load(context)
+      void this.activeAssignments.load(context)
+    }
     void this.home.load(context)
     this.loadChats(context)
     this.changed()

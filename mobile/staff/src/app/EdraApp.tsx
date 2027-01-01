@@ -112,11 +112,10 @@ function SignedInShell({ auth, scope, client, live, selection, services, chrome,
   useSyncExternalStore(profile.subscribe, () => profile.version)
 
   useEffect(() => void academies.load(), [academies])
-  useEffect(() => void profile.load(), [profile])
-  // The account (names, phone, preferences) and this device's push registration; the permission is only checked here.
+  // Load account once (hydrating `profile` without a duplicate `/api/v1/me` call) and check push permission.
   useEffect(() => {
     nativePush.configure()
-    void shell.account.load()
+    void shell.loadAccountAndProfile()
     void shell.refreshPush()
     return () => shell.push?.dispose()
   }, [shell])

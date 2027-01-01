@@ -71,6 +71,8 @@ export function UniversalSearchOverlay({ previous, nav, barReplica, onReady, dep
     Keyboard.dismiss()
     Animated.spring(progress, { toValue: 0, useNativeDriver: false, stiffness: 340, damping: 32, mass: 1, restDisplacementThreshold: 0.001, restSpeedThreshold: 0.01 }).start(() => onClose())
   }
+  const closeRef = useRef(close)
+  closeRef.current = close
 
   // Ride smoothly above the software keyboard on iOS and Android.
   useEffect(() => {
@@ -88,11 +90,11 @@ export function UniversalSearchOverlay({ previous, nav, barReplica, onReady, dep
   // Android hardware back dismisses search and restores the previous tab.
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      close()
+      closeRef.current()
       return true
     })
     return () => sub.remove()
-  })
+  }, [])
 
   // Debounced parallel fan-out across all staff entity search endpoints; stale requests abort cleanly.
   useEffect(() => {

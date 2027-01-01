@@ -46,6 +46,21 @@ export class ProfileModel extends Model {
     return avatarUrl && avatarExpiresAt && avatarExpiresAt > (this.deps.now ?? Date.now)() ? avatarUrl : null
   }
 
+  /** Hydrates the display profile from `/api/v1/account` (a strict superset of `/api/v1/me`) to avoid a duplicate request. */
+  applyAccount(account: Readonly<{ userId: string; name: string | null; avatarUrl: string | null; avatarExpiresAt: string | null }>) {
+    if (!this.deps.scope.isActive) return
+    const expires = account.avatarExpiresAt ? Date.parse(account.avatarExpiresAt) : NaN
+    this.generation += 1
+    this.profile = Object.freeze({
+      userId: account.userId,
+      name: account.name?.trim() || null,
+      avatarUrl: Number.isFinite(expires) ? account.avatarUrl : null,
+      avatarExpiresAt: Number.isFinite(expires) ? expires : null,
+    })
+    this.status = 'loaded'
+    this.changed()
+  }
+
   async load(): Promise<void> {
     const { scope } = this.deps
     const owner = ++this.generation
