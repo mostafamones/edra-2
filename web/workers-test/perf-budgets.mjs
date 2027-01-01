@@ -18,6 +18,17 @@ const ROUTE_GZ_BUDGET_KB = {
   "/learn": 500,
 };
 
+const ROUTE_MAX_FILES = {
+  "__root__": 12,
+  "/": 45,
+  "/pricing": 40,
+  "/auth/login": 35,
+  "/app/$academySlug": 110,
+  "/app/$academySlug/students/": 170,
+  "/app/$academySlug/assessments/": 155,
+  "/learn": 100,
+};
+
 const WORKER_TOTAL_GZ_BUDGET_MIB = 5.5;
 const WORKER_STATIC_INIT_GZ_BUDGET_MIB = 0.5;
 const FORBIDDEN_SERVER_MODULES = [
@@ -128,9 +139,13 @@ for (const [routeId, budgetKB] of Object.entries(ROUTE_GZ_BUDGET_KB)) {
   }
   const gzKB = +(gz / 1024).toFixed(1);
   const rawKB = +(raw / 1024).toFixed(1);
-  const status = gzKB <= budgetKB ? "OK" : "FAIL";
-  console.log(`  [${status}] ${routeId}: ${gzKB} KB gz (${rawKB} KB raw, ${files.size} files) / budget ${budgetKB} KB gz`);
-  if (gzKB > budgetKB) failures.push(`Route ${routeId} JS ${gzKB} KB gz exceeds budget ${budgetKB} KB gz`);
+  const maxFiles = ROUTE_MAX_FILES[routeId];
+  const sizeOk = gzKB <= budgetKB;
+  const filesOk = maxFiles === undefined || files.size <= maxFiles;
+  const status = sizeOk && filesOk ? "OK" : "FAIL";
+  console.log(`  [${status}] ${routeId}: ${gzKB} KB gz (${rawKB} KB raw, ${files.size}/${maxFiles ?? "∞"} files) / budget ${budgetKB} KB gz`);
+  if (!sizeOk) failures.push(`Route ${routeId} JS ${gzKB} KB gz exceeds budget ${budgetKB} KB gz`);
+  if (!filesOk) failures.push(`Route ${routeId} preloads ${files.size} files exceeding budget ${maxFiles}`);
 }
 
 // 3. Check Cloudflare Worker server module budget and forbidden browser-only assets
