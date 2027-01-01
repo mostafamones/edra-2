@@ -1,8 +1,193 @@
-import { defineConfig, loadEnv, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from "vite";
 import { readFile, readdir, rm } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { validDevelopmentTunnelHost } from "./src/lib/routing/development.ts";
+
+const HUGEICONS_PKG = "@hugeicons/core-free-icons";
+const HUGEICONS_VIRTUAL_ID = "\0edra-dev-hugeicons";
+const HUGEICONS_IMPORT_RE = /(?:import|export)\s*\{([^}]+)\}\s*from\s*["']@hugeicons\/core-free-icons["']/g;
+const HUGEICONS_EXPORT_LINE_RE = /^export\s*\{([^}]+)\}\s*from\s*['"]\.\/([^'"]+)['"];?$/gm;
+
+function extractHugeiconNames(code: string, target: Set<string>): boolean {
+  let added = false;
+  for (const match of code.matchAll(HUGEICONS_IMPORT_RE)) {
+    for (const part of match[1].split(",")) {
+      const cleaned = part.trim().replace(/^type\s+/, "");
+      const name = cleaned.split(/\s+as\s+/)[0]?.trim();
+      if (name && !target.has(name)) {
+        target.add(name);
+        added = true;
+      }
+    }
+  }
+  return added;
+}
+
+/**
+ * Dev-only optimization: `@hugeicons/core-free-icons` re-exports 6,000+ icons from its barrel,
+ * which Vite otherwise pre-bundles into a 7.4 MB file (+ 9.3 MB map = ~20 MB over the wire) and
+ * stalls SSR workerd startup for ~4 seconds. In dev, emit a virtual module containing only the
+ * icons imported in `src/`, invalidating automatically if HMR introduces a new icon.
+ */
+function devHugeiconsBarrelPlugin(): Plugin {
+  let server: ViteDevServer | null = null;
+  let rootDir = process.cwd();
+  let exportToFile: Map<string, string> | null = null;
+  let usedIcons: Set<string> | null = null;
+  const fileCache = new Map<string, { ident: string; body: string }>();
+
+  async function ensureIndex(): Promise<Map<string, string>> {
+    if (exportToFile) return exportToFile;
+    const indexPath = join(rootDir, "node_modules", HUGEICONS_PKG, "dist/esm/index.js");
+    const indexCode = await readFile(indexPath, "utf8");
+    const map = new Map<string, string>();
+    for (const match of indexCode.matchAll(HUGEICONS_EXPORT_LINE_RE)) {
+      const file = match[2];
+      for (const spec of match[1].split(",")) {
+        const alias = spec.trim().split(/\s+as\s+/)[1]?.trim();
+        if (alias) map.set(alias, file);
+      }
+    }
+    exportToFile = map;
+    return map;
+  }
+
+  async function scanSrc(dir: string, target: Set<string>): Promise<void> {
+    const entries = await readdir(dir, { withFileTypes: true });
+    await Promise.all(entries.map(async (entry) => {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) return scanSrc(full, target);
+      if (!/\.[cm]?[jt]sx?$/.test(entry.name)) return;
+      const code = await readFile(full, "utf8");
+      if (code.includes(HUGEICONS_PKG)) extractHugeiconNames(code, target);
+    }));
+  }
+
+  async function ensureUsedIcons(): Promise<Set<string>> {
+    if (usedIcons) return usedIcons;
+    const found = new Set<string>();
+    await scanSrc(join(rootDir, "src"), found);
+    usedIcons = found;
+    return found;
+  }
+
+  async function readIconFile(file: string): Promise<{ ident: string; body: string }> {
+    const cached = fileCache.get(file);
+    if (cached) return cached;
+    const raw = await readFile(join(rootDir, "node_modules", HUGEICONS_PKG, "dist/esm", file), "utf8");
+    const exportMatch = raw.match(/export\s*\{\s*([A-Za-z0-9_$]+)\s+as\s+default\s*\};?/);
+    if (!exportMatch) throw new Error(`Unexpected Hugeicons module format in ${file}`);
+    const body = raw
+      .replace(/export\s*\{\s*[A-Za-z0-9_$]+\s+as\s+default\s*\};?\s*/g, "")
+      .replace(/\/\/# sourceMappingURL=.*$/gm, "")
+      .trim();
+    const entry = { ident: exportMatch[1], body };
+    fileCache.set(file, entry);
+    return entry;
+  }
+
+  return {
+    name: "edra-dev-hugeicons-barrel",
+    apply: "serve",
+    enforce: "pre",
+    config() {
+      return {
+        optimizeDeps: { exclude: [HUGEICONS_PKG] },
+        environments: { ssr: { optimizeDeps: { exclude: [HUGEICONS_PKG] } } },
+      };
+    },
+    configResolved(config) {
+      rootDir = config.root;
+    },
+    configureServer(devServer) {
+      server = devServer;
+    },
+    resolveId(source) {
+      if (source === HUGEICONS_PKG) return HUGEICONS_VIRTUAL_ID;
+    },
+    async load(id) {
+      if (id !== HUGEICONS_VIRTUAL_ID) return;
+      const [index, icons] = await Promise.all([ensureIndex(), ensureUsedIcons()]);
+      const byFile = new Map<string, string[]>();
+      for (const name of icons) {
+        const file = index.get(name);
+        if (!file) continue;
+        const list = byFile.get(file);
+        if (list) list.push(name);
+        else byFile.set(file, [name]);
+      }
+      const chunks: string[] = [];
+      const exports: string[] = [];
+      await Promise.all([...byFile.entries()].map(async ([file, names]) => {
+        const { ident, body } = await readIconFile(file);
+        chunks.push(body);
+        for (const name of names) {
+          exports.push(name === ident ? ident : `${ident} as ${name}`);
+        }
+      }));
+      return {
+        code: `${chunks.join("\n")}\nexport { ${exports.join(", ")} };\n`,
+        map: { mappings: "" },
+      };
+    },
+    transform(code, id) {
+      if (!usedIcons || id === HUGEICONS_VIRTUAL_ID || !code.includes(HUGEICONS_PKG)) return;
+      if (extractHugeiconNames(code, usedIcons) && server) {
+        for (const env of Object.values(server.environments)) {
+          const mod = env.moduleGraph.getModuleById(HUGEICONS_VIRTUAL_ID);
+          if (mod) env.moduleGraph.invalidateModule(mod);
+        }
+      }
+    },
+  };
+}
+
+/**
+ * Dev-only optimization: Vite's dev server inlines base64 source maps into third-party
+ * `node_modules` JS responses (often 2.5x larger on the wire, plus CPU cost to synthesize
+ * fallback maps). Skipping source maps for `node_modules` keeps full source maps for all `src/`
+ * files while cutting dev transfer volume and parse time dramatically, especially over remote
+ * connections.
+ */
+function devSkipNodeModulesSourcemapsPlugin(): Plugin {
+  return {
+    name: "edra-dev-skip-node-modules-sourcemaps",
+    apply: "serve",
+    enforce: "post",
+    applyToEnvironment: (env) => env.name === "client",
+    transform(code, id) {
+      const cleanId = id.split("?", 1)[0];
+      if (!cleanId.includes("/node_modules/") || !/\.[cm]?js$/.test(cleanId)) return;
+      return { code, map: { mappings: "" } };
+    },
+  };
+}
+
+/**
+ * Dev-only optimization: prime the Cloudflare SSR workerd isolate as soon as Vite starts
+ * listening so the first browser request does not wait on cold SSR module loading.
+ */
+function devWarmSsrPlugin(): Plugin {
+  return {
+    name: "edra-dev-warm-ssr",
+    apply: "serve",
+    configureServer(server) {
+      if (process.env.CI === "true" || process.env.VITEST) return;
+      server.httpServer?.once("listening", () => {
+        const address = server.httpServer?.address();
+        const port = typeof address === "object" && address ? address.port : server.config.server.port;
+        if (!port) return;
+        const timer = setTimeout(() => {
+          void fetch(`http://127.0.0.1:${port}/`, {
+            headers: { host: `edra.localhost:${port}` },
+          }).catch(() => {});
+        }, 150);
+        timer.unref();
+      });
+    },
+  };
+}
 
 const publicKeys = [
   "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "EDRA_COOKIE_DOMAIN",
@@ -54,6 +239,9 @@ export default defineConfig(async ({ mode, command }) => {
     resolve: { tsconfigPaths: true },
     server: { host: "127.0.0.1", port: devPort, strictPort: true, allowedHosts: ["edra.localhost", "app.edra.localhost", "learn.edra.localhost", ...(tunnel ? [tunnel.split(":")[0]] : [])] },
     plugins: [
+      devHugeiconsBarrelPlugin(),
+      devSkipNodeModulesSourcemapsPlugin(),
+      devWarmSsrPlugin(),
       cloudflare({ viteEnvironment: { name: "ssr" } }),
       tanstackStart({ srcDirectory: "src", router: { routeFileIgnorePattern: "\\.test\\.[^.]+$" }, importProtection: { behavior: "error" } }),
       react(),
