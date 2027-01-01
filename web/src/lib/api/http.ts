@@ -339,8 +339,8 @@ const MESSAGES: Record<ApiErrorCode, string> = {
   INTERNAL: "Something went wrong. Retry with the same Idempotency-Key.",
 };
 
-export const API_ALLOWED_HEADERS = "Authorization, Content-Type, Idempotency-Key";
-const EXPOSED_HEADERS = "X-Request-Id, Retry-After";
+export const API_ALLOWED_HEADERS = "Authorization, Content-Type, Idempotency-Key, If-None-Match";
+const EXPOSED_HEADERS = "X-Request-Id, Retry-After, Server-Timing, ETag";
 
 /** Browser origins allowed to call the API, from the server-only EDRA_API_ALLOWED_ORIGINS list. */
 export function allowedOrigins(): string[] {
@@ -370,8 +370,12 @@ function headers(context: ApiContext, extra?: Record<string, string>) {
   return { ...corsHeaders(context.origin, context.methods), "Cache-Control": "no-store", "X-Request-Id": context.requestId, ...extra };
 }
 
-export function apiJson(context: ApiContext, body: unknown, status = 200) {
-  return Response.json(body, { status, headers: headers(context) });
+export function apiJson(context: ApiContext, body: unknown, status = 200, extraHeaders?: Record<string, string>) {
+  return Response.json(body, { status, headers: headers(context, extraHeaders) });
+}
+
+export function apiNotModified(context: ApiContext, etag: string) {
+  return new Response(null, { status: 304, headers: headers(context, { ETag: etag }) });
 }
 
 export function apiError(
