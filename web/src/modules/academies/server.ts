@@ -1,25 +1,19 @@
 import "@tanstack/react-start/server-only";
 
 import { redirect } from "@/lib/navigation";
-import { cookieAuthority, type Authority } from "../../lib/supabase/authority";
+import { tryRequestCache } from "@/lib/server/request";
+import { cookieAuthority, type Authority, type Db } from "../../lib/supabase/authority";
 import { createClient } from "../../lib/supabase/server";
 import { validAcademySlug } from "../../lib/routing";
 import type { AcademyEntry } from "./queries";
 import { isAcademyRole } from "./roles";
 
-/**
- * Session-bound read of the caller's active memberships; a suspended membership grants nothing. RLS remains active; no service-role client. Pass a verified
- * `authority` for token-authenticated API requests; it defaults to the cookie session.
- */
-export async function listStaffAcademies(authority?: Authority | null): Promise<AcademyEntry[]> {
-  const caller = authority === undefined ? await cookieAuthority() : authority;
-  if (!caller) return [];
-  const { db: client, userId } = caller;
+const readStaffAcademies = tryRequestCache(async (client: Db, userId: string, isCookieSession: boolean): Promise<AcademyEntry[]> => {
   const { data, error } = await client.from("academy_memberships")
     .select("academy_id, role, academies!inner(name, slug, icon, banner_artwork, banner_color, academic_years(id, start_year, starts_on, ends_on, closed_at))")
     .eq("user_id", userId).is("suspended_at", null).order("academy_id");
   // The database refuses ended sessions; the browser cookie must be cleared through sign-out.
-  if (!authority && error?.code === "EDRA_SESSION_INACTIVE") redirect("/auth/session-ended");
+  if (isCookieSession && error?.code === "EDRA_SESSION_INACTIVE") redirect("/auth/session-ended");
   if (error) throw error;
   return (data ?? []).flatMap(row => {
     if (!isAcademyRole(row.role)) return [];
@@ -30,6 +24,16 @@ export async function listStaffAcademies(authority?: Authority | null): Promise<
       : undefined;
     return [{ id: row.academy_id, role: row.role, ...academy, bannerArtwork, bannerColor, ...(activeYear !== undefined ? { activeYear } : {}) }];
   });
+});
+
+/**
+ * Session-bound read of the caller's active memberships; a suspended membership grants nothing. RLS remains active; no service-role client. Pass a verified
+ * `authority` for token-authenticated API requests; it defaults to the cookie session.
+ */
+export async function listStaffAcademies(authority?: Authority | null): Promise<AcademyEntry[]> {
+  const caller = authority === undefined ? await cookieAuthority() : authority;
+  if (!caller) return [];
+  return readStaffAcademies(caller.db, caller.userId, !authority);
 }
 
 /** Unknown and inaccessible slugs both return null, without an alternative academy. */

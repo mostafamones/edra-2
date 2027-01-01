@@ -96,11 +96,14 @@ export async function assignmentResponse(context: StaffApiContext, academyId: st
   // Mirrors the database's marking checks so clients never derive permission themselves.
   const markable = assignment.ready && assignment.yearOpen && assignment.state !== "archived";
   // Key corrections and exclusions: managers, once work has begun (the database rechecks the live role).
-  const member = await academyMember(academyId, context.authority);
+  const [member, codesEnabled] = await Promise.all([
+    academyMember(academyId, context.authority),
+    studentCodesEnabled(academyId, context.authority),
+  ]);
   const correct = member !== null && assignmentPermissions(member.role, assignment).correct;
   return apiJson(context, snakeKeys({
     ...assignment,
-    studentCodesEnabled: await studentCodesEnabled(academyId, context.authority),
+    studentCodesEnabled: codesEnabled,
     actions: { mark: markable, recordWork: markable && assignment.state === "active", announce: markable, correct },
   }));
 }

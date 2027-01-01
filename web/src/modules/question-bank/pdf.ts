@@ -17,6 +17,7 @@ function isBlankCanvas(canvas: HTMLCanvasElement) {
 type Recognizer = { read: (image: Blob) => Promise<string>; close: () => Promise<unknown> };
 
 async function recognizer(): Promise<Recognizer> {
+  if (import.meta.env.SSR) throw new Error("OCR is only available in the browser.");
   const [{ createWorker, OEM }, { default: workerPath }, { default: corePath }] = await Promise.all([
     import("tesseract.js"),
     import("tesseract.js/dist/worker.min.js?url"),
@@ -41,6 +42,7 @@ export async function retryPage(page: SourcePage): Promise<SourcePage> {
 }
 
 async function openPdf(file: File, maxBytes: number) {
+  if (import.meta.env.SSR) throw new Error("PDF reading is only available in the browser.");
   if (file.size > maxBytes) throw new Error(`Choose a PDF up to ${maxBytes / (1024 * 1024)} MB.`);
   const [pdfjs, { default: workerUrl }, { PdfDecoderAssets }] = await Promise.all([
     import("pdfjs-dist"),

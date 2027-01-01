@@ -115,22 +115,40 @@ async function consent(request: Request, cfg: Config, store: GrantNamespace) {
   if (!result.ok) return oauthError("server_error", 500);
   return callback(cfg, state, { code: `${id}.${secret}` });
 }
+const approvedClientCache = new Map<string, { ok: boolean; expiresAt: number }>();
+const APPROVED_CLIENT_TTL_MS = 10 * 60_000;
+const aesKeyCache = new Map<string, Promise<CryptoKey>>();
+
 async function approvedClient(cfg: Config) {
   if (!cfg.usesClientMetadata) return true;
+  const cacheKey = `${cfg.clientId}|${cfg.redirectUri}`;
+  const cached = approvedClientCache.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) return cached.ok;
   try {
     // Pin the metadata URL; never fetch a URL supplied by an OAuth request.
     const response = await fetch(cfg.clientId, { redirect: "error", signal: AbortSignal.timeout(5000), headers: { Accept: "application/json" } });
     if (!response.ok) return false;
     const metadata = await response.json() as Record<string, unknown>;
     const methods = metadata.token_endpoint_auth_methods_supported ?? [metadata.token_endpoint_auth_method];
-    return metadata.client_id === cfg.clientId && Array.isArray(metadata.redirect_uris) && metadata.redirect_uris.includes(cfg.redirectUri)
+    const ok = metadata.client_id === cfg.clientId && Array.isArray(metadata.redirect_uris) && metadata.redirect_uris.includes(cfg.redirectUri)
       && Array.isArray(methods) && methods.includes("none");
+    if (ok) approvedClientCache.set(cacheKey, { ok, expiresAt: Date.now() + APPROVED_CLIENT_TTL_MS });
+    return ok;
   } catch { return false; }
 }
 
-async function encryptionKey(cfg: Config) {
-  const bytes = Uint8Array.from(cfg.key.match(/../g)!, hex => Number.parseInt(hex, 16));
-  return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+function encryptionKey(cfg: Config) {
+  let cached = aesKeyCache.get(cfg.key);
+  if (!cached) {
+    const bytes = Uint8Array.from(cfg.key.match(/../g)!, hex => Number.parseInt(hex, 16));
+    cached = crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]).catch((err) => {
+      aesKeyCache.delete(cfg.key);
+      throw err;
+    });
+    if (aesKeyCache.size >= 8) aesKeyCache.delete(aesKeyCache.keys().next().value!);
+    aesKeyCache.set(cfg.key, cached);
+  }
+  return cached;
 }
 function additionalData(cfg: Config, binding: string[]) {
   return new TextEncoder().encode(JSON.stringify([cfg.resource, cfg.clientId, cfg.redirectUri, ...binding]));

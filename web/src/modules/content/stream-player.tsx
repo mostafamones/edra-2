@@ -50,6 +50,7 @@ export function StreamPlayer({ src, poster, title, startTime, watermark, ref, cl
     let hls: Hls | null = null, stopped = false, recoveries = 0;
     const seek = () => { if (start && start > 0) media.currentTime = start; };
     media.addEventListener("loadedmetadata", seek, { once: true });
+    if (import.meta.env.SSR) return;
     void import("hls.js").then(({ default: Player }) => {
       if (stopped) return;
       if (!Player.isSupported()) { media.src = first; return; }

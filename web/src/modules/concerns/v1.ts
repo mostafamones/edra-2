@@ -48,8 +48,12 @@ const CODES: Record<ConcernErrorCode, ApiErrorCode> = {
 const fail = (context: StaffApiContext, failure: ConcernFailure) =>
   apiError(context, CODES[failure.code], failure.code === "unavailable" ? undefined : { message: failure.message });
 
+const CONCERN_AVATAR_CACHE_LIMIT = 2048;
+const CONCERN_AVATAR_REUSE_MARGIN_MS = 15 * 60 * 1000;
+const concernAvatarCache = new Map<string, { url: string; expiresAtMs: number }>();
+
 /** Replaces every `…avatarPath` with a one-hour signed `…avatarUrl` (null when absent or unsignable). */
-async function withAvatarUrls(db: Db, value: unknown): Promise<unknown> {
+async function withAvatarUrls(db: Db, userId: string, value: unknown): Promise<unknown> {
   const paths = new Set<string>();
   const collect = (item: unknown): void => {
     if (Array.isArray(item)) item.forEach(collect);
@@ -61,8 +65,24 @@ async function withAvatarUrls(db: Db, value: unknown): Promise<unknown> {
   collect(value);
   const urls = new Map<string, string>();
   if (paths.size) {
-    const { data } = await db.storage.from("avatars").createSignedUrls([...paths], AVATAR_URL_SECONDS).catch(() => ({ data: null }));
-    for (const entry of data ?? []) if (entry.path && entry.signedUrl && !entry.error) urls.set(entry.path, entry.signedUrl);
+    const now = Date.now();
+    const missing: string[] = [];
+    for (const path of paths) {
+      const cached = concernAvatarCache.get(`${userId}:${path}`);
+      if (cached && now + CONCERN_AVATAR_REUSE_MARGIN_MS < cached.expiresAtMs) urls.set(path, cached.url);
+      else missing.push(path);
+    }
+    if (missing.length) {
+      const { data } = await db.storage.from("avatars").createSignedUrls(missing, AVATAR_URL_SECONDS).catch(() => ({ data: null }));
+      const expiresAtMs = now + AVATAR_URL_SECONDS * 1000;
+      for (const entry of data ?? []) {
+        if (entry.path && entry.signedUrl && !entry.error) {
+          urls.set(entry.path, entry.signedUrl);
+          if (concernAvatarCache.size >= CONCERN_AVATAR_CACHE_LIMIT) concernAvatarCache.delete(concernAvatarCache.keys().next().value!);
+          concernAvatarCache.set(`${userId}:${entry.path}`, { url: entry.signedUrl, expiresAtMs });
+        }
+      }
+    }
   }
   const replace = (item: unknown): unknown => {
     if (Array.isArray(item)) return item.map(replace);
@@ -75,7 +95,7 @@ async function withAvatarUrls(db: Db, value: unknown): Promise<unknown> {
 }
 
 async function ok(context: StaffApiContext, value: unknown) {
-  return apiJson(context, snakeKeys(await withAvatarUrls(context.authority.db, value)));
+  return apiJson(context, snakeKeys(await withAvatarUrls(context.authority.db, context.authority.userId, value)));
 }
 
 /** Database command outcome → response. */

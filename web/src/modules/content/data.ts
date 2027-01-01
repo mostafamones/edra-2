@@ -69,11 +69,12 @@ export async function readContentWorkspace(academyId: string, authority?: Author
   }
   // Scoped reads filter by the year's programs (none: nothing to read).
   const inPrograms = <Q extends { in: (column: string, values: string[]) => Q }>(query: Q) => (programIds ? query.in("program_id", programIds.length ? programIds : ["00000000-0000-0000-0000-000000000000"]) : query);
-  const [lessons, years, levels, tracks, names, availableTracks, trackYearLabels, lessonLabels, openSchedules, sections, placements] = await Promise.all([
+  const [lessons, years, levels, tracks, names, trackYearLabels, lessonLabels, openSchedules, sections, placements] = await Promise.all([
     fetchAllPages((from, to) => inPrograms(db.from("content_lessons").select("*").eq("academy_id", academyId)).order("updated_at", { ascending: false }).order("id").range(from, to)),
     yearsResult ? Promise.resolve(yearsResult) : yearsQuery,
-    db.from("academy_levels").select("level_id,sort_order").eq("academy_id", academyId).is("stopped_at", null).order("sort_order"), db.from("academy_tracks").select("id,level_id,name").eq("academy_id", academyId), db.from("global_levels").select("id,name"),
-    db.from("academy_tracks").select("id,level_id,name").eq("academy_id", academyId).is("retired_at", null),
+    db.from("academy_levels").select("level_id,sort_order").eq("academy_id", academyId).is("stopped_at", null).order("sort_order"),
+    db.from("academy_tracks").select("id,level_id,name,retired_at").eq("academy_id", academyId),
+    db.from("global_levels").select("id,name"),
     readOfferingTrackLabels(academyId, db),
     fetchAllPages((from, to) => db.from("content_lesson_labels").select("lesson_id,label_id").eq("academy_id", academyId).order("lesson_id").order("label_id").range(from, to)),
     manager ? fetchAllPages((from, to) => db.from("content_publication_schedules").select("lesson_id,state,scheduled_for").eq("academy_id", academyId).in("state", ["pending", "stopped"]).order("lesson_id").range(from, to)) : [],
@@ -81,14 +82,16 @@ export async function readContentWorkspace(academyId: string, authority?: Author
     fetchAllPages((from, to) => inPrograms(db.from("content_curriculum_placements").select("program_id,lesson_id,section_id,parent_section_id,position,optional_review").eq("academy_id", academyId))
       .order("program_id").order("parent_section_id").order("position").range(from, to)),
   ]);
-  for (const response of [years, levels, tracks, names, availableTracks]) contentError(response.error);
+  for (const response of [years, levels, tracks, names]) contentError(response.error);
   const schedules: Record<string, { state: string; scheduledFor: string }> = {};
   for (const { lesson_id, state, scheduled_for } of openSchedules) schedules[lesson_id] = { state, scheduledFor: scheduled_for };
   const labelIds: Record<string, string[]> = {};
   for (const { lesson_id, label_id } of lessonLabels) (labelIds[lesson_id] ??= []).push(label_id);
   const offered = new Set((levels.data ?? []).map(level => level.level_id));
+  const historicalTracks = (tracks.data ?? []).map(({ id, level_id, name }) => ({ id, level_id, name }));
+  const availableTracks = (tracks.data ?? []).filter((track) => track.retired_at === null && offered.has(track.level_id)).map(({ id, level_id, name }) => ({ id, level_id, name }));
   return { lessons: lessons.map(u => ({ ...u, draft: documentSchema.parse(u.draft) })) as ContentLesson[], programs, years: years.data ?? [], levels: levels.data ?? [],
-    tracks: (availableTracks.data ?? []).filter(track => offered.has(track.level_id)), historicalTracks: tracks.data ?? [], trackYearLabels,
+    tracks: availableTracks, historicalTracks, trackYearLabels,
     levelNames: Object.fromEntries((names.data ?? []).map(l => [l.id, l.name])) as Record<string, string>, labelIds, schedules, userId, manager,
     sections: sections as CurriculumSection[], placements: placements as CurriculumPlacement[] };
 }

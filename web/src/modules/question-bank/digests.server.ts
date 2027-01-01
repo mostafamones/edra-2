@@ -7,6 +7,20 @@ import { publicEnv } from "@/lib/env/public";
 import type { Database } from "@/lib/supabase/database.types";
 
 const MAX_IMAGES = 200;
+const DIGEST_CONCURRENCY = 4;
+
+async function mapConcurrent<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  async function worker() {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await fn(items[index]!);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
 
 function service() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -34,10 +48,10 @@ export async function recordImageDigests(academyId: string, texts: readonly stri
     const { data: missing, error } = await db.rpc("missing_question_image_digests", { p_academy_id: academyId, p_image_ids: ids });
     if (error || !missing?.length) return;
     const bucket = db.storage.from(IMAGE_BUCKET);
-    const digests = (await Promise.all(missing.map(async (id) => {
+    const digests = (await mapConcurrent(missing, DIGEST_CONCURRENCY, async (id) => {
       const { data } = await bucket.download(imagePath(academyId, id));
       return data ? { id, sha256: hex(await crypto.subtle.digest("SHA-256", await data.arrayBuffer())) } : null;
-    }))).filter((entry) => entry !== null);
+    })).filter((entry) => entry !== null);
     if (digests.length) await db.rpc("record_question_image_digests", { p_academy_id: academyId, p_digests: digests });
   } catch {
     // Unlinked, not wrong: see the shortcut above.

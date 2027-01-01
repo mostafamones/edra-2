@@ -156,8 +156,11 @@ export const lesson = {
     try {
       // A foreign track can look like a blocked academy to the detail RPC. Establish visibility first.
       const visiblePlace = await readLessonPlace(input, context.authority);
-      const artwork = await readCurriculumArtwork({ academyId: academy.id, scope: "mine" }, context.authority).catch(() => null);
-      read = [await readLearningLesson(input, context.authority), visiblePlace, artwork];
+      const [lessonRead, artwork] = await Promise.all([
+        readLearningLesson(input, context.authority),
+        readCurriculumArtwork({ academyId: academy.id, scope: "mine" }, context.authority).catch(() => null),
+      ]);
+      read = [lessonRead, visiblePlace, artwork];
     } catch (error) {
       return readFailure(context, error);
     }

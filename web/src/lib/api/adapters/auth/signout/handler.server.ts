@@ -4,6 +4,7 @@ import { serializeCookieHeader } from "@supabase/ssr";
 import { authCookieOptions, AUTH_COOKIE_NAME, isLegacyAuthCookie } from "@/lib/supabase/cookie-policy";
 import { platformOrigin, ROUTE_HEADER } from "@/lib/routing";
 
+import { cachedSupabaseJwks } from "@/lib/supabase/jwks";
 import { createClient } from "@/lib/supabase/server";
 import { clearedControlCookie, clearedFailureCookie, endPreviewForSignOut } from "@/modules/development/server";
 import { PENDING_STAFF_INVITE_COOKIE, pendingStaffInviteCookie } from "@/modules/staff/server";
@@ -15,8 +16,8 @@ export async function POST(request: Request) {
   // Developer mode: end the control and revoke its sessions and the preserved original session first.
   // A failed provider revocation is logged; the ended control already denies generated-account authority.
   if (!(await endPreviewForSignOut().catch(() => false))) console.error("Developer mode sign-out cleanup needs a retry");
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
+  const [supabase, jwks] = await Promise.all([createClient(), cachedSupabaseJwks()]);
+  const { data } = await supabase.auth.getClaims(undefined, jwks ? { jwks } : undefined);
   if (data?.claims) {
     // Global sign-out also ends browser push previews on every device for this account.
     await forgetPushSubscriptions(supabase);

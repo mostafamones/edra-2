@@ -40,3 +40,8 @@ export function requestCache<F extends (...args: never[]) => unknown>(fn: F): F 
     return node.get(requestCache)
   }) as F
 }
+/** Memoizes within the active request context; calls through uncached when invoked outside a request (e.g. unit tests or crons). */
+export function tryRequestCache<F extends (...args: never[]) => unknown>(fn: F): F {
+  const cached = requestCache(fn)
+  return ((...args: Parameters<F>) => storage.getStore() ? cached(...args) : fn(...args)) as F
+}

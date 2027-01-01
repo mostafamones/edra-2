@@ -1,6 +1,7 @@
 import "@tanstack/react-start/server-only";
 
 
+import { cachedSupabaseJwks } from "@/lib/supabase/jwks";
 import { createClient } from "@/lib/supabase/server";
 
 import { academySlugSchema } from "./slug";
@@ -28,8 +29,8 @@ export async function checkAcademySlugAvailability(value: string) {
   if (!parsed.success) return { status: "invalid" as const };
 
   try {
-    const supabase = await createClient();
-    const { data: auth } = await supabase.auth.getClaims();
+    const [supabase, jwks] = await Promise.all([createClient(), cachedSupabaseJwks()]);
+    const { data: auth } = await supabase.auth.getClaims(undefined, jwks ? { jwks } : undefined);
     if (!auth?.claims) return { status: "unavailable" as const };
 
     const { data, error } = await supabase.rpc("academy_slug_is_available", {
@@ -56,8 +57,8 @@ export async function createAcademySetup(value: unknown): Promise<AcademySetupRe
 
   let academyId: string;
   try {
-    const supabase = await createClient();
-    const { data: auth } = await supabase.auth.getClaims();
+    const [supabase, jwks] = await Promise.all([createClient(), cachedSupabaseJwks()]);
+    const { data: auth } = await supabase.auth.getClaims(undefined, jwks ? { jwks } : undefined);
     if (!auth?.claims) {
       return { ok: false, code: "sessionExpired" };
     }

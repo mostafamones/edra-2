@@ -7,6 +7,7 @@ import { cookies } from "@/lib/server/request";
 
 import { platformOrigin, staffAcademyHref, staffAcademyPath, studentAcademyHref } from "@/lib/routing";
 import { authCookieOptions } from "@/lib/supabase/cookie-policy";
+import { cachedSupabaseJwks } from "@/lib/supabase/jwks";
 import { createClient } from "@/lib/supabase/server";
 import { isPhoneCodeSession } from "@/lib/supabase/session-grade";
 import { accountName } from "@/modules/account/contract";
@@ -55,8 +56,8 @@ export function sessionIdOf(accessToken: string) {
 
 /** The verified cookie session (password-grade) and the SSR client that writes auth cookies. */
 export async function cookieSession() {
-  const db = await createClient();
-  const { data } = await db.auth.getClaims();
+  const [db, jwks] = await Promise.all([createClient(), cachedSupabaseJwks()]);
+  const { data } = await db.auth.getClaims(undefined, jwks ? { jwks } : undefined);
   const claims = data?.claims;
   const valid = claims && typeof claims.sub === "string" && typeof claims.session_id === "string" && !isPhoneCodeSession(claims);
   return { db, claims: valid ? { sub: claims.sub, session_id: claims.session_id as string } as Claims : null };

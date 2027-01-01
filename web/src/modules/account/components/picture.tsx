@@ -60,7 +60,7 @@ export function ProfilePicture({ userId, profile, name, avatarUrl }: {
     setOpening(true);
     try {
       // Only Safari decodes HEIC natively; convert it here (loading the decoder only when needed) for every browser.
-      if (heic) image = await (await import("heic-to/next")).heicTo({ blob: file, type: "image/jpeg", quality: 0.92 });
+      if (heic && !import.meta.env.SSR) image = await (await import("heic-to/next")).heicTo({ blob: file, type: "image/jpeg", quality: 0.92 });
       bitmap = await createImageBitmap(image, { imageOrientation: "from-image" });
     } catch {
       setError("This image can’t be opened. Try a JPEG or PNG.");

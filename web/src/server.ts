@@ -18,21 +18,12 @@ const worker = {
     else {
       context.waitUntil(import('./modules/notifications/server').then(notifications => notifications.runNotificationDispatch()))
       context.waitUntil(
-        import('./modules/notifications/student-dispatch.server').then(async studentPush => {
-          await studentPush.runStudentNotificationSchedule()
-          await studentPush.runStudentNotificationDispatch()
-        }),
+        Promise.all([
+          import('./modules/notifications/student-dispatch.server').then(studentPush => studentPush.runStudentNotificationSchedule()),
+          import('./modules/announcements/scheduled.server').then(announcements => announcements.runAnnouncementSchedule()),
+        ]).then(() => import('./modules/notifications/student-dispatch.server').then(studentPush => studentPush.runStudentNotificationDispatch())),
       )
       context.waitUntil(import('./modules/family/dispatch.server').then(family => family.runParentMessageDispatch()))
-      context.waitUntil(
-        import('./modules/announcements/scheduled.server').then(async announcements => {
-          const result = await announcements.runAnnouncementSchedule()
-          if (result.published > 0) {
-            const studentPush = await import('./modules/notifications/student-dispatch.server')
-            await studentPush.runStudentNotificationDispatch()
-          }
-        }),
-      )
     }
   },
 }

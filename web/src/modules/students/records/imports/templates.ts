@@ -81,6 +81,7 @@ export const jsonTemplate = (reference: ImportReference) =>
 
 /** A Students worksheet with headers and text-formatted phone columns, plus an Instructions worksheet. */
 export async function xlsxTemplate(reference: ImportReference): Promise<ArrayBuffer> {
+  if (import.meta.env.SSR) throw new Error("XLSX template generation is only available in the browser.");
   const { default: ExcelJS } = await import("exceljs");
   const workbook = new ExcelJS.Workbook();
   const students = workbook.addWorksheet("Students", { views: [{ state: "frozen", ySplit: 1 }] });
