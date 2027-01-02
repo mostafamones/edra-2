@@ -224,12 +224,14 @@ function summarize(values) {
   };
 }
 
-function summarizeRuns(runs) {
-  const keys = Object.keys(runs[0] ?? {});
-  const out = {};
+function summarizeRuns(runs, expectedRuns = runs.length) {
+  const completed = runs.filter((r) => r && !r.incomplete);
+  const incomplete = runs.length - completed.length;
+  const keys = Object.keys(completed[0] ?? {});
+  const out = { completedRuns: completed.length, incompleteRuns: incomplete, expectedRuns };
   for (const key of keys) {
-    if (typeof runs[0][key] === "number") {
-      out[key] = summarize(runs.map((r) => r[key]));
+    if (typeof completed[0][key] === "number") {
+      out[key] = summarize(completed.map((r) => r[key]));
     }
   }
   return out;
@@ -336,8 +338,11 @@ async function measureLoad(context, url, readySelector, options = {}) {
     await page.locator(readySelector).first().waitFor({ state: "visible", timeout: 45_000 });
   }
   const timeToVisibleMs = performance.now() - startedAt;
-  // Wait briefly for load event and pending LCP/longtask observers without hanging on background streams.
-  await page.waitForLoadState("load", { timeout: 5_000 }).catch(() => {});
+  // Wait for load event (longer budget on constrained networks) and pending LCP/longtask observers.
+  let loadTimedOut = false;
+  await page.waitForLoadState("load", { timeout: options.constrained ? 25_000 : 10_000 }).catch(() => {
+    loadTimedOut = true;
+  });
   await page.waitForTimeout(150);
 
   const navAndPerf = await page.evaluate(() => {
@@ -353,6 +358,7 @@ async function measureLoad(context, url, readySelector, options = {}) {
   const metricMap = Object.fromEntries(metrics.metrics.map((m) => [m.name, m.value]));
 
   const result = {
+    incomplete: loadTimedOut || navAndPerf.loadMs === 0,
     ttfbMs: navAndPerf.ttfbMs,
     fcpMs: navAndPerf.fcp,
     lcpMs: navAndPerf.lcp,
@@ -591,14 +597,16 @@ async function main() {
         );
         if (toAssessments !== null) navTimings.toAssessmentsMs.push(toAssessments);
 
-        const toSchedules = await clickLink("/alpha-academy/schedules", () =>
-          page.waitForURL(/\/alpha-academy\/schedules/, { timeout: 15_000 }),
-        );
+        const toSchedules = await clickLink("/alpha-academy/schedules", async () => {
+          await page.waitForURL(/\/alpha-academy\/schedules/, { timeout: 15_000 });
+          await page.locator("main h1, main button, main table").first().waitFor({ state: "visible", timeout: 15_000 });
+        });
         if (toSchedules !== null) navTimings.toSchedulesMs.push(toSchedules);
 
-        const toAnnouncements = await clickLink("/alpha-academy/announcements", () =>
-          page.waitForURL(/\/alpha-academy\/announcements/, { timeout: 15_000 }),
-        );
+        const toAnnouncements = await clickLink("/alpha-academy/announcements", async () => {
+          await page.waitForURL(/\/alpha-academy\/announcements/, { timeout: 15_000 });
+          await page.locator("main h1, main button").first().waitFor({ state: "visible", timeout: 15_000 });
+        });
         if (toAnnouncements !== null) navTimings.toAnnouncementsMs.push(toAnnouncements);
 
         const toStudents = await clickLink("/alpha-academy/students", () =>
@@ -616,7 +624,10 @@ async function main() {
                 await switcherBtn.click();
                 await page.getByRole("menuitem", { name: /Beta Academy/i }).first().click();
               },
-              () => page.waitForURL(/\/beta-academy/, { timeout: 15_000 }),
+              async () => {
+                await page.waitForURL(/\/beta-academy/, { timeout: 15_000 });
+                await page.getByRole("button", { name: /Switch academy, current:.*Beta Academy/i }).waitFor({ state: "visible", timeout: 15_000 });
+              },
             ),
           );
         }
@@ -678,7 +689,10 @@ async function main() {
           const link = page.locator(`a[href="${href}"]`).first();
           if (await link.isVisible().catch(() => false)) {
             studentNav[key].push(
-              await measureSpaNav(page, () => link.click(), () => page.waitForURL(new RegExp(`${href}$`), { timeout: 15_000 })),
+              await measureSpaNav(page, () => link.click(), async () => {
+                await page.waitForURL(new RegExp(`${href}$`), { timeout: 15_000 });
+                await page.locator("main h1, main h2, main button, main a").first().waitFor({ state: "visible", timeout: 15_000 });
+              }),
             );
           }
         }

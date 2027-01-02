@@ -39,9 +39,12 @@ public final class EdraExamLifecycleModule: Module {
       DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
-    // iOS starts the absence natively (willResignActive); arming ensures non-exam backgrounding never runs a 12s task.
+    // iOS starts the absence natively (willResignActive) when armed by setKeepAwake(true); if JS calls
+    // beginAbsence() after a lifecycle transition, arm and start tracking immediately so evidence is never missed.
     Function("beginAbsence") {
-      DispatchQueue.main.async { self.state.setArmed(true) }
+      DispatchQueue.main.async {
+        self.state.armAndBeginIfNeeded()
+      }
     }
 
     AsyncFunction("endAbsence") { () -> [String: Bool] in
@@ -82,7 +85,16 @@ private final class AbsenceState: NSObject, CXCallObserverDelegate {
 
   func setArmed(_ on: Bool) {
     armed = on
-    if !on { reset() }
+    // Never wipe an in-progress or returned absence before endAbsence() reads it; only release idle state.
+    if !on && !tracked { stopTask() }
+  }
+
+  func armAndBeginIfNeeded() {
+    armed = true
+    if !tracked || returned { begin() }
+    if UIApplication.shared.applicationState == .background && !backgrounded {
+      enteredBackground()
+    }
   }
 
   /// willResignActive: a prompt, Control Center or the start of a real absence. Reset only when no absence is open.
