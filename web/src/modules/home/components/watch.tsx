@@ -1,6 +1,5 @@
-import { useId, useState } from "react";
-import { Area, AreaChart, YAxis } from "recharts";
-import { ChartContainer } from "@/components/ui/chart";
+import { useState } from "react";
+import { Sparkline } from "@/components/shared/sparkline";
 import Link from "@/components/shared/link";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRight01Icon, UserCheck01Icon } from "@hugeicons/core-free-icons";
@@ -18,10 +17,11 @@ const low = (student: NonNullable<Overview["watch"]>[number]) => student.score <
 /** Rows the longer tab would fill. */
 export const watchLength = (students: NonNullable<Overview["watch"]>) => Math.max(students.filter(falling).length, students.filter(low).length);
 
+const WATCH_DOMAIN = [0, 100] as const;
+
 /** Students with low or declining combined performance. */
 /** `onOpen` previews a student in place; modified clicks still follow the record link. */
 export function StudentsToWatch({ students, base, rows = 6, onOpen }: { students: NonNullable<Overview["watch"]>; base: string; rows?: number; onOpen?: (id: string) => void }) {
-  const gradientId = `watch${useId().replace(/:/g, "")}`;
   const [tab, setTab] = useState<"falling" | "low">("falling");
   const groups = [
     { id: "falling", label: "Falling", empty: "No falling trends", students: students.filter(falling).sort((a, b) => a.change! - b.change! || a.score - b.score).slice(0, rows) },
@@ -36,14 +36,8 @@ export function StudentsToWatch({ students, base, rows = 6, onOpen }: { students
       <Link href={`${base}/students/${student.id}`} onClick={event => { if (onOpen && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) { event.preventDefault(); onOpen(student.id); } }} className={`flex items-center gap-3 px-5 py-3 transition-colors hover:bg-muted/40 ${focus}`}>
         <Avatar className="size-8"><AvatarFallback className="text-xs text-foreground">{initials(student.name)}</AvatarFallback></Avatar>
         <span className="min-w-0 flex-1"><span dir="auto" className="block truncate text-sm font-medium">{student.name}</span><span dir="auto" className="block truncate text-xs text-muted-foreground">{student.level}</span></span>
-        <span className="w-20 shrink-0" role="img" aria-label={`Weekly combined performance: ${student.trend.map(point => point.score === null ? "no data" : `${point.score}%`).join(", ")}`}>
-          <ChartContainer config={{ score: { label: "Performance", color: "var(--muted-foreground)" } }} className="pointer-events-none h-8 w-full [mask-image:linear-gradient(to_right,transparent,black_45%)]">
-            <AreaChart accessibilityLayer={false} data={student.trend} margin={{ top: 3, bottom: 3, left: 3, right: 3 }}>
-              <defs><linearGradient id={`${gradientId}-${group.id}-${student.id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-score)" stopOpacity={0.28} /><stop offset="100%" stopColor="var(--color-score)" stopOpacity={0} /></linearGradient></defs>
-              <YAxis hide domain={[0, 100]} />
-              <Area dataKey="score" type="monotone" stroke="var(--color-score)" strokeOpacity={0.7} strokeWidth={1.25} fill={`url(#${gradientId}-${group.id}-${student.id})`} dot={false} isAnimationActive={false} />
-            </AreaChart>
-          </ChartContainer>
+        <span className="h-8 w-20 shrink-0" role="img" aria-label={`Weekly combined performance: ${student.trend.map(point => point.score === null ? "no data" : `${point.score}%`).join(", ")}`}>
+          <Sparkline values={student.trend.map(point => point.score)} domain={WATCH_DOMAIN} connectNulls={false} className="size-full" />
         </span>
         <span className="shrink-0 text-right text-sm font-semibold text-destructive tabular-nums">{group.id === "falling" ? `${Math.round(student.change!)} pts` : `${Math.round(student.score)}%`}</span>
         <HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

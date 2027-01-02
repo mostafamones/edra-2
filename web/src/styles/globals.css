@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-figtree);
+  --font-sans: var(--font-figtree), var(--font-arabic-fallback), sans-serif;
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-poppins);
+  --font-heading: var(--font-poppins), var(--font-arabic-fallback), sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -122,7 +122,7 @@
   --page-padding-x: 1rem;
   --page-padding-y: 2.5rem;
   --page-section-gap: 1.5rem;
-  --font-arabic-fallback: "Noto Sans Arabic";
+  --font-arabic-fallback: var(--font-noto-sans-arabic);
 }
 
 @media (min-width: 40rem) {
@@ -186,6 +186,9 @@ body [data-sonner-toast] {
   transition-duration: 300ms;
   transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
+[data-slot="sidebar-container"] {
+  contain: layout style;
+}
 
 /* Sidebar sections slide and fade; distinct keyframe names so Radix waits for the close animation. */
 @keyframes sidebar-section-open {
@@ -207,6 +210,10 @@ body [data-sonner-toast] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-container"],
+  [data-sidebar="menu-button"],
+  [data-sidebar="group-label"] { transition: none; }
   .sidebar-section[data-state] { animation: none; }
 }
 

@@ -5715,6 +5715,7 @@ export type Database = {
           provider_message_id: string | null
           recipient_phone: string
           requested_at: string
+          sender: string
         }
         Insert: {
           attempt: number
@@ -5727,6 +5728,7 @@ export type Database = {
           provider_message_id?: string | null
           recipient_phone: string
           requested_at?: string
+          sender?: string
         }
         Update: {
           attempt?: number
@@ -5739,6 +5741,7 @@ export type Database = {
           provider_message_id?: string | null
           recipient_phone?: string
           requested_at?: string
+          sender?: string
         }
         Relationships: [
           {
@@ -5812,6 +5815,96 @@ export type Database = {
           },
         ]
       }
+      parent_message_senders: {
+        Row: {
+          academy_id: string
+          app_secret_id: string | null
+          business_account_id: string | null
+          checked_at: string | null
+          direct_send: boolean
+          direct_send_rejected_at: string | null
+          display_phone: string | null
+          health: string
+          health_code: string | null
+          health_detail: string | null
+          language: string
+          phone_number_id: string | null
+          provider: string
+          quality_rating: string | null
+          token_expires_at: string | null
+          token_secret_id: string | null
+          updated_at: string
+          updated_by: string | null
+          verified_name: string | null
+          verify_token_secret_id: string | null
+          webhook_key: string | null
+          webhook_received_at: string | null
+        }
+        Insert: {
+          academy_id: string
+          app_secret_id?: string | null
+          business_account_id?: string | null
+          checked_at?: string | null
+          direct_send?: boolean
+          direct_send_rejected_at?: string | null
+          display_phone?: string | null
+          health?: string
+          health_code?: string | null
+          health_detail?: string | null
+          language?: string
+          phone_number_id?: string | null
+          provider?: string
+          quality_rating?: string | null
+          token_expires_at?: string | null
+          token_secret_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          verified_name?: string | null
+          verify_token_secret_id?: string | null
+          webhook_key?: string | null
+          webhook_received_at?: string | null
+        }
+        Update: {
+          academy_id?: string
+          app_secret_id?: string | null
+          business_account_id?: string | null
+          checked_at?: string | null
+          direct_send?: boolean
+          direct_send_rejected_at?: string | null
+          display_phone?: string | null
+          health?: string
+          health_code?: string | null
+          health_detail?: string | null
+          language?: string
+          phone_number_id?: string | null
+          provider?: string
+          quality_rating?: string | null
+          token_expires_at?: string | null
+          token_secret_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          verified_name?: string | null
+          verify_token_secret_id?: string | null
+          webhook_key?: string | null
+          webhook_received_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_message_senders_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: true
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "parent_message_senders_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       parent_message_settings: {
         Row: {
           academy_id: string
@@ -5844,6 +5937,47 @@ export type Database = {
             columns: ["updated_by"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      parent_message_template_choices: {
+        Row: {
+          academy_id: string
+          edra_option: number
+          kind: Database["public"]["Enums"]["parent_message_kind"]
+          own_language: string | null
+          own_name: string | null
+          own_problem: string | null
+          own_status: string | null
+          updated_at: string
+        }
+        Insert: {
+          academy_id: string
+          edra_option?: number
+          kind: Database["public"]["Enums"]["parent_message_kind"]
+          own_language?: string | null
+          own_name?: string | null
+          own_problem?: string | null
+          own_status?: string | null
+          updated_at?: string
+        }
+        Update: {
+          academy_id?: string
+          edra_option?: number
+          kind?: Database["public"]["Enums"]["parent_message_kind"]
+          own_language?: string | null
+          own_name?: string | null
+          own_problem?: string | null
+          own_status?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "parent_message_template_choices_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
             referencedColumns: ["id"]
           },
         ]
@@ -9092,6 +9226,47 @@ export type Database = {
           },
         ]
       }
+      mcp_connections: {
+        Row: {
+          academy_id: string | null
+          client_label: string
+          created_at: string
+          expires_at: string
+          id: string
+          revoked_at: string | null
+          scope: string
+          user_id: string
+        }
+        Insert: {
+          academy_id?: string | null
+          client_label: string
+          created_at?: string
+          expires_at: string
+          id: string
+          revoked_at?: string | null
+          scope: string
+          user_id: string
+        }
+        Update: {
+          academy_id?: string | null
+          client_label?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          revoked_at?: string | null
+          scope?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mcp_connections_academy_id_fkey"
+            columns: ["academy_id"]
+            isOneToOne: false
+            referencedRelation: "academies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_preferences: {
         Row: {
           push_added: boolean
@@ -9490,9 +9665,27 @@ export type Database = {
         }
         Returns: Json
       }
+      connect_parent_message_sender: {
+        Args: {
+          p_academy_id: string
+          p_access_token: string
+          p_app_secret: string
+          p_business_account_id: string
+          p_display_phone: string
+          p_phone_number_id: string
+          p_quality: string
+          p_token_expires_at: string
+          p_verified_name: string
+        }
+        Returns: Json
+      }
       delete_academic_note: {
         Args: { p_academy_id: string; p_id: string }
         Returns: boolean
+      }
+      disconnect_parent_message_sender: {
+        Args: { p_academy_id: string }
+        Returns: Json
       }
       my_academic_notes: {
         Args: { p_academy_id: string; p_offset: number }
@@ -9502,9 +9695,74 @@ export type Database = {
         Args: { p_offset: number; p_token: string }
         Returns: Json
       }
+      parent_message_senders_for: {
+        Args: { p_academy_ids: string[] }
+        Returns: Json
+      }
+      parent_message_webhook_sender: {
+        Args: { p_key: string }
+        Returns: Json
+      }
+      parent_senders_due_check: {
+        Args: { p_limit: number }
+        Returns: string[]
+      }
+      record_parent_message_webhook: {
+        Args: { p_academy_id: string }
+        Returns: undefined
+      }
+      record_parent_sender_check: {
+        Args: {
+          p_academy_id: string
+          p_code: string
+          p_detail: string
+          p_display_phone: string
+          p_ok: boolean
+          p_quality: string
+          p_verified_name: string
+        }
+        Returns: undefined
+      }
+      record_parent_template_status: {
+        Args: {
+          p_academy_id: string
+          p_language: string
+          p_name: string
+          p_problem: string
+          p_usable: boolean
+        }
+        Returns: undefined
+      }
       save_academic_note: {
         Args: { p_academy_id: string; p_id: string; p_note: Json }
         Returns: string
+      }
+      set_parent_message_sender: {
+        Args: {
+          p_academy_id: string
+          p_direct_send: boolean
+          p_language: string
+          p_provider: string
+        }
+        Returns: Json
+      }
+      set_parent_message_wording: {
+        Args: {
+          p_academy_id: string
+          p_kinds: Database["public"]["Enums"]["parent_message_kind"][]
+          p_option: number
+        }
+        Returns: Json
+      }
+      set_parent_message_template: {
+        Args: {
+          p_academy_id: string
+          p_edra_option: number
+          p_kind: Database["public"]["Enums"]["parent_message_kind"]
+          p_own_language: string
+          p_own_name: string
+        }
+        Returns: Json
       }
       staff_academic_notes: {
         Args: {
@@ -9968,7 +10226,7 @@ export type Database = {
         Returns: Json
       }
       claim_parent_messages: {
-        Args: { p_allowed_phones?: string[]; p_limit: number }
+        Args: { p_allowed_phones?: string[]; p_edra?: boolean; p_limit: number }
         Returns: Json
       }
       claim_recovery_ticket: {
@@ -10003,6 +10261,7 @@ export type Database = {
       complete_parent_message_attempt: {
         Args: {
           p_attempt_id: string
+          p_block?: string
           p_error_code: string
           p_error_detail: string
           p_outcome: string
@@ -11384,6 +11643,7 @@ export type Database = {
       }
       list_my_student_cards: { Args: never; Returns: Json }
       list_my_student_results: { Args: { p_academy_id?: string }; Returns: Json }
+      parent_message_counts: { Args: { p_academy_id: string }; Returns: Json }
       list_parent_messages: {
         Args: {
           p_academy_id: string
@@ -11840,6 +12100,7 @@ export type Database = {
       }
       record_parent_message_status: {
         Args: {
+          p_academy_id?: string
           p_attempt_id: string
           p_error_code: string
           p_error_detail: string
@@ -13076,6 +13337,8 @@ export type Database = {
       exam_part_kind: "question_sheet" | "written_work"
       exam_source: "online" | "physical"
       parent_message_kind:
+        | "present"
+        | "late"
         | "absence"
         | "absence_correction"
         | "recovery"
@@ -13290,6 +13553,8 @@ export const Constants = {
       exam_part_kind: ["question_sheet", "written_work"],
       exam_source: ["online", "physical"],
       parent_message_kind: [
+        "present",
+        "late",
         "absence",
         "absence_correction",
         "recovery",

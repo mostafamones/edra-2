@@ -12,6 +12,7 @@ import type { AcademyEntry } from "@/modules/academies";
 import { useCanonicalHref } from "@/modules/navigation";
 import { activeFilters, FilterPanel, type FilterField, type FilterSection } from "@/components/shared/filter-popover";
 import { ToolbarPopover, type ToolbarPanel } from "@/components/shared/toolbar-popover";
+import { LateSkeleton } from "@/components/shared/late-skeleton";
 import { HeaderActions } from "@/components/shared/header-actions";
 import { Segmented } from "@/components/shared/segmented";
 import { Button } from "@/components/ui/button";
@@ -58,24 +59,35 @@ function Workspace({ academy }: { academy: AcademyEntry }) {
   const query = useQuery({ queryKey: ["content", academy.id, "workspace"], queryFn: () => loadWorkspace(academy.id) });
   // Rows show types and labels, so wait for them too instead of filling the badges in afterwards.
   const catalogs = [useLessonTypes(academy.id), useLabels(academy.id, "content")];
-  if (query.isPending || catalogs.some(catalog => catalog.isPending)) return <WorkspaceSkeleton />;
-  if (query.isError) return <main className="page-shell"><Alert variant="destructive"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" /><AlertTitle>Couldn’t load content</AlertTitle><AlertDescription className="flex flex-wrap items-center gap-3">{query.error.message}<Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "Retrying…" : "Retry"}</Button></AlertDescription></Alert></main>;
-  return <WorkspaceContent academy={academy} data={query.data} />;
+  const pending = query.isPending || catalogs.some(catalog => catalog.isPending);
+  // A late skeleton fades out over the rows rising in, instead of swapping to rows of a different height.
+  return <div className="relative">
+    <LateSkeleton pending={pending} skeleton={<WorkspaceSkeleton header={pending} />} />
+    {pending ? null : query.isError ? <main className="page-shell"><Alert variant="destructive"><HugeiconsIcon icon={AlertCircleIcon} strokeWidth={1.5} aria-hidden="true" /><AlertTitle>Couldn’t load content</AlertTitle><AlertDescription className="flex flex-wrap items-center gap-3">{query.error.message}<Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>{query.isFetching ? "Retrying…" : "Retry"}</Button></AlertDescription></Alert></main> : <WorkspaceContent academy={academy} data={query.data} />}
+  </div>;
 }
-/** The library's layout while it loads: status tabs, toolbar and a few curriculum rows. */
-function WorkspaceSkeleton() {
+/** Placeholder curricula: sections with their lessons, laid out like `CurriculumTree` rows with artwork. */
+const SKELETON_TREES = [
+  { title: "w-28", rows: [["section", "w-32"], ["lesson", "w-48"], ["lesson", "w-40"], ["lesson", "w-56"], ["section", "w-24"], ["lesson", "w-44"], ["lesson", "w-36"]] },
+  { title: "w-36", rows: [["section", "w-28"], ["lesson", "w-52"], ["lesson", "w-40"], ["section", "w-36"], ["lesson", "w-44"]] },
+] as const;
+/** The library's layout while it loads: status tabs, toolbar and program curricula. */
+function WorkspaceSkeleton({ header }: { header: boolean }) {
   return <main role="status" aria-label="Loading content" className="page-shell min-w-0">
-    <HeaderActions><Skeleton className="h-9 w-52 rounded-lg" /></HeaderActions>
+    {/* The tabs live in the page header, outside the fading cover, so they go as soon as the real ones arrive. */}
+    {header && <HeaderActions><Skeleton className="h-9 w-52 rounded-lg" /></HeaderActions>}
     <div className="flex flex-col gap-2 sm:grid sm:grid-cols-2 sm:items-center sm:gap-3 xl:grid-cols-3">
       <Skeleton className="h-9 w-full" />
       <div className="flex items-center justify-between gap-2 sm:justify-end xl:col-span-2"><Skeleton className="size-9" /><Skeleton className="h-9 w-20" /></div>
     </div>
-    <div className="flex flex-col gap-1.5">
-      <Skeleton className="h-5 w-40" />
-      <ul className="overflow-hidden rounded-lg bg-card">{[0, 1, 2, 3, 4, 5].map(k => <li key={k} className="flex h-10 items-center gap-2 border-t border-border/60 px-3 first:border-t-0" style={{ paddingInlineStart: `${0.75 + (k % 3) * 1.25}rem` }}>
-        <Skeleton className="size-2.5 rounded-xs" /><Skeleton className="h-4 w-1/3" />
-      </li>)}</ul>
-    </div>
+    <div className="flex flex-col gap-5">{SKELETON_TREES.map((tree, t) => <div key={t} className="flex flex-col gap-1.5">
+      <div className="flex min-h-8 items-center gap-2 ps-3"><Skeleton className={cn("h-4", tree.title)} /><Skeleton className="size-3.5 rounded-sm" /></div>
+      <ol className="overflow-hidden rounded-lg bg-card [&>li+li]:border-t [&>li+li]:border-border/60">{tree.rows.map(([kind, width], k) => <li key={k} className="flex min-h-10 items-center gap-2 py-2 pe-2" style={{ paddingInlineStart: kind === "section" ? "0.75rem" : "2.75rem" }}>
+        {kind === "section"
+          ? <><Skeleton className="size-7 shrink-0 rounded-md" /><Skeleton className={cn("h-4", width)} /><Skeleton className="h-3 w-3" /></>
+          : <><Skeleton className="size-7 shrink-0 rounded-md" /><Skeleton className={cn("h-4", width)} /><Skeleton className="size-2.5 rounded-[3px]" />{k % 3 === 1 && <Skeleton className="hidden h-5 w-16 rounded-full sm:block" />}</>}
+      </li>)}</ol>
+    </div>)}</div>
   </main>;
 }
 const keyFor = (level: string, track: string | null) => `${level}/${track ?? "all"}`;

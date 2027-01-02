@@ -1,11 +1,5 @@
-import { SidePanelSlot } from "@/components/shared/side-panel";
-import { SettingsPage } from "@/routes/-components/settings-page";
 import { createFileRoute } from "@tanstack/react-router";
-import { StudentBookingSettings, StudentCodesSection, StudentEnrollmentPage, StudentSettingsGate } from "@/modules/students";
-import { StudentSettingsSkeleton } from "@/modules/students/settings-skeleton";
+import { SettingsEntry } from "@/routes/-components/settings-entry";
 
-function Page() { return <div className="flex flex-1"><SettingsPage title="Students"><StudentSettingsGate><StudentEnrollmentPage /><StudentCodesSection /><StudentBookingSettings /></StudentSettingsGate></SettingsPage><SidePanelSlot /></div>; }
-
-function Pending() { return <SettingsPage title="Students"><StudentSettingsSkeleton /></SettingsPage>; }
-
-export const Route = createFileRoute("/app/$academySlug/manage/enrollment/")({ component: Page, pendingComponent: Pending, pendingMs: 0 });
+/** Settings open over the staff page they are chosen from; this address alone opens them over Home. */
+export const Route = createFileRoute("/app/$academySlug/manage/enrollment/")({ component: SettingsEntry });

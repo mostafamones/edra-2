@@ -1,118 +1,134 @@
+import { useRef } from "react";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { ArrowRight01Icon, Menu01Icon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
-import { IconSchool } from "@/components/shared/icons";
-import { Badge } from "@/components/ui/badge";
+import { ArrowRight01Icon, Menu01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { FloatingSheet, FloatingSheetClose, FloatingSheetContent, FloatingSheetHeader, FloatingSheetTitle, FloatingSheetTrigger } from "@/components/ui/floating-sheet";
 import {
-  NavigationMenu, NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuTrigger, navigationMenuTriggerStyle,
+  NavigationMenu, NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuList, NavigationMenuTrigger,
 } from "@/components/ui/navigation-menu";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { features, mobile, tools, type Entry } from "./catalog";
-
-const menus = [
-  { label: "Features", items: features, columns: "grid-cols-3 grid-rows-2" },
-  { label: "Mobile", items: mobile, columns: "grid-cols-2" },
-  { label: "Tools", items: tools, columns: "grid-cols-3 grid-rows-3" },
-] as const;
+import { MarketingBrand } from "./brand";
+import { features, future, mobile, type Entry } from "./catalog";
 
 export type NavProps = { isSignedIn: boolean; primaryHref: string; signInHref: string };
 
-function EntryCard({ entry, compact }: { entry: Entry; compact?: boolean }) {
+const menus = [
+  { label: "Features", items: features, layout: "grid-cols-3 grid-rows-2" },
+  { label: "Mobile", items: mobile, layout: "grid-cols-2" },
+  { label: "Soon", items: future, layout: "grid-cols-3 grid-rows-2" },
+] as const;
+
+const screens: Record<string, { src: string; alt: string }> = {
+  [mobile[0].title]: { src: "/marketing/shots/app-staff.webp", alt: "Edra for staff home screen" },
+  [mobile[1].title]: { src: "/marketing/shots/app-student.webp", alt: "Edra Student home screen" },
+};
+
+/** A menu entry, written like a line in the book. App entries show the top of the real app screen in a phone. */
+function Line({ entry, soon }: { entry: Entry; soon: boolean }) {
+  const screen = screens[entry.title];
   return (
-    <NavigationMenuLink asChild className="block h-full rounded-xl p-0 hover:bg-transparent focus:bg-transparent">
-      <a href={entry.href} className="group/entry">
-        <Card size="sm" className={cn("h-full gap-2 shadow-none ring-1 transition-[background-color,translate,box-shadow] duration-200 group-hover/entry:-translate-y-0.5 group-hover/entry:bg-muted/60 group-hover/entry:ring-primary/30 group-focus-visible/entry:ring-2 group-focus-visible/entry:ring-ring motion-reduce:transition-none motion-reduce:group-hover/entry:translate-y-0", compact ? "px-3" : "px-4")}>
-          <span className="flex items-center justify-between gap-2">
-            <span className="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary"><HugeiconsIcon icon={entry.icon} size={18} strokeWidth={1.5} aria-hidden="true" /></span>
-            {entry.soon && <Badge variant="outline" className="text-[10px]">Soon</Badge>}
+    <NavigationMenuLink asChild className="block h-full rounded-md p-0 hover:bg-transparent focus:bg-transparent">
+      <a href={entry.href} className={cn("group/line relative flex h-full flex-col items-stretch gap-1 overflow-hidden text-left rounded-md px-3 pt-2.5 pb-3 transition-colors hover:bg-white/[0.04] focus-visible:ring-2 focus-visible:ring-(--tick)", screen && "px-4 pt-3.5 pb-0")}>
+        <span className={cn("flex items-center justify-start gap-2 text-[13px] font-semibold text-(--ink)", soon && "text-(--ink-soft)")}>
+          <HugeiconsIcon icon={entry.icon} size={17} strokeWidth={1.5} className={soon ? "text-(--pencil)" : "text-(--tick)"} aria-hidden="true" />
+          <span className={cn(soon && "underline decoration-(--pencil) decoration-dashed underline-offset-4")}>{entry.title}</span>
+        </span>
+        <span className="text-xs leading-[1.45] text-(--ink-soft)">{entry.detail}</span>
+        {screen && (
+          <span className="mx-auto mt-auto block w-44 translate-y-4 overflow-hidden rounded-t-[1.4rem] bg-black p-1.5 pb-0 ring-1 ring-white/12 shadow-[0_-20px_40px_-24px_rgb(74_222_128/0.35)] transition-transform duration-300 motion-safe:group-hover/line:translate-y-1.5">
+            <img src={screen.src} alt={screen.alt} width={1206} height={2622} className="block h-36 w-full rounded-t-[1.1rem] object-cover object-top" />
           </span>
-          <span className="text-sm font-semibold">{entry.title}</span>
-          <span className="text-xs leading-relaxed text-muted-foreground">{entry.detail}</span>
-        </Card>
+        )}
       </a>
     </NavigationMenuLink>
   );
 }
 
-/** Public site header. Every menu opens in one shared, centred panel that slides between menus. */
-export function MarketingNav({ isSignedIn, primaryHref, signInHref }: NavProps) {
+/**
+ * The page's own header. Features, Mobile and Soon share one panel under the bar: switching menus slides the next
+ * one into the same sheet instead of opening another. The panel is a ruled page with the red margin rule.
+ */
+export function MarketingNav({ isSignedIn, primaryHref, signInHref, current }: NavProps & { current?: "pricing" }) {
+  const clicked = useRef("");
   const primaryLabel = isSignedIn ? "Go to app" : "Get started";
-  return (
-    <header className="sticky top-0 z-40 border-b bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex h-16 w-full max-w-[76rem] items-center justify-between gap-4 px-4 sm:px-8 lg:px-10">
-        <a href="/" aria-label="Edra home" className="group/logo flex items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4">
-          <span className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground transition-transform duration-300 group-hover/logo:-rotate-6 motion-reduce:transition-none">
-            <IconSchool className="size-5" aria-hidden="true" />
-          </span>
-          <span className="font-heading text-xl font-semibold tracking-tight">Edra</span>
-        </a>
 
-        {/* The viewport wrapper spans the menu so the shared panel stays centred under it. */}
-        <NavigationMenu className="hidden md:flex [&>div:last-child]:inset-x-0 [&>div:last-child>*]:shrink-0">
-          <NavigationMenuList>
+  return (
+    <header className="fixed inset-x-0 top-0 z-40 border-b border-(--rule) bg-(--paper)/80 backdrop-blur-xl backdrop-saturate-150">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-8">
+        <MarketingBrand />
+
+        <NavigationMenu
+          onValueChange={value => { if (value !== clicked.current) clicked.current = ""; }}
+          className={cn(
+            "hidden min-[900px]:flex",
+            // The shared panel: centred under the menu, one fixed size, drawn as a ruled sheet with a margin rule.
+            "[&>div:last-child]:inset-x-0 [&>div:last-child>*]:mt-3 [&>div:last-child>*]:max-h-[calc(100dvh-5rem)] [&>div:last-child>*]:shrink-0 [&>div:last-child>*]:overflow-y-auto",
+            "[&>div:last-child>*]:rounded-lg [&>div:last-child>*]:bg-[#0d0d0d] [&>div:last-child>*]:ring-white/10 [&>div:last-child>*]:shadow-[0_30px_80px_-20px_rgb(0_0_0/0.9)]",
+            "[&>div:last-child>*]:bg-[linear-gradient(to_right,transparent_1.6rem,rgb(240_112_95/0.45)_1.6rem,rgb(240_112_95/0.45)_calc(1.6rem+1px),transparent_calc(1.6rem+1px)),repeating-linear-gradient(to_bottom,transparent_0_calc(1.5rem-1px),rgb(255_255_255/0.04)_calc(1.5rem-1px)_1.5rem)]",
+          )}
+        >
+          <NavigationMenuList className="gap-1">
             {menus.map(menu => (
-              <NavigationMenuItem key={menu.label}>
-                <NavigationMenuTrigger className="bg-transparent">{menu.label}</NavigationMenuTrigger>
-                {/* One fixed size for every menu, so the shared panel never resizes. */}
-                <NavigationMenuContent className="motion-safe:duration-300 motion-safe:data-[motion=from-end]:slide-in-from-right-16 motion-safe:data-[motion=from-start]:slide-in-from-left-16 motion-safe:data-[motion=to-end]:slide-out-to-right-16 motion-safe:data-[motion=to-start]:slide-out-to-left-16 motion-safe:animate-in motion-safe:fade-in-0 md:h-[24rem] md:w-[46rem] md:p-1.5">
-                  {menu.label === "Mobile" ? (
-                    <div className="grid h-full grid-cols-[14rem_1fr] gap-2">
-                      <NavigationMenuLink asChild className="block rounded-xl p-0 hover:bg-transparent focus:bg-transparent">
-                        <a href="/#mobile" className="group/entry">
-                          <Card className="relative h-full justify-end gap-2 overflow-hidden border-0 bg-primary p-5 text-primary-foreground shadow-none ring-0">
-                            <HugeiconsIcon icon={SmartPhone01Icon} size={120} strokeWidth={1.5} className="absolute -right-6 -top-4 opacity-20 transition-transform duration-500 group-hover/entry:-rotate-6 group-hover/entry:scale-110 motion-reduce:transition-none" aria-hidden="true" />
-                            <span className="font-heading text-lg font-semibold">The instructor companion</span>
-                            <span className="text-xs leading-relaxed opacity-80">Sessions, attendance and marking on iPhone and Android.</span>
-                            <span className="mt-2 flex items-center gap-1 text-xs font-medium">See it<HugeiconsIcon icon={ArrowRight01Icon} size={14} strokeWidth={1.5} className="transition-transform group-hover/entry:translate-x-0.5" aria-hidden="true" /></span>
-                          </Card>
-                        </a>
-                      </NavigationMenuLink>
-                      <ul className="grid grid-cols-2 grid-rows-3 gap-2">{menu.items.map(entry => <li key={entry.title}><EntryCard entry={entry} compact /></li>)}</ul>
-                    </div>
-                  ) : (
-                    <ul className={cn("grid h-full gap-2", menu.columns)}>
-                      {menu.items.map(entry => <li key={entry.title}><EntryCard entry={entry} compact={menu.label === "Tools"} /></li>)}
-                    </ul>
+              <NavigationMenuItem key={menu.label} value={menu.label}>
+                <NavigationMenuTrigger
+                  className={cn(
+                    "relative h-9 rounded-full bg-transparent px-3.5 text-(--ink-soft) hover:bg-transparent hover:text-(--ink) focus:bg-transparent focus-visible:ring-2 focus-visible:ring-(--tick) [&>svg]:stroke-[1.5]",
+                    "data-open:bg-transparent data-open:text-(--ink) data-open:hover:bg-transparent data-open:focus:bg-transparent",
+                    // A red-pen underline marks the open menu; the invisible strip keeps hover alive on the way to the panel.
+                    "after:absolute after:inset-x-3.5 after:bottom-1 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-(--margin) after:transition-transform data-open:after:scale-x-100",
+                    "before:absolute before:inset-x-0 before:top-full before:h-4 before:content-['']",
                   )}
+                  onClick={event => {
+                    if (event.detail === 0) return;
+                    if (event.currentTarget.getAttribute("aria-expanded") === "true" && clicked.current !== menu.label) event.preventDefault();
+                    clicked.current = menu.label;
+                  }}
+                >
+                  {menu.label}
+                </NavigationMenuTrigger>
+                {/* Every menu has the same size, so the shared panel never resizes while menus slide through it. */}
+                <NavigationMenuContent className="motion-safe:duration-300 motion-safe:data-[motion=from-end]:slide-in-from-right-16 motion-safe:data-[motion=from-start]:slide-in-from-left-16 motion-safe:data-[motion=to-end]:slide-out-to-right-16 motion-safe:data-[motion=to-start]:slide-out-to-left-16 md:h-[15.5rem] md:w-[42rem] md:py-2 md:pr-2 md:pl-9">
+                  <ul className={cn("grid h-full gap-1.5", menu.layout)}>
+                    {menu.items.map(entry => <li key={entry.title}><Line entry={entry} soon={menu.label === "Soon"} /></li>)}
+                  </ul>
                 </NavigationMenuContent>
               </NavigationMenuItem>
             ))}
             <NavigationMenuItem>
-              <NavigationMenuLink asChild className={cn(navigationMenuTriggerStyle(), "bg-transparent")}><a href="/pricing">Pricing</a></NavigationMenuLink>
+              <NavigationMenuLink asChild className="h-9 justify-center rounded-full px-3.5 text-sm font-medium text-(--ink-soft) hover:bg-transparent hover:text-(--ink)">
+                <a href="/pricing" aria-current={current === "pricing" ? "page" : undefined} className="relative aria-[current=page]:text-(--ink) aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-3.5 aria-[current=page]:after:bottom-1 aria-[current=page]:after:h-0.5 aria-[current=page]:after:rounded-full aria-[current=page]:after:bg-(--margin)">Pricing</a>
+              </NavigationMenuLink>
             </NavigationMenuItem>
           </NavigationMenuList>
         </NavigationMenu>
 
-        <div className="flex items-center gap-1 sm:gap-2">
-          {!isSignedIn && <Button asChild variant="ghost" className="hidden sm:inline-flex"><a href={signInHref}>Sign in</a></Button>}
-          <Button asChild className="group/cta gap-1.5">
+        <div className="flex items-center gap-1">
+          {!isSignedIn && <Button asChild variant="ghost" className="hidden rounded-full sm:inline-flex"><a href={signInHref}>Sign in</a></Button>}
+          <Button asChild className="group/cta gap-1.5 rounded-full bg-(--ink) text-(--paper) hover:bg-(--ink)/90">
             <a href={primaryHref}>{primaryLabel}<HugeiconsIcon icon={ArrowRight01Icon} strokeWidth={1.5} className="transition-transform group-hover/cta:translate-x-0.5" aria-hidden="true" /></a>
           </Button>
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" className="md:hidden" aria-label="Menu"><HugeiconsIcon icon={Menu01Icon} strokeWidth={1.5} aria-hidden="true" /></Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="overflow-y-auto">
-              <SheetHeader><SheetTitle>Edra</SheetTitle></SheetHeader>
+          <FloatingSheet>
+            <FloatingSheetTrigger asChild>
+              <Button variant="ghost" size="icon" className="rounded-full min-[900px]:hidden" aria-label="Menu"><HugeiconsIcon icon={Menu01Icon} strokeWidth={1.5} aria-hidden="true" /></Button>
+            </FloatingSheetTrigger>
+            <FloatingSheetContent className="overflow-y-auto">
+              <FloatingSheetHeader><FloatingSheetTitle>Edra</FloatingSheetTitle></FloatingSheetHeader>
               <nav aria-label="Main navigation" className="flex flex-col gap-6 px-4 pb-8">
                 {menus.map(menu => (
                   <div key={menu.label} className="space-y-2">
                     <p className="text-xs font-medium text-muted-foreground">{menu.label}</p>
                     <ul className="space-y-1">{menu.items.map(entry => (
-                      <li key={entry.title}><a href={entry.href} className="flex items-center gap-3 rounded-lg p-2 text-sm hover:bg-muted">
-                        <HugeiconsIcon icon={entry.icon} size={18} strokeWidth={1.5} className="text-primary" aria-hidden="true" />{entry.title}
-                        {entry.soon && <Badge variant="outline" className="ml-auto text-[10px]">Soon</Badge>}
-                      </a></li>
+                      <li key={entry.title}><FloatingSheetClose asChild><a href={entry.href} className="flex items-center gap-3 rounded-lg p-2 text-sm hover:bg-muted">
+                        <HugeiconsIcon icon={entry.icon} size={18} strokeWidth={1.5} className="text-primary dark:text-emerald-300" aria-hidden="true" />{entry.title}
+                      </a></FloatingSheetClose></li>
                     ))}</ul>
                   </div>
                 ))}
                 <a href="/pricing" className="rounded-lg p-2 text-sm font-medium hover:bg-muted">Pricing</a>
                 {!isSignedIn && <a href={signInHref} className="rounded-lg p-2 text-sm font-medium hover:bg-muted">Sign in</a>}
               </nav>
-            </SheetContent>
-          </Sheet>
+            </FloatingSheetContent>
+          </FloatingSheet>
         </div>
       </div>
     </header>

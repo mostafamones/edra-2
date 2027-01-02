@@ -2,9 +2,10 @@ import { allStudentItems, STAFF_PERSONAL_ITEMS, STAFF_CREATE_ITEMS, STAFF_GROUPS
 import { STAFF_SIDEBAR_ICONS, STUDENT_SIDEBAR_ICONS, type SidebarIcon } from "../sidebar-icons";
 import { onboardingHref, publicHref } from "@/lib/routing";
 import type { CommandIcon } from "./icons";
+import type { SettingsTarget } from "../use-settings-target";
 import { searchScore } from "@/lib/search";
 
-export type CommandEntry = { title: string; href: string; group: string; icon?: CommandIcon | SidebarIcon; keywords?: string; command?: "start-session" | "switch-academy" | "sign-out" | "structured" };
+export type CommandEntry = { title: string; href: string; group: string; icon?: CommandIcon | SidebarIcon; keywords?: string; detail?: string; target?: SettingsTarget; command?: "start-session" | "switch-academy" | "sign-out" | "structured" };
 export function commandEntries(platform: "staff" | "student", slug: string | undefined, role: StaffRole | null): CommandEntry[] {
   if (platform === "student") return allStudentItems().map(item => ({ title: item.label, href: publicHref(item.href), group: "Pages", icon: STUDENT_SIDEBAR_ICONS[item.href] ?? item.icon }));
   const pages = STAFF_GROUPS.flatMap(group => group.items.flatMap(item => [item, ...(item.children ?? [])]));

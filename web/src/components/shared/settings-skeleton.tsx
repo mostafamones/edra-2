@@ -26,12 +26,12 @@ export function SkeletonHeader({ title = "w-24", action }: { title?: string; act
   );
 }
 
-/** A `SettingsGroup`: its header over a filled card of rows. */
+/** A `SettingsGroup`: its header over a border card of rows. */
 export function SkeletonGroup({ title, action, children }: { title?: string; action?: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
       <SkeletonHeader title={title} action={action} />
-      <div className="divide-y divide-border/60 overflow-hidden rounded-lg bg-card">{children}</div>
+      <div className="divide-y divide-border/60 overflow-hidden rounded-lg border bg-transparent">{children}</div>
     </div>
   );
 }

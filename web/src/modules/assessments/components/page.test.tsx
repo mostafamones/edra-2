@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -341,6 +341,10 @@ describe("staff Assessments page", () => {
   });
 
   it("keeps each type's own status and date labels", async () => {
+    // Short labels drop the current year, so pin the clock to the fixtures' year.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-01T08:00:00Z"));
+    onTestFinished(() => { vi.useRealTimers(); });
     show();
     const table = await screen.findByRole("table");
     const [exam, assignment, weekly] = within(table).getAllByRole("row").slice(1);

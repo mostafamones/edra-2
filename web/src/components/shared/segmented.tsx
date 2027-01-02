@@ -32,7 +32,12 @@ export function Segmented<T extends string>({ label, value, options, onChange, d
     const place = () => {
       // Not data-state: a tooltip trigger overwrites it on hinted segments.
       const item = root.querySelector<HTMLElement>("[role=radio][aria-checked=true]");
-      setThumb(item ? { left: item.offsetLeft, width: item.offsetWidth } : null);
+      setThumb((current) => {
+        if (!item) return current === null ? current : null;
+        const left = item.offsetLeft;
+        const width = item.offsetWidth;
+        return current && current.left === left && current.width === width ? current : { left, width };
+      });
     };
     place();
     const observer = new ResizeObserver(place);

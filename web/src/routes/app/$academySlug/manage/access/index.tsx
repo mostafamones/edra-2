@@ -1,7 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { CouponsPage } from "@/modules/content";
-import { SettingsPage } from "@/routes/-components/settings-page";
+import { SettingsEntry } from "@/routes/-components/settings-entry";
 
-function Page() { return <SettingsPage title="Coupons"><CouponsPage /></SettingsPage>; }
-
-export const Route = createFileRoute("/app/$academySlug/manage/access/")({ component: Page });
+/** Settings open over the staff page they are chosen from; this address alone opens them over Home. */
+export const Route = createFileRoute("/app/$academySlug/manage/access/")({ component: SettingsEntry });

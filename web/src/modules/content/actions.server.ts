@@ -1,10 +1,10 @@
 import "@tanstack/react-start/server-only";
 import { z } from "zod";
-import { academyInstant } from "@/lib/academy-time";
 import { afterResponse } from "@/lib/server/after-response";
-import { contentCaller, contentError, contentResult, readContentLesson, readContentWorkspace, readReuseSources, readLessonHistory, readLessonPublication } from "./data";
+import { contentCaller, contentError, contentResult, readContentLesson, readContentWorkspace, readReuseSources, readLessonHistory } from "./data";
 import { readAssessmentOptions } from "./options.server";
 import { documentSchema } from "./types";
+import { cancelLessonPublicationAs, loadLessonPublicationAs, scheduleLessonPublicationAs } from "./publication.server";
 
 export async function loadWorkspace(academyId: string) { return readContentWorkspace(academyId); }
 export async function loadLesson(academyId: string, lessonId: string) { return readContentLesson(academyId, lessonId); }
@@ -61,28 +61,9 @@ export async function publishLessonEdits(value: unknown) {
     contentError(error);
   });
 }
-const scheduleResult = z.object({ state: z.enum(["pending", "published", "cancelled", "stopped"]), generation: z.number().int(), scheduledFor: z.string() });
-export async function loadLessonPublication(academyId: string, lessonId: string) { return contentResult(() => readLessonPublication(academyId, lessonId)); }
-export async function scheduleLessonPublication(value: unknown) {
-  return contentResult(async () => {
-    const input = z.object({ academyId: z.guid(), lessonId: z.guid(), date: z.string(), time: z.string(), generation: z.number().int().nonnegative() }).parse(value);
-    const at = academyInstant(input.date, input.time);
-    if (!at) throw new Error("That date or time doesn’t exist in Cairo time.");
-    const { db } = await contentCaller(input.academyId);
-    const { data, error } = await db.rpc("schedule_content_publication", { p_academy_id: input.academyId, p_lesson_id: input.lessonId, p_at: at, p_generation: input.generation });
-    contentError(error);
-    return scheduleResult.parse(data);
-  });
-}
-export async function cancelLessonPublication(value: unknown) {
-  return contentResult(async () => {
-    const input = z.object({ academyId: z.guid(), lessonId: z.guid(), generation: z.number().int().positive() }).parse(value);
-    const { db } = await contentCaller(input.academyId);
-    const { data, error } = await db.rpc("cancel_content_publication", { p_academy_id: input.academyId, p_lesson_id: input.lessonId, p_generation: input.generation });
-    contentError(error);
-    return scheduleResult.parse(data);
-  });
-}
+export async function loadLessonPublication(academyId: string, lessonId: string) { return loadLessonPublicationAs(academyId, lessonId); }
+export async function scheduleLessonPublication(value: unknown) { return scheduleLessonPublicationAs(value); }
+export async function cancelLessonPublication(value: unknown) { return cancelLessonPublicationAs(value); }
 export async function copyLesson(value: unknown) {
   return contentResult(async () => {
   const input = scopeSchema.extend({ sourceId: z.guid() }).parse(value);

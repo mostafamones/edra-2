@@ -1,19 +1,18 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { usePathname } from "@/lib/navigation";
+import { usePathname, useSettingsSection } from "@/lib/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Search01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { useAuth } from "@/modules/auth";
 import { useStudentSearchIndex } from "@/modules/students/sidebar";
-import { commandShortcut, slashOpensSearch } from "./types";
-import type { SearchDialogMode } from "./dialog";
+import { commandShortcut, OPEN_SEARCH_EVENT, slashOpensSearch, slashOpensSettingsSearch } from "./types";
+import type { SearchMenuProps } from "./dialog";
 
 const loadDialog = () => import("./dialog");
-const SearchDialog = lazy(() => loadDialog().then(m => ({ default: m.SearchDialog })));
+const SearchMenuOverlay = lazy(() => loadDialog().then(m => ({ default: m.SearchMenuOverlay })));
 
-type Props = { platform: "staff" | "student"; academies?: { name: string; slug: string; participationType?: string | null }[]; className?: string };
-export function SearchMenu(props: Props) {
+export function SearchMenu(props: SearchMenuProps) {
   const { user, activeAcademy, loading } = useAuth();
   const pathname = usePathname();
   const candidate = pathname.split("/")[1];
@@ -21,45 +20,53 @@ export function SearchMenu(props: Props) {
   return <Menu key={`${user?.id}:${props.platform}:${activeAcademy?.id}:${activeAcademy?.role}:${slug}:${pathname}`} {...props} slug={slug} disabled={loading || !user} />;
 }
 
-const SEARCH: SearchDialogMode = { kind: "search" };
-
-function Menu({ platform, academies = [], slug, disabled, className }: Props & { slug?: string; disabled: boolean }) {
+function Menu({ platform, academies = [], slug, disabled, className }: SearchMenuProps & { slug?: string; disabled: boolean }) {
   const { user, activeAcademy } = useAuth();
-  const [open, setOpenState] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [everOpened, setEverOpened] = useState(false);
-  const [search, setSearch] = useState("");
-  const [mode, setMode] = useState<SearchDialogMode>(SEARCH);
+  const [initialSearch, setInitialSearch] = useState("");
+  const [openSeq, setOpenSeq] = useState(0);
   const [busy, setBusy] = useState(false);
   const [warm, setWarm] = useState(false);
 
-  function setOpen(next: boolean | ((value: boolean) => boolean)) {
-    setOpenState(prev => {
-      const value = typeof next === "function" ? next(prev) : next;
-      if (value) setEverOpened(true);
-      return value;
-    });
-  }
+  // Inside Settings the palette searches settings only: no slash commands, records or students.
+  const settingsOpen = useSettingsSection() !== null;
+  const settingsScope = platform === "staff" && settingsOpen;
 
   // Warm the student index once the page has settled, without waiting for the menu to open.
+  useEffect(() => { const timer = setTimeout(() => setWarm(true), 300); return () => clearTimeout(timer); }, []);
   useEffect(() => {
-    const timer = setTimeout(() => setWarm(true), 300);
+    if (open || !closing) return;
+    const timer = setTimeout(() => setClosing(false), 200);
     return () => clearTimeout(timer);
-  }, []);
-
+  }, [open, closing]);
   useEffect(() => {
+    function openWith(next: string) {
+      void loadDialog();
+      setEverOpened(true);
+      setInitialSearch(next);
+      setOpenSeq(count => count + 1);
+      setClosing(false);
+      setOpen(true);
+    }
     function shortcut(event: KeyboardEvent) {
       if (disabled) return;
       if (commandShortcut(event)) {
         event.preventDefault();
-        if (!busy) { void loadDialog(); setOpen(value => !value); setSearch(""); setMode(SEARCH); }
-      } else if (slashOpensSearch(event, event.target)) {
-        event.preventDefault();
-        void loadDialog();
-        setSearch("/"); setMode(SEARCH); setOpen(true);
+        if (!busy) {
+          if (open) { setClosing(true); setOpen(false); }
+          else openWith("");
+        }
+      } else if (settingsScope ? !open && slashOpensSettingsSearch(event, event.target) : slashOpensSearch(event, event.target)) {
+        // Settings search has no slash commands, so "/" just opens it empty.
+        event.preventDefault(); openWith(settingsScope ? "" : "/");
       }
     }
-    window.addEventListener("keydown", shortcut, true); return () => window.removeEventListener("keydown", shortcut, true);
-  }, [disabled, busy]);
+    function request() { if (!disabled && !busy) openWith(""); }
+    window.addEventListener("keydown", shortcut, true); window.addEventListener(OPEN_SEARCH_EVENT, request);
+    return () => { window.removeEventListener("keydown", shortcut, true); window.removeEventListener(OPEN_SEARCH_EVENT, request); };
+  }, [disabled, busy, settingsScope, open]);
 
   const staffAcademy = platform === "staff" && activeAcademy && slug === activeAcademy.slug ? activeAcademy : null;
   const index = useStudentSearchIndex(staffAcademy && user && (warm || open) ? { academyId: staffAcademy.id, userId: user.id, role: staffAcademy.role } : null);
@@ -67,7 +74,8 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
 
   return <>
     <Button type="button" variant="outline" size="sm" aria-label="Search and commands" disabled={disabled}
-      onMouseEnter={prefetch} onFocus={prefetch} onClick={() => { void loadDialog(); setOpen(true); }}
+      onMouseEnter={prefetch} onFocus={prefetch}
+      onClick={() => { void loadDialog(); setEverOpened(true); setInitialSearch(""); setOpenSeq(count => count + 1); setClosing(false); setOpen(true); }}
       className={`min-w-0 flex-1 justify-start pr-1.75 text-muted-foreground ${className ?? ""}`}>
       <HugeiconsIcon icon={Search01Icon} strokeWidth={1.5} className="size-4 shrink-0" />
       <span className="truncate font-normal">Search</span>
@@ -78,10 +86,13 @@ function Menu({ platform, academies = [], slug, disabled, className }: Props & {
     </Button>
     {everOpened && (
       <Suspense fallback={null}>
-        <SearchDialog
-          platform={platform} academies={academies} slug={slug} disabled={disabled} index={index}
-          open={open} setOpen={setOpen} search={search} setSearch={setSearch}
-          mode={mode} setMode={setMode} busy={busy} setBusy={setBusy}
+        <SearchMenuOverlay
+          platform={platform} academies={academies} slug={slug} disabled={disabled}
+          open={open} closing={closing} openSeq={openSeq} initialSearch={initialSearch}
+          busy={busy} onBusyChange={setBusy}
+          onOpenChange={value => { if (!busy) { if (value) { setClosing(false); setOpen(true); } else { setClosing(true); setOpen(false); } } }}
+          onSettled={() => setClosing(false)}
+          index={index} staffAcademy={staffAcademy} settingsScope={settingsScope}
         />
       </Suspense>
     )}

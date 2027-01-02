@@ -32,4 +32,5 @@ export function FcGoogle({ size = 24, ...props }: BrandIcon) {
   </svg>;
 }
 
-export { MonoFacebook, MonoGooglemaps, MonoInstagram, MonoTiktok, MonoWhatsapp } from "./mono";
+export { MonoAnthropic, MonoFacebook, MonoGooglegemini, MonoGooglemaps, MonoInstagram, MonoOpenai, MonoTiktok, MonoWhatsapp } from "./mono";
+export { AssistantMark } from "./assistant";

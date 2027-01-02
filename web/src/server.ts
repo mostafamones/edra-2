@@ -76,7 +76,11 @@ const worker = {
   // Every minute: notification push retries and anything a post-command dispatch missed, parent WhatsApp messages and
   // due scheduled announcements, each independent of the others.
   scheduled(controller: { cron: string }, _env: unknown, context: ScheduledContext) {
-    if (controller.cron === MEDIA_CRON) context.waitUntil(import('./modules/concerns/media.server').then(media => media.runConcernMediaMaintenance()))
+    if (controller.cron === MEDIA_CRON) {
+      context.waitUntil(import('./modules/concerns/media.server').then(media => media.runConcernMediaMaintenance()))
+      // Academy-owned WhatsApp accounts: connection and chosen-template checks (daily, hourly while paused).
+      context.waitUntil(import('./modules/family/dispatch.server').then(family => family.runParentSenderChecks()))
+    }
     else context.waitUntil(runMinuteTick())
   },
 }

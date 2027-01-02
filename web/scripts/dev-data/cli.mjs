@@ -14,6 +14,7 @@ import {
   DEFAULT_ORIGIN, EXIT, UsageError, authorizeUrl, checkOrigin, checkParams, credentialPath, derivedKey, isUuid, loadCredential, parseOptions,
   parseParams, pkce, previewOf, checkAcademy, removeCredential, resolveScript, saveCredential, toolCommand,
 } from "./lib.mjs";
+import { callbackCopy, callbackPage } from "../callback-page.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB = join(HERE, "../..");
@@ -132,7 +133,7 @@ async function login(options) {
       if (callback.pathname !== "/callback") { res.writeHead(404).end(); return; }
       const params = Object.fromEntries(callback.searchParams);
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" })
-        .end(`<!doctype html><title>Edra developer CLI</title><p>${params.code && params.state === state ? "Signed in. You can close this tab." : "Sign-in did not complete."}</p>`);
+        .end(callbackPage({ app: "Edra developer CLI", ...callbackCopy({ ok: Boolean(params.code) && params.state === state, error: params.error }, { done: "You're signed in", retry: "Run <code>login</code> again." }) }));
       clearTimeout(timer);
       done(params);
     });

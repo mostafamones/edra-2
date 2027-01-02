@@ -2,9 +2,10 @@ import { classifyHost, describeRoute, platformOrigin, PUBLIC_PATH_HEADER, ROUTE_
 import { updateSession } from '../supabase/middleware'
 import { searchRecord, stringifySearch } from '../../routes/-functions/search'
 import { collectResponseCookies, runWithRequestContext } from './request'
+import { callbackSource } from '../mcp/redirect'
 
 const readMethods = new Set(['GET', 'HEAD'])
-const infrastructure = /^(?:\/api|\/_serverFn|\/_build)(?:\/|$)|^\/(?:favicon\.ico|robots\.txt|sitemap\.xml|notifications-sw\.js|(?:next|vercel|file|globe|window)\.svg)$/
+const infrastructure = /^(?:\/api|\/_serverFn|\/_build)(?:\/|$)|^\/(?:favicon\.ico|robots\.txt|sitemap\.xml|notifications-sw\.js|(?:next|vercel|file|globe|window|favicon)\.svg)$/
 function cookieKey(cookie: string) {
   const parts = cookie.split(';').map(part => part.trim()); const name = parts[0].split('=', 1)[0]
   const domain = parts.find(part => /^domain=/i.test(part))?.toLowerCase() ?? ''
@@ -34,7 +35,7 @@ export async function gateway(request: Request, downstream: (request: Request) =
   try { decodeURIComponent(url.pathname) } catch { return new Response('Bad Request', { status: 400 }) }
   const canonicalPath = url.pathname.replace(/\/{2,}/g, '/').replace(/(?<=.)\/$/, '')
   if (canonicalPath !== url.pathname) { url.pathname = canonicalPath; return Response.redirect(url, 308) }
-  const isMcp = /^\/api\/mcp(?:\/(?:authorize|token|revoke))?$/.test(url.pathname)
+  const isMcp = /^\/api\/mcp(?:\/(?:authorize|token|revoke|register))?$/.test(url.pathname)
     || /^\/\.well-known\/(?:oauth-authorization-server|oauth-protected-resource(?:\/api\/mcp)?)$/.test(url.pathname)
   const publicPath = url.pathname + url.search
   const descriptor = describeRoute(platform, publicPath)
@@ -48,8 +49,11 @@ export async function gateway(request: Request, downstream: (request: Request) =
   const session = await updateSession(request, descriptor)
   if (url.pathname === '/auth/chatgpt') {
     if (platform !== 'staff') return new Response(null, { status: 404 })
-    session.responseHeaders.set('content-security-policy', "frame-ancestors 'none'; form-action 'self' https://chatgpt.com; base-uri 'none'")
-    session.responseHeaders.set('referrer-policy', 'no-referrer')
+    // The consent form's response redirects to the assistant's callback, so form-action allows exactly that callback.
+    const callback = callbackSource(url.searchParams.get('redirect_uri'))
+    session.responseHeaders.set('content-security-policy', `frame-ancestors 'none'; form-action 'self'${callback ? ' ' + callback : ''}; base-uri 'none'`)
+    // no-referrer would send the consent POST with Origin: null; strict-origin keeps it without exposing the query.
+    session.responseHeaders.set('referrer-policy', 'strict-origin')
   }
   if (url.pathname === '/auth/dev-cli' || url.pathname === '/auth/dev-agent') {
     if (platform !== 'staff') return new Response(null, { status: 404 })

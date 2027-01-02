@@ -7,7 +7,7 @@ const unusedOf = (batch: CouponBatch) => Math.max(0, batch.quantity - batch.rede
 /** Batches as one grouped list, like the instructor companion: type tag, type and size, when and by whom, unused codes. */
 export function CouponBatches({ batches, colorOf }: { batches: CouponBatch[]; colorOf: (typeName: string) => CouponColor }) {
   return (
-    <ul aria-label="Coupon batches" className="divide-y divide-border/60 overflow-hidden rounded-lg bg-card">
+    <ul aria-label="Coupon batches" className="divide-y divide-border/60 overflow-hidden rounded-lg border bg-transparent">
       {batches.map(batch => {
         const when = [learningDate(batch.created_at), batch.created_by_name].filter(Boolean).join(" · ");
         const unused = unusedOf(batch);

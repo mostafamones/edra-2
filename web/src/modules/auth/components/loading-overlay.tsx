@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { IconSchool } from "@/components/shared/icons";
+import { EdraMark } from "@/components/shared/edra-mark";
 
 import { Progress } from "@/components/ui/progress";
 
@@ -22,9 +22,7 @@ export function AuthLoadingOverlay() {
       className="fixed inset-0 z-50 flex min-h-screen w-screen flex-col items-center justify-center gap-4 bg-background"
     >
       <div className="flex flex-col items-center gap-2 font-medium">
-        <div className="flex size-10 animate-pulse items-center justify-center rounded-md bg-primary text-primary-foreground">
-          <IconSchool className="size-5" />
-        </div>
+        <EdraMark className="size-10 animate-pulse" />
         <h1 className="animate-pulse text-2xl font-semibold">Edra Academy</h1>
       </div>
       <Progress value={progress} className="h-0.5 w-[min(25rem,calc(100vw-3rem))] rounded-full bg-muted" />

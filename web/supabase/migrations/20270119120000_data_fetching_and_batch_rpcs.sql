@@ -412,7 +412,8 @@ begin
       item->>'outcome',
       item->>'provider_message_id',
       item->>'error_code',
-      item->>'error_detail'
+      item->>'error_detail',
+      item->>'block'
     );
     processed := processed + 1;
   end loop;
@@ -441,7 +442,8 @@ begin
       nullif(item->>'attempt_id', '')::uuid,
       item->>'status',
       item->>'error_code',
-      item->>'error_detail'
+      item->>'error_detail',
+      nullif(item->>'academy_id', '')::uuid
     ) then
       recorded := recorded + 1;
     end if;

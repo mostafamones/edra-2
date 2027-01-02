@@ -17,7 +17,7 @@ import type { ParentMessage } from "../messages.server";
 import { parentReportKeys } from "../queries";
 
 const KIND: Record<ParentMessage["kind"], string> = {
-  absence: "Absence", absence_correction: "Absence correction", recovery: "Recovery", result: "Result", result_correction: "Score correction",
+  present: "Present", late: "Late", absence: "Absence", absence_correction: "Absence correction", recovery: "Recovery", result: "Result", result_correction: "Score correction",
 };
 const STATUS: Record<ParentMessage["status"], { label: string; variant: "secondary" | "outline" | "destructive" }> = {
   queued: { label: "Pending", variant: "outline" },

@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { useCanonicalHref, usePortalPath } from "../use-routing";
 
 import Link from "@/components/shared/link";
@@ -36,7 +37,7 @@ export function StudentSidebar({ academies = [] }: { academies?: StudentSidebarA
   const studentPath = usePortalPath("student");
   const academy = useSearchParams().get("academy");
   const { setOpenMobile } = useSidebar();
-  const closeMobile = () => setOpenMobile(false);
+  const closeMobile = useCallback(() => setOpenMobile(false), [setOpenMobile]);
   const isActive = (item: string) => studentPath === item || (item !== "/learn" && studentPath.startsWith(`${item}/`));
   const filtered = (item: string) => academy && academies.some((entry) => entry.slug === academy) ? `${href(item)}?${new URLSearchParams({ academy })}` : href(item);
   return (
