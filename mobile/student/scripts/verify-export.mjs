@@ -3,7 +3,7 @@
 // folds away in production.
 //   node scripts/verify-export.mjs <export-dir>
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 
 import {
   PREVIEW_ID,
@@ -216,7 +216,7 @@ function files(path) {
 const bundles = files(dir).filter((path) => /\.(js|hbc)$/.test(path));
 const failures = [];
 for (const platform of ["ios", "android"]) {
-  if (!bundles.some((path) => path.includes(`/${platform}/`))) failures.push(`no ${platform} bundle in ${dir}`);
+  if (!bundles.some((path) => relative(dir, path).split(sep).includes(platform))) failures.push(`no ${platform} bundle in ${dir}`);
 }
 for (const path of bundles) {
   const contents = readFileSync(path, "latin1");
@@ -236,7 +236,7 @@ for (const path of bundles) {
 }
 
 for (const platform of ["ios", "android"]) {
-  const contents = bundles.filter((path) => path.includes(`/${platform}/`)).map((path) => readFileSync(path, "latin1")).join("\n");
+  const contents = bundles.filter((path) => relative(dir, path).split(sep).includes(platform)).map((path) => readFileSync(path, "latin1")).join("\n");
   for (const marker of REQUIRED) {
     if (!contents.includes(marker)) failures.push(`${platform} bundle lacks production "${marker}"`);
   }
