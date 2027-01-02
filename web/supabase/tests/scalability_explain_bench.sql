@@ -47,7 +47,7 @@ with series as (
 )
 insert into public.annual_student_records (
   id, academy_id, academic_year_id, academy_student_profile_id, full_name,
-  student_phone, parent_phone, level_id, primary_group_id, participation_type, created_by, archived_at
+  student_phone, parent_phone, level_id, primary_group_id, participation_type, created_by
 )
 select
   record_id,
@@ -60,9 +60,15 @@ select
   case when g % 2 = 0 then 'preparatory-1' else 'preparatory-2' end,
   case when g % 2 = 0 then 'b6111111-1111-4611-8111-111111111111'::uuid else null end,
   'in_person',
-  'b1111111-1111-4111-8111-111111111111',
-  case when g % 50 = 0 then now() else null end
+  'b1111111-1111-4111-8111-111111111111'
 from series;
+
+update public.annual_student_records set archived_at = now()
+where academy_id = 'b8111111-1111-4811-8111-111111111111'
+  and id in (
+    select ('b3000000-0000-4000-8000-' || lpad(g::text, 12, '0'))::uuid
+    from generate_series(50, 2500, 50) g
+  );
 
 analyze public.annual_student_records;
 
@@ -154,7 +160,7 @@ with series as (
 )
 insert into public.annual_student_records (
   id, academy_id, academic_year_id, academy_student_profile_id, full_name,
-  student_phone, parent_phone, level_id, primary_group_id, participation_type, created_by, archived_at
+  student_phone, parent_phone, level_id, primary_group_id, participation_type, created_by
 )
 select
   record_id,
@@ -167,9 +173,15 @@ select
   case when g % 2 = 0 then 'preparatory-1' else 'preparatory-2' end,
   case when g % 2 = 0 then 'b6111111-1111-4611-8111-111111111111'::uuid else null end,
   'in_person',
-  'b1111111-1111-4111-8111-111111111111',
-  case when g % 50 = 0 then now() else null end
+  'b1111111-1111-4111-8111-111111111111'
 from series;
+
+update public.annual_student_records set archived_at = now()
+where academy_id = 'b8111111-1111-4811-8111-111111111111'
+  and id in (
+    select ('b3000000-0000-4000-8000-' || lpad(g::text, 12, '0'))::uuid
+    from generate_series(2550, 10000, 50) g
+  );
 
 analyze public.annual_student_records;
 

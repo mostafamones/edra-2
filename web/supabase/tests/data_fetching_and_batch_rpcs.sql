@@ -90,9 +90,12 @@ insert into public.academy_student_profiles (id, academy_id, created_by) values
   ('a4111111-1111-4411-8111-111111111111', 'a8111111-1111-4811-8111-111111111111', 'a1111111-1111-4111-8111-111111111111'),
   ('a4111111-1111-4411-8111-111111111112', 'a8111111-1111-4811-8111-111111111111', 'a1111111-1111-4111-8111-111111111111');
 
-insert into public.annual_student_records (id, academy_id, academic_year_id, academy_student_profile_id, full_name, student_phone, parent_phone, level_id, track_id, participation_type, created_by, archived_at) values
-  ('a3111111-1111-4311-8111-111111111111', 'a8111111-1111-4811-8111-111111111111', 'a7111111-1111-4711-8111-111111111111', 'a4111111-1111-4411-8111-111111111111', 'Active One', '+201088880001', '+201088880002', 'secondary-2', 'a6111111-1111-4611-8111-111111111111', 'in_person', 'a1111111-1111-4111-8111-111111111111', null),
-  ('a3111111-1111-4311-8111-111111111112', 'a8111111-1111-4811-8111-111111111111', 'a7111111-1111-4711-8111-111111111111', 'a4111111-1111-4411-8111-111111111112', 'Archived Two', '+201088880003', '+201088880004', 'secondary-2', null, 'in_person', 'a1111111-1111-4111-8111-111111111111', now());
+insert into public.annual_student_records (id, academy_id, academic_year_id, academy_student_profile_id, full_name, student_phone, parent_phone, level_id, track_id, participation_type, created_by) values
+  ('a3111111-1111-4311-8111-111111111111', 'a8111111-1111-4811-8111-111111111111', 'a7111111-1111-4711-8111-111111111111', 'a4111111-1111-4411-8111-111111111111', 'Active One', '+201088880001', '+201088880002', 'secondary-2', 'a6111111-1111-4611-8111-111111111111', 'in_person', 'a1111111-1111-4111-8111-111111111111'),
+  ('a3111111-1111-4311-8111-111111111112', 'a8111111-1111-4811-8111-111111111111', 'a7111111-1111-4711-8111-111111111111', 'a4111111-1111-4411-8111-111111111112', 'Archived Two', '+201088880003', '+201088880004', 'secondary-2', 'a6111111-1111-4611-8111-111111111111', 'in_person', 'a1111111-1111-4111-8111-111111111111');
+
+update public.annual_student_records set archived_at = now()
+  where id = 'a3111111-1111-4311-8111-111111111112';
 
 -- Verify check_pending_background_work() catches expired parent_messages sending leases (without any queued row)
 -- and withdrawn announcements due for 5-minute purge (without any scheduled announcement).
