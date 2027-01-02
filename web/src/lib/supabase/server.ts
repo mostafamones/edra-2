@@ -1,6 +1,7 @@
 import { publicEnv } from "@/lib/env/public";
 import { createServerClient } from '@supabase/ssr'
-import { cookies, tryRequestCache } from '@/lib/server/request'
+import { cookies } from '@/lib/server/request'
+import { tryRequestCache } from '@/lib/server/try-request-cache'
 
 import { failureFetch } from '@/modules/development/failures/inject'
 

@@ -563,7 +563,7 @@ function PlayerSeekBar({
   onSeek,
 }: {
   model: PlayerModel;
-  duration: number;
+  duration: number | null;
   onScrubChange: (active: boolean) => void;
   onSeek: (seconds: number) => void;
 }) {
@@ -571,7 +571,7 @@ function PlayerSeekBar({
   return <SeekBar position={position} duration={duration} onScrubChange={onScrubChange} onSeek={onSeek} />;
 }
 
-function PlayerTimestamp({ model, duration }: { model: PlayerModel; duration: number }) {
+function PlayerTimestamp({ model, duration }: { model: PlayerModel; duration: number | null }) {
   const position = useSyncExternalStore(model.subscribePosition, () => model.position);
   return (
     <Text variant="caption" style={styles.time} accessibilityElementsHidden importantForAccessibility="no">

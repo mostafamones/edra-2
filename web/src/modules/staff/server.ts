@@ -1,6 +1,7 @@
 import "@tanstack/react-start/server-only";
 
-import { cookies, tryRequestCache } from "@/lib/server/request";
+import { cookies } from "@/lib/server/request";
+import { tryRequestCache } from "@/lib/server/try-request-cache";
 import { redirect } from "@/lib/navigation";
 
 import { cachedSupabaseJwks } from "../../lib/supabase/jwks";

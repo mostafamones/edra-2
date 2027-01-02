@@ -11,17 +11,10 @@ export async function updateSession(request: Request, descriptor?: RouteDescript
   const jar = cookieHeader ? new Map(parseCookieHeader(cookieHeader).map(({ name, value }) => [name, value ?? ''])) : new Map<string, string>()
   const responseHeaders = new Headers()
   const cookieOptions = authCookieOptions()
-  const cookiePrefix = `${cookieOptions.name}.`
   const url = new URL(request.url); const pathname = url.pathname
   const isMachineApi = /^\/api\/(?:v1|webhooks)(?:\/|$)/.test(pathname)
-  let hasAuthCookie = false
-  if (!isMachineApi) {
-    for (const name of jar.keys()) {
-      if (name === cookieOptions.name || name.startsWith(cookiePrefix)) { hasAuthCookie = true; break }
-    }
-  }
   let user: Record<string, unknown> | null = null
-  if (hasAuthCookie) {
+  if (!isMachineApi) {
     const supabase = createServerClient(publicEnv.supabaseUrl!, publicEnv.supabasePublishableKey!, {
       cookieOptions,
       cookies: {

@@ -552,22 +552,21 @@ async function main() {
         toAnnouncementsMs: [],
         switchAcademyMs: [],
       };
-      for (let i = 0; i < opts.runs; i++) {
-        supabase.reset();
-        const ctx = await newIsolatedContext();
-        await signInStaff(ctx, appOrigin);
-        // Clear browser HTTP cache via fresh context with copied auth cookies for true cold authenticated load.
-        const cookies = await ctx.cookies();
-        await ctx.close();
+      supabase.reset();
+      const authCtx = await newIsolatedContext();
+      await signInStaff(authCtx, appOrigin);
+      const staffCookies = await authCtx.cookies();
+      await authCtx.close();
 
+      for (let i = 0; i < opts.runs; i++) {
         const coldCtx = await newIsolatedContext();
-        await coldCtx.addCookies(cookies);
+        await coldCtx.addCookies(staffCookies);
         dashCold.push((await measureLoad(coldCtx, `${appOrigin}/alpha-academy`, "button[aria-label='Toggle Sidebar'], button:has-text('Toggle Sidebar')")).result);
         dashWarm.push((await measureLoad(coldCtx, `${appOrigin}/alpha-academy`, "button[aria-label='Toggle Sidebar'], button:has-text('Toggle Sidebar')")).result);
         await coldCtx.close();
 
         const studentsCtx = await newIsolatedContext();
-        await studentsCtx.addCookies(cookies);
+        await studentsCtx.addCookies(staffCookies);
         const { page, result } = await measureLoad(studentsCtx, `${appOrigin}/alpha-academy/students`, "text=Amira Hassan", { keepOpen: true });
         studentsCold.push(result);
 
@@ -647,15 +646,15 @@ async function main() {
     console.error("[perf-measure] 5/6 Staff Students constrained (4x CPU + Slow 4G)...");
     {
       const runs = [];
-      for (let i = 0; i < opts.constrainedRuns; i++) {
-        supabase.reset();
-        const ctx = await newIsolatedContext();
-        await signInStaff(ctx, appOrigin);
-        const cookies = await ctx.cookies();
-        await ctx.close();
+      supabase.reset();
+      const authCtx = await newIsolatedContext();
+      await signInStaff(authCtx, appOrigin);
+      const staffCookies = await authCtx.cookies();
+      await authCtx.close();
 
+      for (let i = 0; i < opts.constrainedRuns; i++) {
         const coldCtx = await newIsolatedContext();
-        await coldCtx.addCookies(cookies);
+        await coldCtx.addCookies(staffCookies);
         runs.push((await measureLoad(coldCtx, `${appOrigin}/alpha-academy/students`, "text=Amira Hassan", { constrained: true })).result);
         await coldCtx.close();
       }
@@ -668,15 +667,15 @@ async function main() {
       const studentCold = [];
       const studentWarm = [];
       const studentNav = { toLessonsMs: [], toAssignmentsMs: [], toExamsMs: [] };
-      for (let i = 0; i < opts.runs; i++) {
-        supabase.reset();
-        const ctx = await newIsolatedContext();
-        await signInStudent(ctx, learnOrigin);
-        const cookies = await ctx.cookies();
-        await ctx.close();
+      supabase.reset();
+      const authCtx = await newIsolatedContext();
+      await signInStudent(authCtx, learnOrigin);
+      const studentCookies = await authCtx.cookies();
+      await authCtx.close();
 
+      for (let i = 0; i < opts.runs; i++) {
         const coldCtx = await newIsolatedContext();
-        await coldCtx.addCookies(cookies);
+        await coldCtx.addCookies(studentCookies);
         studentCold.push((await measureLoad(coldCtx, `${learnOrigin}/`, "main, nav")).result);
         const { page, result } = await measureLoad(coldCtx, `${learnOrigin}/`, "main, nav", { keepOpen: true });
         studentWarm.push(result);

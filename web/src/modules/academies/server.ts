@@ -1,7 +1,7 @@
 import "@tanstack/react-start/server-only";
 
 import { redirect } from "@/lib/navigation";
-import { tryRequestCache } from "@/lib/server/request";
+import { tryRequestCache } from "@/lib/server/try-request-cache";
 import { cookieAuthority, type Authority, type Db } from "../../lib/supabase/authority";
 import { createClient } from "../../lib/supabase/server";
 import { validAcademySlug } from "../../lib/routing";

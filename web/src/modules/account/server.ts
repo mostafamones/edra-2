@@ -52,24 +52,11 @@ export type StudentAccountSnapshot = {
 
 export type OwnProfile = { userId: string; name: string | null; avatarUrl: string | null; avatarExpiresAt: string | null };
 
-const AVATAR_CACHE_LIMIT = 1024;
-const AVATAR_REUSE_MARGIN_MS = 15 * 60 * 1000;
-const avatarUrlCache = new Map<string, { avatarUrl: string; expiresAtMs: number }>();
-
 async function signAvatar(authority: Authority, path: string | null, now: number) {
   if (!path) return { avatarUrl: null, avatarExpiresAt: null };
-  // Cache key includes userId so callers only reuse signed URLs minted under their own Storage RLS policy.
-  const cacheKey = `${authority.userId}:${path}`;
-  const cached = avatarUrlCache.get(cacheKey);
-  if (cached && now + AVATAR_REUSE_MARGIN_MS < cached.expiresAtMs) {
-    return { avatarUrl: cached.avatarUrl, avatarExpiresAt: new Date(cached.expiresAtMs).toISOString() };
-  }
   const signed = await authority.db.storage.from("avatars").createSignedUrl(path, AVATAR_URL_SECONDS).catch(() => null);
   if (!signed?.data?.signedUrl || signed.error) return { avatarUrl: null, avatarExpiresAt: null };
-  const expiresAtMs = now + AVATAR_URL_SECONDS * 1000;
-  if (avatarUrlCache.size >= AVATAR_CACHE_LIMIT) avatarUrlCache.delete(avatarUrlCache.keys().next().value!);
-  avatarUrlCache.set(cacheKey, { avatarUrl: signed.data.signedUrl, expiresAtMs });
-  return { avatarUrl: signed.data.signedUrl, avatarExpiresAt: new Date(expiresAtMs).toISOString() };
+  return { avatarUrl: signed.data.signedUrl, avatarExpiresAt: new Date(now + AVATAR_URL_SECONDS * 1000).toISOString() };
 }
 
 export async function signAvatarFor(authority: Authority, path: string | null, now = Date.now()) {

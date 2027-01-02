@@ -4,7 +4,7 @@ import "@tanstack/react-start/server-only";
 import { createClient as createTokenClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "./database.types";
-import { tryRequestCache } from "@/lib/server/request";
+import { tryRequestCache } from "@/lib/server/try-request-cache";
 import { cachedSupabaseJwks } from "./jwks";
 import { createClient } from "./server";
 import { isPhoneCodeSession } from "./session-grade";

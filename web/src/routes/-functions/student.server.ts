@@ -15,13 +15,12 @@ import { scopeParam, lessonListParams } from "@/modules/learning";
 export async function studentLayout(path: string) {
   const authority = await cookieAuthority();
   if (!authority) redirect(`/auth/login?next=${encodeURIComponent(path)}`);
-  const [staff, profileResult, academies, cookieStore] = await Promise.all([
-    isStaffAccount(),
+  if (await isStaffAccount()) redirect(staffEntryHref());
+  const [profileResult, academies, cookieStore] = await Promise.all([
     getStudentProfile(authority.userId),
     listMyStudentAcademies(),
     cookies(),
   ]);
-  if (staff) redirect(staffEntryHref());
   const { data: profile, error } = profileResult;
   if (error) { console.error(error); throw new Error("Could not load student profile."); }
   if (!profile?.level_id || !profile.parent_phone || !profile.parent_phone_verified_at) redirect("/onboarding/student");

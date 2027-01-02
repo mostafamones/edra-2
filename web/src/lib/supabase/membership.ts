@@ -2,7 +2,7 @@ import "@tanstack/react-start/server-only";
 
 import { z } from "zod";
 
-import { tryRequestCache } from "@/lib/server/request";
+import { tryRequestCache } from "@/lib/server/try-request-cache";
 import { isAcademyRole, type AcademyRole } from "@/modules/academies/roles";
 import { cookieAuthority, type Authority, type Db } from "./authority";
 

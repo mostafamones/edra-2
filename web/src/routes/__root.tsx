@@ -21,6 +21,11 @@ const DevFailureStatusChip = import.meta.env.DEV
   ? lazy(() => import("@/modules/development/failures/components/status").then((m) => ({ default: m.FailureStatusChip })))
   : null;
 
+function FailureStatusChip() {
+  if (!DevFailureStatusChip) return null;
+  return <Suspense fallback={null}><DevFailureStatusChip /></Suspense>;
+}
+
 function PreviewFrame({ children }: { children: ReactNode }) {
   if (!DevPreviewFrame) return <>{children}</>;
   return <Suspense fallback={children}><DevPreviewFrame>{children}</DevPreviewFrame></Suspense>;
@@ -55,7 +60,7 @@ function Root() {
       }
     }
   }
-  return <ThemeProvider><QueryClientProvider client={queryClient}><TooltipProvider><AuthProvider initialPlatform={initialPlatform} initialUserId={initialUserId}><PreviewFrame><PortalTransition><Outlet /></PortalTransition></PreviewFrame></AuthProvider><Toaster />{DevFailureStatusChip && <Suspense fallback={null}><DevFailureStatusChip /></Suspense>}</TooltipProvider></QueryClientProvider></ThemeProvider>;
+  return <ThemeProvider><QueryClientProvider client={queryClient}><TooltipProvider><AuthProvider initialPlatform={initialPlatform} initialUserId={initialUserId}><PreviewFrame><PortalTransition><Outlet /></PortalTransition></PreviewFrame></AuthProvider><Toaster /><FailureStatusChip /></TooltipProvider></QueryClientProvider></ThemeProvider>;
 }
 function Document({ children }: { children: React.ReactNode }) { return <html lang="en" suppressHydrationWarning className="h-full antialiased"><head><HeadContent /></head><body suppressHydrationWarning className="flex min-h-full flex-col">{children}<Scripts /></body></html>; }
 // A root-level not-found can replace Root, so it carries the theme itself; next-themes ignores a nested provider.

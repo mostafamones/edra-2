@@ -279,7 +279,7 @@ alter policy exams_select_staff on public.exams
   using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy content_programs_staff on public.content_programs
   using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
-alter policy content_units_staff on public.content_lessons
+alter policy content_lessons_staff on public.content_lessons
   using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 alter policy content_revisions_staff on public.content_revisions
   using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
