@@ -5,7 +5,8 @@ import type { AccountScope } from '../../core/ownership.ts'
 import type { APIError, APIFailure, RequestOptions, RequestPort, Result } from './port.ts'
 
 export function bindRequestPort(client: ApiClient, scope: AccountScope): RequestPort {
-  async function run<T>(options: RequestOptions | undefined, send: (core: CoreOptions<T>) => Promise<T>): Promise<Result<T>> {
+  type SharedOptions = Pick<CoreOptions<unknown>, 'signal' | 'structuredErrors'>
+  async function run<T>(options: RequestOptions | undefined, send: (core: SharedOptions) => Promise<T>): Promise<Result<T>> {
     try {
       return { ok: true, value: await send({ signal: scope.signal, structuredErrors: options?.structuredErrors ?? false }) }
     } catch (error) {
