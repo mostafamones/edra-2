@@ -28,10 +28,8 @@ export function createConcernLive(accessToken: () => Promise<string>): ConcernLi
   if (!url || !key) return null
   let clientPromise: Promise<SupabaseClient> | null = null
   const db = () =>
-    (clientPromise ??= Promise.all([
-      import('react-native-url-polyfill/auto'),
-      import('@supabase/supabase-js'),
-    ]).then(([, { createClient }]) => createClient(url, key, { accessToken })))
+    (clientPromise ??= import('./realtimeClient.ts')
+      .then(({ createClient }) => createClient(url, key, { accessToken })))
 
   return {
     join({ academyId, concernId, userId }, handlers) {
