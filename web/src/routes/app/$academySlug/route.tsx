@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { NoteProvider } from "@/modules/notes/provider";
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -8,8 +9,11 @@ import { PortalHeader } from "@/modules/navigation/components/header";
 import { StaffSidebar } from "@/modules/navigation/components/staff-sidebar";
 import { SettingsOverlay, useRememberSettingsBackground } from "@/modules/navigation/components/settings-overlay";
 import { useSettingsSection } from "@/lib/navigation";
-import { SettingsSectionContent } from "@/routes/-components/settings-sections";
 import { ConcernPanelProvider } from "@/modules/concerns";
+
+const LazySettingsSectionContent = lazy(() =>
+  import("@/routes/-components/settings-sections").then((m) => ({ default: m.SettingsSectionContent })),
+);
 import { NotificationCenter } from "@/modules/notifications";
 import { AnnouncementComposerProvider } from "@/modules/announcements";
 import { loadStaffAcademy } from "@/routes/-functions/staff";
@@ -29,7 +33,7 @@ function AcademyContent({ slug }: { slug: string }) {
         <PortalHeader portal="staff" />
         <div className="flex flex-1 flex-col"><Outlet /></div>
       </SidebarInset>
-      {section && <SettingsOverlay section={section}><SettingsSectionContent key={section} section={section} slug={slug} /></SettingsOverlay>}
+      {section && <SettingsOverlay section={section}><Suspense fallback={null}><LazySettingsSectionContent key={section} section={section} slug={slug} /></Suspense></SettingsOverlay>}
     </>
   );
 }

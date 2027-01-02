@@ -16,6 +16,8 @@ vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
   useEffect: (run: () => void | (() => void), dependencies: unknown) => harness.effects.push({ run, dependencies }),
   useEffectEvent: (callback: unknown) => callback,
+  useMemo: (factory: () => unknown) => factory(),
+  useCallback: (callback: unknown) => callback,
   useState: (initial: unknown) => {
     const index = harness.state.length;
     const value = typeof initial === "function" ? initial() : initial;

@@ -115,6 +115,38 @@ export const library = {
   OPTIONS: (request: Request) => preflight(request, READ),
 };
 
+/** One unit's curriculum + artwork. Prefers targeted `get_my_curriculum_unit` RPC, falling back to full scan if un-migrated. */
+async function readAcademyUnitCurriculum(context: StaffApiContext, academyId: string, unitId: string, scope: Scope) {
+  const unitCurriculum = async (): Promise<MergedCurriculum> => {
+    const rpc = await (context.authority.db as unknown as {
+      rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+    }).rpc("get_my_curriculum_unit", { p_academy_id: academyId, p_unit_id: unitId, p_scope: scope });
+    if (!rpc.error && rpc.data) {
+      const { curriculumSchema } = await import("@/modules/content/access/types");
+      return mergeCurriculum([curriculumSchema.parse(rpc.data)], false);
+    }
+    if (rpc.error && rpc.error.code !== "PGRST202") {
+      const { learningError } = await import("@/modules/content/access/types");
+      learningError(rpc.error);
+    }
+    const read: Curriculum[] = [];
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const result = await readLessonCurriculum({ academyId, scope, search: "", page }, context.authority);
+      read.push(result);
+      if (!result.hasMore) return mergeCurriculum(read, false);
+    }
+    return mergeCurriculum(read, true);
+  };
+  const [curriculum, artwork] = await Promise.all([
+    unitCurriculum(),
+    readCurriculumArtwork({ academyId, scope }, context.authority).catch((error) => {
+      if (learningErrorCode(error) !== "student_unavailable") console.error(error);
+      return null;
+    }),
+  ]);
+  return { curriculum, art: artworkIndex(artwork) };
+}
+
 /**
  * GET /api/v1/student/academies/{academyId}/units/{unitId}?show=mine|all — one unit's banner, progress, nested
  * sections and lesson states. A unit with no lesson visible in the scope answers 404 like an unknown id.
@@ -128,7 +160,7 @@ export const unit = {
     if (!guid.safeParse(params.unitId).success) return apiError(context, "NOT_FOUND");
     let read: { curriculum: MergedCurriculum; art: ReturnType<typeof artworkIndex> };
     try {
-      read = await readAcademyCurriculum(context, academy.id, scope);
+      read = await readAcademyUnitCurriculum(context, academy.id, params.unitId, scope);
     } catch (error) {
       return readFailure(context, error);
     }
@@ -156,8 +188,11 @@ export const lesson = {
     try {
       // A foreign track can look like a blocked academy to the detail RPC. Establish visibility first.
       const visiblePlace = await readLessonPlace(input, context.authority);
-      const artwork = await readCurriculumArtwork({ academyId: academy.id, scope: "mine" }, context.authority).catch(() => null);
-      read = [await readLearningLesson(input, context.authority), visiblePlace, artwork];
+      const [lessonRead, artwork] = await Promise.all([
+        readLearningLesson(input, context.authority),
+        readCurriculumArtwork({ academyId: academy.id, scope: "mine" }, context.authority).catch(() => null),
+      ]);
+      read = [lessonRead, visiblePlace, artwork];
     } catch (error) {
       return readFailure(context, error);
     }

@@ -78,17 +78,47 @@ export function vapidValid(config: VapidConfig) {
   } catch { return false; }
 }
 
+const vapidKeys = new Map<string, Promise<CryptoKey>>();
+const vapidHeaders = new Map<string, { header: string; issuedAt: number; refreshAt: number }>();
+const VAPID_CACHE_MS = 6 * 3600 * 1000;
+
+function vapidKey(config: VapidConfig) {
+  const cacheKey = `${config.publicKey}:${config.privateKey}`;
+  let cached = vapidKeys.get(cacheKey);
+  if (!cached) {
+    const pub = fromBase64url(config.publicKey);
+    cached = crypto.subtle.importKey("jwk", {
+      kty: "EC", crv: "P-256", x: base64url(pub.slice(1, 33)), y: base64url(pub.slice(33, 65)), d: config.privateKey, ext: true,
+    }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]).catch((err) => {
+      vapidKeys.delete(cacheKey);
+      throw err;
+    });
+    if (vapidKeys.size >= 8) vapidKeys.delete(vapidKeys.keys().next().value!);
+    vapidKeys.set(cacheKey, cached);
+  }
+  return cached;
+}
+
 /** RFC 8292: an ES256 JWT for the push service's origin, valid for 12 hours (limit 24). */
-export async function vapidAuthorization(endpoint: string, config: VapidConfig, now = Date.now()) {
-  const pub = fromBase64url(config.publicKey);
-  const key = await crypto.subtle.importKey("jwk", {
-    kty: "EC", crv: "P-256", x: base64url(pub.slice(1, 33)), y: base64url(pub.slice(33, 65)), d: config.privateKey, ext: true,
-  }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+export async function vapidAuthorization(endpoint: string, config: VapidConfig, now?: number) {
+  const origin = new URL(endpoint).origin;
+  const headerKey = `${origin}|${config.subject}|${config.publicKey}`;
+  const current = now ?? Date.now();
+  if (now === undefined) {
+    const cached = vapidHeaders.get(headerKey);
+    if (cached && current >= cached.issuedAt && current < cached.refreshAt) return cached.header;
+  }
+  const key = await vapidKey(config);
   const encode = (value: object) => base64url(text.encode(JSON.stringify(value)));
-  const unsigned = `${encode({ typ: "JWT", alg: "ES256" })}.${encode({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: config.subject })}`;
+  const unsigned = `${encode({ typ: "JWT", alg: "ES256" })}.${encode({ aud: origin, exp: Math.floor(current / 1000) + 12 * 3600, sub: config.subject })}`;
   // WebCrypto returns the raw r||s signature JWS ES256 expects.
   const signature = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, text.encode(unsigned)));
-  return `vapid t=${unsigned}.${base64url(signature)}, k=${config.publicKey}`;
+  const header = `vapid t=${unsigned}.${base64url(signature)}, k=${config.publicKey}`;
+  if (now === undefined) {
+    if (vapidHeaders.size >= 64) vapidHeaders.delete(vapidHeaders.keys().next().value!);
+    vapidHeaders.set(headerKey, { header, issuedAt: current, refreshAt: current + VAPID_CACHE_MS });
+  }
+  return header;
 }
 
 export type PushOutcome = { outcome: "sent" | "gone" | "retry" | "failed"; status: number | null; retryAfter: number | null };

@@ -1,6 +1,7 @@
 import { publicEnv } from "@/lib/env/public";
 import { createServerClient } from '@supabase/ssr'
 import { cookies } from '@/lib/server/request'
+import { tryRequestCache } from '@/lib/server/try-request-cache'
 
 import { failureFetch } from '@/modules/development/failures/inject'
 
@@ -9,10 +10,10 @@ import { authCookieOptions } from './cookie-policy'
 import type { Database } from './database.types'
 
 /**
- * If using Fluid compute: Don't put this client in a global variable. Always create a new client within each
- * function when using it.
+ * Memoized per request via `requestCache` so multiple loaders/helpers in one request share a single
+ * Supabase SSR client without ever leaking across requests.
  */
-export async function createClient() {
+export const createClient = tryRequestCache(async function createClient() {
   const cookieStore = await cookies()
   // Development only: Developer mode's failure simulator; undefined everywhere else.
   const simulated = await failureFetch(cookieStore)
@@ -41,4 +42,4 @@ export async function createClient() {
       },
     }
   )
-}
+})

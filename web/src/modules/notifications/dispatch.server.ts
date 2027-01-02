@@ -40,10 +40,25 @@ export function pushMessage({ academySlug, notification: item }: Pick<Claimed, "
   };
 }
 
+const MAX_OUTBOUND_CONCURRENCY = 6;
+
+async function mapBounded<T, R>(items: readonly T[], concurrency: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      results[idx] = await fn(items[idx]!);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 /** One leased batch. Returns how many deliveries were claimed (0 when idle or unconfigured). */
-export async function dispatchNotifications(limit = 20, send: typeof fetch = fetch): Promise<number> {
+export async function dispatchNotifications(limit = 20, send: typeof fetch = fetch, dbOverride?: ReturnType<typeof serviceDb>): Promise<number> {
   const config = vapidConfig();
-  const db = serviceDb();
+  const db = dbOverride === undefined ? serviceDb() : dbOverride;
   if (!config || !db) return 0;
   let batch: Claimed[];
   try {
@@ -51,25 +66,43 @@ export async function dispatchNotifications(limit = 20, send: typeof fetch = fet
     if (error) return 0;
     batch = claimSchema.parse(data);
   } catch { return 0; }
-  await Promise.all(batch.map(async (entry) => {
+  if (batch.length === 0) return 0;
+  const outcomes = await mapBounded(batch, MAX_OUTBOUND_CONCURRENCY, async (entry) => {
     let result;
     try {
       result = await sendWebPush(entry.endpoint, entry, JSON.stringify(pushMessage(entry)), config,
         { ttl: 3600, urgency: entry.notification.kind === "concern_message" ? "normal" : "high" }, send);
     } catch { result = { outcome: "failed" as const, status: null, retryAfter: null }; }
-    // A lost report leaves the lease to expire; the next run retries within the attempt limit.
-    await db.rpc("complete_notification_delivery", {
-      p_delivery_id: entry.deliveryId, p_outcome: result.outcome, p_status: result.status ?? undefined, p_retry_after: result.retryAfter ?? undefined,
-    }).then(() => undefined, () => undefined);
-  }));
+    return {
+      delivery_id: entry.deliveryId,
+      outcome: result.outcome,
+      status: result.status ?? null,
+      retry_after: result.retryAfter ?? null,
+    };
+  });
+  // Prefer single batched completion RPC (1 round trip instead of N); fall back to per-item completion if unavailable.
+  const batched = await (db as unknown as {
+    rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>;
+  }).rpc("complete_notification_deliveries_batch", { p_results: outcomes }).then((r) => r, () => ({ data: null, error: true }));
+  if (!batched.error && typeof batched.data === "number") return batch.length;
+  await Promise.all(outcomes.map((item) =>
+    db.rpc("complete_notification_delivery", {
+      p_delivery_id: item.delivery_id,
+      p_outcome: item.outcome,
+      p_status: item.status ?? undefined,
+      p_retry_after: item.retry_after ?? undefined,
+    }).then(() => undefined, () => undefined),
+  ));
   return batch.length;
 }
 
-/** Scheduled and post-command dispatch: up to `rounds` full batches. */
+/** Scheduled and post-command dispatch: up to `rounds` full batches, reusing one service client. */
 export async function runNotificationDispatch(rounds = 5, limit = 20) {
+  const db = serviceDb();
+  if (!db) return 0;
   let claimed = 0;
   for (let round = 0; round < rounds; round++) {
-    const count = await dispatchNotifications(limit);
+    const count = await dispatchNotifications(limit, fetch, db);
     claimed += count;
     if (count < limit) break;
   }

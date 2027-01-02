@@ -1,4 +1,4 @@
-import { Upload as TusUpload } from "tus-js-client";
+import type { Upload as TusUpload } from "tus-js-client";
 import { toast } from "sonner";
 import { browserScopeGeneration } from "@/lib/browser-scope";
 import { createClient } from "@/lib/supabase/client";
@@ -130,9 +130,10 @@ async function run(transfer: Transfer, kind: "video" | "document") {
       const result = await createClient().storage.from("content-documents").upload(ticket.path!, file, { contentType: file.type, upsert: false });
       if (result.error && !result.error.message.toLowerCase().includes("already exists")) throw new Error("Document upload failed. Retry the upload.");
       unwrapContent(await finishDocument(academyId, id));
-    } else if (ticket.upload) {
+    } else if (ticket.upload && !import.meta.env.SSR) {
       const target = ticket.upload;
       remember(lessonId, file, id);
+      const { Upload: TusUpload } = await import("tus-js-client");
       // Resumable TUS straight to the provider; a retry continues the same video's partial upload.
       await new Promise<void>((resolve, reject) => {
         const tus = new TusUpload(file, {

@@ -10,7 +10,7 @@ vi.mock("@tanstack/react-start/server-only", () => ({}));
 vi.mock("@/lib/supabase/authority", () => ({ cookieAuthority: async () => null }));
 
 import type { StaffApiContext } from "@/lib/api/handler";
-import { addAttendeeResponse, attendeeSearchResponse, bulkResponse, patchResponse, publishResponse, unrecordedAbsenceResponse } from "./v1";
+import { addAttendeeResponse, attendanceResponse, attendeeSearchResponse, bulkResponse, patchResponse, publishResponse, unrecordedAbsenceResponse } from "./v1";
 
 const chain = { select: () => chain, eq: () => chain, is: () => chain, maybeSingle: async () => ({ data: { role: "admin" } }) };
 const context = {
@@ -109,5 +109,61 @@ describe("attendance v1 writes", () => {
     const stale = await addAttendeeResponse(context, request({ annual_student_record_id: STUDENT, expected_revision: 4 }), ACADEMY, SESSION);
     expect((await stale.json()).error).toMatchObject({ code: "ATTENDANCE_REVIEW_STALE", details: { revision: 6 } });
     expect((await addAttendeeResponse(context, request({ annual_student_record_id: "x", expected_revision: 4 }), ACADEMY, SESSION)).status).toBe(400);
+  });
+
+  it("emits a revision-based ETag on GET attendance and returns 304 when If-None-Match matches", async () => {
+    state.result = {
+      data: {
+        session: {
+          id: SESSION, academy_id: ACADEMY, academic_year_id: "55555555-5555-4555-8555-555555555555",
+          schedule_title: "Physics", group_name: null, mandatory: true, location: null,
+          started_at: "2030-01-01T09:00:00Z", auto_end_at: "2030-01-01T11:00:00Z",
+          state: "live", ended_at: null, year_open: true, archived_at: null,
+        },
+        student_codes_enabled: true, revision: 4, published_revision: 2,
+        publication_count: 1, last_published_at: "2030-01-01T09:30:00Z", last_published_by_name: "Owner",
+        entries: [entry(1, "present")],
+      },
+      error: null,
+    };
+    const first = await attendanceResponse(context, ACADEMY, SESSION);
+    expect(first.status).toBe(200);
+    const etag = first.headers.get("etag");
+    expect(etag).toBeTruthy();
+
+    const notModified = await attendanceResponse(context, ACADEMY, SESSION, etag);
+    expect(notModified.status).toBe(304);
+    expect(notModified.headers.get("etag")).toBe(etag);
+    expect(notModified.headers.get("cache-control")).toBe("no-store");
+
+    const staleTag = await attendanceResponse(context, ACADEMY, SESSION, 'W/"att-old"');
+    expect(staleTag.status).toBe(200);
+
+    // Changing student identity (full_name) or session metadata (schedule_title) must invalidate the ETag even at the same revision.
+    state.result = {
+      data: {
+        ...(state.result.data as Record<string, unknown>),
+        entries: [{ ...entry(1, "present"), full_name: "Amal Renamed" }],
+      },
+      error: null,
+    };
+    const renamed = await attendanceResponse(context, ACADEMY, SESSION, etag);
+    expect(renamed.status).toBe(200);
+    expect(renamed.headers.get("etag")).not.toBe(etag);
+
+    const renamedEtag = renamed.headers.get("etag");
+    state.result = {
+      data: {
+        ...(state.result.data as Record<string, unknown>),
+        session: {
+          ...((state.result.data as { session: Record<string, unknown> }).session),
+          schedule_title: "Physics Updated",
+        },
+      },
+      error: null,
+    };
+    const retitled = await attendanceResponse(context, ACADEMY, SESSION, renamedEtag);
+    expect(retitled.status).toBe(200);
+    expect(retitled.headers.get("etag")).not.toBe(renamedEtag);
   });
 });

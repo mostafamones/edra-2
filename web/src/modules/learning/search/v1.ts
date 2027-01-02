@@ -57,16 +57,27 @@ function hasDuplicateParams(searchParams: URLSearchParams): boolean {
   return false;
 }
 
-async function readCurriculum(context: StaffApiContext, academyId: string) {
+async function readCurriculum(context: StaffApiContext, academyId: string, search: string) {
   const pages = async () => {
     const read: Curriculum[] = [];
     for (let page = 0; page < MAX_LESSON_PAGES; page += 1) {
-      const result = await readLessonCurriculum({ academyId, scope: "mine", search: "", page }, context.authority);
+      const result = await readLessonCurriculum({ academyId, scope: "mine", search, page }, context.authority);
       read.push(result);
       if (!result.hasMore) return mergeCurriculum(read, false);
     }
     return mergeCurriculum(read, true);
   };
+  if (search) {
+    // Active search pushes matching into SQL; skip artwork fetch entirely when no lessons match.
+    const curriculum = await pages();
+    const artwork = curriculum.lessons.length > 0
+      ? await readCurriculumArtwork({ academyId, scope: "mine" }, context.authority).catch((error) => {
+          if (learningErrorCode(error) !== "student_unavailable") console.error(error);
+          return null;
+        })
+      : null;
+    return { curriculum, art: artworkIndex(artwork), truncated: curriculum.truncated };
+  }
   const [curriculum, artwork] = await Promise.all([
     pages(),
     readCurriculumArtwork({ academyId, scope: "mine" }, context.authority).catch((error) => {
@@ -77,10 +88,10 @@ async function readCurriculum(context: StaffApiContext, academyId: string) {
   return { curriculum, art: artworkIndex(artwork), truncated: curriculum.truncated };
 }
 
-async function readAssignments(context: StaffApiContext, academyId: string): Promise<{ items: StudentAssignmentSummary[]; truncated: boolean; unavailable: boolean }> {
+async function readAssignments(context: StaffApiContext, academyId: string, search: string): Promise<{ items: StudentAssignmentSummary[]; truncated: boolean; unavailable: boolean }> {
   const items: StudentAssignmentSummary[] = [];
   for (let page = 1; page <= MAX_ASSIGNMENT_PAGES; page += 1) {
-    const res = await listMyAssignments({ academyId, page, search: "" }, context.authority);
+    const res = await listMyAssignments({ academyId, page, search }, context.authority);
     if (!res.ok) {
       if (res.code === "student_unavailable") return { items: [], truncated: false, unavailable: true };
       throw new Error(res.message);
@@ -148,7 +159,7 @@ export const search = {
 
             const [curriculumRead, assignmentsRead, examsRead] = await Promise.all([
               needLessons
-                ? readCurriculum(context, academy.id)
+                ? readCurriculum(context, academy.id, query)
                     .then((res) => {
                       if (res.truncated) truncated = true;
                       return res;
@@ -163,7 +174,7 @@ export const search = {
                     })
                 : Promise.resolve(null),
               needWork
-                ? readAssignments(context, academy.id)
+                ? readAssignments(context, academy.id, query)
                     .then((res) => {
                       if (res.unavailable) {
                         unavailable = true;

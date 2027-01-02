@@ -160,6 +160,19 @@ export class PlayerModel extends Model {
   private discarded = false;
   /** The queue still saving after `close()`; it keeps the tracker's ranges until it settles. */
   private closingQueue: CheckpointQueue | null = null;
+  /** Fine-grained subscribers for 2 Hz playback position updates (seek bar and timestamp only). */
+  private readonly positionListeners = new Set<() => void>();
+
+  subscribePosition = (listener: () => void): (() => void) => {
+    this.positionListeners.add(listener);
+    return () => {
+      this.positionListeners.delete(listener);
+    };
+  };
+
+  private positionChanged(): void {
+    for (const listener of [...this.positionListeners]) listener();
+  }
 
   constructor(options: PlayerModelOptions) {
     super();
@@ -286,6 +299,7 @@ export class PlayerModel extends Model {
     // Playing on from the target: the range starts there, never bridging the jump.
     if (this.isPlaying && this.tracking !== "untracked") this.tracker.sample(target, true, this.rate, now);
     if (target < max) this.isFinished = false;
+    this.positionChanged();
     this.changed();
   }
 
@@ -306,6 +320,7 @@ export class PlayerModel extends Model {
     const source = this.currentSource;
     // Samples from before the new source reached its start position are stale.
     if (!source || source.key !== this.readyKey || !Number.isFinite(position)) return;
+    const prevRate = this.reportedRate;
     if (rate !== undefined && Number.isFinite(rate) && rate > 0) this.reportedRate = rate;
     const now = this.clock.now();
     if (this.isStale(position, playing, now)) return;
@@ -315,7 +330,9 @@ export class PlayerModel extends Model {
     if (this.tracking !== "untracked") this.tracker.sample(position, playing, this.rate, now);
     this.positionSeconds = position;
     if (playing && now - this.lastFlushAt >= CHECKPOINT_INTERVAL_MS) this.flush();
-    this.changed();
+    // Notify only fine-grained position subscribers at 2 Hz; avoid re-rendering the entire lesson screen.
+    this.positionChanged();
+    if (this.reportedRate !== prevRate) this.changed();
   }
 
   playingChanged(playing: boolean): void {
@@ -370,6 +387,7 @@ export class PlayerModel extends Model {
     this.tracker.interrupted();
     this.seekGuard = null;
     this.positionSeconds = end;
+    this.positionChanged();
     this.changed();
     await this.drain(5_000);
     return this.canLeave() && this.currentSource?.key === source.key && this.isFinished;

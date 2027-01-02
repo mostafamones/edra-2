@@ -6,7 +6,7 @@ import { StudentSidebar } from "@/modules/navigation/components/student-sidebar"
 import { loadStudentLayout } from "@/routes/-functions/student";
 export const Route = createFileRoute("/learn")({
   loader: ({ location }) => loadStudentLayout({ data: location.publicHref.split("#", 1)[0] }),
-  shouldReload: ({ cause }) => cause !== "stay",
+  shouldReload: ({ cause }) => cause === "enter",
   component: LearnLayout,
 });
 function LearnLayout() {

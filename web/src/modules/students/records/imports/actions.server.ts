@@ -2,6 +2,7 @@ import "@tanstack/react-start/server-only";
 
 import { z } from "zod";
 
+import { cachedSupabaseJwks } from "@/lib/supabase/jwks";
 import { createClient } from "@/lib/supabase/server";
 import { failure, failureFromDatabase } from "../errors";
 import type { StudentRecordResult } from "../types";
@@ -19,8 +20,8 @@ const revision = z.number().int().positive();
 const ordinal = z.number().int().min(1).max(IMPORT_LIMITS.rows);
 
 async function client() {
-  const db = await createClient();
-  const { data } = await db.auth.getClaims();
+  const [db, jwks] = await Promise.all([createClient(), cachedSupabaseJwks()]);
+  const { data } = await db.auth.getClaims(undefined, jwks ? { jwks } : undefined);
   return data?.claims ? db : null;
 }
 

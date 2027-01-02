@@ -237,10 +237,27 @@ class EdraDocumentView(context: Context, appContext: AppContext) : ExpoView(cont
     val scrollX = horizontal.scrollX
     zoom = next
     updateContentWidth()
-    adapter.notifyDataSetChanged()
+    if (rerender) {
+      rerenderAtZoom()
+    } else {
+      // Resize currently visible children in place during active pinch frames instead of forcing full ListView rebind at 60 Hz.
+      val width = contentWidth()
+      for (index in 0 until list.childCount) {
+        val child = list.getChildAt(index) as? ImageView ?: continue
+        val page = child.tag as? Int ?: continue
+        if (page !in aspects.indices) continue
+        val height = (width * aspects[page]).toInt().coerceAtLeast(1)
+        val params = child.layoutParams
+        if (params != null && (params.width != width || params.height != height)) {
+          params.width = width
+          params.height = height
+          child.layoutParams = params
+        }
+      }
+      list.requestLayout()
+    }
     list.setSelectionFromTop(first, (focusY - (focusY - firstTop) * ratio).toInt())
     horizontal.post { horizontal.scrollTo(((scrollX + focusX) * ratio - focusX).toInt(), 0) }
-    if (rerender) rerenderAtZoom()
   }
 
   /** Renders visible pages again at the settled zoom width; old bitmaps stay visible until replaced. */

@@ -63,7 +63,7 @@ function ConcernAttachmentItem({ attachment, url, download, onReply }: { attachm
 function LoadingImage({ placeholder, className, onLoad, ...props }: ComponentProps<"img"> & { placeholder: string }) {
   const [loaded, setLoaded] = useState(false);
   // A cached image can finish before React attaches onLoad.
-  return <img {...props} ref={(node) => { if (node?.complete && node.naturalWidth) setLoaded(true); }}
+  return <img loading="lazy" decoding="async" {...props} ref={(node) => { if (node?.complete && node.naturalWidth) setLoaded(true); }}
     onLoad={(event) => { setLoaded(true); onLoad?.(event); }}
     className={cn(className, !loaded && cn(placeholder, "animate-pulse bg-muted text-transparent"))} />;
 }

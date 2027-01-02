@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { ApiError, UNCODED_ERROR, UNREADABLE_RESPONSE } from './api.ts'
+import { ApiClient, ApiError, UNCODED_ERROR, UNREADABLE_RESPONSE } from './api.ts'
 import { ControlledFetch, ScriptedAuth, errorJSON, makeClient, rejection } from './testing.ts'
 
 const kind = (error: unknown) => (error as ApiError).kind
@@ -261,5 +261,34 @@ describe('transfer (non-JSON bearer downloads)', () => {
     const missing = await rejection(client.transfer('x', async () => 404)) as ApiError
     assert.equal(missing.failure?.status, 404)
     assert.equal(kind(await rejection(client.transfer('x', async () => { throw new Error('offline') }))), 'network')
+  })
+
+  test('sends If-None-Match and returns notModified on HTTP 304 without parsing a body', async () => {
+    const seenHeaders: Record<string, string>[] = []
+    let call = 0
+    const client = new ApiClient({
+      origin: 'https://edra.example',
+      auth: { accessToken: async () => 'tok' },
+      newId: () => 'req-1',
+      fetch: async (_url, init) => {
+        seenHeaders.push(init.headers as Record<string, string>)
+        call += 1
+        if (call === 1) {
+          return new Response(JSON.stringify({ revision: 3 }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json', ETag: 'W/"att-abc"' },
+          })
+        }
+        return new Response(null, { status: 304, headers: { ETag: 'W/"att-abc"' } })
+      },
+    })
+
+    const first = await client.getConditional<{ revision: number }>('api/v1/sessions/s1/attendance', null)
+    assert.deepEqual(first, { kind: 'ok', value: { revision: 3 }, etag: 'W/"att-abc"' })
+    assert.equal(seenHeaders[0]['If-None-Match'], undefined)
+
+    const second = await client.getConditional<{ revision: number }>('api/v1/sessions/s1/attendance', first.etag)
+    assert.deepEqual(second, { kind: 'notModified', etag: 'W/"att-abc"' })
+    assert.equal(seenHeaders[1]['If-None-Match'], 'W/"att-abc"')
   })
 })

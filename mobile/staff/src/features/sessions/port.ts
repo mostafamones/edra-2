@@ -32,9 +32,14 @@ export interface RequestOptions {
   structuredErrors?: boolean
 }
 
+export type ConditionalGetResult<T> =
+  | { kind: 'ok'; value: T; etag: string | null }
+  | { kind: 'notModified'; etag: string | null }
+
 /** Bearer HTTP over the Edra API. Paths are relative (`api/v1/...`); the core owns origin, token and refresh. */
 export interface RequestPort {
   get<T>(path: string, options?: RequestOptions): Promise<Result<T>>
+  getConditional?<T>(path: string, etag: string | null, options?: RequestOptions): Promise<Result<ConditionalGetResult<T>>>
   post<T>(path: string, body: unknown, options?: RequestOptions): Promise<Result<T>>
   patch<T>(path: string, body: unknown, options?: RequestOptions): Promise<Result<T>>
 }

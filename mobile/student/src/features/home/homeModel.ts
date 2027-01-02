@@ -167,12 +167,12 @@ export class HomeModel extends Model {
     this.detailRequest.cancel();
   }
 
-  /** The preferred selection if it is still valid for `academies`, else All academies (when more than one) or the only academy. */
+  /** Keep a valid choice, otherwise open the first listed academy. */
   private choose(academies: readonly ConnectedAcademy[], preferred: HomeSelection | null): HomeSelection {
     if (preferred?.kind === "all" && academies.length > 1) return ALL_ACADEMIES;
     const match = preferred?.kind === "academy" ? academies.find((academy) => academy.id === preferred.academyId) : undefined;
     if (match) return { kind: "academy", academyId: match.id };
-    return academies.length > 1 ? ALL_ACADEMIES : { kind: "academy", academyId: academies[0]!.id };
+    return { kind: "academy", academyId: academies[0]!.id };
   }
 
   private async load(): Promise<void> {

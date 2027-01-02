@@ -9,8 +9,9 @@ const METHODS = "GET, OPTIONS";
 /** GET /api/v1/sessions/{sessionId}/attendance — versioned roster with draft and official values. */
 export async function GET(request: Request, { params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params;
+  const ifNoneMatch = request.headers.get("if-none-match");
   return withStaffApi(request, METHODS, "read", (context) =>
-    withSessionAcademy(context, sessionId, (academyId) => attendanceResponse(context, academyId, sessionId)));
+    withSessionAcademy(context, sessionId, (academyId) => attendanceResponse(context, academyId, sessionId, ifNoneMatch)));
 }
 
 export function OPTIONS(request: Request) {

@@ -45,16 +45,22 @@ export function StudentShell({
 }) {
   const { colors, scheme } = useTheme();
   const [selectedRoute, setSelectedRoute] = useState<keyof ShellTabsParamList>("HomeTab");
+  const [openedTabs, setOpenedTabs] = useState<ReadonlySet<keyof ShellTabsParamList>>(() => new Set(["HomeTab"]));
   const previousContentTab = useRef<keyof ShellTabsParamList>("HomeTab");
   const nextLessonKey = useRef(0);
   const [pendingLesson, setPendingLesson] = useState<ShellPendingLesson | null>(null);
   const showIosSearchTab = Platform.OS === "ios" && Boolean(search);
+
+  const markOpened = useCallback((route: keyof ShellTabsParamList) => {
+    setOpenedTabs((current) => (current.has(route) ? current : new Set([...current, route])));
+  }, []);
 
   const handleSelectRoute = (name: string) => {
     const route = name as keyof ShellTabsParamList;
     if (route !== "SearchTab") {
       previousContentTab.current = route;
     }
+    markOpened(route);
     setSelectedRoute(route);
   };
 
@@ -64,9 +70,10 @@ export function StudentShell({
       nextLessonKey.current += 1;
       setPendingLesson({ key: nextLessonKey.current, target });
       previousContentTab.current = "LessonsTab";
+      markOpened("LessonsTab");
       setSelectedRoute("LessonsTab");
     },
-    [tabs.lessons],
+    [tabs.lessons, markOpened],
   );
 
   const clearPendingLesson = useCallback((key: number) => {
@@ -91,15 +98,19 @@ export function StudentShell({
       backBehavior="initialRoute"
       palette={{ scheme, tint: colors.primary, background: colors.surface, indicator: colors.primaryTint, foreground: colors.foreground, muted: colors.mutedForeground }}
     >
-      {shellTabs(tabs).map((tab) => (
-        <Tabs.Screen key={tab.key} name={ROUTES[tab.key]} options={{ title: tab.title, icon: barIcon(tab.icon), testID: `${tab.key}-tab` }}>
-          {() => (
-            <TabContent>
-              {tab.key === "home" ? home : context ? tabs[tab.key]!(context) : <TabLoading />}
-            </TabContent>
-          )}
-        </Tabs.Screen>
-      ))}
+      {shellTabs(tabs).map((tab) => {
+        const routeName = ROUTES[tab.key];
+        const opened = tab.key === "home" || openedTabs.has(routeName);
+        return (
+          <Tabs.Screen key={tab.key} name={routeName} options={{ title: tab.title, icon: barIcon(tab.icon), testID: `${tab.key}-tab` }}>
+            {() => (
+              <TabContent>
+                {tab.key === "home" ? home : context && opened ? tabs[tab.key]!(context) : <TabLoading />}
+              </TabContent>
+            )}
+          </Tabs.Screen>
+        );
+      })}
       {showIosSearchTab ? (
         <Tabs.Screen
           name="SearchTab"
@@ -112,7 +123,7 @@ export function StudentShell({
             testID: "search-tab",
           }}
         >
-          {() => <TabContent>{context && search ? search(closeSearch) : <TabLoading />}</TabContent>}
+          {() => <TabContent>{context && search && openedTabs.has("SearchTab") ? search(closeSearch) : <TabLoading />}</TabContent>}
         </Tabs.Screen>
       ) : null}
     </Tabs.Navigator>

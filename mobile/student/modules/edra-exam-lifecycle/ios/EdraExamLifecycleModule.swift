@@ -39,15 +39,23 @@ public final class EdraExamLifecycleModule: Module {
       DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
-    // iOS starts the absence natively (willResignActive); kept for a uniform JavaScript contract.
-    Function("beginAbsence") {}
+    // iOS starts the absence natively (willResignActive) when armed by setKeepAwake(true); if JS calls
+    // beginAbsence() after a lifecycle transition, arm and start tracking immediately so evidence is never missed.
+    Function("beginAbsence") {
+      DispatchQueue.main.async {
+        self.state.armAndBeginIfNeeded()
+      }
+    }
 
     AsyncFunction("endAbsence") { () -> [String: Bool] in
       self.state.end()
     }.runOnQueue(.main)
 
     Function("setKeepAwake") { (on: Bool) in
-      DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = on }
+      DispatchQueue.main.async {
+        UIApplication.shared.isIdleTimerDisabled = on
+        self.state.setArmed(on)
+      }
     }
   }
 }
@@ -58,6 +66,7 @@ private final class AbsenceState: NSObject, CXCallObserverDelegate {
   private static let settleSeconds: TimeInterval = 12
 
   private let calls = CXCallObserver()
+  private var armed = false
   private var tracked = false
   private var backgrounded = false
   /// The absence ended natively; its evidence waits for `end()` but a new absence starts fresh.
@@ -74,8 +83,23 @@ private final class AbsenceState: NSObject, CXCallObserverDelegate {
     calls.setDelegate(self, queue: .main)
   }
 
+  func setArmed(_ on: Bool) {
+    armed = on
+    // Never wipe an in-progress or returned absence before endAbsence() reads it; only release idle state.
+    if !on && !tracked { stopTask() }
+  }
+
+  func armAndBeginIfNeeded() {
+    armed = true
+    if !tracked || returned { begin() }
+    if UIApplication.shared.applicationState == .background && !backgrounded {
+      enteredBackground()
+    }
+  }
+
   /// willResignActive: a prompt, Control Center or the start of a real absence. Reset only when no absence is open.
   func begin() {
+    guard armed else { return }
     if tracked && !returned { return }
     if returned { reset() }
     tracked = true
@@ -87,6 +111,7 @@ private final class AbsenceState: NSObject, CXCallObserverDelegate {
   }
 
   func enteredBackground() {
+    guard armed else { return }
     if !tracked { begin() }
     backgrounded = true
     stopTask()

@@ -24,7 +24,7 @@ function Thumb({ id, number, onOpen }: { id: string; number: number; onOpen: () 
         broken && "border-destructive/60 text-destructive",
       )}>
       {loading ? <IconLoader className="size-4 animate-spin" /> : broken ? <IconPhotoOff className="size-4" />
-        : <img src={url} alt="" className="size-full object-cover" />}
+        : <img src={url} alt="" loading="lazy" decoding="async" className="size-full object-cover" />}
     </button>
   );
 }
@@ -51,7 +51,7 @@ function Figure({ id, number, onOpen }: { id: string; number: number; onOpen: ()
         broken && "border-destructive/60 text-destructive",
       )}>
       {loading ? <IconLoader className="size-5 animate-spin" /> : broken ? <IconPhotoOff className="size-5" />
-        : <img src={url} alt={`Image ${number}`} className="block max-h-[26rem] w-auto max-w-full object-contain" />}
+        : <img src={url} alt={`Image ${number}`} loading="lazy" decoding="async" className="block max-h-[26rem] w-auto max-w-full object-contain" />}
     </button>
   );
 }

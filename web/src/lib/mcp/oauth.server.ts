@@ -355,9 +355,20 @@ async function register(request: Request, cfg: Config) {
   }, { status: 201, headers: noStore });
 }
 
-async function encryptionKey(cfg: Config) {
-  const bytes = Uint8Array.from(cfg.key.match(/../g)!, hex => Number.parseInt(hex, 16));
-  return crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]);
+const aesKeyCache = new Map<string, Promise<CryptoKey>>();
+
+function encryptionKey(cfg: Config) {
+  let cached = aesKeyCache.get(cfg.key);
+  if (!cached) {
+    const bytes = Uint8Array.from(cfg.key.match(/../g)!, hex => Number.parseInt(hex, 16));
+    cached = crypto.subtle.importKey("raw", bytes, "AES-GCM", false, ["encrypt", "decrypt"]).catch((err) => {
+      aesKeyCache.delete(cfg.key);
+      throw err;
+    });
+    if (aesKeyCache.size >= 8) aesKeyCache.delete(aesKeyCache.keys().next().value!);
+    aesKeyCache.set(cfg.key, cached);
+  }
+  return cached;
 }
 function additionalData(cfg: Config, clientId: string, redirectUri: string, binding: string[]) {
   return new TextEncoder().encode(JSON.stringify([cfg.resource, clientId, redirectUri, ...binding]));

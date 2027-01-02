@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useImperativeHandle, type Ref } from "react";
+beforeAll(async () => { await import("./dialog"); });
 const mocks = vi.hoisted(() => ({ search: vi.fn(), push: vi.fn(), closeMobile: vi.fn(), auth: vi.fn(), index: vi.fn(), create: vi.fn(), move: vi.fn(), toast: vi.fn(), live: vi.fn(), team: vi.fn(), startConcern: vi.fn(), direct: vi.fn(), endSession: vi.fn(), checkIn: vi.fn(), invite: vi.fn(), schedule: vi.fn(), role: vi.fn(), codeSettings: vi.fn(), codePreview: vi.fn(), codeGenerate: vi.fn() }));
 const enrollment = vi.hoisted(() => ({ settings: vi.fn(), clipboard: vi.fn(), inScope: vi.fn() }));
 vi.mock("@/lib/navigation", () => ({ usePathname: () => "/academy", useRouter: () => ({ push: mocks.push }), useSettingsSection: () => null }));

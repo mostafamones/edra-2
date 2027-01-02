@@ -12,8 +12,10 @@ import { useSearchText } from './Bars.ios.tsx'
 import { FeatureIcon } from './FeatureIcon.tsx'
 import { FullScreen, SheetContent } from './FullScreen.tsx'
 import { HalfSheet } from './HalfSheet.ios.tsx'
-import { sheetSubtitleAvailable } from '../../../modules/edra-sheet-title/index.ts'
+import { requireOptionalNativeModule } from 'expo-modules-core'
 import { SheetBarContext, SheetSubtitleContext, SheetUnderBarContext, type FeatureSheetProps } from './sheetTypes.ts'
+
+const sheetSubtitleAvailable = requireOptionalNativeModule('EdraSheetTitle') != null
 
 function Action({ item }: { item: BarItem }) {
   if (item.busy) return <ProgressView modifiers={[accessibilityLabel('In progress')]} />
@@ -46,7 +48,7 @@ function Action({ item }: { item: BarItem }) {
 function SheetBar({ bar, identity, background, children }: { bar?: HeaderProps; identity?: string; background: ColorValue; children: ReactNode }) {
   const search = bar?.search
   const subtitle = bar?.subtitle || identity
-  // iOS 26 system subtitle (modules/edra-sheet-title): sits under the inline title beside any bar buttons.
+  // Use the system subtitle only in builds that register the native modifier.
   const systemSubtitle = sheetSubtitleAvailable && !!subtitle
   const { query, onChange } = useSearchText(search?.value ?? '', search?.onChange)
   return (

@@ -45,19 +45,60 @@ export function createSupabaseAuthority(configuration: PublicConfiguration): Aut
   AppState.addEventListener("change", lifecycle);
   lifecycle(AppState.currentState);
 
+  const TOKEN_REFRESH_MARGIN_MS = 60_000;
+  let cachedSession: { accessToken: string; expiresAtMs: number } | null = null;
+  let cacheEpoch = 0;
+  const invalidateCache = () => {
+    cacheEpoch += 1;
+    cachedSession = null;
+  };
+  const rememberSession = (value: Session | null, expectedEpoch?: number) => {
+    if (expectedEpoch !== undefined && expectedEpoch !== cacheEpoch) return;
+    if (!value || !isOrdinarySession(value.access_token)) {
+      cachedSession = null;
+      return;
+    }
+    cachedSession = {
+      accessToken: value.access_token,
+      expiresAtMs: typeof value.expires_at === "number" ? value.expires_at * 1000 : 0,
+    };
+  };
+  const liveCachedToken = () =>
+    cachedSession && Date.now() + TOKEN_REFRESH_MARGIN_MS < cachedSession.expiresAtMs
+      ? cachedSession.accessToken
+      : null;
+
+  client.auth.onAuthStateChange((event, value) => {
+    if (event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY") invalidateCache();
+    else rememberSession(value);
+  });
+
   const session = async (forceRefresh: boolean): Promise<Session> => {
+    if (forceRefresh) invalidateCache();
+    const epoch = cacheEpoch;
     let response;
     try {
       response = forceRefresh ? await client.auth.refreshSession() : await client.auth.getSession();
     } catch (error) {
+      if (epoch === cacheEpoch) cachedSession = null;
       throw new AuthFailure(classifySessionError(error));
     }
-    if (response.error) throw new AuthFailure(classifySessionError(response.error));
+    if (response.error) {
+      if (epoch === cacheEpoch) cachedSession = null;
+      throw new AuthFailure(classifySessionError(response.error));
+    }
     // No stored session at all; a rejected refresh was already removed by the SDK.
-    if (!response.data.session) throw new AuthFailure("signedOut");
+    if (!response.data.session) {
+      if (epoch === cacheEpoch) cachedSession = null;
+      throw new AuthFailure("signedOut");
+    }
     // A phone-code or recovery session is refused by the database for every request; it never counts as a
     // signed-in student. The controller's `signedOut` transition clears it through the mutation queue.
-    if (!isOrdinarySession(response.data.session.access_token)) throw new AuthFailure("signedOut");
+    if (!isOrdinarySession(response.data.session.access_token)) {
+      if (epoch === cacheEpoch) cachedSession = null;
+      throw new AuthFailure("signedOut");
+    }
+    rememberSession(response.data.session, epoch);
     return response.data.session;
   };
 
@@ -93,9 +134,14 @@ export function createSupabaseAuthority(configuration: PublicConfiguration): Aut
       verifyStudentSession({ origin: configuration.apiOrigin, fetch: nativeFetch }),
     ),
     async accessToken(forceRefresh) {
+      if (!forceRefresh) {
+        const cached = liveCachedToken();
+        if (cached) return cached;
+      }
       return (await session(forceRefresh)).access_token;
     },
     async signOut() {
+      invalidateCache();
       await mutate(clearStored);
     },
     onIdentityChange(listener) {

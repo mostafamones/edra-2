@@ -34,7 +34,7 @@ export class ControlledFetch {
 
   respond(index: number, status: number, body: string, headers: Record<string, string> = {}): void {
     const call = this.call(index)
-    this.settle(call, () => call.resolve(new Response(status === 204 ? null : body, { status, headers })))
+    this.settle(call, () => call.resolve(new Response(status === 204 || status === 304 ? null : body, { status, headers })))
   }
 
   fail(index: number, error: unknown = new TypeError('Network request failed')): void {

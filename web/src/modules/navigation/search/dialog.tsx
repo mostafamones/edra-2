@@ -21,9 +21,11 @@ import { useScheduleCommands } from "@/modules/schedules";
 import { useContentMenuCommands } from "@/modules/content";
 import { StartSessionCommand, useSessionMenuCommands } from "@/modules/sessions";
 import { useStaffCommands } from "@/modules/staff";
-import { toDomesticPhone, useBookingRegistrationStatus, useStudentCodeCommands, useStudentCommands, useStudentInviteCommands, type StudentIndex, type StudentIndexRow } from "@/modules/students";
+import { toDomesticPhone, useBookingRegistrationStatus, useStudentCodeCommands, useStudentCommands, useStudentInviteCommands, useStudentSearchIndex, type StudentIndexRow } from "@/modules/students";
 import { validAcademySlug, publicHref } from "@/lib/routing";
 import { allStudentItems } from "../manifest";
+import { settingsEntries } from "./settings";
+import { requestSettingsTarget } from "../use-settings-target";
 import { academySwitchHref } from "../switch-destination";
 import { accountEntries, commandEntries, filteredCommands, type CommandEntry } from "./catalog";
 import { searchAcademy } from "./actions";
@@ -34,11 +36,12 @@ import { byUsage, readUsage, recentItems, rememberRecent, rememberUse, type Rece
 import { StudentActions } from "./record-actions";
 import { commandIcon } from "./icons";
 
-export type SearchDialogMode =
+export type SearchMenuProps = { platform: "staff" | "student"; academies?: { name: string; slug: string; participationType?: string | null }[]; className?: string };
+
+type Mode =
   | { kind: "search" } | { kind: "start-session" } | { kind: "switch-academy" } | { kind: "student"; row: StudentIndexRow }
   | { kind: "compose"; id: string; initial: ArgValues; errors?: Record<string, string>; failure?: string; from?: string };
-
-const SEARCH: SearchDialogMode = { kind: "search" };
+const SEARCH: Mode = { kind: "search" };
 const REMOTE_STUDENT_LIMIT = 6;
 /** Types offered by branched commands, in order. Slash lists show only the branch command. */
 // `ids` maps each variant to the noun its title uses, so a title names only what the role can do.
@@ -81,30 +84,52 @@ function branchTarget(variants: StructuredCommand[], value: string | undefined) 
   return command && { command, values: picked === undefined ? {} : { [command.args[0].name]: picked } };
 }
 
-export function SearchDialog({
-  platform, academies = [], slug, disabled, index,
-  open, setOpen, search, setSearch, mode, setMode, busy, setBusy,
-}: {
-  platform: "staff" | "student";
-  academies?: { name: string; slug: string; participationType?: string | null }[];
+export function SearchMenuOverlay({
+  platform, academies = [], slug, disabled, open, closing, openSeq, initialSearch, busy, onBusyChange, onOpenChange, onSettled, index, staffAcademy, settingsScope,
+}: SearchMenuProps & {
   slug?: string;
   disabled: boolean;
-  index: StudentIndex;
   open: boolean;
-  setOpen: (value: boolean) => void;
-  search: string;
-  setSearch: (value: string) => void;
-  mode: SearchDialogMode;
-  setMode: (mode: SearchDialogMode) => void;
+  closing: boolean;
+  openSeq: number;
+  initialSearch: string;
   busy: boolean;
-  setBusy: (busy: boolean) => void;
+  onBusyChange: (busy: boolean) => void;
+  onOpenChange: (open: boolean) => void;
+  onSettled: () => void;
+  index: ReturnType<typeof useStudentSearchIndex>;
+  staffAcademy: ReturnType<typeof useAuth>["activeAcademy"];
+  settingsScope: boolean;
+}) {
+  const [marking, setMarking] = useState<AssessmentListItem | null>(null);
+  return <>
+    {(open || closing) && <SearchMenuDialog key={openSeq} platform={platform} academies={academies} slug={slug} disabled={disabled} open={open} initialSearch={initialSearch} busy={busy} onBusyChange={onBusyChange} onOpenChange={onOpenChange} onSettled={onSettled} onMark={setMarking} index={index} staffAcademy={staffAcademy} settingsScope={settingsScope} />}
+    {marking && staffAcademy && <AssessmentSheet academy={staffAcademy} type={marking.type} id={marking.id} tab="mark" opener={null} onClose={() => setMarking(null)} />}
+  </>;
+}
+
+/** Mounted only while the search dialog is open or animating closed, keeping idle pages and sidebar toggles free of command hooks. */
+function SearchMenuDialog({ platform, academies = [], slug, disabled, open, initialSearch, busy, onBusyChange, onOpenChange, onSettled, onMark, index, staffAcademy, settingsScope }: SearchMenuProps & {
+  slug?: string;
+  disabled: boolean;
+  open: boolean;
+  initialSearch: string;
+  busy: boolean;
+  onBusyChange: (busy: boolean) => void;
+  onOpenChange: (open: boolean) => void;
+  onSettled: () => void;
+  onMark: (item: AssessmentListItem | null) => void;
+  index: ReturnType<typeof useStudentSearchIndex>;
+  staffAcademy: ReturnType<typeof useAuth>["activeAcademy"];
+  settingsScope: boolean;
 }) {
   const { user, activeAcademy, academies: staffAcademies = [], setActiveAcademy } = useAuth();
   const isCurrent = useAcademyScope();
   const router = useRouter();
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
-  const [debounced, setDebounced] = useState("");
+  const [search, setSearch] = useState(initialSearch), [debounced, setDebounced] = useState("");
+  const [mode, setMode] = useState<Mode>(SEARCH);
   const instantRunning = useRef(false);
   const [highlight, setHighlight] = useState("");
   const commandRef = useRef<{ back: () => void }>(null);
@@ -113,8 +138,6 @@ export function SearchDialog({
   const text = search.trim(), query = westernDigits(text);
   useEffect(() => { const timer = setTimeout(() => setDebounced(query.slice(0, 100)), 250); return () => clearTimeout(timer); }, [query]);
 
-  const staffAcademy = platform === "staff" && activeAcademy && slug === activeAcademy.slug ? activeAcademy : null;
-  const [marking, setMarking] = useState<AssessmentListItem | null>(null);
   const structured = [
     ...useStudentCommands(staffAcademy, index, open),
     ...useStudentInviteCommands(staffAcademy, dialogRef),
@@ -124,12 +147,12 @@ export function SearchDialog({
     ...useConcernMenuCommands(staffAcademy?.id, user?.id, open),
     ...useSessionMenuCommands(staffAcademy, open, href => choose(href)),
     ...useAttendanceMenuCommands(staffAcademy, index, open),
-    ...useMarkMenuCommands(staffAcademy, open, setMarking),
+    ...useMarkMenuCommands(staffAcademy, open, onMark),
     ...useContentMenuCommands(staffAcademy, user?.id, open, index.rows),
     ...useStudentCodeCommands(staffAcademy, user?.id, open),
   ];
   const records = useQuery({ queryKey: ["command-search", user?.id, platform, slug, debounced],
-    enabled: open && mode.kind === "search" && !text.startsWith("/") && !disabled && !!slug && validAcademySlug(slug) && debounced.length >= 2,
+    enabled: open && mode.kind === "search" && !settingsScope && !text.startsWith("/") && !disabled && !!slug && validAcademySlug(slug) && debounced.length >= 2,
     gcTime: 0, staleTime: 0, retry: false, refetchOnWindowFocus: false, placeholderData: keepPreviousData,
     queryFn: async () => {
       const result = await searchAcademy({ platform, slug, query: debounced });
@@ -169,7 +192,10 @@ export function SearchDialog({
   // Typing a full variant ("/create group …") still matches it; lists show the branch alone.
   const slashable = [...composable, ...linkCommands];
   const listed = slashable.filter(item => !BRANCHED.includes(item.id));
-  const matched = filteredCommands([...structuredEntries, ...catalog,
+  const settingsList = platform === "staff" ? settingsEntries(slug, activeAcademy?.role ?? null).filter(item => !(registrations.hidden && item.href.includes("/manage/bookings"))) : [];
+  const settingsMatches = text ? filteredCommands(settingsList, text) : settingsList;
+  // Settings rows join the general results only once something is typed, so the home list stays short.
+  const matched = filteredCommands([...structuredEntries, ...catalog, ...(text ? settingsList : []),
     ...accountEntries(platform, slug, { switchable: platform === "staff" && otherAcademies.length > 0, createAcademy: platform === "staff" && !staffAcademies.some(a => a.role === "owner") })], text);
   const recentScope = `${user?.id}:${platform}:${slug}`;
   // With nothing typed, the commands people use most (and lately) come first.
@@ -196,12 +222,12 @@ export function SearchDialog({
     && remoteStudents.every(record => { const row = index.rows.find(item => item.id === record.id); return row && row.phone !== phone; });
   const checkingPhone = !!createCommand && !!phone && !phoneTaken && !phoneFree && !records.isError && !studentsUnavailable;
 
-  const recent = text ? [] : recentItems(recentScope);
-  const slash = text.startsWith("/") ? matchCommand(text, slashable) : null;
-  const slashCommands = text.startsWith("/") && !slash ? rankChoices(listed.map(item => ({ value: item.id, label: item.name, detail: item.title, keywords: item.keywords })), text.slice(1)) : [];
+  const recent = text || settingsScope ? [] : recentItems(recentScope);
+  const slash = !settingsScope && text.startsWith("/") ? matchCommand(text, slashable) : null;
+  const slashCommands = !settingsScope && text.startsWith("/") && !slash ? rankChoices(listed.map(item => ({ value: item.id, label: item.name, detail: item.title, keywords: item.keywords })), text.slice(1)) : [];
 
   // The view stays as it is while the dialog animates out (resetting here flashed the search list); onCloseAutoFocus resets it.
-  function close() { setOpen(false); setOpenMobile(false); }
+  function close() { onOpenChange(false); setOpenMobile(false); }
   function choose(href: string, remember?: RecentItem) {
     if (remember) rememberRecent(recentScope, remember);
     chosen.current = true; close(); router.push(href);
@@ -218,10 +244,10 @@ export function SearchDialog({
   async function runInstant(command: StructuredCommand, values: ArgValues, from?: string) {
     if (instantRunning.current) return;
     instantRunning.current = true;
-    setBusy(true);
+    onBusyChange(true);
     const outcome = await command.run(values).catch(() => ({ ok: false as const, message: "Something went wrong. Try again." }));
     instantRunning.current = false;
-    setBusy(false);
+    onBusyChange(false);
     if (staffAcademy && !isCurrent(staffAcademy.id)) return;
     if (outcome.ok) finish(command, outcome);
     else setMode({ kind: "compose", id: command.id, initial: values, failure: outcome.message, from });
@@ -237,7 +263,7 @@ export function SearchDialog({
     else if (item.command === "switch-academy") setMode({ kind: "switch-academy" });
     else if (item.command === "sign-out") signOutForm.current?.requestSubmit();
     else if (item.command === "structured") { const command = structured.find(entry => `#command:${entry.id}` === item.href); if (command) begin(command); }
-    else choose(item.href, item.group === "Pages" ? { title: item.title, href: item.href } : undefined);
+    else { if (item.target) requestSettingsTarget(item.target); choose(item.href, item.group === "Pages" ? { title: item.title, href: item.href } : undefined); }
   }
   function composeTyped(command: StructuredCommand, rest: string) {
     // /academy 3 switches to the third academy in the switcher's list.
@@ -274,7 +300,7 @@ export function SearchDialog({
   const suspendStudentCommand = structured.find(item => item.id === "student-suspend");
   const restoreStudentCommand = structured.find(item => item.id === "student-restore");
   const title = mode.kind === "start-session" ? "Start session" : mode.kind === "switch-academy" ? "Switch academy" : composing ? composing.title : mode.kind === "student" ? "Student" : "Search";
-  const groupOrder = [...(text && commands[0] && !studentsFirst ? [commands[0].group] : []), "Actions", "Pages", "Account"];
+  const groupOrder = [...(text && commands[0] && !studentsFirst ? [commands[0].group] : []), "Actions", "Pages", "Settings", "Account"];
   // Nothing typed: what was used most and lately first, then a little of everything else.
   const home = (() => {
     const shown = new Set(recent.map(item => item.href));
@@ -283,10 +309,11 @@ export function SearchDialog({
     const slash = listed.filter(command => !shown.has(`#command:${command.id}`) && !shown.has(command.id.replace(/^link:/, ""))).slice(0, 8);
     return { suggested, slash, pages: commands.filter(item => item.group === "Pages" && !shown.has(item.href)).slice(0, 6), account: commands.filter(item => item.group === "Account").slice(0, 4) };
   })();
-  const entryGroup = (label: string, entries: CommandEntry[]) => entries.length ? <CommandGroup key={label} heading={label}>{entries.map(item => <CommandItem key={item.href} value={item.href} onSelect={() => chooseCommand(item)} className="min-h-10 cursor-pointer gap-3 px-3">
+  const entryGroup = (label: string, entries: CommandEntry[]) => entries.length ? <CommandGroup key={label} heading={label}>{entries.map(item => <CommandItem key={`${item.href}|${item.title}`} value={`${item.href}|${item.title}`} onSelect={() => chooseCommand(item)} className="min-h-10 cursor-pointer gap-3 px-3">
     {/* Page icons mirror the sidebar; other rows read better without one. */}
     {item.group === "Pages" && <HugeiconsIcon icon={commandIcon(item.icon)} strokeWidth={1.5} className="size-4 text-muted-foreground" />}
     <span className="min-w-0 flex-1 truncate">{item.title}</span>
+    {item.detail && <span className="max-w-[45%] shrink-0 truncate text-xs text-muted-foreground">{item.detail}</span>}
     <CommandShortcut className="shrink-0 tracking-normal opacity-0 group-data-selected/command-item:opacity-100">↵</CommandShortcut>
   </CommandItem>)}</CommandGroup> : null;
   const studentRows = <>
@@ -308,8 +335,8 @@ export function SearchDialog({
     </CommandGroup>}
   </>;
 
-  return <><Dialog open={open} onOpenChange={value => { if (!busy) setOpen(value); }}>
-    <DialogContent ref={dialogRef} aria-describedby={undefined} showCloseButton={false} onOpenAutoFocus={event => { event.preventDefault(); inputRef.current?.focus(); }} onEscapeKeyDown={event => { if (busy || mode.kind !== "search") { event.preventDefault(); if (!busy) { if (commandRef.current) commandRef.current.back(); else setMode(SEARCH); } } }} onCloseAutoFocus={event => { setSearch(""); setMode(SEARCH); if (chosen.current) { chosen.current = false; event.preventDefault(); } }} onPointerDownOutside={event => { if (busy) event.preventDefault(); }} className="top-[12%] max-h-[80dvh] rounded-[calc(var(--radius)+0.5rem)] translate-y-0 gap-3 overflow-hidden p-0 sm:max-w-xl [&_[data-slot=command-item]>svg:last-child]:hidden">
+  return <><Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent ref={dialogRef} aria-describedby={undefined} showCloseButton={false} onOpenAutoFocus={event => { event.preventDefault(); inputRef.current?.focus(); }} onEscapeKeyDown={event => { if (busy || mode.kind !== "search") { event.preventDefault(); if (!busy) { if (commandRef.current) commandRef.current.back(); else setMode(SEARCH); } } }} onCloseAutoFocus={event => { setSearch(""); setMode(SEARCH); if (chosen.current) { chosen.current = false; event.preventDefault(); } onSettled(); }} onPointerDownOutside={event => { if (busy) event.preventDefault(); }} className="top-[12%] max-h-[80dvh] rounded-[calc(var(--radius)+0.5rem)] translate-y-0 gap-3 overflow-hidden p-0 sm:max-w-xl [&_[data-slot=command-item]>svg:last-child]:hidden">
       {mode.kind !== "search" && !busy && closeButton("absolute top-3 right-3")}
       {/* Search needs no visible title: the input says what it is, and the close button sits beside it. */}
       <DialogHeader className={mode.kind === "search" ? "sr-only" : "px-4 pt-4"}><DialogTitle>{title}</DialogTitle></DialogHeader>
@@ -320,15 +347,19 @@ export function SearchDialog({
           onSuspend={suspendStudentCommand ? () => compose(suspendStudentCommand, { student: mode.row.id }) : undefined}
           onRestore={restoreStudentCommand ? () => compose(restoreStudentCommand, { student: mode.row.id }) : undefined} />
       : composing ? <CommandComposer key={mode.kind === "compose" ? `${mode.id}:${JSON.stringify(mode.initial)}` : ""} ref={commandRef} command={composing} initial={mode.kind === "compose" ? mode.initial : {}} initialErrors={mode.kind === "compose" ? mode.errors : undefined} initialFailure={mode.kind === "compose" ? mode.failure : undefined}
-          onBack={() => { const from = mode.kind === "compose" ? composable.find(item => item.id === mode.from) : undefined; if (from) compose(from); else setMode(SEARCH); }} onBusyChange={setBusy}
+          onBack={() => { const from = mode.kind === "compose" ? composable.find(item => item.id === mode.from) : undefined; if (from) compose(from); else setMode(SEARCH); }} onBusyChange={onBusyChange}
           onDone={outcome => finish(composing, outcome)} />
-      : mode.kind === "start-session" && activeAcademy ? <StartSessionCommand ref={commandRef} academyId={activeAcademy.id} onBack={() => setMode(SEARCH)} onBusyChange={setBusy} onComplete={close} />
+      : mode.kind === "start-session" && activeAcademy ? <StartSessionCommand ref={commandRef} academyId={activeAcademy.id} onBack={() => setMode(SEARCH)} onBusyChange={onBusyChange} onComplete={close} />
       : <Command shouldFilter={false} label="Search Edra" value={highlight} onValueChange={setHighlight} onKeyDown={rootKeys} className="rounded-t-none!">
-        <CommandInput ref={inputRef} autoFocus aria-label="Search Edra" placeholder="Search or type /" value={search} maxLength={200} readOnly={busy} onValueChange={setSearch}
+        <CommandInput ref={inputRef} autoFocus aria-label={settingsScope ? "Search settings" : "Search Edra"} placeholder={settingsScope ? "Search settings" : "Search or type /"} value={search} maxLength={200} readOnly={busy} onValueChange={setSearch}
           onKeyDown={event => { if (event.key === "Enter" && slash) { event.preventDefault(); composeTyped(slash.command, slash.rest); } }}
           end={<>{(busy || (searching && (groups.length > 0 || local.length > 0)) || (text.length >= 2 && index.loading && !index.complete)) && <HugeiconsIcon icon={Loading03Icon} strokeWidth={1.5} role="status" aria-label={busy ? "Working" : "Searching"} className="size-3.5 shrink-0 animate-spin text-muted-foreground" />}{!busy && closeButton("rounded-md")}</>} />
         <CommandList inert={busy} className="max-h-[55dvh]">
-          {text.startsWith("/") ? <CommandGroup heading="Commands">
+          {settingsScope ? <>
+            {text ? entryGroup("Settings", settingsMatches.slice(0, 12))
+              : [...new Set(settingsList.map(item => item.detail ?? ""))].map(page => entryGroup(page, settingsList.filter(item => (item.detail ?? "") === page)))}
+            {!settingsMatches.length && <p role="status" className="px-4 py-8 text-center text-sm text-muted-foreground">No results</p>}
+          </> : text.startsWith("/") ? <CommandGroup heading="Commands">
             {slash ? <CommandItem value={`slash:${slash.command.id}`} onSelect={() => composeTyped(slash.command, slash.rest)} className="min-h-11 cursor-pointer gap-3 px-3">
               <span className="font-mono text-sm">/{slash.command.name}</span><span className="min-w-0 flex-1 truncate text-end text-sm text-muted-foreground">{slash.command.title}</span><CommandShortcut className="tracking-normal">↵</CommandShortcut>
             </CommandItem> : slashCommands.map(choice => <CommandItem key={choice.value} value={`slash:${choice.value}`} onSelect={() => { const command = listed.find(item => item.id === choice.value); if (command) begin(command); }} className="min-h-11 cursor-pointer gap-3 px-3">
@@ -365,7 +396,7 @@ export function SearchDialog({
         ]} />
       </Command>}
     </DialogContent>
-  </Dialog>{marking && staffAcademy && <AssessmentSheet academy={staffAcademy} type={marking.type} id={marking.id} tab="mark" opener={null} onClose={() => setMarking(null)} />}<form ref={signOutForm} action="/auth/signout" method="post" hidden /></>;
+  </Dialog><form ref={signOutForm} action="/auth/signout" method="post" hidden /></>;
 }
 
 /** Hint buttons act like their key on the focused field, which keeps focus (see Hints). */

@@ -28,6 +28,19 @@ export function hasSessionCookie(cookieHeader: string | null): boolean {
   });
 }
 
+function appendServerTiming(response: Response, entries: [string, number][]): Response {
+  const value = entries.map(([name, dur]) => `${name};dur=${Math.max(0, dur).toFixed(1)}`).join(", ");
+  if (!value) return response;
+  try {
+    response.headers.set("Server-Timing", value);
+    return response;
+  } catch {
+    const headers = new Headers(response.headers);
+    headers.set("Server-Timing", value);
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  }
+}
+
 async function runBearerApi(
   request: Request,
   methods: string,
@@ -36,41 +49,53 @@ async function runBearerApi(
   handler: (context: StaffApiContext) => Promise<Response>,
   internalMessage?: string,
 ): Promise<Response> {
+  const startedAt = performance.now();
   const context: ApiContext = { requestId: crypto.randomUUID(), origin: request.headers.get("origin"), methods };
   try {
     const header = request.headers.get("authorization");
     const token = bearerToken(header);
     if (!token) return apiError(context, "UNAUTHENTICATED");
     if (hasSessionCookie(request.headers.get("cookie"))) return apiError(context, "AMBIGUOUS_AUTHENTICATION");
+    const authStart = performance.now();
     const authority = await bearerAuthority(token);
-    if (!authority) return apiError(context, "UNAUTHENTICATED");
+    const authDur = performance.now() - authStart;
+    if (!authority) return appendServerTiming(apiError(context, "UNAUTHENTICATED"), [["auth", authDur], ["total", performance.now() - startedAt]]);
 
+    const quotaStart = performance.now();
     const { limit, windowSeconds } = LIMITS[kind];
     const quotaPromise = authority.db.rpc("consume_api_quota", { p_bucket: `api:${kind}`, p_limit: limit, p_window_seconds: windowSeconds });
     if (requireStudent) {
       // Run rate-limit and student-account checks in parallel to eliminate a serial upstream round-trip.
       const [quotaResult, staffResult] = await Promise.all([quotaPromise, authority.db.rpc("is_staff_account")]);
+      const quotaDur = performance.now() - quotaStart;
       // The database refuses revoked and recovery-only sessions before any statement runs.
       if (quotaResult.error?.code === SESSION_INACTIVE || staffResult.error?.code === SESSION_INACTIVE) {
-        return apiError(context, "UNAUTHENTICATED");
+        return appendServerTiming(apiError(context, "UNAUTHENTICATED"), [["auth", authDur], ["quota", quotaDur], ["total", performance.now() - startedAt]]);
       }
       const quota = quotaResult.data as { allowed?: boolean; retry_after?: number } | null;
-      if (quota && quota.allowed === false) return apiError(context, "THROTTLED", { retryAfter: quota.retry_after ?? 60 });
-      if (staffResult.error) return apiError(context, "SERVICE_UNAVAILABLE");
-      if (staffResult.data === true) return apiError(context, "STUDENT_ACCOUNT_REQUIRED");
-      return await handler({ ...context, authority, token });
+      if (quota && quota.allowed === false) return appendServerTiming(apiError(context, "THROTTLED", { retryAfter: quota.retry_after ?? 60 }), [["auth", authDur], ["quota", quotaDur], ["total", performance.now() - startedAt]]);
+      if (staffResult.error) return appendServerTiming(apiError(context, "SERVICE_UNAVAILABLE"), [["auth", authDur], ["quota", quotaDur], ["total", performance.now() - startedAt]]);
+      if (staffResult.data === true) return appendServerTiming(apiError(context, "STUDENT_ACCOUNT_REQUIRED"), [["auth", authDur], ["quota", quotaDur], ["total", performance.now() - startedAt]]);
+      const handlerStart = performance.now();
+      const response = await handler({ ...context, authority, token });
+      const handlerDur = performance.now() - handlerStart;
+      return appendServerTiming(response, [["auth", authDur], ["quota", quotaDur], ["handler", handlerDur], ["total", performance.now() - startedAt]]);
     }
 
     const { data, error } = await quotaPromise;
+    const quotaDur = performance.now() - quotaStart;
     // The database refuses revoked and recovery-only sessions before any statement runs.
-    if (error?.code === SESSION_INACTIVE) return apiError(context, "UNAUTHENTICATED");
+    if (error?.code === SESSION_INACTIVE) return appendServerTiming(apiError(context, "UNAUTHENTICATED"), [["auth", authDur], ["quota", quotaDur], ["total", performance.now() - startedAt]]);
     const quota = data as { allowed?: boolean; retry_after?: number } | null;
     // A throttle outage must not block attendance; the domain operation still authorizes.
-    if (quota && quota.allowed === false) return apiError(context, "THROTTLED", { retryAfter: quota.retry_after ?? 60 });
+    if (quota && quota.allowed === false) return appendServerTiming(apiError(context, "THROTTLED", { retryAfter: quota.retry_after ?? 60 }), [["auth", authDur], ["quota", quotaDur], ["total", performance.now() - startedAt]]);
 
-    return await handler({ ...context, authority, token });
+    const handlerStart = performance.now();
+    const response = await handler({ ...context, authority, token });
+    const handlerDur = performance.now() - handlerStart;
+    return appendServerTiming(response, [["auth", authDur], ["quota", quotaDur], ["handler", handlerDur], ["total", performance.now() - startedAt]]);
   } catch {
-    return apiError(context, "INTERNAL", internalMessage ? { message: internalMessage } : undefined);
+    return appendServerTiming(apiError(context, "INTERNAL", internalMessage ? { message: internalMessage } : undefined), [["total", performance.now() - startedAt]]);
   }
 }
 

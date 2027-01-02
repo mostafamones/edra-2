@@ -189,8 +189,10 @@ function ScopedConcernPanel({ academyId, academyIds, userId, manager, owner, chi
     if (inSettings) { setSection("messages"); return; }
     activation.current += 1; setView("list"); setFailure(null); setDeniedId(null); setDirect(null); setDraft(null); setCreated(null);
   };
+  const setLauncherOpen = useCallback((value: boolean) => { setKeyboard(null); setOpen(value); }, [setOpen]);
+  const launcherContext = useMemo(() => ({ open, setOpen: setLauncherOpen, unread, launcher }), [open, setLauncherOpen, unread, launcher]);
   const title = view === "create" ? draftTitle ?? "New concern" : view === "recover" ? "Recover concern" : view === "chat" ? selected?.title ?? "Concern" : view === "loading" ? opening?.title ?? "Concern" : "Concerns";
-  return <Context.Provider value={context}><DirectMessageContext.Provider value={directMessage}>{scopes.map((each) => <InboxLive key={each.academyId} scope={each} />)}<Launcher.Provider value={{ open, setOpen: value => { setKeyboard(null); setOpen(value); }, unread, launcher }}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
+  return <Context.Provider value={context}><DirectMessageContext.Provider value={directMessage}>{scopes.map((each) => <InboxLive key={each.academyId} scope={each} />)}<Launcher.Provider value={launcherContext}>{children}</Launcher.Provider><TooltipProvider delayDuration={350}>
     {(open || everOpened) && <Activity mode={open ? "visible" : "hidden"}>
       <Suspense fallback={null}>
         <ConcernPanelSheet

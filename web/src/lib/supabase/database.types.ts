@@ -11486,6 +11486,14 @@ export type Database = {
         Args: { target_academy_id: string }
         Returns: boolean
       }
+      my_active_academy_ids: {
+        Args: never
+        Returns: string[]
+      }
+      get_group_dependencies: {
+        Args: { p_academy_id: string }
+        Returns: Json
+      }
       is_assignment_image_staff: { Args: { p_name: string }; Returns: boolean }
       is_question_bank_reader: {
         Args: { p_academy_id: string }

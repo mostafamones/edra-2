@@ -70,6 +70,59 @@ export function ImageSourceProvider({ source, children }: { source: ImageSource;
   return <SourceContext.Provider value={source}>{children}</SourceContext.Provider>;
 }
 
+type PendingBatch = {
+  entries: Map<string, Array<{ resolve: (url: string) => void; reject: (error: unknown) => void }>>;
+  scheduled: boolean;
+};
+
+const signBatches = new Map<string, PendingBatch>();
+
+function requestSignedImageUrl(academyId: string, id: string): Promise<string> {
+  const path = imagePath(academyId, id);
+  let batch = signBatches.get(academyId);
+  if (!batch) {
+    batch = { entries: new Map(), scheduled: false };
+    signBatches.set(academyId, batch);
+  }
+  return new Promise<string>((resolve, reject) => {
+    const waiters = batch!.entries.get(path) ?? [];
+    waiters.push({ resolve, reject });
+    batch!.entries.set(path, waiters);
+    if (batch!.scheduled) return;
+    batch!.scheduled = true;
+    queueMicrotask(() => {
+      const entries = batch!.entries;
+      signBatches.delete(academyId);
+      const paths = [...entries.keys()];
+      if (paths.length === 1) {
+        const onlyPath = paths[0]!;
+        void createClient().storage.from(IMAGE_BUCKET).createSignedUrl(onlyPath, URL_SECONDS).then(({ data, error }) => {
+          const list = entries.get(onlyPath)!;
+          if (error || !data?.signedUrl) for (const w of list) w.reject(error ?? new Error("Missing signed URL"));
+          else for (const w of list) w.resolve(data.signedUrl);
+        }, (err) => {
+          for (const w of entries.get(onlyPath)!) w.reject(err);
+        });
+        return;
+      }
+      void createClient().storage.from(IMAGE_BUCKET).createSignedUrls(paths, URL_SECONDS).then(({ data, error }) => {
+        if (error) {
+          for (const list of entries.values()) for (const w of list) w.reject(error);
+          return;
+        }
+        const byPath = new Map((data ?? []).map((item) => [item.path, item]));
+        for (const [entryPath, list] of entries) {
+          const match = byPath.get(entryPath);
+          if (match?.signedUrl) for (const w of list) w.resolve(match.signedUrl);
+          else for (const w of list) w.reject(new Error(match?.error ?? "Missing signed URL"));
+        }
+      }, (err) => {
+        for (const list of entries.values()) for (const w of list) w.reject(err);
+      });
+    });
+  });
+}
+
 /** A short-lived URL for an image, once its upload has finished. */
 export function useImageUrl(id: string) {
   const source = useContext(SourceContext);
@@ -87,11 +140,7 @@ export function useImageUrl(id: string) {
     queryKey: ["question-image", images!.academyId, id],
     enabled: !pending,
     staleTime: (URL_SECONDS - 5 * 60) * 1000,
-    queryFn: async () => {
-      const { data, error } = await createClient().storage.from(IMAGE_BUCKET).createSignedUrl(imagePath(images!.academyId, id), URL_SECONDS);
-      if (error) throw error;
-      return data.signedUrl;
-    },
+    queryFn: () => requestSignedImageUrl(images!.academyId, id),
   });
   return { url: query.data, loading: pending || query.isPending, failed: query.isError, retry: () => void query.refetch() };
 }

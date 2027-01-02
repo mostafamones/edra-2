@@ -15,7 +15,24 @@ import { ALL_ACADEMIES, academySelection, sameSelection, selectionLabel } from "
 import { ContextualSearchField } from "../search/ContextualSearchField.tsx";
 import { Draft } from "./draft.ts";
 import { Questions } from "./Questions.tsx";
-import { allWork, dateLabel, reasons, sorted, workRows, type Row, type WorkOrigin, type WorkTarget } from "./work.ts";
+import { dateLabel, reasons, sorted, workRows, type Row, type WorkOrigin, type WorkTarget } from "./work.ts";
+
+type AcademyWorkState = {
+  academy: { id: string; name: string };
+  page: Omit<WorkPage, "hasMore">;
+  nextPage: number;
+  hasMore: boolean;
+};
+
+function mergeWorkPage(prev: Omit<WorkPage, "hasMore"> | null, next: WorkPage): Omit<WorkPage, "hasMore"> {
+  const assignments = new Map<string, WorkPage["assignments"][number]>();
+  const exams = new Map<string, WorkPage["exams"][number]>();
+  for (const a of prev?.assignments ?? []) assignments.set(a.id, a);
+  for (const e of prev?.exams ?? []) exams.set(e.id, e);
+  for (const a of next.assignments) assignments.set(a.id, a);
+  for (const e of next.exams) exams.set(e.id, e);
+  return { assignments: [...assignments.values()], exams: [...exams.values()] };
+}
 
 type Props = { context: HomeContext; service: WorkService };
 // Lost authority (signed out, disconnected, learning unavailable) drops an academy's rows; anything else is temporary.
@@ -34,12 +51,14 @@ export function WorkTab({ context, service }: Props) {
   const { searchHistory, preferences } = useServices();
   const saveHistory = useModel(preferences).value.saveRecentSearches;
   const hour12 = useHour12();
-  const [result, setResult] = useState<{ key: string; now: number; pages: { academy: { id: string; name: string }; page: Omit<WorkPage, "hasMore"> }[]; errors: string[] }>();
+  const [result, setResult] = useState<{ key: string; now: number; pages: AcademyWorkState[]; errors: string[] }>();
   const [loading, setLoading] = useState(true);
-  const kept = useRef<{ scope?: AccountScope; pages: Map<string, Omit<WorkPage, "hasMore">> }>({ pages: new Map() });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const kept = useRef<{ scope?: AccountScope; pages: Map<string, AcademyWorkState> }>({ pages: new Map() });
   useEffect(() => {
     const abort = new AbortController();
     setLoading(true);
+    setLoadingMore(false);
     const now = Date.now();
     if (kept.current.scope !== context.scope) kept.current = { scope: context.scope, pages: new Map() };
     const cache = kept.current.pages;
@@ -48,14 +67,21 @@ export function WorkTab({ context, service }: Props) {
       selected.map(async (a) => {
         if (a.access !== "active") return { error: `Learning unavailable at ${a.name}` };
         try {
-          const page = await allWork(service, { scope: context.scope, academyId: a.id, signal: abort.signal });
-          if (!abort.signal.aborted) cache.set(a.id, page);
-          return { entry: { academy: { id: a.id, name: a.name }, page } };
+          // Load page 1 immediately instead of draining all pages serially before first paint.
+          const first = await service.list({ scope: context.scope, academyId: a.id, signal: abort.signal }, 1);
+          const entry: AcademyWorkState = {
+            academy: { id: a.id, name: a.name },
+            page: { assignments: first.assignments, exams: first.exams },
+            nextPage: 2,
+            hasMore: first.hasMore,
+          };
+          if (!abort.signal.aborted) cache.set(a.id, entry);
+          return { entry };
         } catch (e) {
           if (abort.signal.aborted) return {};
           if (lost(e)) cache.delete(a.id);
           const cached = cache.get(a.id);
-          return { entry: cached ? { academy: { id: a.id, name: a.name }, page: cached } : undefined, error: `Couldn’t load work for ${a.name}.` };
+          return { entry: cached, error: `Couldn’t load work for ${a.name}.` };
         }
       }),
     ).then((items) => {
@@ -68,6 +94,39 @@ export function WorkTab({ context, service }: Props) {
     return () => abort.abort();
   }, [service, context.scope, key, revision, context.refreshCount]);
   const current = result?.key === key ? result : null;
+  const hasMorePages = Boolean(current?.pages.some((p) => p.hasMore));
+  const loadMore = () => {
+    if (!current || loadingMore || !hasMorePages) return;
+    setLoadingMore(true);
+    const activeKey = key;
+    const scope = context.scope;
+    const abort = new AbortController();
+    void Promise.all(
+      current.pages.map(async (entry) => {
+        if (!entry.hasMore) return entry;
+        try {
+          const next = await service.list({ scope, academyId: entry.academy.id, signal: abort.signal }, entry.nextPage);
+          const merged = mergeWorkPage(entry.page, next);
+          const grew = merged.assignments.length + merged.exams.length > entry.page.assignments.length + entry.page.exams.length;
+          const updated: AcademyWorkState = {
+            academy: entry.academy,
+            page: merged,
+            nextPage: entry.nextPage + 1,
+            hasMore: next.hasMore && grew,
+          };
+          kept.current.pages.set(entry.academy.id, updated);
+          return updated;
+        } catch {
+          return entry;
+        }
+      }),
+    ).then((pages) => {
+      if (scope.isActive && kept.current.scope === scope) {
+        setResult((prev) => (prev && prev.key === activeKey ? { ...prev, pages } : prev));
+        setLoadingMore(false);
+      }
+    });
+  };
   const needle = query.trim().toLowerCase();
   const rows: Row[] = useMemo(() => {
     const base = sorted(current ? current.pages.flatMap(({ academy, page }) => workRows(academy, page, current.now, hour12)) : [], submitted, filter);
@@ -250,6 +309,16 @@ export function WorkTab({ context, service }: Props) {
                 </View>
               );
             })}
+            {hasMorePages ? (
+              <View style={s.group}>
+                <Button
+                  label={loadingMore ? "Loading…" : "Load more"}
+                  variant="secondary"
+                  disabled={loadingMore}
+                  onPress={loadMore}
+                />
+              </View>
+            ) : null}
             {!rows.length && !current.errors.length && (
               <>
                 <Text variant="section">

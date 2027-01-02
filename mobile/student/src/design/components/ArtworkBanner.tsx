@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 
@@ -134,7 +134,7 @@ export type ArtworkBannerProps = {
  * Academy and unit artwork banner using the primary-driven OKLCH gradient (`bg-from` -> `bg-to` at ~115°)
  * with real owner-approved Edra artwork and an automatic built-in fallback.
  */
-export function ArtworkBanner({
+export const ArtworkBanner = memo(function ArtworkBanner({
   artwork,
   color,
   imageUri,
@@ -149,7 +149,7 @@ export function ArtworkBanner({
 }: ArtworkBannerProps) {
   // Remembered per URI, so one broken URL never blocks a later valid one.
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
-  const resolved = resolveArtwork(artwork, color);
+  const resolved = useMemo(() => resolveArtwork(artwork, color), [artwork, color]);
   const remote = remoteArtworkUri(imageUri, failed);
 
   return (
@@ -193,7 +193,7 @@ export function ArtworkBanner({
       ) : null}
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {

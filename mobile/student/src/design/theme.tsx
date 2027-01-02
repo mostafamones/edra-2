@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AccessibilityInfo, useColorScheme } from "react-native";
-import { useFonts } from "expo-font";
 
 import {
   colorsForScheme,
@@ -9,7 +8,6 @@ import {
   type SemanticColors,
   type ThemePreference,
 } from "./tokens/colors.ts";
-import { FONT_FAMILIES } from "./tokens/typography.ts";
 
 export type ThemeContextValue = Readonly<{
   scheme: ColorScheme;
@@ -22,16 +20,6 @@ export type ThemeContextValue = Readonly<{
 }>;
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
-
-const BUNDLED_FONT_ASSETS = {
-  [FONT_FAMILIES.headingMedium]: require("../../assets/fonts/Poppins_500Medium.ttf"),
-  [FONT_FAMILIES.headingSemiBold]: require("../../assets/fonts/Poppins_600SemiBold.ttf"),
-  [FONT_FAMILIES.headingBold]: require("../../assets/fonts/Poppins_700Bold.ttf"),
-  [FONT_FAMILIES.bodyRegular]: require("../../assets/fonts/Figtree_400Regular.ttf"),
-  [FONT_FAMILIES.bodyMedium]: require("../../assets/fonts/Figtree_500Medium.ttf"),
-  [FONT_FAMILIES.bodySemiBold]: require("../../assets/fonts/Figtree_600SemiBold.ttf"),
-  [FONT_FAMILIES.bodyBold]: require("../../assets/fonts/Figtree_700Bold.ttf"),
-} as const;
 
 export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(false);
@@ -84,7 +72,8 @@ export function ThemeProvider({
   const [preference, setPreference] = useState<ThemePreference>(initialPreference);
   const reducedMotion = useReducedMotion();
   const boldText = useBoldText();
-  const [fontsLoaded] = useFonts(BUNDLED_FONT_ASSETS);
+  // Fonts are natively embedded via the `expo-font` config plugin in app.config.ts.
+  const fontsLoaded = true;
 
   const scheme = resolveColorScheme(preference, systemScheme);
   const colors = colorsForScheme(scheme);

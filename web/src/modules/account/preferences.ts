@@ -5,34 +5,45 @@ import { parseTimeFormat } from "./time-format";
 import { parseDesktopAlerts } from "./desktop-alerts";
 import { parseWeekStart, weekStartDay } from "./week-start";
 
-export const timeFormatKey = (userId: string) => ["account", "time-format", userId] as const;
-export function useTimeFormat() {
+export const profilePreferencesKey = (userId: string) => ["account", "profile-preferences", userId] as const;
+/** Shared profiles preference read (`time_format` + `week_start`) so pages mounting both hooks issue one query. */
+function useProfilePreferences() {
   const { user } = useAuth();
-  const query = useQuery({
-    queryKey: timeFormatKey(user?.id ?? "none"), enabled: !!user,
-    queryFn: async ({ signal }) => {
-      const { data, error } = await createClient().from("profiles").select("time_format").eq("id", user!.id).abortSignal(signal).single();
-      if (error) throw new Error(error.message);
-      return parseTimeFormat(data.time_format);
-    },
-  });
-  return { ...query, format: query.data ?? "24h", userId: user?.id };
+  return {
+    userId: user?.id,
+    query: useQuery({
+      queryKey: profilePreferencesKey(user?.id ?? "none"),
+      enabled: !!user,
+      staleTime: 5 * 60_000,
+      queryFn: async ({ signal }) => {
+        const { data, error } = await createClient()
+          .from("profiles")
+          .select("time_format, week_start")
+          .eq("id", user!.id)
+          .abortSignal(signal)
+          .single();
+        if (error) throw new Error(error.message);
+        return {
+          timeFormat: parseTimeFormat(data.time_format),
+          weekStart: parseWeekStart(data.week_start),
+        };
+      },
+    }),
+  };
 }
 
-export const weekStartKey = (userId: string) => ["account", "week-start", userId] as const;
+export const timeFormatKey = (userId: string) => profilePreferencesKey(userId);
+export function useTimeFormat() {
+  const { userId, query } = useProfilePreferences();
+  return { ...query, data: query.data?.timeFormat, format: query.data?.timeFormat ?? "24h", userId };
+}
+
+export const weekStartKey = (userId: string) => profilePreferencesKey(userId);
 /** The viewer's first day of the week; Sunday until it loads or for a signed-out viewer. */
 export function useWeekStart() {
-  const { user } = useAuth();
-  const query = useQuery({
-    queryKey: weekStartKey(user?.id ?? "none"), enabled: !!user, staleTime: 5 * 60_000,
-    queryFn: async ({ signal }) => {
-      const { data, error } = await createClient().from("profiles").select("week_start").eq("id", user!.id).abortSignal(signal).single();
-      if (error) throw new Error(error.message);
-      return parseWeekStart(data.week_start);
-    },
-  });
-  const value = query.data ?? "sunday";
-  return { ...query, value, day: weekStartDay(value), userId: user?.id };
+  const { userId, query } = useProfilePreferences();
+  const value = query.data?.weekStart ?? "sunday";
+  return { ...query, data: query.data?.weekStart, value, day: weekStartDay(value), userId };
 }
 
 export const desktopAlertsKey = (userId: string) => ["account", "desktop-alerts", userId] as const;

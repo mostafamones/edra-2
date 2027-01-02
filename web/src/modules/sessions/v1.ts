@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { StaffApiContext } from "@/lib/api/handler";
 import { apiError, apiJson, readJson, snakeKeys, type ApiErrorCode } from "@/lib/api/http";
 import { decodeCursor, MAX_PAGE_SIZE } from "./cursor";
-import { getSession, listLiveSessions, listSessionHistory, readSessionHistoryQuery, sessionAcademy } from "./data";
+import { getSessionSummary, listLiveSessions, listSessionHistory, readSessionHistoryQuery, sessionAcademy } from "./data";
 import { archiveSession, restoreSession } from "./actions.server";
 import { runStartSession } from "./start";
 import type { SessionDetail, SessionErrorCode } from "./types";
@@ -92,11 +92,11 @@ export async function startSessionResponse(context: StaffApiContext, request: Re
   const result = await runStartSession({ academyId, scheduleId: body.data.schedule_id, startKey: key }, context.authority);
   if (!result.ok) return apiError(context, START_CODES[result.code]);
   // Lifecycle is read after the start, so an auto-closed or archived original reports its current state.
-  const detail = await getSession(academyId, result.sessionId, context.authority);
+  const detail = await getSessionSummary(academyId, result.sessionId, context.authority);
   if (!detail.ok) return readStatusError(context, detail.status);
   return apiJson(
     context,
-    { outcome: result.outcome, replayed: result.outcome === "replayed", session: sessionV1(detail.data) },
+    { outcome: result.outcome, replayed: result.outcome === "replayed", session: snakeKeys(detail.data) },
     result.outcome === "started" ? 201 : 200,
   );
 }

@@ -54,6 +54,7 @@ describe("withStudentApi parallel checks & security guards", () => {
     releaseQuota({ data: { allowed: true }, error: null });
     const response = await pending;
     expect(response.status).toBe(200);
+    expect(response.headers.get("server-timing")).toMatch(/^auth;dur=\d+\.\d, quota;dur=\d+\.\d, handler;dur=\d+\.\d, total;dur=\d+\.\d$/);
     expect(handler).toHaveBeenCalledTimes(1);
   });
 

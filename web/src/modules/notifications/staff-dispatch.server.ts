@@ -78,6 +78,21 @@ function serviceDb(): DispatchDb | null {
 
 const idle = (sender: StaffPushSender) => !sender.configured || (sender.providers !== undefined && sender.providers.length === 0);
 
+const MAX_OUTBOUND_CONCURRENCY = 6;
+
+async function mapBounded<T, R>(items: readonly T[], concurrency: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      results[idx] = await fn(items[idx]!);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 /** One leased batch. Returns how many deliveries were claimed (0 when idle or unconfigured). */
 export async function dispatchStaffNotifications(limit = 20, sender?: StaffPushSender, dbOverride?: DispatchDb | null): Promise<number> {
   const activeSender = sender ?? createStaffPushSenderFromEnv();
@@ -95,33 +110,48 @@ export async function dispatchStaffNotifications(limit = 20, sender?: StaffPushS
   } catch {
     return 0;
   }
+  if (batch.length === 0) return 0;
 
-  await Promise.all(batch.map(async (entry) => {
+  const outcomes = await mapBounded(batch, MAX_OUTBOUND_CONCURRENCY, async (entry) => {
     let result: StudentPushOutcome;
     try {
       result = await activeSender.send(staffPushMessage(entry));
     } catch {
       result = { outcome: "failed", status: null, retryAfter: null };
     }
+    return {
+      delivery_id: entry.deliveryId,
+      outcome: result.outcome,
+      status: result.status,
+      retry_after: result.retryAfter,
+    };
+  });
+  const batched = await db.rpc("complete_staff_notification_deliveries_batch", { p_results: outcomes })
+    .then((r) => r, () => ({ data: null, error: true }));
+  if (!batched.error && typeof batched.data === "number") return batch.length;
+
+  await Promise.all(outcomes.map((item) =>
     // A lost report leaves the lease to expire; the next run retries within the attempt limit.
-    await db.rpc("complete_staff_notification_delivery", {
-      p_delivery_id: entry.deliveryId,
-      p_outcome: result.outcome,
-      p_status: result.status,
-      p_retry_after: result.retryAfter,
-    }).then(() => undefined, () => undefined);
-  }));
+    db.rpc("complete_staff_notification_delivery", {
+      p_delivery_id: item.delivery_id,
+      p_outcome: item.outcome,
+      p_status: item.status,
+      p_retry_after: item.retry_after,
+    }).then(() => undefined, () => undefined),
+  ));
 
   return batch.length;
 }
 
-/** Scheduled and post-command entry: up to `rounds` full batches. */
+/** Scheduled and post-command entry: up to `rounds` full batches, reusing one service client. */
 export async function runStaffNotificationDispatch(rounds = 5, limit = 20, sender?: StaffPushSender, dbOverride?: DispatchDb | null) {
   const activeSender = sender ?? createStaffPushSenderFromEnv();
   if (idle(activeSender)) return 0;
+  const db = dbOverride === undefined ? serviceDb() : dbOverride;
+  if (!db) return 0;
   let claimed = 0;
   for (let round = 0; round < rounds; round++) {
-    const count = await dispatchStaffNotifications(limit, activeSender, dbOverride);
+    const count = await dispatchStaffNotifications(limit, activeSender, db);
     claimed += count;
     if (count < limit) break;
   }

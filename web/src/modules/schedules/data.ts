@@ -65,7 +65,15 @@ export type StartableSchedulePage = {
 
 export type ScheduleArchiveFilter = "active" | "archived" | "all";
 export const SCHEDULE_ARCHIVE_FILTERS = ["active", "archived", "all"] as const satisfies readonly ScheduleArchiveFilter[];
-export type ScheduleQuery = { academyId: string; search?: string | null; limit?: number | null; offset?: number | null; archive?: ScheduleArchiveFilter | null };
+export type ScheduleQuery = {
+  academyId: string;
+  search?: string | null;
+  limit?: number | null;
+  offset?: number | null;
+  archive?: ScheduleArchiveFilter | null;
+  /** When false (e.g. global search), skips fetching slots, dated meetings, and occurrence names. */
+  includeDetails?: boolean;
+};
 export type ScheduleReadResult<T> = { ok: true; data: T } | { ok: false; status: 400 | 403 | 500 };
 
 /** Escapes LIKE wildcards so search text matches literally. */
@@ -108,27 +116,43 @@ export async function listStartableSchedules(query: ScheduleQuery, authority?: A
     const listed = await schedulesQuery.order("title").order("id").range(offset, offset + limit);
     if (listed.error) return { ok: false, status: 500 };
     const rows = listed.data.slice(0, limit);
+    if (rows.length === 0) {
+      return {
+        ok: true,
+        data: { ...empty, academicYear: { id: year.data.id, startYear: year.data.start_year }, schedules: [], nextOffset: null },
+      };
+    }
     const ids = rows.map((row) => row.id);
     const groupIds = [...new Set(rows.flatMap((row) => (row.group_id ? [row.group_id] : [])))];
+    const includeDetails = query.includeDetails !== false;
 
-    const [slots, meetings, names, groups, live] = await Promise.all([
-      fetchAllPages<{ id: string; schedule_id: string; weekday: number; starts_at: string; ends_at: string }>((from, to) =>
-        db.from("schedule_slots").select("id,schedule_id,weekday,starts_at,ends_at").eq("academy_id", query.academyId)
-          .in("schedule_id", ids).order("weekday").order("starts_at").order("id").range(from, to)),
-      fetchAllPages<{ id: string; schedule_id: string; occurs_on: string; starts_at: string; ends_at: string }>((from, to) =>
-        db.from("schedule_sessions").select("id,schedule_id,occurs_on,starts_at,ends_at").eq("academy_id", query.academyId)
-          .in("schedule_id", ids).order("occurs_on").order("starts_at").order("id").range(from, to)),
-      fetchAllPages<{ schedule_id: string; occurs_on: string; name: string }>((from, to) =>
-        db.from("schedule_occurrence_names").select("schedule_id,occurs_on,name").eq("academy_id", query.academyId)
-          .in("schedule_id", ids).order("schedule_id").order("occurs_on").range(from, to)),
+    const [slots, meetings, names, groups, live, levels, tracks] = await Promise.all([
+      includeDetails
+        ? fetchAllPages<{ id: string; schedule_id: string; weekday: number; starts_at: string; ends_at: string }>((from, to) =>
+            db.from("schedule_slots").select("id,schedule_id,weekday,starts_at,ends_at").eq("academy_id", query.academyId)
+              .in("schedule_id", ids).order("weekday").order("starts_at").order("id").range(from, to))
+        : Promise.resolve([]),
+      includeDetails
+        ? fetchAllPages<{ id: string; schedule_id: string; occurs_on: string; starts_at: string; ends_at: string }>((from, to) =>
+            db.from("schedule_sessions").select("id,schedule_id,occurs_on,starts_at,ends_at").eq("academy_id", query.academyId)
+              .in("schedule_id", ids).order("occurs_on").order("starts_at").order("id").range(from, to))
+        : Promise.resolve([]),
+      includeDetails
+        ? fetchAllPages<{ schedule_id: string; occurs_on: string; name: string }>((from, to) =>
+            db.from("schedule_occurrence_names").select("schedule_id,occurs_on,name").eq("academy_id", query.academyId)
+              .in("schedule_id", ids).order("schedule_id").order("occurs_on").range(from, to))
+        : Promise.resolve([]),
       groupIds.length
         ? db.from("groups").select("id,name,level_id,track_id").eq("academy_id", query.academyId).in("id", groupIds)
         : Promise.resolve({ data: [], error: null }),
       // Live and not yet past its automatic close (reads report an expired session as ended).
       db.from("sessions").select("id,schedule_id").eq("academy_id", query.academyId).in("schedule_id", ids)
         .eq("state", "live").is("archived_at", null).gt("auto_end_at", now.toISOString()),
+      // Fetch tiny academy-wide level/track lookup tables in parallel to eliminate a trailing serial network wave.
+      db.from("global_levels").select("id,name"),
+      db.from("academy_tracks").select("id,name").eq("academy_id", query.academyId),
     ]);
-    if (groups.error || live.error) return { ok: false, status: 500 };
+    if (groups.error || live.error || levels.error || tracks.error) return { ok: false, status: 500 };
     const groupById = new Map((groups.data ?? []).map((group) => [group.id, group]));
 
     // A group schedule's level and track come from its group.
@@ -138,15 +162,6 @@ export async function listStartableSchedules(query: ScheduleQuery, authority?: A
         ? { levelId: group?.level_id ?? null, trackId: group?.track_id ?? null }
         : { levelId: row.level_id, trackId: row.track_id };
     });
-    const levelIds = [...new Set(placement.flatMap((p) => (p.levelId ? [p.levelId] : [])))];
-    const trackIds = [...new Set(placement.flatMap((p) => (p.trackId ? [p.trackId] : [])))];
-    const [levels, tracks] = await Promise.all([
-      levelIds.length ? db.from("global_levels").select("id,name").in("id", levelIds) : Promise.resolve({ data: [], error: null }),
-      trackIds.length
-        ? db.from("academy_tracks").select("id,name").eq("academy_id", query.academyId).in("id", trackIds)
-        : Promise.resolve({ data: [], error: null }),
-    ]);
-    if (levels.error || tracks.error) return { ok: false, status: 500 };
     const levelNames = new Map((levels.data ?? []).map((level) => [level.id, level.name]));
     const trackNames = new Map((tracks.data ?? []).map((track) => [track.id, track.name]));
     const liveBySchedule = new Map((live.data ?? []).map((session) => [session.schedule_id, session.id]));

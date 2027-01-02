@@ -79,7 +79,7 @@ export function StudentSheet({
   const physical = student?.participationType === "in_person";
   const learning = useQuery({ ...studentLearningOptions(academyId, recordId, 0, student ? studentPlacement(student) : ""), enabled: active && Boolean(student), refetchOnMount });
   const attendance = useQuery({ ...studentAttendanceOptions(academyId, student?.academicYearId ?? "", recordId), enabled: active && physical, refetchOnMount });
-  const assessments = useQuery({ ...studentAssessmentOptions(academyId, recordId), enabled: active && Boolean(student), refetchOnMount });
+  const assessments = useQuery({ ...studentAssessmentOptions(academyId, recordId), enabled: active, refetchOnMount });
   const structure = useQuery({ queryKey: structureQueryKey(academyId), queryFn: () => loadStructure(academyId), enabled: active, refetchOnMount });
   // Hold the overview until every section has its first data, so the cards rise in together instead of landing one by one.
   const overviewReady = Boolean(student) && !learning.isPending && !assessments.isPending && !(physical && attendance.isPending) && !structure.isPending;

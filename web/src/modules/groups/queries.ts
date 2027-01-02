@@ -149,6 +149,24 @@ export type GroupDependencies = {
  */
 export async function loadGroupDependencies(academyId: string): Promise<GroupDependencies> {
   const db = createClient();
+  const aggregated = await db.rpc("get_group_dependencies", { p_academy_id: academyId });
+  if (!aggregated.error && aggregated.data && typeof aggregated.data === "object") {
+    const payload = aggregated.data as {
+      scheduled_group_ids?: string[];
+      student_groups?: Array<{ group_id: string; active_count: number }>;
+    };
+    const activeStudentCounts = new Map<string, number>();
+    const studentGroupIds = new Set<string>();
+    for (const row of payload.student_groups ?? []) {
+      studentGroupIds.add(row.group_id);
+      if (row.active_count > 0) activeStudentCounts.set(row.group_id, row.active_count);
+    }
+    return {
+      scheduledGroupIds: new Set(payload.scheduled_group_ids ?? []),
+      studentGroupIds,
+      activeStudentCounts,
+    };
+  }
   const [schedules, students] = await Promise.all([
     fetchAllPages<{ group_id: string | null; id: string }>((from, to) =>
       db.from("schedules").select("id,group_id").eq("academy_id", academyId)

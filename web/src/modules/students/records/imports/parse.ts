@@ -6,6 +6,7 @@ import type { ImportFormat, ParseResult } from "./types";
  * aborts (the file, format, or academy changed), so a stale parse never reports back.
  */
 export function parseInWorker(file: File, format: ImportFormat, sheet: string | null, signal: AbortSignal): Promise<ParseResult | null> {
+  if (import.meta.env.SSR) return Promise.resolve(null);
   if (file.size > IMPORT_LIMITS.fileBytes) {
     return Promise.resolve({ ok: false, error: { code: "too_large", message: `The file is larger than ${IMPORT_LIMITS.fileBytes / 1024 / 1024} MiB. Split it into smaller files.` } });
   }

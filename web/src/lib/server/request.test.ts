@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { cookies, headers, collectResponseCookies, requestCache, runWithRequestContext } from './request'
+import { cookies, headers, collectResponseCookies, requestCache, runWithRequestContext, tryRequestCache } from './request'
 it('isolates concurrent cookies and memoized tenant data', async () => {
   let calls = 0; const cached = requestCache((key: string) => `${key}:${++calls}`)
   const run = (name: string) => runWithRequestContext(new Request('http://localhost/', { headers: { cookie: `tenant=${name}` } }), async () => {
@@ -22,4 +22,16 @@ it('scopes nested contexts and caches object keys by identity', () => {
     expect(cached(key)).toBe(first)
   })
   expect(() => cached(key)).toThrow('Request context is unavailable')
+})
+
+it('tryRequestCache deduplicates inside a request and calls through uncached outside one', () => {
+  let calls = 0
+  const cached = tryRequestCache((key: string) => `${key}:${++calls}`)
+  expect(cached('k')).toBe('k:1')
+  expect(cached('k')).toBe('k:2')
+  runWithRequestContext(new Request('http://localhost/'), () => {
+    expect(cached('k')).toBe('k:3')
+    expect(cached('k')).toBe('k:3')
+  })
+  expect(cached('k')).toBe('k:4')
 })

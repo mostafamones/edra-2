@@ -1,6 +1,7 @@
 import "@tanstack/react-start/server-only";
 
 import { cookies } from "@/lib/server/request";
+import { tryRequestCache } from "@/lib/server/try-request-cache";
 import { redirect } from "@/lib/navigation";
 
 import { cachedSupabaseJwks } from "../../lib/supabase/jwks";
@@ -18,12 +19,12 @@ export { isStaffInviteToken } from "./link";
  * Whether the signed-in account belongs to any academy as staff, suspended memberships included.
  * Staff accounts never use the student portal; callers send them to the staff platform.
  */
-export async function isStaffAccount(): Promise<boolean> {
+export const isStaffAccount = tryRequestCache(async function isStaffAccount(): Promise<boolean> {
   const { data, error } = await (await createClient()).rpc("is_staff_account");
   if (error?.code === "EDRA_SESSION_INACTIVE") redirect("/auth/session-ended");
   if (error) throw error;
   return data === true;
-}
+});
 
 /** Read-only preview of the pending invitation for the signed-in account. Never consumes it. */
 export async function getStaffJoinState(): Promise<StaffJoinState> {

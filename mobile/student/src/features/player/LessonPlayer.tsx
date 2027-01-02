@@ -1,5 +1,5 @@
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AccessibilityInfo, ActivityIndicator, Animated, AppState, Image, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -408,8 +408,8 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
                   },
                 ]}
               >
-                <SeekBar
-                  position={model.position}
+                <PlayerSeekBar
+                  model={model}
                   duration={duration}
                   onScrubChange={(active) => {
                     setScrubbing(active);
@@ -457,9 +457,7 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
                       }}
                     />
                   </View>
-                  <Text variant="caption" style={styles.time} accessibilityElementsHidden importantForAccessibility="no">
-                    {`${formatTime(model.position)} / ${formatTime(duration)}`}
-                  </Text>
+                  <PlayerTimestamp model={model} duration={duration} />
                   <View style={styles.spacer} />
                   <Pressable
                     onPress={() => {
@@ -555,6 +553,30 @@ function PlayerBody<T>(props: LessonPlayerProps<T>) {
         </View>
       ) : null}
     </View>
+  );
+}
+
+function PlayerSeekBar({
+  model,
+  duration,
+  onScrubChange,
+  onSeek,
+}: {
+  model: PlayerModel;
+  duration: number | null;
+  onScrubChange: (active: boolean) => void;
+  onSeek: (seconds: number) => void;
+}) {
+  const position = useSyncExternalStore(model.subscribePosition, () => model.position);
+  return <SeekBar position={position} duration={duration} onScrubChange={onScrubChange} onSeek={onSeek} />;
+}
+
+function PlayerTimestamp({ model, duration }: { model: PlayerModel; duration: number | null }) {
+  const position = useSyncExternalStore(model.subscribePosition, () => model.position);
+  return (
+    <Text variant="caption" style={styles.time} accessibilityElementsHidden importantForAccessibility="no">
+      {`${formatTime(position)} / ${formatTime(duration)}`}
+    </Text>
   );
 }
 

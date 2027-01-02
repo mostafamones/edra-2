@@ -5,6 +5,7 @@ import { publicEnv } from "@/lib/env/public";
 import type { Database } from "@/lib/supabase/database.types";
 
 
+import { cachedSupabaseJwks } from "../../../lib/supabase/jwks";
 import { createClient } from "../../../lib/supabase/server";
 import { isAcademyProfileEditor } from "../roles";
 import { resolveStaffAcademy } from "../server";
@@ -32,8 +33,8 @@ export async function saveAcademyProfile(academySlug: string, expectedUpdatedAt:
 
   let result: AcademyProfileResult;
   try {
-    const db = await createClient();
-    const { data: auth } = await db.auth.getClaims();
+    const [db, jwks] = await Promise.all([createClient(), cachedSupabaseJwks()]);
+    const { data: auth } = await db.auth.getClaims(undefined, jwks ? { jwks } : undefined);
     if (!auth?.claims) return { ok: false, code: "sessionExpired" };
     const academy = await resolveStaffAcademy(academySlug);
     // A stale client role grants nothing; RLS enforces the same rule below.
@@ -80,8 +81,8 @@ export type DeleteAcademyResult = { ok: true } | { ok: false; code: "sessionExpi
 export async function deleteAcademy(academySlug: string, confirmName: string): Promise<DeleteAcademyResult> {
   if (typeof academySlug !== "string" || typeof confirmName !== "string") return { ok: false, code: "deleteFailed" };
   try {
-    const db = await createClient();
-    const { data: auth } = await db.auth.getClaims();
+    const [db, jwks] = await Promise.all([createClient(), cachedSupabaseJwks()]);
+    const { data: auth } = await db.auth.getClaims(undefined, jwks ? { jwks } : undefined);
     if (!auth?.claims) return { ok: false, code: "sessionExpired" };
     const academy = await resolveStaffAcademy(academySlug);
     if (!academy || academy.role !== "owner") return { ok: false, code: "forbidden" };

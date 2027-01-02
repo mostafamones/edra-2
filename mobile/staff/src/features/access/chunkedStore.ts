@@ -37,13 +37,12 @@ export function chunkedSecureStorage(items: SecureItems) {
     async getItem(key: string): Promise<string | null> {
       const manifest = await manifestOf(key)
       if (!manifest) return null
-      let value = ''
-      for (let i = 0; i < manifest.count; i++) {
-        const chunk = await items.getItemAsync(chunkKey(key, manifest.generation, i))
-        if (chunk === null) return null
-        value += chunk
-      }
-      return value
+      if (manifest.count === 0) return ''
+      const chunks = await Promise.all(
+        Array.from({ length: manifest.count }, (_, i) => items.getItemAsync(chunkKey(key, manifest.generation, i))),
+      )
+      if (chunks.some((chunk) => chunk === null)) return null
+      return chunks.join('')
     },
 
     async setItem(key: string, value: string): Promise<void> {

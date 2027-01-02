@@ -4,6 +4,7 @@ import "@tanstack/react-start/server-only";
 import { createClient as createTokenClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "./database.types";
+import { tryRequestCache } from "@/lib/server/try-request-cache";
 import { cachedSupabaseJwks } from "./jwks";
 import { createClient } from "./server";
 import { isPhoneCodeSession } from "./session-grade";
@@ -17,14 +18,14 @@ export type Db = SupabaseClient<Database>;
  */
 export type Authority = { db: Db; userId: string };
 
-/** The signed-in user from the request's auth cookies, or null. */
-export async function cookieAuthority(): Promise<Authority | null> {
+/** The signed-in user from the request's auth cookies, or null. Memoized per request. */
+export const cookieAuthority = tryRequestCache(async function cookieAuthority(): Promise<Authority | null> {
   const [db, jwks] = await Promise.all([createClient(), cachedSupabaseJwks()]);
   const { data } = await db.auth.getClaims(undefined, jwks ? { jwks } : undefined);
   const userId = data?.claims?.sub;
   if (!userId || isPhoneCodeSession(data.claims)) return null;
   return { db: db as unknown as Db, userId };
-}
+});
 
 /**
  * The user a Supabase access token belongs to, or null when it is invalid or expired. The token is

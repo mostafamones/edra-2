@@ -112,30 +112,30 @@ function SignedInShell({ auth, scope, client, live, selection, services, chrome,
   useSyncExternalStore(profile.subscribe, () => profile.version)
 
   useEffect(() => void academies.load(), [academies])
-  useEffect(() => void profile.load(), [profile])
-  // The account (names, phone, preferences) and this device's push registration; the permission is only checked here.
+  // Load account once (hydrating `profile` without a duplicate `/api/v1/me` call) and check push permission.
   useEffect(() => {
     nativePush.configure()
-    void shell.account.load()
+    void shell.loadAccountAndProfile()
     void shell.refreshPush()
     return () => shell.push?.dispose()
   }, [shell])
   // The bell's unread count follows the selected academy and refreshes on foreground.
   const [notifications] = useState(() => new NotificationsModel({ api: client, scope, isCurrent: academies.isCurrent, onUnauthenticated: () => auth.signOutFrom(scope) }))
   useEffect(() => void notifications.refresh(academies.context), [notifications, academies.context])
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (next) => next === 'active' && void notifications.refresh())
-    return () => subscription.remove()
-  }, [notifications])
-  // Revalidate access whenever the app becomes active again (SwiftUI scenePhase `.active`).
+  // Revalidate access, notifications and announcements once when the app returns to the foreground.
+  const announcementEntryRef = useRef<AnnouncementEntryModel | null>(null)
   useEffect(() => {
     let last = AppState.currentState
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active' && last !== 'active') void shell.foreground()
+      if (next === 'active' && last !== 'active') {
+        void shell.foreground()
+        void notifications.refresh()
+        void announcementEntryRef.current?.refresh()
+      }
       last = next
     })
     return () => subscription.remove()
-  }, [shell])
+  }, [shell, notifications])
 
   const selected = academies.selected
   const context = academies.context
@@ -165,18 +165,15 @@ function SignedInShell({ auth, scope, client, live, selection, services, chrome,
   const pendingAfterAnnouncementRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
+    announcementEntryRef.current = announcementEntry
     setAnnouncementPresentation(null)
     pendingAfterAnnouncementRef.current = null
     if (!announcementEntry) return
     void announcementEntry.refresh()
-    return () => announcementEntry.close()
-  }, [announcementEntry])
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') void announcementEntry?.refresh()
-    })
-    return () => subscription.remove()
+    return () => {
+      announcementEntryRef.current = null
+      announcementEntry.close()
+    }
   }, [announcementEntry])
 
   const openAnnouncements = (initialBox: Box, prefill?: { target: Target; records: AnnouncementRecord[] }) => {

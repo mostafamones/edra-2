@@ -105,6 +105,17 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
   const pendingRecordAfterDetails = useRef<ConcernRecord | null>(null)
   const widths = useRef(new Map<string, number>())
   const [, setMeasured] = useState(0)
+  const measureFrame = useRef<number | null>(null)
+  const scheduleMeasure = () => {
+    if (measureFrame.current !== null) return
+    measureFrame.current = requestAnimationFrame(() => {
+      measureFrame.current = null
+      setMeasured((n) => n + 1)
+    })
+  }
+  useEffect(() => () => {
+    if (measureFrame.current !== null) cancelAnimationFrame(measureFrame.current)
+  }, [])
   // Own sends spring in from the composer; once acknowledged, a tick shows beside the bubble and fades out.
   const arriving = useRef(new Set<string>())
   const outgoingId = useRef<string | null>(null)
@@ -323,7 +334,7 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
     return {
       message: m, own, group, layout, radii, nameOf, people, userId, readers: portraits.get(m.id) ?? [], canReply: !settled && !m.deletedAt,
       playback, model, platform,
-      onMeasure: (w: number) => { if (Math.abs((widths.current.get(m.id) ?? 0) - w) > 0.5) { widths.current.set(m.id, w); setMeasured((n) => n + 1) } },
+      onMeasure: (w: number) => { if (Math.abs((widths.current.get(m.id) ?? 0) - w) > 0.5) { widths.current.set(m.id, w); scheduleMeasure() } },
       onReply: () => { setEditing(null); setReplyTo(m) }, onReaders: () => setActivity(m.id),
       onOpen: openAttachment, onOpenRecord: onOpenRecord ? openRecordFromThread : undefined, onNotice: setNotice,
     }
@@ -471,7 +482,7 @@ export function ConversationView({ model, title: initialTitle, direct: initialDi
               <View style={[styles.pending, { marginTop: outgoingLayout.gap === 'small' ? 3 : outgoingLayout.gap === 'large' ? 12 : 4 }]}>
                 <View style={[styles.bubbleLine, styles.ownRow]}>
                 {(model.sending || !!draftVoice) && <SendStatus />}
-                <View onLayout={(e) => { const w = e.nativeEvent.layout.width; if (Math.abs((widths.current.get(pendingKey) ?? 0) - w) > 0.5) { widths.current.set(pendingKey, w); setMeasured((n) => n + 1) } }}
+                <View onLayout={(e) => { const w = e.nativeEvent.layout.width; if (Math.abs((widths.current.get(pendingKey) ?? 0) - w) > 0.5) { widths.current.set(pendingKey, w); scheduleMeasure() } }}
                   style={[styles.bubble, cornerRadii(true, outgoingLayout.joinsPrevious, false, widths.current.get(pendingKey) ?? 0,
                     messages.at(-1) ? widths.current.get(messages.at(-1)!.id) ?? null : null, null),
                     (pendingRecords.length > 0 || pendingFiles.length > 0 || !!pendingReply) && styles.insetBubble,

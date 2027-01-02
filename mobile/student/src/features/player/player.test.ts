@@ -1572,3 +1572,44 @@ test("stream surface preserves resumed position >0, autoplay with saved speed, a
     assert.deepEqual(player.playingChanges, [true]);
   }
 });
+
+test("timeUpdate notifies fine-grained position subscribers without triggering coarse screen re-renders", async () => {
+  const service = new ScriptedService();
+  service.authorizations = [ok(streamMaterial(at(15 * 60_000)))];
+  service.sessions = [ok(trackedSession(SESSION, 0, 600))];
+  const clock = new ManualClock();
+  const scope = new AccountScope("student");
+  const model = new PlayerModel({
+    service,
+    scope,
+    item: { academyId: ACADEMY, lessonId: LESSON, itemId: ITEM, title: "Motion" },
+    preferences: new PlaybackPreferences(),
+    clock,
+  });
+  model.start();
+  await clock.advance(0);
+  const source = model.source!;
+  model.sourceReady(source.key);
+  model.playingChanged(true);
+
+  let coarseCount = 0;
+  let positionCount = 0;
+  model.subscribe(() => {
+    coarseCount += 1;
+  });
+  model.subscribePosition(() => {
+    positionCount += 1;
+  });
+
+  await clock.advance(500);
+  model.timeUpdate(0.5, true);
+  await clock.advance(500);
+  model.timeUpdate(1.0, true);
+  await clock.advance(500);
+  model.timeUpdate(1.5, true);
+
+  assert.equal(positionCount, 3);
+  assert.equal(coarseCount, 0);
+  assert.equal(model.position, 1.5);
+  scope.end();
+});

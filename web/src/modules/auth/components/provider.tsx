@@ -1,9 +1,10 @@
-import { Fragment, createContext, useContext, useEffect, useEffectEvent, useState } from "react";
+import { Fragment, createContext, useCallback, useContext, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { usePathname, useRouter } from "@/lib/navigation";
 import { useQuery } from "@tanstack/react-query";
 import type { Session, User } from "@supabase/supabase-js";
 
-import { academyQueryKeys, listUserAcademies, type AcademyEntry } from "@/modules/academies";
+import { academyQueryKeys } from "@/modules/academies/query-keys";
+import { listUserAcademies, type AcademyEntry } from "@/modules/academies/queries";
 import { purgeAssignmentDrafts } from "@/modules/assignments/browser";
 import { installExamSignOutCleanup, setExamJournalAccount } from "@/modules/exams/browser";
 import { clearBrowserQueryCache } from "@/lib/query-client";
@@ -192,29 +193,37 @@ export function AuthProvider({ children, initialPlatform, initialUserId }: { chi
   // eslint-disable-next-line react-hooks/exhaustive-deps -- Seeded once from SSR; subsequent identity transitions come from auth events.
   }, []);
 
-  const user = session?.user ?? (seeded && initialUserId ? ({ id: initialUserId } as User) : null);
+  const user = useMemo(
+    () => session?.user ?? (seeded && initialUserId ? ({ id: initialUserId } as User) : null),
+    [session?.user, seeded, initialUserId],
+  );
   const academiesQuery = useQuery({
     queryKey: academyQueryKeys.forUser(user?.id ?? ""),
     queryFn: () => listUserAcademies(user!.id),
     enabled: Boolean(user) && !ended,
     staleTime: 5 * 60_000,
   });
-  const academies = user ? academiesQuery.data ?? [] : [];
-  const activeAcademy =
-    academies.find((academy) => academy.id === preferredAcademyId) ?? academies[0] ?? null;
+  const academies = useMemo(() => (user ? academiesQuery.data ?? [] : []), [user, academiesQuery.data]);
+  const activeAcademy = useMemo(
+    () => academies.find((academy) => academy.id === preferredAcademyId) ?? academies[0] ?? null,
+    [academies, preferredAcademyId],
+  );
 
-  const setActiveAcademy = (academy: AcademyEntry) => {
+  const setActiveAcademy = useCallback((academy: AcademyEntry) => {
     if (!academies.some((entry) => entry.id === academy.id)) return;
     setPreferredAcademyId(academy.id);
     try { window.localStorage.setItem(LAST_ACADEMY_KEY, academy.id); } catch { /* Storage may be unavailable. */ }
-  };
+  }, [academies]);
 
-  const refreshAcademies = async (preferredId?: string) => {
-    const { data } = await academiesQuery.refetch();
+  const refetchAcademies = academiesQuery.refetch;
+  const retryAcademies = useCallback(() => { void refetchAcademies(); }, [refetchAcademies]);
+
+  const refreshAcademies = useCallback(async (preferredId?: string) => {
+    const { data } = await refetchAcademies();
     if (!preferredId || !data?.some((entry) => entry.id === preferredId)) return;
     setPreferredAcademyId(preferredId);
     try { window.localStorage.setItem(LAST_ACADEMY_KEY, preferredId); } catch { /* Storage may be unavailable. */ }
-  };
+  }, [refetchAcademies]);
 
   const academiesLoading = Boolean(user && academiesQuery.isPending);
   const isAppRoute = pathname === "/app" || pathname.startsWith("/app/") || (initialPlatform === "staff" && !/^(?:\/auth|\/onboarding|\/invite)(?:\/|$)/.test(pathname));
@@ -223,20 +232,22 @@ export function AuthProvider({ children, initialPlatform, initialUserId }: { chi
   const protectedSurface = isAppRoute || (initialPlatform === "student" && !/^(?:\/auth|\/invite)(?:\/|$)/.test(pathname));
   const waiting = (loading && isAppRoute) || (scopeChanging && protectedSurface);
 
+  const contextValue = useMemo<AuthContextValue>(() => ({
+    user,
+    session,
+    loading,
+    authError,
+    academies,
+    academiesLoading,
+    academiesError: academiesQuery.error,
+    retryAcademies,
+    refreshAcademies,
+    activeAcademy,
+    setActiveAcademy,
+  }), [user, session, loading, authError, academies, academiesLoading, academiesQuery.error, retryAcademies, refreshAcademies, activeAcademy, setActiveAcademy]);
+
   return (
-    <AuthContext.Provider value={{
-      user,
-      session,
-      loading,
-      authError,
-      academies,
-      academiesLoading,
-      academiesError: academiesQuery.error,
-      retryAcademies: () => { void academiesQuery.refetch(); },
-      refreshAcademies,
-      activeAcademy,
-      setActiveAcademy,
-    }}>
+    <AuthContext.Provider value={contextValue}>
       {ended && protectedSurface ? <SessionRecovery reason={ended} /> : waiting ? null : protectedSurface && loadError ? (
         <AuthLoadError message={loadError} onRetry={() => window.location.reload()} retrying={false} />
       ) : <Fragment key={browserScopeGeneration()}>{children}</Fragment>}
@@ -259,9 +270,10 @@ export function ScopedAcademyProvider({ academy, academies: initialAcademies, ch
   useEffect(() => {
     document.cookie = `${LAST_ACADEMY_SLUG_COOKIE}=${encodeURIComponent(academy.slug)}; path=/; max-age=31536000; samesite=lax`;
   }, [academy.slug]);
+  const scopedValue = useMemo<AuthContextValue>(() => ({ ...parent, academies, activeAcademy: academy }), [parent, academies, academy]);
   // This provider mounts only after server membership validation. Rendering it
   // with a key prevents local forms and in-flight features crossing URL scopes.
-  return <AuthContext.Provider key={`${parent.user?.id ?? "pending"}:${academy.id}`} value={{ ...parent, academies, activeAcademy: academy }}>
+  return <AuthContext.Provider key={`${parent.user?.id ?? "pending"}:${academy.id}`} value={scopedValue}>
     <MembershipGuard key={`${parent.user?.id ?? "pending"}:${academy.id}`} academy={academy} userId={parent.user?.id} role={academy.role}
       otherAcademies={academies.some((entry) => entry.id !== academy.id)}>{children}</MembershipGuard>
   </AuthContext.Provider>;

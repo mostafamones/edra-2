@@ -69,17 +69,22 @@ function setup(options: { remembered?: string | null } = {}) {
 }
 
 test('mount selects the remembered granted academy and loads every academy-scoped list for it', async () => {
-  const { shell, requests, writes } = setup({ remembered: 'b' })
+  const { shell, requests, writes, count } = setup({ remembered: 'b' })
   await shell.academies.load()
   await tick()
   assert.equal(shell.academies.selected?.id, 'b')
   assert.deepEqual(writes, ['b'])
   assert.ok(requests.includes('GET api/v1/academies/b/sessions'))
-  assert.ok(requests.some((r) => r.startsWith('GET api/v1/academies/b/schedules')))
-  assert.ok(requests.some((r) => r.startsWith('GET api/v1/academies/b/assignments')))
+  // Deduplicated startup: 1 timetable schedules fetch (directory loads lazily on Teaching > Schedules) and 1 active assignments fetch shared by Home.
+  assert.equal(count('GET api/v1/academies/b/schedules'), 1)
+  assert.equal(count('GET api/v1/academies/b/assignments'), 1)
   assert.equal(shell.sessions.state.kind, 'loaded')
   assert.equal(shell.assignments.state.status, 'loaded')
   assert.equal(shell.activeAssignments.state.status, 'loaded')
+  // Switching to Teaching > Schedules lazily loads the archived-inclusive directory.
+  shell.setTeachingView('schedules')
+  await tick()
+  assert.equal(count('GET api/v1/academies/b/schedules'), 2)
 })
 
 test("the Assessments tab's status filter leaves Home's active list alone", async () => {

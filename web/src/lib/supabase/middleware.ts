@@ -7,23 +7,28 @@ import { cachedSupabaseJwks } from './jwks'
 import { isPhoneCodeSession } from './session-grade'
 
 export async function updateSession(request: Request, descriptor?: RouteDescriptor) {
-  const jar = new Map(parseCookieHeader(request.headers.get('cookie') ?? '').map(({ name, value }) => [name, value ?? '']))
+  const cookieHeader = request.headers.get('cookie') ?? ''
+  const jar = cookieHeader ? new Map(parseCookieHeader(cookieHeader).map(({ name, value }) => [name, value ?? ''])) : new Map<string, string>()
   const responseHeaders = new Headers()
   const cookieOptions = authCookieOptions()
-  const supabase = createServerClient(publicEnv.supabaseUrl!, publicEnv.supabasePublishableKey!, {
-    cookieOptions,
-    cookies: {
-      getAll: () => Array.from(jar, ([name, value]) => ({ name, value })),
-      setAll(cookiesToSet, headers) {
-        for (const { name, value, options } of cookiesToSet) { jar.set(name, value); responseHeaders.append('set-cookie', serializeCookieHeader(name, value, options)) }
-        for (const [key, value] of Object.entries(headers)) responseHeaders.set(key, value)
-      },
-    },
-  })
-  const jwks = await cachedSupabaseJwks()
-  const { data } = await supabase.auth.getClaims(undefined, jwks ? { jwks } : undefined)
-  const user = data?.claims && !isPhoneCodeSession(data.claims) ? data.claims : null
   const url = new URL(request.url); const pathname = url.pathname
+  const isMachineApi = /^\/api\/(?:v1|webhooks)(?:\/|$)/.test(pathname)
+  let user: Record<string, unknown> | null = null
+  if (!isMachineApi) {
+    const supabase = createServerClient(publicEnv.supabaseUrl!, publicEnv.supabasePublishableKey!, {
+      cookieOptions,
+      cookies: {
+        getAll: () => Array.from(jar, ([name, value]) => ({ name, value })),
+        setAll(cookiesToSet, headers) {
+          for (const { name, value, options } of cookiesToSet) { jar.set(name, value); responseHeaders.append('set-cookie', serializeCookieHeader(name, value, options)) }
+          for (const [key, value] of Object.entries(headers)) responseHeaders.set(key, value)
+        },
+      },
+    })
+    const jwks = await cachedSupabaseJwks()
+    const { data } = await supabase.auth.getClaims(undefined, jwks ? { jwks } : undefined)
+    user = data?.claims && !isPhoneCodeSession(data.claims) ? data.claims : null
+  }
   const platform = descriptor?.platform === 'student' ? 'student' : 'staff'
   // The push service worker script must never redirect to sign-in (a redirected script fails registration/update).
   const commonPublic = /^(?:\/auth|\/invite|\/api|\/_serverFn|\/_build)(?:\/|$)|^\/notifications-sw\.js$/.test(pathname)
