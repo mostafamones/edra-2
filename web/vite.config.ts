@@ -1,7 +1,7 @@
 import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from "vite";
-import { readFile, readdir, rm } from "node:fs/promises";
+import { access, readFile, readdir, rm } from "node:fs/promises";
 import { createServer } from "node:net";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { validDevelopmentTunnelHost } from "./src/lib/routing/development.ts";
 
 const HUGEICONS_PKG = "@hugeicons/core-free-icons";
@@ -165,6 +165,144 @@ function devSkipNodeModulesSourcemapsPlugin(): Plugin {
 }
 
 /**
+ * Dev-only optimization: Vite dev does not tree-shake barrel files (`src/modules/<domain>/index.ts`,
+ * `shell.ts`, `sidebar.ts`, etc.), so importing one hook or helper from a cross-linked domain barrel
+ * forces the browser and SSR isolate to load hundreds of unrelated modules on every page refresh.
+ * For pure re-export barrels under `src/modules/`, rewrite named imports directly to their defining
+ * leaf module (like Next.js `optimizePackageImports`), invalidating cached barrel maps on HMR edits.
+ */
+function devOptimizeBarrelsPlugin(): Plugin {
+  let modulesRoot = "";
+  type BarrelEntry = { file: string; imported: string };
+  const barrelCache = new Map<string, Map<string, BarrelEntry> | null>();
+  const NAMED_IMPORT_RE = /(^|[\n;])([ \t]*)import\s*\{([^}]+)\}\s*from\s*(["'])([^"']+)\4\s*;?/g;
+  const PURE_REEXPORT_STMT_RE = /^export\s+(type\s+)?\{([^}]+)\}\s+from\s+["'](\.[^"']+)["']$/;
+
+  async function resolveLocalFile(fromFile: string, specifier: string): Promise<string | null> {
+    const base = resolve(dirname(fromFile), specifier);
+    const candidates = /\.[cm]?[jt]sx?$/.test(base)
+      ? [base]
+      : [`${base}.ts`, `${base}.tsx`, join(base, "index.ts"), join(base, "index.tsx")];
+    for (const candidate of candidates) {
+      try { await access(candidate); return candidate; } catch { /* Try next candidate. */ }
+    }
+    return null;
+  }
+
+  async function getBarrelMap(filePath: string, visiting = new Set<string>()): Promise<Map<string, BarrelEntry> | null> {
+    const clean = filePath.split("?", 1)[0];
+    if (!clean.startsWith(modulesRoot) || !/\.[cm]?tsx?$/.test(clean) || /\.(?:test|server)\.[^.]+$/.test(clean)) return null;
+    if (barrelCache.has(clean)) return barrelCache.get(clean)!;
+    if (visiting.has(clean)) return null;
+    visiting.add(clean);
+    let raw: string;
+    try { raw = await readFile(clean, "utf8"); } catch { barrelCache.set(clean, null); return null; }
+    const stripped = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").trim();
+    if (!stripped) { barrelCache.set(clean, null); return null; }
+    const stmts = stripped.split(";").map((s) => s.trim()).filter(Boolean);
+    if (!stmts.length) { barrelCache.set(clean, null); return null; }
+    const direct: Array<{ target: string; exported: string; imported: string }> = [];
+    for (const stmt of stmts) {
+      const m = stmt.match(PURE_REEXPORT_STMT_RE);
+      if (!m) { barrelCache.set(clean, null); return null; }
+      if (m[1]) continue; // Pure `export type { ... }` has no runtime exports.
+      const target = await resolveLocalFile(clean, m[3]);
+      if (!target) { barrelCache.set(clean, null); return null; }
+      for (const part of m[2].split(",")) {
+        const trimmed = part.trim();
+        if (!trimmed || trimmed.startsWith("type ")) continue;
+        const asMatch = trimmed.match(/^([A-Za-z0-9_$]+)\s+as\s+([A-Za-z0-9_$]+)$/);
+        if (asMatch) direct.push({ target, imported: asMatch[1], exported: asMatch[2] });
+        else if (/^[A-Za-z0-9_$]+$/.test(trimmed)) direct.push({ target, imported: trimmed, exported: trimmed });
+        else { barrelCache.set(clean, null); return null; }
+      }
+    }
+    const map = new Map<string, BarrelEntry>();
+    for (const item of direct) {
+      const nested = await getBarrelMap(item.target, visiting);
+      const leaf = nested?.get(item.imported);
+      map.set(item.exported, leaf ?? { file: item.target, imported: item.imported });
+    }
+    barrelCache.set(clean, map);
+    return map;
+  }
+
+  return {
+    name: "edra-dev-optimize-barrels",
+    apply: "serve",
+    configResolved(config) {
+      modulesRoot = join(config.root, "src/modules/");
+    },
+    configureServer(server) {
+      const invalidate = (file: string) => {
+        if (file.startsWith(modulesRoot)) barrelCache.clear();
+      };
+      server.watcher.on("change", invalidate);
+      server.watcher.on("add", invalidate);
+      server.watcher.on("unlink", invalidate);
+    },
+    async transform(code, id) {
+      const cleanId = id.split("?", 1)[0];
+      if (!cleanId.includes("/src/") || cleanId.includes("/node_modules/") || id.startsWith("\0")) return;
+      if (!code.includes("import") || (!code.includes("/modules/") && !code.includes("./") && !code.includes("../"))) return;
+      const matches = [...code.matchAll(NAMED_IMPORT_RE)];
+      if (!matches.length) return;
+      let changed = false;
+      let out = "";
+      let lastIndex = 0;
+      for (const match of matches) {
+        const [full, prefix, indent, specList, , specifier] = match;
+        const start = match.index!;
+        let replacement: string | null = null;
+        if (specifier.startsWith("@/modules/") || specifier.startsWith("./") || specifier.startsWith("../") || specifier.startsWith("/src/modules/")) {
+          const resolved = await this.resolve(specifier, cleanId, { skipSelf: true });
+          const targetId = resolved?.id;
+          if (targetId && !targetId.includes("?") && targetId.startsWith(modulesRoot)) {
+            const barrelMap = await getBarrelMap(targetId);
+            if (barrelMap && barrelMap.size > 0) {
+              const grouped = new Map<string, string[]>();
+              const fallback: string[] = [];
+              for (const rawSpec of specList.split(",")) {
+                const trimmed = rawSpec.trim();
+                if (!trimmed || trimmed.startsWith("type ")) continue;
+                const asMatch = trimmed.match(/^([A-Za-z0-9_$]+)\s+as\s+([A-Za-z0-9_$]+)$/);
+                const importedName = asMatch ? asMatch[1] : trimmed;
+                const localName = asMatch ? asMatch[2] : trimmed;
+                const entry = barrelMap.get(importedName);
+                if (entry) {
+                  const spec = entry.imported === localName ? localName : `${entry.imported} as ${localName}`;
+                  const list = grouped.get(entry.file);
+                  if (list) list.push(spec);
+                  else grouped.set(entry.file, [spec]);
+                } else {
+                  fallback.push(trimmed);
+                }
+              }
+              if (grouped.size > 0) {
+                const lines: string[] = [];
+                for (const [leafFile, specs] of grouped) {
+                  lines.push(`${indent}import { ${specs.join(", ")} } from ${JSON.stringify(leafFile)};`);
+                }
+                if (fallback.length) {
+                  lines.push(`${indent}import { ${fallback.join(", ")} } from ${JSON.stringify(specifier)};`);
+                }
+                replacement = `${prefix}${lines.join("\n")}`;
+              }
+            }
+          }
+        }
+        out += code.slice(lastIndex, start) + (replacement ?? full);
+        if (replacement !== null) changed = true;
+        lastIndex = start + full.length;
+      }
+      if (!changed) return;
+      out += code.slice(lastIndex);
+      return { code: out, map: null };
+    },
+  };
+}
+
+/**
  * Dev-only optimization: prime the Cloudflare SSR workerd isolate as soon as Vite starts
  * listening so the first browser request does not wait on cold SSR module loading.
  */
@@ -245,6 +383,7 @@ export default defineConfig(async ({ mode, command }) => {
       cloudflare({ viteEnvironment: { name: "ssr" } }),
       tanstackStart({ srcDirectory: "src", router: { routeFileIgnorePattern: "\\.test\\.[^.]+$" }, importProtection: { behavior: "error" } }),
       react(),
+      devOptimizeBarrelsPlugin(),
       {
         name: "include-tesseract-worker-map",
         enforce: "post",
