@@ -111,5 +111,95 @@ begin
   end if;
 end $$;
 
+\echo '=== EXPLAIN (ANALYZE, BUFFERS) @ 2,500 students: trigram ILIKE search with InitPlan RLS ==='
+explain (analyze, buffers)
+select id, full_name
+from public.annual_student_records
+where academy_id = 'b8111111-1111-4811-8111-111111111111'
+  and full_name ilike '%Unique Target%';
+
+\echo '=== EXPLAIN (ANALYZE, BUFFERS) @ 2,500 students: active directory page 1 ==='
+explain (analyze, buffers)
+select id, full_name, level_id
+from public.annual_student_records
+where academy_id = 'b8111111-1111-4811-8111-111111111111'
+  and academic_year_id = 'b7111111-1111-4711-8111-111111111111'
+  and archived_at is null
+order by full_name, id
+limit 50;
+
+\echo '=== EXPLAIN (ANALYZE, BUFFERS) @ 2,500 students: get_level_student_counts ==='
+explain (analyze, buffers)
+select public.get_level_student_counts(
+  'b8111111-1111-4811-8111-111111111111',
+  'b7111111-1111-4711-8111-111111111111',
+  array['preparatory-1', 'preparatory-2']
+);
+
+\echo '=== EXPLAIN (ANALYZE, BUFFERS) @ 2,500 students: get_group_dependencies ==='
+explain (analyze, buffers)
+select public.get_group_dependencies('b8111111-1111-4811-8111-111111111111');
+
+-- Expand to 10,000 synthetic students inside the same rolled-back transaction to measure scaling slope.
+reset role;
+with series as (
+  select g,
+         ('b4000000-0000-4000-8000-' || lpad(g::text, 12, '0'))::uuid as profile_id,
+         ('b3000000-0000-4000-8000-' || lpad(g::text, 12, '0'))::uuid as record_id
+  from generate_series(2501, 10000) g
+), ins_profiles as (
+  insert into public.academy_student_profiles (id, academy_id, created_by)
+  select profile_id, 'b8111111-1111-4811-8111-111111111111', 'b1111111-1111-4111-8111-111111111111'
+  from series
+)
+insert into public.annual_student_records (
+  id, academy_id, academic_year_id, academy_student_profile_id, full_name,
+  student_phone, parent_phone, level_id, primary_group_id, participation_type, created_by, archived_at
+)
+select
+  record_id,
+  'b8111111-1111-4811-8111-111111111111',
+  'b7111111-1111-4711-8111-111111111111',
+  profile_id,
+  'Synthetic Student ' || g,
+  '+2010' || lpad((70000000 + g)::text, 8, '0'),
+  '+2012' || lpad((70000000 + g)::text, 8, '0'),
+  case when g % 2 = 0 then 'preparatory-1' else 'preparatory-2' end,
+  case when g % 2 = 0 then 'b6111111-1111-4611-8111-111111111111'::uuid else null end,
+  'in_person',
+  'b1111111-1111-4111-8111-111111111111',
+  case when g % 50 = 0 then now() else null end
+from series;
+
+analyze public.annual_student_records;
+
+set local role authenticated;
+select set_config('request.jwt.claims', jsonb_build_object(
+  'sub', 'b1111111-1111-4111-8111-111111111111', 'role', 'authenticated',
+  'session_id', 'ba111111-1111-4111-8111-111111111111',
+  'amr', jsonb_build_array(jsonb_build_object('method', 'password', 'timestamp', 1)))::text, true);
+select set_config('edra.verified_session', '', true);
+select set_config('edra.verified_claims_raw', '', true);
+select edra_auth.check_request();
+
+\echo '=== EXPLAIN (ANALYZE, BUFFERS) @ 10,000 students: trigram ILIKE search with InitPlan RLS ==='
+explain (analyze, buffers)
+select id, full_name
+from public.annual_student_records
+where academy_id = 'b8111111-1111-4811-8111-111111111111'
+  and full_name ilike '%Unique Target%';
+
+\echo '=== EXPLAIN (ANALYZE, BUFFERS) @ 10,000 students: get_level_student_counts ==='
+explain (analyze, buffers)
+select public.get_level_student_counts(
+  'b8111111-1111-4811-8111-111111111111',
+  'b7111111-1111-4711-8111-111111111111',
+  array['preparatory-1', 'preparatory-2']
+);
+
+\echo '=== EXPLAIN (ANALYZE, BUFFERS) @ 10,000 students: get_group_dependencies ==='
+explain (analyze, buffers)
+select public.get_group_dependencies('b8111111-1111-4811-8111-111111111111');
+
 reset role;
 rollback;

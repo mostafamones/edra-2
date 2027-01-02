@@ -26,7 +26,13 @@ do $$ begin
     or has_function_privilege('authenticated', 'public.complete_student_notification_deliveries_batch(jsonb)', 'execute')
     or has_function_privilege('authenticated', 'public.complete_parent_message_attempts_batch(jsonb)', 'execute')
     or has_function_privilege('authenticated', 'public.record_parent_message_statuses_batch(jsonb)', 'execute')
-    or has_function_privilege('authenticated', 'public.check_pending_background_work()', 'execute') then
+    or has_function_privilege('authenticated', 'public.check_pending_background_work()', 'execute')
+    or not has_function_privilege('service_role', 'public.complete_notification_deliveries_batch(jsonb)', 'execute')
+    or not has_function_privilege('service_role', 'public.complete_staff_notification_deliveries_batch(jsonb)', 'execute')
+    or not has_function_privilege('service_role', 'public.complete_student_notification_deliveries_batch(jsonb)', 'execute')
+    or not has_function_privilege('service_role', 'public.complete_parent_message_attempts_batch(jsonb)', 'execute')
+    or not has_function_privilege('service_role', 'public.record_parent_message_statuses_batch(jsonb)', 'execute')
+    or not has_function_privilege('service_role', 'public.check_pending_background_work()', 'execute') then
     raise exception 'Phase 3/5 RPC grants are wrong';
   end if;
 end $$;
@@ -87,6 +93,58 @@ insert into public.academy_student_profiles (id, academy_id, created_by) values
 insert into public.annual_student_records (id, academy_id, academic_year_id, academy_student_profile_id, full_name, student_phone, parent_phone, level_id, track_id, participation_type, created_by, archived_at) values
   ('a3111111-1111-4311-8111-111111111111', 'a8111111-1111-4811-8111-111111111111', 'a7111111-1111-4711-8111-111111111111', 'a4111111-1111-4411-8111-111111111111', 'Active One', '+201088880001', '+201088880002', 'preparatory-1', 'a6111111-1111-4611-8111-111111111111', 'in_person', 'a1111111-1111-4111-8111-111111111111', null),
   ('a3111111-1111-4311-8111-111111111112', 'a8111111-1111-4811-8111-111111111111', 'a7111111-1111-4711-8111-111111111111', 'a4111111-1111-4411-8111-111111111112', 'Archived Two', '+201088880003', '+201088880004', 'preparatory-1', null, 'in_person', 'a1111111-1111-4111-8111-111111111111', now());
+
+-- Verify check_pending_background_work() catches expired parent_messages sending leases (without any queued row)
+-- and withdrawn announcements due for 5-minute purge (without any scheduled announcement).
+insert into public.parent_messages (
+  id, academy_id, academic_year_id, annual_student_record_id, kind, source_key,
+  event_at, content, recipient_phone, status, attempts, next_attempt_at, lease_until
+) values (
+  'a9111111-1111-4911-8111-111111111111',
+  'a8111111-1111-4811-8111-111111111111',
+  'a7111111-1111-4711-8111-111111111111',
+  'a3111111-1111-4311-8111-111111111111',
+  'absence',
+  'test-expired-lease-probe',
+  clock_timestamp() - interval '10 minutes',
+  '{"academy":"Batch Academy 1","student":"Active One"}'::jsonb,
+  '+201088880002',
+  'sending',
+  1,
+  clock_timestamp() - interval '10 minutes',
+  clock_timestamp() - interval '1 minute'
+);
+
+insert into public.announcements (
+  id, academy_id, academic_year_id, author_id, mode, delivery, title, body,
+  state, published_at, published_by, withdrawn_at, withdrawn_by
+) values (
+  'a9222222-2222-4922-8222-222222222222',
+  'a8111111-1111-4811-8111-111111111111',
+  'a7111111-1111-4711-8111-111111111111',
+  'a1111111-1111-4111-8111-111111111111',
+  'staff',
+  null,
+  'Withdrawn Purge Probe',
+  'Body',
+  'withdrawn',
+  clock_timestamp() - interval '15 minutes',
+  'a1111111-1111-4111-8111-111111111111',
+  clock_timestamp() - interval '6 minutes',
+  'a1111111-1111-4111-8111-111111111111'
+);
+
+do $$
+declare probe jsonb;
+begin
+  probe := public.check_pending_background_work();
+  if (probe->>'parent_messages')::boolean is not true then
+    raise exception 'check_pending_background_work missed expired parent_messages sending lease: %', probe;
+  end if;
+  if (probe->>'announcements')::boolean is not true then
+    raise exception 'check_pending_background_work missed withdrawn announcement due for purge: %', probe;
+  end if;
+end $$;
 
 grant usage on schema public, auth to authenticated, anon;
 set local role authenticated;

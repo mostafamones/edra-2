@@ -257,11 +257,13 @@ begin
           'progress', edra_private.content_lesson_progress(p.lesson_id, record_id, p.document),
           'blocker', (select jsonb_build_object('lessonId', b.blocker_id, 'title', b.blocker_title) from blockers b where b.lesson_id = p.lesson_id),
           'type', (select jsonb_build_object('id', t.id, 'name', t.name) from public.content_types t where t.id::text = p.document ->> 'typeId' and t.academy_id = p_academy_id),
+          'artworks', edra_private.curriculum_lesson_artworks(p_academy_id, p.lesson_id, p.path),
           'upcoming', null
         ) else jsonb_build_object(
           'id', p.lesson_id,
           'title', p.title,
           'path', p.path,
+          'artworks', edra_private.curriculum_lesson_artworks(p_academy_id, p.lesson_id, p.path),
           'upcoming', jsonb_build_object('scheduledFor', p.upcoming -> 'scheduledFor')
         ) end
         order by p.sort_key
@@ -337,6 +339,7 @@ end;
 $$;
 
 revoke all on function public.complete_notification_deliveries_batch(jsonb) from public, anon, authenticated;
+grant execute on function public.complete_notification_deliveries_batch(jsonb) to service_role;
 
 create or replace function public.complete_staff_notification_deliveries_batch(p_results jsonb)
 returns integer
@@ -363,6 +366,7 @@ end;
 $$;
 
 revoke all on function public.complete_staff_notification_deliveries_batch(jsonb) from public, anon, authenticated;
+grant execute on function public.complete_staff_notification_deliveries_batch(jsonb) to service_role;
 
 create or replace function public.complete_student_notification_deliveries_batch(p_results jsonb)
 returns integer
@@ -389,6 +393,7 @@ end;
 $$;
 
 revoke all on function public.complete_student_notification_deliveries_batch(jsonb) from public, anon, authenticated;
+grant execute on function public.complete_student_notification_deliveries_batch(jsonb) to service_role;
 
 create or replace function public.complete_parent_message_attempts_batch(p_results jsonb)
 returns integer
@@ -416,6 +421,7 @@ end;
 $$;
 
 revoke all on function public.complete_parent_message_attempts_batch(jsonb) from public, anon, authenticated;
+grant execute on function public.complete_parent_message_attempts_batch(jsonb) to service_role;
 
 create or replace function public.record_parent_message_statuses_batch(p_events jsonb)
 returns integer
@@ -445,8 +451,11 @@ end;
 $$;
 
 revoke all on function public.record_parent_message_statuses_batch(jsonb) from public, anon, authenticated;
+grant execute on function public.record_parent_message_statuses_batch(jsonb) to service_role;
 
 -- Single lightweight EXISTS probe for the 1-minute cron tick to skip empty worker queues.
+-- Covers due sends, retries, expired sending/delivery leases, withdrawn announcement purges,
+-- and held draft announcements whose linked record has been released.
 create or replace function public.check_pending_background_work()
 returns jsonb
 language sql
@@ -457,32 +466,53 @@ as $$
   select jsonb_build_object(
     'web_push', exists (
       select 1 from public.notification_deliveries
-      where state = 'pending' and next_attempt_at <= clock_timestamp()
-        and (leased_until is null or leased_until <= clock_timestamp())
+      where state = 'pending'
+        and next_attempt_at <= clock_timestamp()
+        and (lease_until is null or lease_until <= clock_timestamp())
     ),
     'staff_push', exists (
       select 1 from public.staff_notification_deliveries
-      where status in ('pending', 'leased') and next_attempt_at <= clock_timestamp()
-        and (leased_until is null or leased_until <= clock_timestamp())
+      where (status = 'pending' and next_attempt_at <= clock_timestamp())
+         or (status = 'leased' and leased_until <= clock_timestamp())
     ),
     'student_push', exists (
       select 1 from public.student_notification_deliveries
-      where status in ('pending', 'leased') and next_attempt_at <= clock_timestamp()
-        and (leased_until is null or leased_until <= clock_timestamp())
+      where ((status = 'pending' and next_attempt_at <= clock_timestamp())
+             or (status = 'leased' and leased_until <= clock_timestamp()))
+        and expires_at > clock_timestamp()
+        and attempts < 5
     ),
-    'announcements', exists (
-      select 1 from public.announcements
-      where state = 'scheduled' and scheduled_for <= clock_timestamp()
+    'announcements', (
+      exists (
+        select 1 from public.announcements
+        where state = 'scheduled' and scheduled_for <= clock_timestamp()
+      )
+      or exists (
+        select 1 from public.announcements
+        where state = 'withdrawn' and withdrawn_at <= clock_timestamp() - interval '5 minutes'
+      )
+      or exists (
+        select 1 from public.announcements
+        where state = 'draft'
+          and publish_on_id is not null
+          and edra_private.announcement_record_released(academy_id, publish_on_kind, publish_on_id)
+      )
     ),
-    'parent_messages', exists (
-      select 1 from public.parent_messages
-      where state = 'queued' and next_attempt_at <= clock_timestamp()
-        and (leased_until is null or leased_until <= clock_timestamp())
+    'parent_messages', (
+      exists (
+        select 1 from public.parent_messages
+        where status = 'queued' and next_attempt_at <= clock_timestamp()
+      )
+      or exists (
+        select 1 from public.parent_messages
+        where status = 'sending' and lease_until < clock_timestamp()
+      )
     )
   );
 $$;
 
 revoke all on function public.check_pending_background_work() from public, anon, authenticated;
+grant execute on function public.check_pending_background_work() to service_role;
 
 -- 8. Eliminate O(N^2) Realtime broadcast fan-out on multi-row concern_participants INSERTs ---------
 create or replace function edra_private.broadcast_concern_participants_inserted()

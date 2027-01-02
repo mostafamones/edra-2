@@ -204,6 +204,10 @@ begin
 end;
 $$;
 
+revoke all on function edra_auth.session_allowed() from public, anon, authenticated;
+revoke all on function edra_auth.check_request() from public;
+grant execute on function edra_auth.check_request() to anon, authenticated;
+
 -- 5. InitPlan-cacheable active academy membership helper + hot SELECT RLS policies ---------------
 create or replace function public.my_active_academy_ids()
 returns uuid[]
