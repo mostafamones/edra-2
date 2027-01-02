@@ -11,6 +11,23 @@ function setUp(tokens: string[] = Array(10).fill('t')) {
   return { fetch, scope, api: bindRequestPort(makeClient(new ScriptedAuth(tokens), fetch), scope) }
 }
 
+test('conditional session reads preserve the result and reuse the ETag on refresh', async () => {
+  const { fetch, api } = setUp()
+  assert.ok(api.getConditional)
+  const first = api.getConditional<{ revision: number }>('attendance', null)
+  await fetch.waitFor(1)
+  assert.equal(fetch.header(0, 'If-None-Match'), undefined)
+  fetch.respond(0, 200, '{"revision":3}', { ETag: '"v3"' })
+  const result = await first
+  assert.deepEqual(result, { ok: true, value: { kind: 'ok', value: { revision: 3 }, etag: '"v3"' } })
+  assert.ok(result.ok)
+  const refresh = api.getConditional('attendance', result.value.etag)
+  await fetch.waitFor(2)
+  assert.equal(fetch.header(1, 'If-None-Match'), '"v3"')
+  fetch.respond(1, 304, '', { ETag: '"v3"' })
+  assert.deepEqual(await refresh, { ok: true, value: { kind: 'notModified', etag: '"v3"' } })
+})
+
 test('structured failures keep status, code, request id, Retry-After and details', async () => {
   const { fetch, api } = setUp()
   const result = api.patch('api/v1/x', { a: 1 }, { idempotencyKey: 'k1', structuredErrors: true })
