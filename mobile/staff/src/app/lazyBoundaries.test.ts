@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { dirname, relative, resolve } from 'node:path'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { test } from 'node:test'
 
 // Deferred destinations stay deferred only while nothing loaded at launch imports them statically. Metro evaluates a
@@ -87,9 +87,9 @@ test('no deferred screen is reachable from App.tsx through static imports', () =
 
 test('the graph walk sees static imports and ignores type-only and dynamic ones', () => {
   const file = resolve(SRC, 'app/EdraApp.tsx')
-  const edges = staticEdges(file).map((path) => relative(SRC, path))
+  const edges = staticEdges(file).map((path) => relative(SRC, path).split(sep).join('/'))
   assert.ok(edges.includes('app/screens.ts'))
   assert.ok(edges.includes('features/access/platform.ios.ts') && edges.includes('features/access/platform.ts'), 'platform variants are followed')
   assert.ok(!edges.includes('features/teaching/TeachingPage.tsx'), 'type-only imports are erased')
-  assert.ok(!staticEdges(SCREENS).some((path) => path.includes('/features/')), 'import() is not an eager edge')
+  assert.ok(!staticEdges(SCREENS).some((path) => relative(SRC, path).split(sep)[0] === 'features'), 'import() is not an eager edge')
 })
