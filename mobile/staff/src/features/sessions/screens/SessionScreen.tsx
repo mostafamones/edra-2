@@ -63,7 +63,7 @@ export function SessionScreen({ session, makeModel, platform, lessons, onAnnounc
   useEffect(() => {
     if (!focused) return
     let stop: (() => void) | undefined
-    const sync = (state: string) => {
+    const sync = (state: typeof AppState.currentState) => {
       if (state === 'active') {
         if (!stop) stop = model.refreshWhileVisible()
       } else if (stop) {
