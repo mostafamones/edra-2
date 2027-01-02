@@ -292,11 +292,11 @@ alter policy content_curriculum_sections_staff on public.content_curriculum_sect
 alter policy content_curriculum_placements_staff on public.content_curriculum_placements
   using (academy_id = any((select public.my_active_academy_ids())::uuid[]));
 
--- Wrap bare auth.uid() in schedules_insert_staff
+-- Wrap bare auth.uid() in schedules_insert_staff while preserving full manager authority (owner, head_admin, admin)
 alter policy schedules_insert_staff on public.schedules
   with check (
     created_by = (select auth.uid()) and (
-      public.academy_role_for(academy_id) in ('owner', 'admin')
+      public.is_academy_manager(academy_id)
       or (public.academy_role_for(academy_id) = 'instructor' and kind = 'one_off')
     )
   );

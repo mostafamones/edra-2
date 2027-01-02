@@ -31,8 +31,8 @@ insert into public.academy_levels (academy_id, level_id, sort_order) values
 update public.academic_years set id = 'b7111111-1111-4711-8111-111111111111', start_year = 2030
   where academy_id = 'b8111111-1111-4811-8111-111111111111';
 
-insert into public.groups (id, academy_id, academic_year_id, level_id, name, created_by) values
-  ('b6111111-1111-4611-8111-111111111111', 'b8111111-1111-4811-8111-111111111111', 'b7111111-1111-4711-8111-111111111111', 'preparatory-1', 'Scale G1', 'b1111111-1111-4111-8111-111111111111');
+insert into public.groups (id, academy_id, academic_year_id, level_id, name) values
+  ('b6111111-1111-4611-8111-111111111111', 'b8111111-1111-4811-8111-111111111111', 'b7111111-1111-4711-8111-111111111111', 'preparatory-1', 'Scale G1');
 
 -- Seed 2,500 synthetic student profiles and records.
 with series as (

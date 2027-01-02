@@ -77,22 +77,22 @@ insert into public.academy_memberships (academy_id, user_id, role, created_by) v
   on conflict do nothing;
 
 insert into public.academy_levels (academy_id, level_id, sort_order) values
-  ('a8111111-1111-4811-8111-111111111111', 'preparatory-1', 1),
+  ('a8111111-1111-4811-8111-111111111111', 'secondary-2', 1),
   ('a8111111-1111-4811-8111-111111111111', 'preparatory-2', 2);
 
 update public.academic_years set id = 'a7111111-1111-4711-8111-111111111111', start_year = 2030
   where academy_id = 'a8111111-1111-4811-8111-111111111111';
 
 insert into public.academy_tracks (id, academy_id, level_id, name) values
-  ('a6111111-1111-4611-8111-111111111111', 'a8111111-1111-4811-8111-111111111111', 'preparatory-1', 'Science');
+  ('a6111111-1111-4611-8111-111111111111', 'a8111111-1111-4811-8111-111111111111', 'secondary-2', 'Science');
 
 insert into public.academy_student_profiles (id, academy_id, created_by) values
   ('a4111111-1111-4411-8111-111111111111', 'a8111111-1111-4811-8111-111111111111', 'a1111111-1111-4111-8111-111111111111'),
   ('a4111111-1111-4411-8111-111111111112', 'a8111111-1111-4811-8111-111111111111', 'a1111111-1111-4111-8111-111111111111');
 
 insert into public.annual_student_records (id, academy_id, academic_year_id, academy_student_profile_id, full_name, student_phone, parent_phone, level_id, track_id, participation_type, created_by, archived_at) values
-  ('a3111111-1111-4311-8111-111111111111', 'a8111111-1111-4811-8111-111111111111', 'a7111111-1111-4711-8111-111111111111', 'a4111111-1111-4411-8111-111111111111', 'Active One', '+201088880001', '+201088880002', 'preparatory-1', 'a6111111-1111-4611-8111-111111111111', 'in_person', 'a1111111-1111-4111-8111-111111111111', null),
-  ('a3111111-1111-4311-8111-111111111112', 'a8111111-1111-4811-8111-111111111111', 'a7111111-1111-4711-8111-111111111111', 'a4111111-1111-4411-8111-111111111112', 'Archived Two', '+201088880003', '+201088880004', 'preparatory-1', null, 'in_person', 'a1111111-1111-4111-8111-111111111111', now());
+  ('a3111111-1111-4311-8111-111111111111', 'a8111111-1111-4811-8111-111111111111', 'a7111111-1111-4711-8111-111111111111', 'a4111111-1111-4411-8111-111111111111', 'Active One', '+201088880001', '+201088880002', 'secondary-2', 'a6111111-1111-4611-8111-111111111111', 'in_person', 'a1111111-1111-4111-8111-111111111111', null),
+  ('a3111111-1111-4311-8111-111111111112', 'a8111111-1111-4811-8111-111111111111', 'a7111111-1111-4711-8111-111111111111', 'a4111111-1111-4411-8111-111111111112', 'Archived Two', '+201088880003', '+201088880004', 'secondary-2', null, 'in_person', 'a1111111-1111-4111-8111-111111111111', now());
 
 -- Verify check_pending_background_work() catches expired parent_messages sending leases (without any queued row)
 -- and withdrawn announcements due for 5-minute purge (without any scheduled announcement).
@@ -167,9 +167,9 @@ begin
   counts := public.get_level_student_counts(
     'a8111111-1111-4811-8111-111111111111',
     'a7111111-1111-4711-8111-111111111111',
-    array['preparatory-1', 'preparatory-2']
+    array['secondary-2', 'preparatory-2']
   );
-  if (counts->>'preparatory-1')::int <> 1 or (counts->>'preparatory-2')::int <> 0 then
+  if (counts->>'secondary-2')::int <> 1 or (counts->>'preparatory-2')::int <> 0 then
     raise exception 'get_level_student_counts unexpected: %', counts;
   end if;
 
@@ -210,9 +210,9 @@ begin
   counts := public.get_level_student_counts(
     'a8111111-1111-4811-8111-111111111111',
     'a7111111-1111-4711-8111-111111111111',
-    array['preparatory-1']
+    array['secondary-2']
   );
-  if (counts->>'preparatory-1')::int <> 0 then
+  if (counts->>'secondary-2')::int <> 0 then
     raise exception 'get_level_student_counts leaked foreign academy count: %', counts;
   end if;
 

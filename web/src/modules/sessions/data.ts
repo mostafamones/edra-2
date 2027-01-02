@@ -299,23 +299,27 @@ export async function getSessionSummary(
     }).rpc("get_session_summary", { p_academy_id: academyId, p_session_id: sessionId });
     if (!rpc.error) {
       if (rpc.data === null) return { ok: false, status: 404 };
-      const { session, roster_count } = summaryRpcSchema.parse(rpc.data);
-      return {
-        ok: true,
-        data: {
-          ...toSummary(session),
-          endedAt: session.ended_at,
-          endedBy: session.ended_by,
-          endedByName: session.ended_by_name,
-          endReason: session.end_reason,
-          sessionArchivedAt: session.archived_at ?? null,
-          sessionArchivedByName: session.archived_by_name ?? null,
-          archiveNote: session.archive_note ?? null,
-          rosterCount: roster_count,
-        },
-      };
+      const parsed = summaryRpcSchema.safeParse(rpc.data);
+      if (parsed.success) {
+        const { session, roster_count } = parsed.data;
+        return {
+          ok: true,
+          data: {
+            ...toSummary(session),
+            endedAt: session.ended_at,
+            endedBy: session.ended_by,
+            endedByName: session.ended_by_name,
+            endReason: session.end_reason,
+            sessionArchivedAt: session.archived_at ?? null,
+            sessionArchivedByName: session.archived_by_name ?? null,
+            archiveNote: session.archive_note ?? null,
+            rosterCount: roster_count,
+          },
+        };
+      }
+    } else if (rpc.error.code !== "PGRST202") {
+      return { ok: false, status: 500 };
     }
-    if (rpc.error.code !== "PGRST202") return { ok: false, status: 500 };
     const fallback = await getSession(academyId, sessionId, authority);
     if (!fallback.ok) return fallback;
     const d = fallback.data;

@@ -26,9 +26,9 @@ function FailureStatusChip() {
   return <Suspense fallback={null}><DevFailureStatusChip /></Suspense>;
 }
 
-function PreviewFrame({ children }: { children: ReactNode }) {
-  if (!DevPreviewFrame) return <>{children}</>;
-  return <Suspense fallback={children}><DevPreviewFrame>{children}</DevPreviewFrame></Suspense>;
+function PreviewChrome() {
+  if (!DevPreviewFrame) return null;
+  return <Suspense fallback={null}><DevPreviewFrame>{null}</DevPreviewFrame></Suspense>;
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -60,7 +60,7 @@ function Root() {
       }
     }
   }
-  return <ThemeProvider><QueryClientProvider client={queryClient}><TooltipProvider><AuthProvider initialPlatform={initialPlatform} initialUserId={initialUserId}><PreviewFrame><PortalTransition><Outlet /></PortalTransition></PreviewFrame></AuthProvider><Toaster /><FailureStatusChip /></TooltipProvider></QueryClientProvider></ThemeProvider>;
+  return <ThemeProvider><QueryClientProvider client={queryClient}><TooltipProvider><AuthProvider initialPlatform={initialPlatform} initialUserId={initialUserId}><PreviewChrome /><PortalTransition><Outlet /></PortalTransition></AuthProvider><Toaster /><FailureStatusChip /></TooltipProvider></QueryClientProvider></ThemeProvider>;
 }
 function Document({ children }: { children: React.ReactNode }) { return <html lang="en" suppressHydrationWarning className="h-full antialiased"><head><HeadContent /></head><body suppressHydrationWarning className="flex min-h-full flex-col">{children}<Scripts /></body></html>; }
 // A root-level not-found can replace Root, so it carries the theme itself; next-themes ignores a nested provider.

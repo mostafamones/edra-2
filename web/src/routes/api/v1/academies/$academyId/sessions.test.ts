@@ -34,6 +34,13 @@ vi.mock("@/lib/supabase/authority", () => ({
           if (name === "consume_api_quota") return { data: { allowed: true }, error: null };
           if (name === "start_session") return state.start;
           if (name === "get_session") return state.detail;
+          if (name === "get_session_summary") {
+            const payload = state.detail.data as { session?: unknown; roster?: unknown[] } | null;
+            return {
+              data: payload ? { session: payload.session, roster_count: payload.roster?.length ?? 0 } : null,
+              error: state.detail.error,
+            };
+          }
           throw new Error(`unexpected rpc ${name}`);
         },
       },
