@@ -14,6 +14,8 @@ export function bindRequestPort(client: ApiClient, scope: AccountScope): Request
   }
   return {
     get: <T>(path: string, options?: RequestOptions) => run<T>(options, (o) => client.get<T>(path, o)),
+    getConditional: <T>(path: string, etag: string | null, options?: RequestOptions) =>
+      run(options, (o) => client.getConditional<T>(path, etag, o)),
     post: <T>(path: string, body: unknown, options?: RequestOptions) =>
       run<T>(options, (o) => client.post<T>(path, body, options?.idempotencyKey ?? null, o)),
     patch: <T>(path: string, body: unknown, options?: RequestOptions) => {

@@ -48,6 +48,10 @@ export type ApiClientOptions = {
   timeoutMs?: number
 }
 
+export type ConditionalGetResult<T> =
+  | { kind: 'ok'; value: T; etag: string | null }
+  | { kind: 'notModified'; etag: string | null }
+
 export type RequestOptions<T> = {
   signal?: AbortSignal
   /** Failures become `rejected` with an `ApiFailure` (attendance and marking writes) instead of `server`. */
@@ -73,6 +77,12 @@ export class ApiClient {
 
   async get<T>(path: string, options: RequestOptions<T> = {}): Promise<T> {
     return this.perform(path, 'GET', undefined, {}, options)
+  }
+
+  /** Conditional GET using `If-None-Match`. Returns `notModified` on HTTP 304 without parsing a body. */
+  async getConditional<T>(path: string, etag: string | null, options: RequestOptions<T> = {}): Promise<ConditionalGetResult<T>> {
+    const extra: Record<string, string> = etag ? { 'If-None-Match': etag } : {}
+    return this.performRaw(path, 'GET', undefined, extra, options, etag)
   }
 
   /** `idempotencyKey` is created once per logical action and reused on every retry; read-only POSTs pass null. */
@@ -124,6 +134,121 @@ export class ApiClient {
       throw rejected({ status, code: UNCODED_ERROR, message: `Server error (${status}).`, requestId: null, retryAfter: null, details: null })
     }
     throw new ApiError('unauthenticated')
+  }
+
+  private async performRaw<T>(
+    path: string,
+    method: string,
+    body: string | undefined,
+    headers: Record<string, string>,
+    options: RequestOptions<T>,
+    sentEtag: string | null,
+  ): Promise<ConditionalGetResult<T>> {
+    try {
+      try {
+        return await this.sendRaw(path, method, body, headers, options, false, sentEtag)
+      } catch (error) {
+        if (!(error instanceof ApiError && error.kind === 'unauthenticated')) throw error
+        return await this.sendRaw(path, method, body, headers, options, true, sentEtag)
+      }
+    } catch (error) {
+      if (error === SESSION_REJECTED) throw new ApiError('unauthenticated')
+      if (error instanceof ApiError) throw error
+      throw new ApiError(options.signal?.aborted ? 'cancelled' : 'network')
+    }
+  }
+
+  private async sendRaw<T>(
+    path: string,
+    method: string,
+    body: string | undefined,
+    extraHeaders: Record<string, string>,
+    options: RequestOptions<T>,
+    forceRefresh: boolean,
+    sentEtag: string | null,
+  ): Promise<ConditionalGetResult<T>> {
+    const { signal, structuredErrors = false } = options
+    if (signal?.aborted) throw new ApiError('cancelled')
+
+    let bearer: string
+    try {
+      bearer = await untilAborted(this.token(forceRefresh), signal)
+    } catch (error) {
+      if (signal?.aborted) throw new ApiError('cancelled')
+      const kind = error instanceof AuthFailure ? error.kind : 'unavailable'
+      if (kind === 'signedOut') throw SESSION_REJECTED
+      throw new ApiError(kind === 'cancelled' ? 'cancelled' : 'network')
+    }
+
+    const headers: Record<string, string> = {
+      ...extraHeaders,
+      Authorization: `Bearer ${bearer}`,
+      Accept: 'application/json',
+      'X-Request-Id': this.options.newId(),
+    }
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+
+    const controller = new AbortController()
+    const abort = () => controller.abort()
+    signal?.addEventListener('abort', abort)
+    const timer = setTimeout(abort, this.options.timeoutMs ?? 20_000)
+    let status: number
+    let retryAfterHeader: string | null
+    let responseEtag: string | null
+    let text: string
+    try {
+      if (signal?.aborted) throw new ApiError('cancelled')
+      const response = await this.options.fetch(joinURL(this.options.origin, path), {
+        method,
+        headers,
+        body,
+        credentials: 'omit',
+        signal: controller.signal,
+      })
+      status = response.status
+      retryAfterHeader = response.headers.get('Retry-After')
+      responseEtag = response.headers.get('ETag')
+      text = status === 304 ? '' : await response.text()
+    } catch {
+      throw new ApiError(signal?.aborted ? 'cancelled' : 'network')
+    } finally {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', abort)
+    }
+
+    if (status === 304) {
+      return { kind: 'notModified', etag: responseEtag ?? sentEtag }
+    }
+    if (status >= 200 && status < 300) {
+      try {
+        const json: unknown = JSON.parse(text)
+        const value = options.decode ? options.decode(json) : (json as T)
+        return { kind: 'ok', value, etag: responseEtag }
+      } catch {
+        const message = 'Unexpected response from the server.'
+        if (!structuredErrors) throw new ApiError('server', message)
+        throw rejected({ status, code: UNREADABLE_RESPONSE, message, requestId: null, retryAfter: null, details: null })
+      }
+    }
+    if (status === 401) throw new ApiError('unauthenticated')
+    if (status === 403) {
+      const envelope = structuredErrors ? errorBody(text) : null
+      throw new ApiError('forbidden', 'forbidden', envelope?.code
+        ? Object.freeze({ status, code: envelope.code, message: envelope.message, requestId: envelope.requestId, retryAfter: null, details: envelope.details })
+        : null)
+    }
+    const envelope = errorBody(text)
+    const message = envelope?.message ?? `Server error (${status}).`
+    if (!structuredErrors) throw new ApiError('server', message)
+    const retryAfter = retryAfterHeader !== null && /^[+-]?\d+$/.test(retryAfterHeader) ? Number(retryAfterHeader) : null
+    throw rejected({
+      status,
+      code: envelope?.code ?? UNCODED_ERROR,
+      message,
+      requestId: envelope?.requestId ?? null,
+      retryAfter,
+      details: envelope?.code ? envelope.details : null,
+    })
   }
 
   private async perform<T>(

@@ -374,6 +374,10 @@ export function apiJson(context: ApiContext, body: unknown, status = 200, extraH
   return Response.json(body, { status, headers: headers(context, extraHeaders) });
 }
 
+export function apiJsonText(context: ApiContext, serializedJson: string, status = 200, extraHeaders?: Record<string, string>) {
+  return new Response(serializedJson, { status, headers: headers(context, { "Content-Type": "application/json", ...extraHeaders }) });
+}
+
 export function apiNotModified(context: ApiContext, etag: string) {
   return new Response(null, { status: 304, headers: headers(context, { ETag: etag }) });
 }

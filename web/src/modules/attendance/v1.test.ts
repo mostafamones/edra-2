@@ -138,5 +138,32 @@ describe("attendance v1 writes", () => {
 
     const staleTag = await attendanceResponse(context, ACADEMY, SESSION, 'W/"att-old"');
     expect(staleTag.status).toBe(200);
+
+    // Changing student identity (full_name) or session metadata (schedule_title) must invalidate the ETag even at the same revision.
+    state.result = {
+      data: {
+        ...(state.result.data as Record<string, unknown>),
+        entries: [{ ...entry(1, "present"), full_name: "Amal Renamed" }],
+      },
+      error: null,
+    };
+    const renamed = await attendanceResponse(context, ACADEMY, SESSION, etag);
+    expect(renamed.status).toBe(200);
+    expect(renamed.headers.get("etag")).not.toBe(etag);
+
+    const renamedEtag = renamed.headers.get("etag");
+    state.result = {
+      data: {
+        ...(state.result.data as Record<string, unknown>),
+        session: {
+          ...((state.result.data as { session: Record<string, unknown> }).session),
+          schedule_title: "Physics Updated",
+        },
+      },
+      error: null,
+    };
+    const retitled = await attendanceResponse(context, ACADEMY, SESSION, renamedEtag);
+    expect(retitled.status).toBe(200);
+    expect(retitled.headers.get("etag")).not.toBe(renamedEtag);
   });
 });

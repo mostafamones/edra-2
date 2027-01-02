@@ -8,7 +8,7 @@ import type {
   UnrecordedAbsenceResult,
 } from './contract.ts'
 import { failureMessage, newKey, readMessage, writeOutcome } from './outcome.ts'
-import { Model, type Ownership, type RequestPort } from './port.ts'
+import { Model, type APIError, type Ownership, type RequestPort } from './port.ts'
 import { AddAttendeeModel } from './attendees.ts'
 import { ScannerModel } from './scanner.ts'
 
@@ -112,6 +112,7 @@ export class SessionDetailModel extends Model {
   savingEntries = new Set<string>()
 
   private generation = 0
+  private etag: string | null = null
   private checkedInCache: { entries: AttendanceEntry[] | undefined; value: AttendanceEntry[] } | null = null
   private visibleCache: { entries: AttendanceEntry[] | undefined; filter: RosterFilter; sort: RosterSort; value: AttendanceEntry[] } | null = null
   private readonly deps: Required<Omit<SessionDeps, 'lateAfter'>> & { lateAfter?: LateAfterStore }
@@ -202,16 +203,37 @@ export class SessionDetailModel extends Model {
   async load() {
     const generation = ++this.generation
     if (!this.sheet) this.state = { kind: 'loading' }
-    const result = await this.deps.api.get<AttendanceSheet>(`api/v1/sessions/${this.session.id}/attendance`)
+    const path = `api/v1/sessions/${this.session.id}/attendance`
+    if (this.deps.api.getConditional) {
+      const conditional = await this.deps.api.getConditional<AttendanceSheet>(path, this.sheet ? this.etag : null)
+      if (generation !== this.generation || !this.deps.isCurrent()) return
+      if (conditional.ok) {
+        if (conditional.value.kind === 'notModified') {
+          this.etag = conditional.value.etag
+          this.lastRefreshed = this.deps.now()
+          this.refreshProblem = null
+          this.changed()
+          return
+        }
+        this.etag = conditional.value.etag
+        return this.apply(conditional.value.value)
+      }
+      return this.handleLoadError(conditional.error)
+    }
+    const result = await this.deps.api.get<AttendanceSheet>(path)
     // Only the newest load for this screen's account and academy commits, success or failure.
     if (generation !== this.generation || !this.deps.isCurrent()) return
     if (result.ok) return this.apply(result.value)
-    const { error } = result
+    return this.handleLoadError(result.error)
+  }
+
+  private handleLoadError(error: APIError) {
     switch (error.kind) {
       case 'unauthenticated':
         return this.deps.owner.onUnauthenticated()
       case 'forbidden':
         this.sheet = null
+        this.etag = null
         this.state = { kind: 'failed', message: 'You no longer have access to this session.' }
         return this.forbidden()
       case 'cancelled':
